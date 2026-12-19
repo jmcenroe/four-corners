@@ -1,0 +1,140 @@
+/* ============================================================
+   PERSISTENCE — three travelling files
+   A file lives in the viewer's private artifact store when the
+   page is signed in, so a day's walk begun on a laptop picks
+   up on a phone. localStorage is the fallback when it isn't.
+   ============================================================ */
+
+const LS_KEY = 'fourcorners.open.files.v1';
+const CONNECT_TIMEOUT = 10000;
+
+export const BLANK = () => ({
+  name: '',
+  used: false,
+  // body
+  maxHearts: 3,
+  hearts: 3,
+  maxAlar: 1,
+  alar: 1,
+  orbs: 0,
+  deaths: 0,
+  // pockets
+  talents: 0,
+  arrows: 20,
+  bombs: 8,
+  rune: 0,
+  weapon: 0,            // 0 bare hands, 1 traveller's, 2 mercenary's, 3 officer's, 4 named
+  hasBow: true,
+  hasGlider: false,
+  // the world as you left it
+  waystones: {},           // poi id -> true
+  delves: {},          // poi id -> true
+  chests: {},
+  runes: {},
+  camps: {},            // id -> time cleared, so camps refill after a long night
+  cleared: {},          // wander cell -> playtime it was fought clear
+  statues: {},
+  seen: {},             // coarse map cells walked
+  seed: 0,              // filled on the first start; the land is this number
+  pos: null,
+  yaw: 0,
+  timeOfDay: 0.42,
+  playtime: 0,
+  updated: 0,
+});
+
+export class SaveStore {
+  constructor() {
+    this.db = null;
+    this.uid = null;
+    this.cloud = false;
+    this.files = [BLANK(), BLANK(), BLANK()];
+    this.status = 'local';
+    this.onStatus = null;
+  }
+
+  _setStatus(s) { this.status = s; if (this.onStatus) this.onStatus(s); }
+
+  loadLocal() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) for (let i = 0; i < 3; i++) this.files[i] = { ...BLANK(), ...(arr[i] || {}) };
+      }
+    } catch (e) { /* blocked storage — blanks are fine */ }
+    return this.files;
+  }
+
+  async connect() {
+    if (!window.claude || typeof window.claude.use !== 'function') { this._setStatus('local'); return false; }
+    let settled = false;
+    const timeout = new Promise(res => setTimeout(() => { if (!settled) res([null, null]); }, CONNECT_TIMEOUT));
+    try {
+      const [db, user] = await Promise.race([
+        Promise.all([window.claude.use('db'), window.claude.use('user')]),
+        timeout,
+      ]);
+      settled = true;
+      if (!db || !user) { this._setStatus('local'); return false; }
+      this.db = db;
+      this.uid = await user.id();
+      if (!this.uid) { this._setStatus('local'); return false; }
+      this.cloud = true;
+      this._setStatus('syncing');
+      await this.pullAll();
+      this._setStatus('cloud');
+      return true;
+    } catch (e) {
+      settled = true;
+      this._setStatus('local');
+      return false;
+    }
+  }
+
+  /* Collection paths need an odd segment count; 'data/users/<id>' is the
+     viewer's own private subtree, so each file is a document inside it. */
+  _col() { return this.db.collection('data/users/' + this.uid); }
+  _docId(slot) { return 'fourcorners_open_' + slot; }
+
+  async pullAll() {
+    if (!this.cloud) return this.files;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const snap = await this._col().doc(this._docId(i)).get();
+        const remote = snap && (snap.data ? (typeof snap.data === 'function' ? snap.data() : snap.data) : null);
+        if (remote && remote.used) {
+          const local = this.files[i];
+          if (!local.used || (remote.updated || 0) >= (local.updated || 0)) {
+            this.files[i] = { ...BLANK(), ...remote };
+          }
+        }
+      } catch (e) { /* missing doc == empty file */ }
+    }
+    this.flushLocal();
+    return this.files;
+  }
+
+  flushLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(this.files)); } catch (e) {}
+  }
+
+  async write(slot, file) {
+    file.updated = Date.now();
+    file.used = true;
+    this.files[slot] = file;
+    this.flushLocal();
+    if (!this.cloud) return 'local';
+    try {
+      await this._col().doc(this._docId(slot)).set(JSON.parse(JSON.stringify(file)));
+      return 'cloud';
+    } catch (e) { return 'local'; }
+  }
+
+  async erase(slot) {
+    this.files[slot] = BLANK();
+    this.flushLocal();
+    if (!this.cloud) return;
+    try { await this._col().doc(this._docId(slot)).delete(); } catch (e) {}
+  }
+}

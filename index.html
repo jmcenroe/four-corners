@@ -1,0 +1,650 @@
+<title>The Four Corners</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<style>
+  /* ----------------------------------------------------------
+     One committed visual world: slate glass, warm parchment ink,
+     lamp amber and ember orange. It holds the same look on a
+     light or dark host, because the page is a window, not a doc.
+     ---------------------------------------------------------- */
+  :root {
+    --void: #070a0e;
+    --slate: rgba(16, 20, 27, 0.62);
+    --slate-solid: #11151d;
+    --slate-2: #171d27;
+    --edge: rgba(216, 199, 160, 0.26);
+    --edge-strong: rgba(216, 199, 160, 0.55);
+    --ink: #efe7d4;
+    --ink-dim: #9d9684;
+    --gold: #d8bd72;
+    --rune: #ffb44a;
+    --ember: #e8862a;
+    --heart: #e8465a;
+    --stam: #a8e05a;
+    --display: 'Cinzel', 'Trajan Pro', Georgia, serif;
+    --ui: 'Barlow Semi Condensed', 'Avenir Next Condensed', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--void); color: var(--ink);
+    font-family: var(--ui);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  #stage { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+
+  /* soft lens vignette — the only post-process we get */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 48%, rgba(4,6,10,.46) 100%);
+  }
+  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0; background: #fff; }
+  #hurtEdge {
+    position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(190,24,44,.72) 100%);
+    transition: opacity .25s ease-out;
+  }
+
+  /* ------------------------- loading ------------------------- */
+  #loading {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: linear-gradient(170deg, #0d1420, #070a0e 65%);
+  }
+  #loading.gone { display: none; }
+  .load-inner { text-align: center; width: min(520px, 86vw); }
+  .load-crest { margin: 0 auto 26px; display: block; }
+  .load-title {
+    font-family: var(--display); font-size: clamp(26px, 5vw, 44px); font-weight: 600;
+    letter-spacing: .16em; color: var(--gold); margin: 0 0 10px;
+  }
+  .load-sub { font-size: 13px; letter-spacing: .4em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 36px; }
+  .bar { height: 2px; background: rgba(216,199,160,.16); position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 100% 0 0; background: linear-gradient(90deg, var(--ember), var(--gold)); transition: right .3s ease; }
+  .load-step { margin-top: 14px; font-size: 12px; letter-spacing: .26em; text-transform: uppercase; color: var(--ink-dim); }
+
+  /* ------------------------- HUD ------------------------- */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  #hud.on { opacity: 1; }
+
+  #hearts {
+    position: absolute; top: 20px; left: 24px;
+    display: grid; grid-template-columns: repeat(10, 26px); gap: 3px;
+  }
+  .hp { width: 26px; height: 26px; }
+
+  #topright {
+    position: absolute; top: 18px; right: 24px; text-align: right;
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+  }
+  .region {
+    font-family: var(--display); font-size: 15px; letter-spacing: .2em; color: var(--ink);
+    text-shadow: 0 2px 8px rgba(0,0,0,.8);
+  }
+  .clockrow { display: flex; gap: 14px; align-items: center; font-size: 13px; letter-spacing: .14em; color: var(--ink-dim); }
+  .clockrow b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  #minimapBox {
+    position: absolute; left: 24px; bottom: 24px; width: 148px; height: 148px;
+    border-radius: 50%; overflow: hidden;
+    background: var(--slate); backdrop-filter: blur(5px);
+    box-shadow: 0 0 0 2px rgba(216,199,160,.28), 0 10px 32px rgba(0,0,0,.55);
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #compassN {
+    position: absolute; left: 24px; bottom: 180px; width: 148px; text-align: center;
+    font-size: 11px; letter-spacing: .3em; color: var(--gold);
+  }
+  #minimapPip {
+    position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+    border-left: 6px solid transparent; border-right: 6px solid transparent;
+    border-bottom: 13px solid var(--rune);
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 4px rgba(111,232,255,.9));
+  }
+
+  #gear {
+    position: absolute; right: 24px; bottom: 24px;
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+  .slot {
+    width: 62px; background: var(--slate); backdrop-filter: blur(5px);
+    border: 1px solid var(--edge); padding: 8px 6px 6px; text-align: center;
+  }
+  .slot .k { font-size: 10px; letter-spacing: .2em; color: var(--ink-dim); margin-bottom: 4px; }
+  .slot .v { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .slot .n { font-size: 9px; letter-spacing: .1em; color: var(--ink-dim); margin-top: 2px; line-height: 1.2; }
+  .slot.wide { width: 128px; }
+
+  #stamWrap { position: absolute; pointer-events: none; }
+  #stamWrap.hidden { display: none; }
+
+  #prompt {
+    position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%);
+    background: var(--slate); backdrop-filter: blur(6px);
+    border: 1px solid var(--edge); padding: 9px 16px;
+    display: none; align-items: center; gap: 11px;
+    font-size: 14px; letter-spacing: .14em; text-transform: uppercase;
+  }
+  #prompt.on { display: flex; }
+  #prompt kbd {
+    font-family: var(--ui); font-size: 12px; font-weight: 700;
+    border: 1px solid var(--edge-strong); border-radius: 3px;
+    padding: 3px 7px; color: var(--gold); background: rgba(0,0,0,.35);
+  }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 30px; height: 30px;
+    transform: translate(-50%, -50%); display: none;
+  }
+  #crosshair.on { display: block; }
+
+  #reticle { position: absolute; display: none; transform: translate(-50%, -50%); }
+  #reticle.on { display: block; }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 15%; transform: translateX(-50%);
+    background: var(--slate); backdrop-filter: blur(6px); border: 1px solid var(--edge);
+    padding: 9px 20px; font-size: 14px; letter-spacing: .2em; text-transform: uppercase;
+    opacity: 0; transition: opacity .3s; white-space: nowrap;
+  }
+  #toast.on { opacity: 1; }
+
+  #bigtitle {
+    position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%);
+    text-align: center; opacity: 0; transition: opacity .5s;
+  }
+  #bigtitle.on { opacity: 1; }
+  #bigtitle .t {
+    font-family: var(--display); font-size: clamp(24px, 4.6vw, 44px); font-weight: 600;
+    letter-spacing: .14em; color: var(--gold);
+    text-shadow: 0 2px 16px rgba(0,0,0,.85), 0 0 40px rgba(216,189,114,.35);
+  }
+  #bigtitle .s {
+    margin-top: 10px; font-size: 13px; letter-spacing: .36em; text-transform: uppercase; color: var(--ink);
+    text-shadow: 0 2px 10px rgba(0,0,0,.9);
+  }
+  #bigtitle hr {
+    border: 0; height: 1px; margin: 14px auto 0; width: 180px;
+    background: linear-gradient(90deg, transparent, var(--edge-strong), transparent);
+  }
+
+  .dmg {
+    position: absolute; font-family: var(--display); font-weight: 700; font-size: 22px;
+    color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.9); pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+
+  /* ------------------------- overlays ------------------------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30; display: none; place-items: center;
+    background: rgba(5, 8, 12, .82); backdrop-filter: blur(9px); padding: 26px;
+  }
+  .overlay.on { display: grid; }
+  .panel {
+    width: min(880px, 95vw); max-height: 92vh; overflow: auto;
+    background: linear-gradient(180deg, rgba(23,29,39,.96), rgba(13,17,24,.96));
+    border: 1px solid var(--edge); padding: 34px 38px 30px;
+    box-shadow: 0 30px 90px rgba(0,0,0,.6);
+  }
+  .panel h2 {
+    font-family: var(--display); font-weight: 600; font-size: 22px; letter-spacing: .2em;
+    margin: 0 0 4px; color: var(--gold);
+  }
+  .rule { height: 1px; background: linear-gradient(90deg, var(--edge-strong), transparent); margin: 16px 0 22px; }
+
+  /* title */
+  #title .panel { text-align: center; }
+  #title h1 {
+    font-family: var(--display); font-weight: 700;
+    font-size: clamp(30px, 6vw, 56px); letter-spacing: .1em; margin: 0;
+    color: var(--gold); text-wrap: balance;
+    text-shadow: 0 3px 26px rgba(0,0,0,.8), 0 0 60px rgba(216,189,114,.22);
+  }
+  #title .kicker { font-size: 12px; letter-spacing: .5em; text-transform: uppercase; color: var(--ink-dim); margin: 12px 0 30px; }
+
+  .files { display: grid; gap: 9px; margin-bottom: 22px; }
+  .file {
+    display: grid; grid-template-columns: 18px 1fr auto; gap: 16px; align-items: center;
+    background: rgba(255,255,255,.03); border: 1px solid var(--edge);
+    padding: 14px 16px; cursor: pointer; text-align: left; color: var(--ink);
+    font-family: var(--ui); font-size: 15px; letter-spacing: .1em;
+    transition: border-color .15s, background .15s;
+  }
+  .file:hover, .file:focus-visible { border-color: var(--edge-strong); background: rgba(255,255,255,.06); outline: none; }
+  .file.sel { border-color: var(--gold); background: rgba(216,189,114,.09); }
+  .file .cur { color: var(--gold); opacity: 0; }
+  .file.sel .cur { opacity: 1; }
+  .file .nm { font-family: var(--display); font-weight: 600; letter-spacing: .14em; }
+  .file .meta { display: flex; gap: 15px; font-size: 12px; letter-spacing: .1em; color: var(--ink-dim); text-transform: uppercase; }
+  .file .meta span { display: flex; gap: 6px; align-items: center; }
+  .file .meta svg { display: block; opacity: .85; }
+  .file .meta b { color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .namerow { display: flex; gap: 12px; align-items: center; justify-content: center; margin-bottom: 20px; }
+  .namerow label { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--ink-dim); }
+  #nameInput {
+    font-family: var(--display); font-size: 17px; letter-spacing: .18em; text-transform: uppercase;
+    width: 190px; background: rgba(0,0,0,.4); color: var(--gold);
+    border: 1px solid var(--edge); padding: 10px 12px; text-align: center;
+  }
+  #nameInput:focus { outline: none; border-color: var(--gold); }
+
+  .btn {
+    font-family: var(--ui); font-size: 13px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase;
+    background: rgba(255,255,255,.04); color: var(--ink);
+    border: 1px solid var(--edge); padding: 12px 22px; cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .btn:hover, .btn:focus-visible { border-color: var(--gold); color: var(--gold); background: rgba(216,189,114,.08); outline: none; }
+  .btn.primary { border-color: var(--gold); color: var(--gold); background: rgba(216,189,114,.12); }
+  .btn.danger:hover { border-color: var(--heart); color: var(--heart); background: rgba(232,70,90,.1); }
+  .btnrow { display: flex; gap: 11px; justify-content: center; flex-wrap: wrap; }
+
+  .seg { display: inline-flex; border: 1px solid var(--edge); overflow: hidden; }
+  .seg button {
+    font-family: var(--ui); font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase;
+    background: transparent; color: var(--ink-dim); border: 0; border-right: 1px solid var(--edge);
+    padding: 9px 15px; cursor: pointer; transition: background .15s, color .15s;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { color: var(--ink); background: rgba(255,255,255,.04); }
+  .seg button.on { color: var(--gold); background: rgba(216,189,114,.14); }
+  .schemerow {
+    display: flex; gap: 14px; align-items: center; justify-content: center;
+    margin: 0 0 18px; flex-wrap: wrap;
+  }
+  .schemerow .lbl { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--ink-dim); }
+  .schemenote {
+    font-size: 12px; color: var(--ink-dim); letter-spacing: .06em;
+    margin: -8px 0 20px; min-height: 1.2em;
+  }
+  .checkrow { display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .1em; margin: 10px 0; }
+  .checkrow label { flex: 0 0 170px; color: var(--ink-dim); text-transform: uppercase; font-size: 11px; letter-spacing: .22em; }
+  .checkrow input { accent-color: var(--gold); width: 16px; height: 16px; }
+
+  .controls {
+    margin-top: 26px; border-top: 1px solid var(--edge); padding-top: 20px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 7px 28px;
+    font-size: 13px; color: var(--ink-dim); text-align: left;
+  }
+  .controls div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .controls span:first-child { letter-spacing: .08em; }
+  kbd {
+    font-family: var(--ui); font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    border: 1px solid var(--edge); border-radius: 3px; padding: 2px 6px;
+    color: var(--ink); background: rgba(0,0,0,.4);
+  }
+
+  /* pause / inventory */
+  .cards {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(258px, 1fr));
+    gap: 10px; margin-bottom: 22px;
+  }
+  .icard {
+    display: grid; grid-template-columns: 46px 1fr auto; gap: 13px; align-items: center;
+    border: 1px solid var(--edge); background: rgba(255,255,255,.028); padding: 11px 13px;
+  }
+  .icard.dim { opacity: .42; }
+  .icard .ico {
+    width: 46px; height: 46px; display: grid; place-items: center;
+    background: rgba(5,8,13,.55); border: 1px solid rgba(216,199,160,.18);
+  }
+  .icard .ico svg { display: block; }
+  .icard .nm {
+    display: block;
+    font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: .12em;
+    color: var(--ink); line-height: 1.25;
+  }
+  .icard .ds {
+    display: block;
+    font-size: 12px; letter-spacing: .04em; color: var(--ink-dim); margin-top: 4px; line-height: 1.45;
+  }
+  .icard .val {
+    font-family: var(--display); font-size: 19px; font-weight: 600; color: var(--gold);
+    font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 6px;
+  }
+  .icard .val small { font-size: 12px; color: var(--ink-dim); font-family: var(--ui); }
+  .sect {
+    font-size: 11px; letter-spacing: .32em; text-transform: uppercase; color: var(--ink-dim);
+    margin: 4px 0 12px; display: flex; align-items: center; gap: 12px;
+  }
+  .sect::after { content: ''; flex: 1; height: 1px; background: var(--edge); }
+
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--edge); margin: 18px 0 22px; }
+  .tabs button {
+    font-family: var(--ui); font-size: 12px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase;
+    background: transparent; color: var(--ink-dim); border: 0; border-bottom: 2px solid transparent;
+    padding: 11px 18px; margin-bottom: -1px; cursor: pointer; transition: color .15s, border-color .15s;
+  }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.on { color: var(--gold); border-bottom-color: var(--gold); }
+  .pane { display: none; }
+  .pane.on { display: block; }
+
+  .ctrl-wrap {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(292px, 1fr));
+    gap: 18px 26px; align-items: start;
+  }
+  .ctrl-group { break-inside: avoid; }
+  .ctrl-head {
+    display: flex; align-items: center; gap: 9px; margin: 0 0 9px;
+    font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--gold);
+  }
+  .ctrl-head svg { display: block; opacity: .9; }
+  .ctrl-row {
+    display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: baseline;
+    padding: 7px 0; border-bottom: 1px solid rgba(216,199,160,.09);
+  }
+  .ctrl-row:last-child { border-bottom: 0; }
+  .ctrl-act { font-size: 14px; color: var(--ink); letter-spacing: .04em; }
+  .ctrl-note { display: block; font-size: 12px; color: var(--ink-dim); margin-top: 2px; line-height: 1.4; }
+  .ctrl-keys { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .ctrl-keys .gesture {
+    font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--rune);
+    border: 1px dashed rgba(111,232,255,.4); border-radius: 3px; padding: 2px 6px; white-space: nowrap;
+  }
+  .ctrl-keys .pad {
+    font-size: 11px; letter-spacing: .08em; color: var(--ink-dim);
+    border: 1px solid var(--edge); border-radius: 9px; padding: 2px 7px; white-space: nowrap;
+  }
+  .ctrl-keys .plus { color: var(--ink-dim); font-size: 11px; }
+
+  .optrow { display: flex; align-items: center; gap: 16px; margin: 10px 0; font-size: 13px; letter-spacing: .1em; }
+  .optrow label { flex: 0 0 170px; color: var(--ink-dim); text-transform: uppercase; font-size: 11px; letter-spacing: .22em; }
+  .optrow input[type=range] { flex: 1; accent-color: var(--gold); }
+  .optrow output { width: 42px; text-align: right; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+  /* map */
+  #map .panel { width: min(1000px, 96vw); }
+  #mapwrap { position: relative; display: grid; place-items: center; }
+  #mapcanvas { width: 100%; max-width: 820px; aspect-ratio: 1; display: block; background: #0a0d13; border: 1px solid var(--edge); image-rendering: auto; }
+  #mapmarks { position: absolute; inset: 0; pointer-events: none; }
+  .legend {
+    display: flex; gap: 22px; flex-wrap: wrap; justify-content: center;
+    margin-top: 18px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim);
+  }
+  .legend span { display: flex; gap: 8px; align-items: center; }
+  .legend svg { display: block; }
+  .legend .note { text-transform: none; letter-spacing: .04em; opacity: .75; }
+
+  /* dialog */
+  #dialog .panel { width: min(680px, 94vw); }
+  .speaker { font-family: var(--display); font-size: 15px; letter-spacing: .24em; color: var(--gold); margin-bottom: 14px; }
+  .saying { font-size: 17px; line-height: 1.85; white-space: pre-wrap; min-height: 86px; }
+  .choices { display: grid; gap: 8px; margin-top: 20px; }
+
+  #sync {
+    position: fixed; right: 16px; bottom: 10px; z-index: 12;
+    font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim);
+    display: flex; gap: 8px; align-items: center; pointer-events: none;
+  }
+  #sync .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-dim); }
+  #sync.cloud .dot { background: #6fe8a0; box-shadow: 0 0 7px #6fe8a0; }
+  #sync.syncing .dot { background: var(--gold); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  #lockHint {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 13; background: var(--slate); border: 1px solid var(--edge);
+    padding: 14px 26px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase;
+    display: none; backdrop-filter: blur(6px);
+  }
+  #lockHint.on { display: block; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; } }
+  @media (max-width: 760px) {
+    #hearts { grid-template-columns: repeat(10, 19px); }
+    .hp { width: 19px; height: 19px; }
+    #minimapBox { width: 108px; height: 108px; }
+    #compassN { width: 108px; bottom: 140px; }
+    .slot { width: 52px; }
+    .slot.wide { width: 100px; }
+  }
+</style>
+
+<canvas id="stage"></canvas>
+<div id="vignette"></div>
+<div id="hurtEdge"></div>
+<div id="flash"></div>
+
+<!-- ===================== LOADING ===================== -->
+<div id="loading">
+  <div class="load-inner">
+    <svg class="load-crest" width="86" height="76" viewBox="0 0 86 76" aria-hidden="true">
+      <circle cx="43" cy="38" r="33" fill="none" stroke="rgba(216,189,114,.28)" stroke-width="1.5"/>
+      <path d="M20 68V26l6-8h34l6 8v42" fill="none" stroke="#d8bd72" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M14 26h58" stroke="#d8bd72" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M31 68V44h24v24" fill="none" stroke="#d8bd72" stroke-width="2.4" opacity=".8"/>
+      <path d="M43 34v-9" stroke="#d8bd72" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+    </svg>
+    <h1 class="load-title">THE FOUR CORNERS</h1>
+    <div class="load-sub">an open road</div>
+    <div class="bar"><i id="loadbar"></i></div>
+    <div class="load-step" id="loadstep">walking out the road</div>
+  </div>
+</div>
+
+<!-- ===================== HUD ===================== -->
+<div id="hud">
+  <div id="hearts"></div>
+
+  <div id="topright">
+    <div class="region" id="region">THE GREAT STONE ROAD</div>
+    <div class="clockrow">
+      <span id="weather">CLEAR</span>
+      <b id="clock">07:00</b>
+    </div>
+  </div>
+
+  <div id="compassN">N</div>
+  <div id="minimapBox">
+    <canvas id="minimap" width="296" height="296"></canvas>
+    <div id="minimapPip"></div>
+  </div>
+
+  <div id="gear">
+    <div class="slot"><div class="k">BOMB</div><div class="v" id="g-bomb">8</div><div class="n">G</div></div>
+    <div class="slot"><div class="k">ARROW</div><div class="v" id="g-arrow">20</div><div class="n">R</div></div>
+    <div class="slot"><div class="k">TALENT</div><div class="v" id="g-talent">0</div><div class="n">&nbsp;</div></div>
+    <div class="slot wide"><div class="k">SWORD</div><div class="v" style="font-size:13px" id="g-weapon">TRAVELLER'S</div><div class="n" id="g-orb">0 ALAR · 0 RUNES</div></div>
+  </div>
+
+  <svg id="stamWrap" width="120" height="120" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="9"/>
+    <circle id="stamArc" cx="60" cy="60" r="38" fill="none" stroke="#a8e05a" stroke-width="7"
+            stroke-linecap="round" transform="rotate(-90 60 60)"/>
+  </svg>
+
+  <div id="prompt"><kbd id="promptKey">E</kbd><span id="promptText">INTERACT</span></div>
+
+  <svg id="crosshair" viewBox="0 0 30 30">
+    <circle cx="15" cy="15" r="9" fill="none" stroke="rgba(239,231,212,.5)" stroke-width="1"/>
+    <circle cx="15" cy="15" r="1.6" fill="#efe7d4"/>
+    <path d="M15 1v6M15 23v6M1 15h6M23 15h6" stroke="rgba(239,231,212,.65)" stroke-width="1.4"/>
+  </svg>
+
+  <svg id="reticle" width="54" height="54" viewBox="0 0 54 54">
+    <g fill="none" stroke="#efe7d4" stroke-width="2.2">
+      <path d="M27 5 33 12 21 12Z" fill="#efe7d4" stroke="none"/>
+      <path d="M8 20v-8h8M46 20v-8h-8M8 34v8h8M46 34v8h-8"/>
+    </g>
+  </svg>
+
+  <div id="toast"></div>
+  <div id="bigtitle"><div class="t"></div><hr><div class="s"></div></div>
+</div>
+
+<div id="sync" class="local"><span class="dot"></span><span id="synctext">saved on this device</span></div>
+<div id="lockHint" class="">CLICK TO LOOK AROUND</div>
+
+<!-- ===================== TITLE ===================== -->
+<div class="overlay" id="title">
+  <div class="panel">
+    <svg width="78" height="68" viewBox="0 0 86 76" style="margin:0 auto 18px;display:block" aria-hidden="true">
+      <path d="M20 68V26l6-8h34l6 8v42" fill="none" stroke="#d8bd72" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M14 26h58" stroke="#d8bd72" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M31 68V44h24v24" fill="none" stroke="#d8bd72" stroke-width="2.4" opacity=".8"/>
+      <path d="M43 34v-9" stroke="#d8bd72" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+    </svg>
+    <h1>The Four Corners</h1>
+    <div class="kicker">ten waystones · the deep places · one University</div>
+
+    <div class="files" id="files"></div>
+
+    <div class="namerow">
+      <label for="nameInput">Name</label>
+      <input id="nameInput" maxlength="10" value="KESTREL" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="schemerow">
+      <span class="lbl">Pointer</span>
+      <div class="seg" id="schemeSeg">
+        <button data-scheme="auto" class="on">AUTO</button>
+        <button data-scheme="mouse">MOUSE</button>
+        <button data-scheme="trackpad">TRACKPAD</button>
+      </div>
+    </div>
+    <div class="schemenote" id="schemeNote"></div>
+
+    <div class="btnrow">
+      <button class="btn primary" id="btnStart">BEGIN</button>
+      <button class="btn danger" id="btnErase">ERASE FILE</button>
+    </div>
+
+    <div class="ctrl-wrap" id="titleControls"
+         style="margin-top:26px;border-top:1px solid var(--edge);padding-top:22px;text-align:left"></div>
+  </div>
+</div>
+
+<!-- ===================== PAUSE ===================== -->
+<div class="overlay" id="pause">
+  <div class="panel">
+    <h2 id="pauseName">KESTREL</h2>
+    <div style="font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-dim)" id="pauseSub"></div>
+    <div class="tabs" id="pauseTabs">
+      <button data-tab="status" class="on">STATUS</button>
+      <button data-tab="controls">CONTROLS</button>
+      <button data-tab="options">OPTIONS</button>
+    </div>
+
+    <div class="pane on" data-pane="status">
+      <div class="sect">Gear</div>
+      <div class="cards" id="pauseGear"></div>
+      <div class="sect">The Journey</div>
+      <div class="cards" id="pauseJourney"></div>
+    </div>
+
+    <div class="pane" data-pane="controls">
+      <div class="ctrl-wrap" id="pauseControls"></div>
+    </div>
+
+    <div class="pane" data-pane="options">
+    <div class="optrow">
+      <label>Pointer</label>
+      <div class="seg" id="schemeSeg2" style="flex:1">
+        <button data-scheme="auto">AUTO</button>
+        <button data-scheme="mouse">MOUSE</button>
+        <button data-scheme="trackpad">TRACKPAD</button>
+      </div>
+    </div>
+    <div class="optrow">
+      <label>Look</label>
+      <div class="seg" id="lookSeg" style="flex:1">
+        <button data-look="natural" class="on">NATURAL</button>
+        <button data-look="ink">INK</button>
+      </div>
+    </div>
+    <div class="optrow">
+      <label>Graphics</label>
+      <div class="seg" id="fxSeg" style="flex:1">
+        <button data-fx="high" class="on">SMOOTH</button>
+        <button data-fx="full">FULL + AO</button>
+        <button data-fx="fast">FAST</button>
+      </div>
+    </div>
+    <div class="optrow">
+      <label>Auto camera</label>
+      <div class="seg" id="autoCamSeg" style="flex:1">
+        <button data-auto="2" class="on">FULL</button>
+        <button data-auto="1">LIGHT</button>
+        <button data-auto="0">OFF</button>
+      </div>
+    </div>
+    <div class="checkrow">
+      <label for="optInvert">Invert look Y</label>
+      <input type="checkbox" id="optInvert">
+    </div>
+    <div class="optrow">
+      <label for="optSens">Look sensitivity</label>
+      <input type="range" id="optSens" min="0.3" max="2.5" step="0.05" value="1">
+      <output id="optSensOut">1.00</output>
+    </div>
+    <div class="optrow">
+      <label for="optMusic">Music</label>
+      <input type="range" id="optMusic" min="0" max="1" step="0.05" value="0.42">
+      <output id="optMusicOut">0.42</output>
+    </div>
+    <div class="optrow">
+      <label for="optDay">Day length (min)</label>
+      <input type="range" id="optDay" min="4" max="40" step="1" value="18">
+      <output id="optDayOut">18</output>
+    </div>
+    </div>
+
+    <div class="rule"></div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnResume">RESUME</button>
+      <button class="btn" id="btnSave">SAVE</button>
+      <button class="btn danger" id="btnQuit">SAVE &amp; QUIT TO TITLE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAP ===================== -->
+<div class="overlay" id="map">
+  <div class="panel">
+    <h2>MAP OF THE FOUR CORNERS</h2>
+    <div style="font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-dim)" id="mapSub"></div>
+    <div class="rule"></div>
+    <div id="mapwrap">
+      <canvas id="mapcanvas" width="640" height="640"></canvas>
+      <svg id="mapmarks" viewBox="0 0 640 640" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="legend" id="mapLegend"></div>
+    <div class="rule"></div>
+    <div class="btnrow"><button class="btn primary" id="btnMapClose">CLOSE</button></div>
+  </div>
+</div>
+
+<!-- ===================== DIALOG ===================== -->
+<div class="overlay" id="dialog">
+  <div class="panel">
+    <div class="speaker" id="dlgWho"></div>
+    <div class="saying" id="dlgText"></div>
+    <div class="choices" id="dlgChoices"></div>
+  </div>
+</div>
+
+<!-- ===================== GAME OVER ===================== -->
+<div class="overlay" id="gameover">
+  <div class="panel" style="text-align:center">
+    <h1 style="font-family:var(--display);font-size:clamp(26px,5vw,44px);letter-spacing:.2em;color:var(--heart);margin:0 0 6px">YOU DIED</h1>
+    <div class="kicker" style="font-size:12px;letter-spacing:.4em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:26px">the road endures</div>
+    <div class="cards" id="deathStats"></div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnRevive">BACK TO THE LAST SAFE GROUND</button>
+      <button class="btn" id="btnDeathQuit">QUIT TO TITLE</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./main.js"></script>

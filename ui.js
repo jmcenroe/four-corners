@@ -1,0 +1,880 @@
+/* ============================================================
+   UI — heads-up display, map, pause, dialogue
+   ============================================================ */
+
+import { WORLD, BIOME, POI } from './world.js';
+import { WEAPONS } from './game.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const MAP_BIOME = {
+  [BIOME.OCEAN]: [28, 62, 112],
+  [BIOME.BEACH]: [214, 198, 148],
+  [BIOME.FIELD]: [104, 146, 70],
+  [BIOME.FOREST]: [66, 104, 56],
+  [BIOME.HIGHLAND]: [136, 128, 110],
+  [BIOME.SNOW]: [226, 234, 240],
+  [BIOME.DESERT]: [208, 186, 128],
+  [BIOME.MARSH]: [82, 116, 76],
+  [BIOME.VOLCANO]: [104, 70, 62],
+};
+
+/* ============================================================
+   Icons — small drawings so a menu reads at a glance instead of
+   asking you to parse a number and a caption.
+   ============================================================ */
+const ICON = {
+  heart: `<path d="M16 27 5.6 16.3a6.6 6.6 0 0 1 0-9.3 6.3 6.3 0 0 1 9.2.3l1.2 1.3 1.2-1.3a6.3 6.3 0 0 1 9.2-.3 6.6 6.6 0 0 1 0 9.3Z"
+      fill="#e8465a" stroke="#efe7d4" stroke-width="1.6" stroke-linejoin="round"/>`,
+  alar: `<circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(239,231,212,.22)" stroke-width="4"/>
+      <circle cx="16" cy="16" r="10.5" fill="none" stroke="#a8e05a" stroke-width="4" stroke-linecap="round"
+        stroke-dasharray="50 66" transform="rotate(-90 16 16)"/>`,
+  orb: `<circle cx="16" cy="16" r="8" fill="#ffd98a"/><circle cx="16" cy="16" r="11" fill="none" stroke="#e8a83a" stroke-width="1.4" opacity=".7"/>
+      <circle cx="13" cy="13" r="2.4" fill="#fff6dc"/>`,
+  rune: `<path d="M10 28V11l6-7 6 7v17Z" fill="#7a756a" stroke="#3f3c36" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M13 14h6M13 19l6 2M13 25h6" stroke="#ffb44a" stroke-width="1.7" stroke-linecap="round"/>`,
+  talent: `<circle cx="16" cy="16" r="11" fill="#d8bd72" stroke="#8e7330" stroke-width="1.6"/>
+      <circle cx="16" cy="16" r="7.4" fill="none" stroke="#8e7330" stroke-width="1.1" opacity=".8"/>
+      <path d="M16 9.5v13M11.5 13.5h9M11.5 18.5h9" stroke="#8e7330" stroke-width="1.5" stroke-linecap="round"/>`,
+  sword: `<path d="M16 3 19 9v12h-6V9Z" fill="#dfe7f2" stroke="#8d94a3" stroke-width="1.2"/>
+      <rect x="8" y="20.5" width="16" height="3" rx="1" fill="#d8b64a"/>
+      <rect x="14.5" y="23.5" width="3" height="5" fill="#3f5fa8"/>
+      <circle cx="16" cy="29" r="1.8" fill="#d8b64a"/>`,
+  bow: `<path d="M10 4a17 17 0 0 1 0 24" fill="none" stroke="#9a6a30" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M10 4v24" stroke="#e8e8d0" stroke-width="1.2"/>
+      <path d="M10 16h16" stroke="#d8c090" stroke-width="2"/><path d="M26 16 21 13.5v5Z" fill="#dfe7f2"/>`,
+  bomb: `<circle cx="15" cy="19" r="9" fill="#33302a" stroke="#d8bd72" stroke-width="1.3"/>
+      <path d="M15 10V5" stroke="#c8a050" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="15" cy="4" r="2.6" fill="#ff8030"/>
+      <ellipse cx="11.5" cy="16" rx="2.4" ry="1.6" fill="#ffd98a" opacity=".4"/>`,
+  glider: `<path d="M3 13 16 9l13 4-6 2.5H9Z" fill="#2f4a6e" stroke="#cfc6a8" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M16 9v6.5" stroke="#cfc6a8" stroke-width="1.2"/>
+      <path d="M9 15.5 16 25l7-9.5" fill="none" stroke="#cfc6a8" stroke-width="1.2"/>
+      <circle cx="16" cy="25.5" r="2.4" fill="#d8bd72"/>`,
+  waystone: `<path d="M12 29V9l4-6 4 6v20Z" fill="#4a4f58" stroke="#2a2e35" stroke-width="1.2"/>
+      <path d="M8 9h16l-2.5 3.5h-11Z" fill="#343940"/>
+      <path d="M12 14h8M12 19h8M12 24h8" stroke="#ffb44a" stroke-width="1.6"/>
+      <circle cx="16" cy="6.5" r="2" fill="#ffb44a"/>`,
+  delve: `<path d="M8 28V13l8-9 8 9v15Z" fill="#4a4f58" stroke="#2a2e35" stroke-width="1.2"/>
+      <ellipse cx="16" cy="16" rx="5.5" ry="3.4" fill="#e8862a"/>
+      <circle cx="16" cy="16" r="1.8" fill="#1b2026"/>
+      <path d="M11 21.5l1.5 3M16 22v3.5M21 21.5l-1.5 3" stroke="#e8862a" stroke-width="1.5" stroke-linecap="round"/>`,
+  camp: `<path d="M16 26c-5 0-8-3.2-8-7.5 0-5 4-6.5 4-11 3 2 3.5 4 3.5 6 1-1.5 1-3.5.5-5.5 4 2.5 8 6 8 10.5 0 4.3-3 7.5-8 7.5Z"
+        fill="#e8862a" stroke="#c0541a" stroke-width="1.3"/>
+      <path d="M16 24c-2.4 0-3.8-1.6-3.8-3.6 0-2.3 2-3 2.3-5.4 1.6 1.2 3.3 3 3.3 5.4 0 2-.9 3.6-1.8 3.6Z" fill="#ffd98a"/>`,
+  clock: `<circle cx="16" cy="16" r="11.5" fill="none" stroke="#d8bd72" stroke-width="1.8"/>
+      <path d="M16 8.5V16l5 3.5" stroke="#efe7d4" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+  grave: `<path d="M9 29V15a7 7 0 0 1 14 0v14Z" fill="#7d7668" stroke="#4c483f" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M16 11v9M12 15h8" stroke="#4c483f" stroke-width="1.8"/>`,
+  map: `<path d="M4 7l8-3 8 3 8-3v21l-8 3-8-3-8 3Z" fill="#2b3340" stroke="#d8bd72" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M12 4v21M20 7v21" stroke="#d8bd72" stroke-width="1.1" opacity=".6"/>
+      <circle cx="16" cy="15" r="2.4" fill="#e8465a"/>`,
+  inn: `<path d="M4 15 16 5l12 10v13H4Z" fill="#a0623c" stroke="#5c3722" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="12" y="19" width="8" height="9" fill="#5c3722"/>
+      <circle cx="16" cy="12" r="3" fill="#8a5a34"/>`,
+  you: `<path d="M16 4 25 27l-9-6-9 6Z" fill="#ffffff" stroke="#0a0d13" stroke-width="1.6" stroke-linejoin="round"/>`,
+  boot: `<path d="M11 3h7v13l8 4.5v6H11Z" fill="#8a5a30" stroke="#4d3119" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M11 20h15" stroke="#4d3119" stroke-width="1.3"/>
+      <path d="M12 7h5M12 11h5" stroke="#d8bd72" stroke-width="1.2"/>`,
+  eye: `<path d="M2 16s5.5-8 14-8 14 8 14 8-5.5 8-14 8S2 16 2 16Z" fill="none" stroke="#d8bd72" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="16" cy="16" r="4.6" fill="#d8bd72"/><circle cx="16" cy="16" r="1.8" fill="#0e1218"/>`,
+  hand: `<path d="M11 18V7a2 2 0 0 1 4 0v8V5a2 2 0 0 1 4 0v10V8a2 2 0 0 1 4 0v12c0 4-3 7-7 7h-2c-4 0-6-3-6-6l-2-6a2 2 0 0 1 3.4-2Z"
+        fill="#f0c69a" stroke="#9a6a42" stroke-width="1.4" stroke-linejoin="round"/>`,
+  university: `<path d="M5 28V12h4V7l3 3 4-5 4 5 3-3v5h4v16Z" fill="#6e6a62" stroke="#3b3934" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="13" y="19" width="6" height="9" fill="#2b2a26"/>
+      <circle cx="16" cy="3.5" r="2.4" fill="#c86a3a"/>`,
+};
+
+/* One control map, rendered into both the title screen and the pause menu, so
+   the two can never drift. Pointer rows resolve against the active scheme. */
+const CONTROLS = [
+  {
+    group: 'On foot', icon: 'boot', rows: [
+      { act: 'Move', keys: ['W', 'A', 'S', 'D'], pad: 'Left stick', note: 'Always relative to where the camera looks' },
+      { act: 'Sprint', keys: ['Shift'], pad: 'L3', note: 'Spends your Alar while you hold it' },
+      { act: 'Jump', keys: ['Space'], pad: 'A' },
+      { act: 'Call the wind', keys: ['Space'], pad: 'A', note: 'Press again in the air — you need a woken waystone first' },
+      { act: 'Climb', gesture: 'Walk into a cliff', note: 'Keep pushing forward; your Alar drains as you go' },
+      { act: 'Let go of a wall', keys: ['C'] },
+      { act: 'Swim', gesture: 'Wade in', note: 'Run the bar dry out there and you wash ashore' },
+    ],
+  },
+  {
+    group: 'Fighting', icon: 'sword', rows: [
+      { act: 'Attack', mouse: ['LMB'], trackpad: ['Tap'], alt: ['J', 'Z'], pad: 'Y', note: 'Three swings in a row if you keep going' },
+      { act: 'Spin attack', mouseGesture: 'Hold, then release', trackpadGesture: 'Hold, then release', note: 'Costs Alar; hits everything around you' },
+      { act: 'Lock on', keys: ['Q'], mouse: ['RMB'], trackpadGesture: 'Two-finger tap', pad: 'LB', note: 'The camera frames the target and you strafe' },
+      { act: 'Dodge', keys: ['Space'], pad: 'A', note: 'While locked on, with a direction. Time it and the world slows' },
+      { act: 'Bow', keys: ['R'], pad: 'RT', note: 'Hold to aim, let go to loose. Headshots hit for 2.4×' },
+      { act: 'Bomb', keys: ['G'], pad: 'B', note: 'The only thing that opens a cracked wall' },
+      { act: 'Sheathe or draw', keys: ['X'] },
+    ],
+  },
+  {
+    group: 'The world', icon: 'hand', rows: [
+      { act: 'Interact', keys: ['E'], pad: 'A', note: 'Waystones, delves, chests, rune stones, iron wheels, inns' },
+      { act: 'Open the map', keys: ['Tab'], pad: 'Select' },
+      { act: 'Status and controls', keys: ['Esc'], pad: 'Start' },
+      { act: 'Jump straight to this page', keys: ['H'] },
+      { act: 'Save', gesture: 'In the menu', note: 'Taking a room at an inn saves too, and mends you' },
+      { act: 'Mute', keys: ['M'] },
+    ],
+  },
+  {
+    group: 'Camera', icon: 'eye', rows: [
+      { act: 'Look', mouseGesture: 'Click once, then move the mouse', trackpadGesture: 'Two-finger swipe', pad: 'Right stick' },
+      { act: 'Look (alternative)', trackpadGesture: 'Drag one finger', mouseGesture: 'Drag with the button down' },
+      { act: 'Look with keys', keys: ['↑', '↓', '←', '→'], note: 'Works with no pointer at all' },
+      { act: 'Zoom', mouse: ['Wheel'], trackpadGesture: 'Pinch', alt: ['−', '='] },
+      { act: 'Auto camera', gesture: 'Options tab', note: 'It swings in behind you and frames a fight on its own; take over any time' },
+      { act: 'Sensitivity, invert Y, pointer type', gesture: 'Options tab' },
+    ],
+  },
+];
+
+const keyChips = arr => arr.map(k => `<kbd>${esc(k)}</kbd>`).join('');
+
+function controlRow(r, trackpad) {
+  const bits = [];
+  const pointer = trackpad
+    ? (r.trackpad || r.mouse && null)
+    : (r.mouse || null);
+  const pointerGesture = trackpad ? r.trackpadGesture : r.mouseGesture;
+  if (pointerGesture) bits.push(`<span class="gesture">${esc(pointerGesture)}</span>`);
+  if (pointer) bits.push(keyChips(pointer));
+  if (r.keys) bits.push(keyChips(r.keys));
+  if (r.alt) bits.push(keyChips(r.alt));
+  if (r.gesture) bits.push(`<span class="gesture">${esc(r.gesture)}</span>`);
+  if (r.pad) bits.push(`<span class="pad">${esc(r.pad)}</span>`);
+  const keys = bits.filter(Boolean).join('<span class="plus">·</span>');
+  return `<div class="ctrl-row">
+    <span><span class="ctrl-act">${esc(r.act)}</span>${r.note ? `<span class="ctrl-note">${esc(r.note)}</span>` : ''}</span>
+    <span class="ctrl-keys">${keys}</span>
+  </div>`;
+}
+
+function renderControls(el, trackpad) {
+  el.innerHTML = CONTROLS.map(g => `<div class="ctrl-group">
+    <div class="ctrl-head">${icon(g.icon, 17)}${esc(g.group)}</div>
+    ${g.rows.map(r => controlRow(r, trackpad)).join('')}
+  </div>`).join('');
+}
+
+const icon = (name, size = 28) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true">${ICON[name] || ''}</svg>`;
+
+const cardHTML = c => `<div class="icard${c.dim ? ' dim' : ''}">
+  <span class="ico">${icon(c.icon)}</span>
+  <span><span class="nm">${esc(c.name)}</span><span class="ds">${esc(c.desc)}</span></span>
+  <span class="val">${c.val == null ? '' : c.val}</span>
+</div>`;
+
+const renderCards = (el, list) => { el.innerHTML = list.map(cardHTML).join(''); };
+
+export class UI {
+  constructor() {
+    this.game = null;
+    this.selFile = 0;
+    this.sensitivity = 1;
+    this.mapDirty = true;
+    this.toastT = 0;
+    this.bigT = 0;
+    this.dmgNodes = [];
+    this.dlg = null;
+    this.baseMap = null;
+    this.mini = $('minimap').getContext('2d');
+    this.heartCache = -1;
+    this._wire();
+  }
+
+  attach(game) {
+    this.game = game;
+    $('btnResume').onclick = () => game.closePause();
+    $('btnSave').onclick = () => game.save();
+    $('btnQuit').onclick = async () => { await game.save(); this.toTitle(); };
+    $('btnMapClose').onclick = () => game.closeMap();
+    $('btnRevive').onclick = () => game.reviveAtLastSafe();
+    $('btnDeathQuit').onclick = () => this.toTitle();
+
+    const bind = (id, out, fn, fmt = v => v.toFixed(2)) => {
+      const el = $(id), o = $(out);
+      el.oninput = () => { const v = +el.value; o.textContent = fmt(v); fn(v); };
+      o.textContent = fmt(+el.value);
+    };
+    bind('optSens', 'optSensOut', v => { this.sensitivity = v; });
+    bind('optMusic', 'optMusicOut', v => game.audio.setMusicVolume(v));
+    bind('optDay', 'optDayOut', v => { game.sky.dayLength = v * 60; }, v => String(v));
+
+    $('optInvert').onchange = e => { game.input.invertY = e.target.checked; };
+
+    this.autoCam = 2;
+    this.fx = 'high';
+
+    // which rendering pipeline the world is drawn with
+    try { this.look = localStorage.getItem('fourcorners.open.look') || 'natural'; } catch (e) { this.look = 'natural'; }
+    for (const x of $('lookSeg').querySelectorAll('button')) x.classList.toggle('on', x.dataset.look === this.look);
+    $('lookSeg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-look]');
+      if (!btn || btn.dataset.look === this.look) return;
+      this.look = btn.dataset.look;
+      for (const x of $('lookSeg').querySelectorAll('button')) x.classList.toggle('on', x === btn);
+      game.restyle(this.look);
+      game.audio.sfx('select');
+      this.toast(this.look === 'ink' ? 'LOOK: INK AND BANDED LIGHT' : 'LOOK: NATURAL LIGHT');
+    });
+    $('fxSeg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-fx]');
+      if (!btn || !game.post) return;
+      this.fx = btn.dataset.fx;
+      for (const x of $('fxSeg').querySelectorAll('button')) x.classList.toggle('on', x === btn);
+      this.fxBloom = this.fx === 'full';
+      this.fxAO = this.fx === 'full';
+      game.post.setQuality({
+        bloom: this.fxBloom || this.look === 'natural',
+        ssao: this.fxAO,
+        smaa: this.fx !== 'fast',
+      });
+      game.audio.sfx('select');
+      this.toast('GRAPHICS: ' + btn.textContent);
+    });
+
+    $('autoCamSeg').addEventListener('click', e => {
+      const b2 = e.target.closest('button[data-auto]');
+      if (!b2) return;
+      this.autoCam = +b2.dataset.auto;
+      for (const x of $('autoCamSeg').querySelectorAll('button')) x.classList.toggle('on', x === b2);
+      game.audio.sfx('select');
+      this.toast(['CAMERA: MANUAL', 'CAMERA: LIGHT ASSIST', 'CAMERA: FULL ASSIST'][this.autoCam]);
+    });
+
+    for (const id of ['schemeSeg', 'schemeSeg2']) {
+      $(id).addEventListener('click', e => {
+        const b = e.target.closest('button[data-scheme]');
+        if (!b) return;
+        this.setScheme(b.dataset.scheme, true);
+      });
+    }
+    game.input.onSchemeChange = () => {
+      this.renderScheme();
+      if (game.state === 'play') this.toast('TRACKPAD DETECTED');
+    };
+
+    $('pauseTabs').addEventListener('click', e => {
+      const b = e.target.closest('button[data-tab]');
+      if (b) this.setTab(b.dataset.tab);
+    });
+
+    game.input.onLockChange = locked => this.renderHint();
+    this.setScheme(this.detectScheme(), false);
+    this.renderAllControls();
+  }
+
+  setTab(name) {
+    this.tab = name;
+    for (const b of $('pauseTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === name);
+    for (const p of document.querySelectorAll('#pause .pane')) p.classList.toggle('on', p.dataset.pane === name);
+    const panel = document.querySelector('#pause .panel');
+    if (panel) panel.scrollTop = 0;
+    if (this.game) this.game.audio.sfx('menu');
+  }
+
+  /** Both control sheets read the same map, resolved for the active scheme. */
+  renderAllControls() {
+    const trackpad = this.game ? this.game.input.usingTrackpad : false;
+    renderControls($('titleControls'), trackpad);
+    renderControls($('pauseControls'), trackpad);
+  }
+
+  /** Macs and most laptops are trackpad-first; start them there rather than
+      asking for a pointer capture the first click will not deliver. */
+  detectScheme() {
+    try {
+      const saved = localStorage.getItem('fourcorners.open.scheme');
+      if (saved === 'mouse' || saved === 'trackpad' || saved === 'auto') return saved;
+    } catch (e) { /* no storage, fall through to sniffing */ }
+    const mac = /Mac|iPad|iPhone/.test(navigator.platform || navigator.userAgent || '');
+    const coarse = matchMedia && matchMedia('(pointer: coarse)').matches;
+    return (mac || coarse) ? 'trackpad' : 'auto';
+  }
+
+  setScheme(s, fromUser) {
+    const g = this.game;
+    g.input.setScheme(s);
+    try { if (fromUser) localStorage.setItem('fourcorners.open.scheme', s); } catch (e) {}
+    this.renderScheme();
+    if (fromUser) {
+      g.audio.sfx('select');
+      if (s !== 'mouse' && g.state === 'play') document.exitPointerLock?.();
+      if (s === 'mouse' && g.state === 'play') g.lockPointer();
+    }
+  }
+
+  renderScheme() {
+    const g = this.game;
+    const active = g.input.scheme;
+    for (const id of ['schemeSeg', 'schemeSeg2']) {
+      for (const b of $(id).querySelectorAll('button')) {
+        b.classList.toggle('on', b.dataset.scheme === active);
+      }
+    }
+    this.renderAllControls();
+    const note = $('schemeNote');
+    if (note) {
+      note.textContent = g.input.usingTrackpad
+        ? 'Two-finger swipe to look · tap to swing · pinch to zoom'
+        : 'Click the world to capture the pointer · wheel to zoom';
+    }
+    this.renderHint();
+  }
+
+  renderHint() {
+    const g = this.game;
+    if (!g) return;
+    const el = $('lockHint');
+    const trackpad = g.input.usingTrackpad;
+    el.textContent = trackpad ? 'TWO-FINGER SWIPE OR DRAG TO LOOK' : 'CLICK TO LOOK AROUND';
+    const show = g.state === 'play' && !g.input.locked && (!trackpad ? true : !this.hintSeen);
+    el.classList.toggle('on', show);
+    if (trackpad && show) {
+      clearTimeout(this._hintT);
+      this._hintT = setTimeout(() => { this.hintSeen = true; el.classList.remove('on'); }, 4200);
+    }
+  }
+
+  _wire() {
+    $('btnStart').onclick = () => this.begin();
+    $('btnErase').onclick = async () => {
+      const g = this.game; if (!g) return;
+      const f = g.store.files[this.selFile];
+      if (!f.used) return;
+      if (!confirm(`Erase file ${this.selFile + 1} (${f.name || '—'})? This cannot be undone.`)) return;
+      await g.store.erase(this.selFile);
+      this.setFiles(g.store.files);
+    };
+    $('nameInput').addEventListener('keydown', e => e.stopPropagation());
+    addEventListener('keydown', e => {
+      const g = this.game;
+      if (!g || g.state !== 'title') return;
+      if (e.code === 'ArrowUp') { this.selFile = (this.selFile + 2) % 3; this.setFiles(g.store.files); }
+      if (e.code === 'ArrowDown') { this.selFile = (this.selFile + 1) % 3; this.setFiles(g.store.files); }
+      if (e.code === 'Enter') { e.preventDefault(); this.begin(); }
+    });
+  }
+
+  /* ---------------- boot ---------------- */
+  loadProgress(step, frac) {
+    $('loadstep').textContent = step;
+    $('loadbar').style.right = (100 - frac * 100) + '%';
+  }
+  loadDone() {
+    $('loading').classList.add('gone');
+    $('title').classList.add('on');
+  }
+
+  /* The same overlay comes back when a file asks for land we have not built
+     yet, so switching files never shows a half-made world. */
+  showLoading(label) {
+    $('title').classList.remove('on');
+    $('loading').classList.remove('gone');
+    $('loadbar').style.right = '100%';
+    $('loadstep').textContent = label || 'raising the land';
+    this._loadTick = 0;
+  }
+  loadStep(label) {
+    $('loadstep').textContent = label;
+    this._loadTick = Math.min(5, (this._loadTick || 0) + 1);
+    $('loadbar').style.right = (100 - this._loadTick / 5 * 100) + '%';
+  }
+  hideLoading() {
+    $('loading').classList.add('gone');
+  }
+
+  begin() {
+    const g = this.game;
+    if (!g || g.state !== 'title') return;
+    g.audio.init(); g.audio.resume();
+    const nm = ($('nameInput').value || 'KESTREL').trim() || 'KESTREL';
+    Promise.resolve(g.startFile(this.selFile, nm)).then(() => {
+      g.lockPointer();
+      g.input.focusCanvas();   // so WASD and J work before the first click
+    });
+  }
+
+  toTitle() {
+    const g = this.game;
+    g.state = 'title';
+    g.mode = null;
+    g.lockTarget = null;
+    this.hideMenus();
+    $('title').classList.add('on');
+    this.setHudVisible(false);
+    this.setFiles(g.store.files);
+    document.exitPointerLock?.();
+    $('lockHint').classList.remove('on');
+    this.hintSeen = false;
+  }
+
+  hideMenus() {
+    for (const id of ['title', 'pause', 'map', 'dialog', 'gameover']) $(id).classList.remove('on');
+  }
+  setHudVisible(v) { $('hud').classList.toggle('on', v); }
+
+  /** Grey the graphics control out if the post pipeline could not load. */
+  setPostAvailable(ok) {
+    $('fxSeg').style.opacity = ok ? '1' : '0.4';
+    $('fxSeg').style.pointerEvents = ok ? '' : 'none';
+  }
+
+  setSyncStatus(s) {
+    $('sync').className = s;
+    $('synctext').textContent = s === 'cloud' ? 'adventure log synced'
+      : s === 'syncing' ? 'syncing…' : 'saved on this device';
+  }
+
+  setFiles(files) {
+    const el = $('files');
+    el.innerHTML = '';
+    files.forEach((f, i) => {
+      const b = document.createElement('button');
+      b.className = 'file' + (i === this.selFile ? ' sel' : '');
+      const mins = Math.floor((f.playtime || 0) / 60);
+      const meta = f.used
+        ? `<span>${icon('delve', 15)}<b>${Object.keys(f.delves || {}).length}</b></span>
+           <span>${icon('waystone', 15)}<b>${Object.keys(f.waystones || {}).length}</b></span>
+           <span>${icon('heart', 15)}<b>${f.maxHearts}</b></span>
+           <span>${icon('rune', 15)}<b>${f.rune || 0}</b></span>
+           <span>${icon('clock', 15)}<b>${mins}m</b></span>`
+        : '<span>empty slot</span>';
+      b.innerHTML = `<span class="cur">◆</span><span class="nm">${f.used ? esc(f.name || 'KESTREL') : 'NEW ADVENTURE'}</span><span class="meta">${meta}</span>`;
+      b.onclick = () => {
+        this.selFile = i;
+        if (f.used) $('nameInput').value = f.name || 'KESTREL';
+        this.setFiles(files);
+      };
+      b.ondblclick = () => this.begin();
+      el.appendChild(b);
+    });
+  }
+
+  /* ---------------- messages ---------------- */
+  toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    this.toastT = 2.0;
+  }
+  bigTitle(t, s = '') {
+    const el = $('bigtitle');
+    el.querySelector('.t').textContent = t;
+    el.querySelector('.s').textContent = s;
+    el.classList.add('on');
+    this.bigT = 3.0;
+  }
+  flash(color, amount) {
+    const el = $('flash');
+    el.style.background = color;
+    el.style.transition = 'none';
+    el.style.opacity = String(amount);
+    requestAnimationFrame(() => {
+      el.style.transition = 'opacity .55s ease-out';
+      el.style.opacity = '0';
+    });
+  }
+  setPrompt(text, key) {
+    this._prompt = { text, key };
+  }
+  clearPrompt() { this._prompt = null; }
+
+  damageNumber(x, y, z, dmg, game) {
+    const el = document.createElement('div');
+    el.className = 'dmg';
+    el.textContent = dmg;
+    el.style.color = dmg >= 20 ? '#ffd27a' : '#ffffff';
+    el.style.fontSize = (18 + Math.min(16, dmg * 0.5)) + 'px';
+    $('hud').appendChild(el);
+    this.dmgNodes.push({ el, x, y, z, t: 0, vy: 1.6 + Math.random() * 0.6, ox: (Math.random() - 0.5) * 30 });
+  }
+
+  /* ---------------- dialogue ---------------- */
+  dialog(who, text) {
+    $('dlgWho').textContent = who;
+    $('dlgText').textContent = '';
+    $('dlgChoices').innerHTML = '';
+    $('dialog').classList.add('on');
+    this.dlg = { full: text, i: 0, t: 0, choices: null };
+    this.game.state = 'dialog';
+    document.exitPointerLock?.();
+  }
+  choice(who, text, options) {
+    this.dialog(who, text);
+    this.dlg.choices = options;
+  }
+  updateDialog(game, dt) {
+    const d = this.dlg;
+    if (!d) { game.state = 'play'; return; }
+    d.t += dt;
+    if (d.i < d.full.length) {
+      const target = Math.min(d.full.length, Math.floor(d.t * 46));
+      if (game.input.hit('KeyE', 'Space', 'Enter', 'Mouse0')) d.i = d.full.length;
+      else if (target > d.i) {
+        d.i = target;
+        if (d.full[d.i - 1] !== ' ') game.audio.sfx('text');
+      }
+      $('dlgText').textContent = d.full.slice(0, d.i);
+      return;
+    }
+    $('dlgText').textContent = d.full;
+    if (d.choices && !d.rendered) {
+      d.rendered = true;
+      const box = $('dlgChoices');
+      box.innerHTML = '';
+      d.choices.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.textContent = c.label;
+        b.onclick = () => { this.closeDialog(game); c.run(); };
+        box.appendChild(b);
+      });
+    } else if (!d.choices && d.t > 0.4 && game.input.hit('KeyE', 'Space', 'Enter', 'Mouse0', 'Escape')) {
+      this.closeDialog(game);
+    }
+  }
+  closeDialog(game) {
+    this.dlg = null;
+    $('dialog').classList.remove('on');
+    game.state = 'play';
+    game.lockPointer();
+  }
+
+  /* ---------------- per-frame HUD ---------------- */
+  tick(game, dt) {
+    const f = game.f, p = game.p;
+
+    // hearts
+    if (this.heartCache !== f.maxHearts * 100 + Math.round(f.hearts * 4)) {
+      this.heartCache = f.maxHearts * 100 + Math.round(f.hearts * 4);
+      const out = [];
+      for (let i = 0; i < f.maxHearts; i++) {
+        const frac = Math.max(0, Math.min(1, f.hearts - i));
+        const id = 'hg' + i;
+        out.push(`<svg class="hp" viewBox="0 0 24 24">
+          <defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="${frac}" stop-color="#e8465a"/><stop offset="${frac}" stop-color="rgba(20,24,30,.78)"/>
+          </linearGradient></defs>
+          <path d="M12 21.2 3.8 13c-2.4-2.4-2.4-6.2 0-8.5 2.3-2.3 6-2.3 8.2.2 2.2-2.5 5.9-2.5 8.2-.2 2.4 2.3 2.4 6.1 0 8.5Z"
+                fill="url(#${id})" stroke="rgba(239,231,212,.85)" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>`);
+      }
+      $('hearts').innerHTML = out.join('');
+      $('hearts').style.gridTemplateColumns = `repeat(${Math.min(10, f.maxHearts)}, ${innerWidth < 760 ? 19 : 26}px)`;
+    }
+
+    // alar wheel, drawn beside the hero the way the game does it
+    const wheel = $('stamWrap');
+    const full = f.alar >= f.maxAlar - 0.001;
+    const show = !full || p.state === 'climb' || p.state === 'glide';
+    wheel.classList.toggle('hidden', !show);
+    if (show) {
+      const s = game.project(p.x, p.y + 1.1, p.z);
+      wheel.style.left = (s.x - 60 + 54) + 'px';
+      wheel.style.top = (s.y - 60) + 'px';
+      const arc = $('stamArc');
+      const C = 2 * Math.PI * 38;
+      const frac = Math.max(0, Math.min(1, f.alar / f.maxAlar));
+      arc.setAttribute('stroke-dasharray', `${C * frac} ${C}`);
+      arc.setAttribute('stroke', f.alar <= 0.001 ? '#e8862a' : full ? '#a8e05a' : '#cfe85a');
+    }
+
+    // counters
+    $('g-bomb').textContent = f.bombs;
+    $('g-arrow').textContent = f.arrows;
+    $('g-talent').textContent = f.talents;
+    $('g-weapon').textContent = game.weaponName.replace(/'S.*/, "'S").slice(0, 14);
+    $('g-orb').textContent = `${f.orbs} ALAR · ${f.rune} RUNES`;
+    $('region').textContent = game.regionName;
+    $('clock').textContent = game.sky.clockText();
+    $('weather').textContent = game.sky.rain > 0.3 ? 'RAIN' : game.sky.isNight ? 'NIGHT' : 'CLEAR';
+
+    // prompt
+    const pr = $('prompt');
+    if (this._prompt) {
+      pr.classList.add('on');
+      $('promptText').textContent = this._prompt.text;
+      $('promptKey').textContent = (this._prompt.key || 'KeyE').replace('Key', '');
+    } else pr.classList.remove('on');
+
+    if (this._hintState !== game.state) { this._hintState = game.state; this.renderHint(); }
+
+    $('crosshair').classList.toggle('on', p.aim > 0.5);
+
+    // lock-on reticle
+    const ret = $('reticle');
+    if (game.lockTarget && game.lockTarget.alive) {
+      const t = game.lockTarget;
+      const s = game.project(t.x, t.y + t.stats.height * 0.72, t.z);
+      ret.classList.toggle('on', !s.behind);
+      ret.style.left = s.x + 'px';
+      ret.style.top = s.y + 'px';
+      const k = 1 + Math.sin(game.time * 5) * 0.06;
+      ret.style.transform = `translate(-50%,-50%) scale(${k})`;
+    } else ret.classList.remove('on');
+
+    // damage numbers
+    for (let i = this.dmgNodes.length - 1; i >= 0; i--) {
+      const d = this.dmgNodes[i];
+      d.t += dt;
+      d.y += d.vy * dt;
+      d.vy -= dt * 2.2;
+      const s = game.project(d.x, d.y, d.z);
+      d.el.style.left = (s.x + d.ox) + 'px';
+      d.el.style.top = s.y + 'px';
+      d.el.style.opacity = String(Math.max(0, 1 - d.t / 1.1));
+      if (d.t > 1.1 || s.behind) { d.el.remove(); this.dmgNodes.splice(i, 1); }
+    }
+
+    // transient panels
+    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('on'); }
+    if (this.bigT > 0) { this.bigT -= dt; if (this.bigT <= 0) $('bigtitle').classList.remove('on'); }
+
+    // hurt vignette
+    $('hurtEdge').style.opacity = String(Math.max(
+      p.hurtT > 0 ? 0.9 : 0,
+      f.hearts <= 1 ? 0.3 + Math.sin(game.time * 4) * 0.12 : 0));
+
+    this.drawMinimap(game);
+    $('compassN').style.transform = `rotate(0deg)`;
+  }
+
+  /* ---------------- minimap ---------------- */
+  ensureBaseMap(game) {
+    if (this.baseMap) return this.baseMap;
+    const hm = game.heightmap;
+    const n = hm.size;
+    const cv = document.createElement('canvas');
+    cv.width = n; cv.height = n;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(n, n);
+    const d = img.data;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const k = j * n + i;
+        const h = hm.data[k];
+        const b = hm.biome[k];
+        let [r, g, bl] = MAP_BIOME[b] || [100, 140, 70];
+        if (h < 0) {
+          const deep = Math.min(1, -h / 40);
+          r = 24 + (1 - deep) * 36; g = 56 + (1 - deep) * 54; bl = 110 + (1 - deep) * 50;
+        } else {
+          // hillshade from the local gradient, light from the north-west
+          const hl = hm.data[j * n + Math.max(0, i - 1)];
+          const hr = hm.data[j * n + Math.min(n - 1, i + 1)];
+          const hu = hm.data[Math.max(0, j - 1) * n + i];
+          const hd = hm.data[Math.min(n - 1, j + 1) * n + i];
+          const sx = (hl - hr) / (2 * hm.step), sz = (hu - hd) / (2 * hm.step);
+          const shade = Math.max(0.35, Math.min(1.5, 1 + (sx * 0.9 + sz * 0.9) * 2.4));
+          r = Math.min(255, r * shade); g = Math.min(255, g * shade); bl = Math.min(255, bl * shade);
+        }
+        d[k * 4] = r; d[k * 4 + 1] = g; d[k * 4 + 2] = bl; d[k * 4 + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    this.baseMap = cv;
+    return cv;
+  }
+
+  drawMinimap(game) {
+    const base = this.ensureBaseMap(game);
+    const c = this.mini;
+    const S = 296;
+    const hm = game.heightmap;
+    c.save();
+    c.clearRect(0, 0, S, S);
+    c.fillStyle = '#0a0d13';
+    c.fillRect(0, 0, S, S);
+    // 420 m across the dial
+    const span = 260;
+    const px = (game.p.x + hm.half) / (hm.half * 2) * base.width;
+    const pz = (game.p.z + hm.half) / (hm.half * 2) * base.width;
+    const srcSpan = span / (hm.half * 2) * base.width;
+    c.translate(S / 2, S / 2);
+    c.rotate(-(game.cam.yaw + Math.PI));
+    c.imageSmoothingEnabled = true;
+    c.drawImage(base, px - srcSpan / 2, pz - srcSpan / 2, srcSpan, srcSpan, -S / 2, -S / 2, S, S);
+    // markers
+    const scale = S / span;
+    for (const poi of game.pois) {
+      const dx = poi.x - game.p.x, dz = poi.z - game.p.z;
+      if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) continue;
+      let col = null, r = 4;
+      if (poi.kind === POI.WAYSTONE) { col = '#ffb44a'; r = 6; }
+      else if (poi.kind === POI.DELVE) col = game.f.delves[poi.id] ? '#ffb44a' : '#9a8f7a';
+      else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) col = '#e8465a';
+      else if (poi.kind === POI.INN) col = '#d8bd72';
+      else if (poi.kind === POI.UNIVERSITY) { col = '#c86a3a'; r = 7; }
+      else if (poi.kind === POI.TOWN) { col = '#e8c06a'; r = 6; }
+      if (!col) continue;
+      c.save();
+      c.translate(dx * scale, dz * scale);
+      c.rotate(game.cam.yaw + Math.PI);
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+      c.fillStyle = col; c.fill();
+      c.lineWidth = 1.4; c.strokeStyle = 'rgba(10,13,19,.85)'; c.stroke();
+      c.restore();
+    }
+    c.restore();
+  }
+
+  /* ---------------- pause ---------------- */
+  openPause(game, tab) {
+    $('pause').classList.add('on');
+    this.setTab(tab || 'status');
+    this.renderAllControls();
+    const f = game.f;
+    $('pauseName').textContent = f.name || 'TRAVELLER';
+    const mins = Math.floor(f.playtime / 60), hrs = Math.floor(mins / 60);
+    $('pauseSub').textContent =
+      `${game.regionName} · ${game.sky.clockText()} · ${hrs}h ${mins % 60}m on the road`;
+
+    const w = WEAPONS[f.weapon];
+    renderCards($('pauseGear'), [
+      { icon: 'sword', name: w.name, val: w.dmg, dim: !f.weapon,
+        desc: f.weapon
+          ? `${w.dmg} damage · ${w.reach.toFixed(1)} m reach · tap to swing, hold to spin`
+          : 'You walked out with nothing. There are blades in the chests out here' },
+      { icon: 'bow', name: 'TRAVELLER\'S BOW', val: f.arrows,
+        desc: 'Hold R to aim · a shot to the head lands for 2.4×' },
+      { icon: 'bomb', name: 'REMOTE BOMB', val: f.bombs,
+        desc: 'G to throw · the only thing that opens a cracked wall' },
+      { icon: 'glider', name: 'CALLING THE WIND', val: f.hasGlider ? '' : '—', dim: !f.hasGlider,
+        desc: f.hasGlider ? 'Jump, then hold Space — your Alar is your altitude'
+          : 'Wake any waystone and the trick is yours' },
+      { icon: 'heart', name: 'CONSTITUTION', val: f.maxHearts,
+        desc: 'Each one is four quarters of life' },
+      { icon: 'alar', name: 'ALAR', val: f.maxAlar.toFixed(1) + '×',
+        desc: 'The will you spend climbing, running and calling the wind; it returns when you stand still' },
+      { icon: 'talent', name: 'TALENTS', val: f.talents,
+        desc: 'Ten jots to a talent, twelve drabs to a jot — and chests out here are commoner than shops' },
+    ]);
+
+    const delves = game.pois.filter(p => p.kind === POI.DELVE).length;
+    const waystones = game.pois.filter(p => p.kind === POI.WAYSTONE).length;
+    const runes = game.pois.filter(p => p.kind === POI.RUNE).length;
+    const camps = game.pois.filter(p => p.kind === POI.CAMP).length;
+    renderCards($('pauseJourney'), [
+      { icon: 'delve', name: 'DELVES', val: `${Object.keys(f.delves).length}<small>/${delves}</small>`,
+        desc: 'Each one holds a trial and gives up a Spirit Orb' },
+      { icon: 'waystone', name: 'WAYSTONES', val: `${Object.keys(f.waystones).length}<small>/${waystones}</small>`,
+        desc: 'Wake one and the country around it is drawn onto your map' },
+      { icon: 'orb', name: 'MEASURES OF ALAR', val: f.orbs,
+        desc: 'Four, at an iron wheel, buy a stronger body or a deeper will' },
+      { icon: 'rune', name: 'RUNE RUBBINGS', val: `${f.rune}<small>/${runes}</small>`,
+        desc: 'Under stones, in rings of stone, up in the branches' },
+      { icon: 'camp', name: 'CAMPS CLEARED', val: `${Object.keys(f.camps).length}<small>/${camps}</small>`,
+        desc: 'Routed men do not come back to that fire' },
+      { icon: 'clock', name: 'TIME ON THE ROAD', val: `${hrs}<small>h</small> ${mins % 60}<small>m</small>`,
+        desc: `It is ${game.sky.clockText()} out here, and ${game.sky.rain > 0.3 ? 'raining' : game.sky.isNight ? 'dark' : 'clear'}` },
+      { icon: 'grave', name: 'DEATHS', val: f.deaths,
+        desc: f.deaths ? 'The road endures' : 'Not once' },
+      { icon: 'map', name: 'LAND WALKED', val: Object.keys(f.seen).length,
+        desc: 'Map squares you have seen with your own eyes' },
+    ]);
+  }
+  closePause() { $('pause').classList.remove('on'); }
+
+  /* ---------------- map ---------------- */
+  openMap(game) {
+    $('map').classList.add('on');
+    const f = game.f;
+    $('mapSub').textContent =
+      `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
+    $('mapLegend').innerHTML = [
+      ['waystone', 'waystone'], ['delve', 'delve'], ['camp', 'camp'],
+      ['inn', 'inn'], ['university', 'the University'], ['you', 'you'],
+    ].map(([k, label]) => `<span>${icon(k, 17)}${label}</span>`).join('')
+      + '<span class="note">Land stays dark until you walk it or wake its waystone</span>';
+    this.drawBigMap(game);
+  }
+  closeMap() { $('map').classList.remove('on'); }
+
+  drawBigMap(game) {
+    const base = this.ensureBaseMap(game);
+    const cv = $('mapcanvas');
+    const c = cv.getContext('2d');
+    const S = cv.width;
+    c.clearRect(0, 0, S, S);
+    c.fillStyle = '#080b11';
+    c.fillRect(0, 0, S, S);
+    c.imageSmoothingEnabled = true;
+    c.drawImage(base, 0, 0, S, S);
+
+    // unexplored land goes dark
+    const hm = game.heightmap;
+    const img = c.getImageData(0, 0, S, S);
+    const d = img.data;
+    const cellPx = 128 / (hm.half * 2) * S;
+    for (let y = 0; y < S; y++) {
+      const wz = (y / S) * (hm.half * 2) - hm.half;
+      const cz = Math.round(wz / 128);
+      for (let x = 0; x < S; x++) {
+        const wx = (x / S) * (hm.half * 2) - hm.half;
+        const cx = Math.round(wx / 128);
+        let lit = false;
+        for (let j = -1; j <= 1 && !lit; j++) for (let i = -1; i <= 1; i++) {
+          if (game.f.seen[(cx + i) + ',' + (cz + j)]) { lit = true; break; }
+        }
+        if (!lit) {
+          const k = (y * S + x) * 4;
+          d[k] = d[k] * 0.14 + 8; d[k + 1] = d[k + 1] * 0.14 + 11; d[k + 2] = d[k + 2] * 0.16 + 17;
+        }
+      }
+    }
+    c.putImageData(img, 0, 0);
+
+    // markers
+    const marks = $('mapmarks');
+    marks.innerHTML = '';
+    const toPx = (x, z) => [((x + hm.half) / (hm.half * 2)) * S, ((z + hm.half) / (hm.half * 2)) * S];
+    const add = (html) => marks.insertAdjacentHTML('beforeend', html);
+    for (const poi of game.pois) {
+      const [mx, my] = toPx(poi.x, poi.z);
+      const cx = Math.round(poi.x / 128), cz = Math.round(poi.z / 128);
+      if (!game.f.seen[cx + ',' + cz] && poi.kind !== POI.UNIVERSITY) continue;
+      if (poi.kind === POI.WAYSTONE) {
+        const lit = game.f.waystones[poi.id];
+        add(`<g><path d="M${mx} ${my - 11} L${mx + 7} ${my + 6} L${mx - 7} ${my + 6} Z" fill="${lit ? '#ffb44a' : 'rgba(255,180,74,.3)'}" stroke="#0a0d13" stroke-width="1.4"/>
+             <text x="${mx + 11}" y="${my + 4}" fill="#efe7d4" font-size="10" font-family="Barlow Semi Condensed" letter-spacing="1.4">${esc(poi.name)}</text></g>`);
+      } else if (poi.kind === POI.DELVE) {
+        add(`<circle cx="${mx}" cy="${my}" r="5" fill="${game.f.delves[poi.id] ? '#ffb44a' : '#9a8f7a'}" stroke="#0a0d13" stroke-width="1.4"/>`);
+      } else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) {
+        add(`<circle cx="${mx}" cy="${my}" r="3.4" fill="#e8465a" stroke="#0a0d13" stroke-width="1.2"/>`);
+      } else if (poi.kind === POI.INN) {
+        add(`<rect x="${mx - 4}" y="${my - 4}" width="8" height="8" fill="#d8bd72" stroke="#0a0d13" stroke-width="1.2"/>`);
+      } else if (poi.kind === POI.STATUE) {
+        add(`<circle cx="${mx}" cy="${my}" r="3.6" fill="#ffe9a8" stroke="#0a0d13" stroke-width="1.2"/>`);
+      } else if (poi.kind === POI.UNIVERSITY) {
+        add(`<g><circle cx="${mx}" cy="${my}" r="9" fill="rgba(200,106,58,.28)" stroke="#c86a3a" stroke-width="2"/>
+             <text x="${mx + 14}" y="${my + 4}" fill="#efe7d4" font-size="11" font-family="Cinzel" letter-spacing="1.6">THE UNIVERSITY</text></g>`);
+      }
+    }
+    const [px, py] = toPx(game.p.x, game.p.z);
+    const a = -(game.cam.yaw + Math.PI) * 180 / Math.PI;
+    add(`<g transform="translate(${px} ${py}) rotate(${-a})">
+      <path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#ffffff" stroke="#0a0d13" stroke-width="1.5"/></g>`);
+  }
+
+  /* ---------------- game over ---------------- */
+  showGameOver(game) {
+    $('gameover').classList.add('on');
+    const f = game.f;
+    renderCards($('deathStats'), [
+      { icon: 'delve', name: 'DELVES FOUND', val: Object.keys(f.delves).length,
+        desc: 'They stay open. So does everything else you found' },
+      { icon: 'waystone', name: 'WAYSTONES WOKEN', val: Object.keys(f.waystones).length,
+        desc: 'The map keeps what you walked for' },
+      { icon: 'rune', name: 'RUNE RUBBINGS', val: f.rune, desc: 'Still rattling in your pocket' },
+      { icon: 'grave', name: 'DEATHS', val: f.deaths, desc: 'This one included' },
+    ]);
+    document.exitPointerLock?.();
+  }
+}

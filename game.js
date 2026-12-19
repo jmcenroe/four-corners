@@ -1,0 +1,2671 @@
+/* ============================================================
+   THE FOUR CORNERS — the game
+   Third-person controller, spring camera with lock-on, combat,
+   climbing, wind-calling, swimming, enemies, delves, and the world
+   streaming that keeps it all in front of you.
+   ============================================================ */
+
+import {
+  WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, PLATEAU,
+  reseed, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS,
+} from './world.js';
+import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
+import { Terrain, Sea, makeToonGradient } from './terrain.js';
+import { Sky, Rain } from './sky.js';
+import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind } from './flora.js';
+import {
+  makePlayer, posePlayer, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
+} from './actors.js';
+import {
+  setPropGradient, groundSkirt, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
+  makeCamp, makeInn, makeUniversity, makeDelveRoom, makeArrow, makeBomb, makeSlash,
+  makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
+} from './props.js';
+import { Score } from './audio.js';
+import { makeComposer } from './post.js';
+import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook } from './look.js';
+import { SaveStore, BLANK } from './save.js';
+import { loadAssets, modelFor, assetSlots } from './assets.js';
+
+const THREE = window.THREE;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const TAU = Math.PI * 2;
+const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+
+/* ---------------- tuning ---------------- */
+const WALK = 4.4, RUN = 7.6, SPRINT = 12.4;
+const GRAVITY = 26, JUMP_V = 8.4, GLIDE_FALL = 2.3, GLIDE_SPEED = 11.5;
+const CLIMB_SPEED = 2.6, SWIM_SPEED = 4.2;
+const STAM_SPRINT = 0.26, STAM_CLIMB = 0.13, STAM_GLIDE = 0.055, STAM_SWIM = 0.08;
+const STAM_REGEN = 0.42, STAM_JUMP_CLIMB = 0.22, STAM_SPIN = 0.5;
+const PLAYER_R = 0.42, EYE = 1.5;
+
+const WEAPONS = [
+  { name: 'FISTS', dmg: 2, reach: 1.1 },
+  { name: "TRAVELLER'S SWORD", dmg: 5, reach: 1.5 },
+  { name: "KNIGHT'S BROADSWORD", dmg: 9, reach: 1.7 },
+  { name: 'ROYAL CLAYMORE', dmg: 14, reach: 1.9 },
+  { name: 'A NAMED BLADE', dmg: 22, reach: 2.0 },
+];
+
+const ENEMY_STATS = {
+  bandit: { hp: 13, dmg: 3, speed: 3.6, sight: 34, reach: 2.0, windup: 0.5, talent: 0.5, height: 1.5 },
+  mercenary: { hp: 42, dmg: 7, speed: 3.2, sight: 40, reach: 3.4, windup: 0.75, talent: 0.8, height: 2.7 },
+  scrael: { hp: 24, dmg: 5, speed: 5.4, sight: 38, reach: 2.2, windup: 0.4, talent: 0.7, height: 1.8 },
+  creeper: { hp: 9, dmg: 2, speed: 2.1, sight: 20, reach: 1.4, windup: 0.6, talent: 0.3, height: 1.0 },
+  nightwing: { hp: 4, dmg: 1, speed: 6.2, sight: 26, reach: 1.2, windup: 0.3, talent: 0.2, height: 0.5, fly: true },
+  husk: { hp: 10, dmg: 3, speed: 3.9, sight: 30, reach: 1.9, windup: 0.45, talent: 0.4, height: 1.5 },
+  sympathist: { hp: 28, dmg: 6, speed: 0, sight: 42, reach: 26, windup: 1.1, talent: 1.0, height: 1.9, ranged: true, fly: true },
+  sentry: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
+  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 48, reach: 3.6, windup: 0.55, talent: 3, height: 3.2, boss: true },
+};
+
+/* ============================================================
+   Input
+   ============================================================ */
+/* ----------------------------------------------------------
+   Input — keyboard, gamepad, and two pointing-device schemes.
+
+   'mouse'    : click to capture the pointer, then raw movement
+                steers the camera and the wheel zooms.
+   'trackpad' : nothing is captured. A two-finger swipe steers
+                (browsers deliver that as a wheel event with both
+                axes), pinch zooms, and a one-finger tap attacks
+                while a one-finger drag steers.
+   'auto'     : starts as mouse and flips to trackpad the first
+                time a wheel event looks like a trackpad.
+   ---------------------------------------------------------- */
+class Input {
+  constructor(canvas) {
+    this.k = {};
+    this.pressed = {};
+    this.pressAt = {};        // for the input buffer
+    this.buttons = {};
+    this.locked = false;
+    this.canvas = canvas;
+    this.padPrev = {};
+
+    this.scheme = 'auto';        // 'auto' | 'mouse' | 'trackpad'
+    this.trackpadSeen = false;
+    this.invertY = false;
+    this.lookDX = 0;             // every look source funnels through here
+    this.lookDY = 0;
+    this.zoom = 0;               // in camera-distance units
+    this.drag = null;
+    this.gestureScale = 1;
+    this.onSchemeChange = null;
+
+    canvas.style.touchAction = 'none';
+    // the canvas has to be focusable, or a click on the world can leave the
+    // keyboard talking to the page around us and keys appear to do nothing
+    canvas.tabIndex = 0;
+    canvas.style.outline = 'none';
+
+    addEventListener('keydown', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (!this.k[e.code]) this.press(e.code);
+      this.k[e.code] = true;
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ',
+           'Minus', 'Equal'].includes(e.code)) e.preventDefault();
+    });
+    addEventListener('keyup', e => { this.k[e.code] = false; });
+    // a pointerup can go missing (alt-tab mid-drag, pointer leaves the frame);
+    // without this the attack button sticks down and the player charges forever
+    const releaseAll = () => { this.k = {}; this.buttons = {}; this.drag = null; };
+    addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+    canvas.addEventListener('pointerleave', e => {
+      if (this.drag && e.pointerId === this.drag.id && !this.canvas.hasPointerCapture?.(e.pointerId)) {
+        if (this.drag.charging) this.buttons['Mouse0'] = false;
+        this.drag = null;
+      }
+    });
+
+    /* ---- pointer: one path for mouse, trackpad and touch ---- */
+    canvas.addEventListener('pointerdown', e => {
+      this.focusCanvas();
+      if (this.locked) {
+        this.buttons['Mouse' + e.button] = true;
+        this.press('Mouse' + e.button);
+        return;
+      }
+      if (e.button === 2) { this.press('Mouse2'); return; }
+      if (e.button !== 0) return;
+      if (this.wantsPointerLock) { this.requestLock(); return; }
+      this.drag = {
+        id: e.pointerId, x: e.clientX, y: e.clientY,
+        moved: 0, t: performance.now(), looking: false, charging: false,
+      };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* capture is a nicety */ }
+    });
+
+    addEventListener('pointermove', e => {
+      if (this.locked) { this.lookDX += e.movementX; this.lookDY += e.movementY; return; }
+      const d = this.drag;
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      d.x = e.clientX; d.y = e.clientY;
+      d.moved += Math.hypot(dx, dy);
+      if (d.moved > 7 && !d.charging) {
+        d.looking = true;
+        this.lookDX += dx * 1.7;
+        this.lookDY += dy * 1.7;
+      }
+    });
+
+    const endDrag = e => {
+      if (this.locked) { this.buttons['Mouse' + e.button] = false; return; }
+      const d = this.drag;
+      if (!d || e.pointerId !== d.id) return;
+      this.drag = null;
+      if (d.charging) { this.buttons['Mouse0'] = false; return; }   // releasing a held charge
+      if (!d.looking) this.press('Mouse0');                         // a clean tap is a swing
+    };
+    addEventListener('pointerup', endDrag);
+    addEventListener('pointercancel', e => {
+      if (this.drag && e.pointerId === this.drag.id) {
+        if (this.drag.charging) this.buttons['Mouse0'] = false;
+        this.drag = null;
+      }
+    });
+
+    /* ---- wheel: zoom under a mouse, look under a trackpad ---- */
+    addEventListener('wheel', e => {
+      // menus scroll normally; only the world takes the wheel as a control
+      const onWorld = e.target === canvas || e.target === document.body
+        || e.target === document.documentElement;
+      if (!onWorld) return;
+      if (e.ctrlKey) {                       // pinch arrives as ctrl+wheel
+        this.zoom += e.deltaY * 0.035;
+        this.markTrackpad();
+        e.preventDefault();
+        return;
+      }
+      this.sniffDevice(e);
+      // a real wheel notch is one big whole step on one axis — zoom with it
+      // even under the trackpad scheme, so a mouse on a Mac still behaves
+      const notch = e.deltaX === 0 && Math.abs(e.deltaY) >= 60 && Number.isInteger(e.deltaY);
+      if (this.usingTrackpad && !notch) {
+        this.lookDX += e.deltaX * 1.25;
+        this.lookDY += e.deltaY * 1.25;
+        e.preventDefault();
+      } else {
+        this.zoom += Math.sign(e.deltaY) * 0.9;
+      }
+    }, { passive: false });
+
+    // Safari reports trackpad pinch as its own gesture events
+    canvas.addEventListener('gesturestart', e => { e.preventDefault(); this.gestureScale = e.scale; });
+    canvas.addEventListener('gesturechange', e => {
+      e.preventDefault();
+      this.zoom -= (e.scale - this.gestureScale) * 16;
+      this.gestureScale = e.scale;
+      this.markTrackpad();
+    });
+    canvas.addEventListener('gestureend', e => e.preventDefault());
+
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === canvas;
+      if (this.onLockChange) this.onLockChange(this.locked);
+    });
+  }
+
+  /** True when the camera should be driven by captured pointer movement. */
+  get usingTrackpad() {
+    if (this.scheme === 'trackpad') return true;
+    if (this.scheme === 'mouse') return false;
+    return this.trackpadSeen;
+  }
+  get wantsPointerLock() { return !this.usingTrackpad && !this.locked; }
+
+  markTrackpad() {
+    if (this.trackpadSeen) return;
+    this.trackpadSeen = true;
+    if (this.scheme === 'auto' && this.onSchemeChange) this.onSchemeChange('trackpad');
+  }
+
+  /** A mouse wheel ticks in big whole steps on one axis; a trackpad does not. */
+  sniffDevice(e) {
+    if (this.trackpadSeen || this.scheme !== 'auto') return;
+    const fine = e.deltaMode === 0 && Math.abs(e.deltaY) < 36 && Math.abs(e.deltaY) > 0;
+    if (Math.abs(e.deltaX) > 0.5 || (fine && !Number.isInteger(e.deltaY))) this.markTrackpad();
+  }
+
+  setScheme(s) {
+    this.scheme = s;
+    if (s === 'trackpad' && this.locked) document.exitPointerLock?.();
+  }
+
+  requestLock() {
+    try {
+      const r = this.canvas.requestPointerLock && this.canvas.requestPointerLock();
+      if (r && r.catch) r.catch(() => { this.markTrackpad(); });
+    } catch (err) { this.markTrackpad(); }
+  }
+
+  /** Holding still with the button down charges; it is not a drag. */
+  updateDrag() {
+    const d = this.drag;
+    if (!d) return;
+    const held = performance.now() - d.t;
+    if (!d.looking && !d.charging && held > 260) {
+      d.charging = true;
+      this.buttons['Mouse0'] = true;
+    }
+    // nobody charges for six seconds; this is a pointerup we never received
+    if (held > 6000) {
+      this.buttons['Mouse0'] = false;
+      this.drag = null;
+    }
+  }
+
+  pollPad() {
+    this.updateDrag();
+    const pads = navigator.getGamepads ? navigator.getGamepads() : null;
+    const p = pads && pads[0];
+    this.pad = null;
+    if (!p) return;
+    const dz = v => Math.abs(v) < 0.18 ? 0 : v;
+    this.pad = {
+      lx: dz(p.axes[0] || 0), ly: dz(p.axes[1] || 0),
+      rx: dz(p.axes[2] || 0), ry: dz(p.axes[3] || 0),
+      a: p.buttons[0]?.pressed, b: p.buttons[1]?.pressed, x: p.buttons[2]?.pressed, y: p.buttons[3]?.pressed,
+      lb: p.buttons[4]?.pressed, rb: p.buttons[5]?.pressed,
+      lt: (p.buttons[6]?.value || 0) > 0.4, rt: (p.buttons[7]?.value || 0) > 0.4,
+      start: p.buttons[9]?.pressed, select: p.buttons[8]?.pressed,
+      l3: p.buttons[10]?.pressed,
+    };
+    for (const key in this.pad) {
+      const v = this.pad[key];
+      if (typeof v === 'boolean') {
+        if (v && !this.padPrev[key]) this.press('Pad_' + key);
+        this.padPrev[key] = v;
+      }
+    }
+  }
+
+  press(code) { this.pressed[code] = true; this.pressAt[code] = performance.now(); }
+
+  focusCanvas() {
+    try { if (document.activeElement !== this.canvas) this.canvas.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  /* An edge survives for a short window instead of only the frame it landed
+     on, so an attack pressed during the last swing's recovery still lands
+     rather than being silently eaten. */
+  buffered(...codes) {
+    const now = performance.now();
+    return codes.some(c => now - (this.pressAt[c] || -1e9) < 190);
+  }
+  consume(...codes) { for (const c of codes) { this.pressAt[c] = -1e9; this.pressed[c] = false; } }
+
+  down(...codes) { return codes.some(c => !!this.k[c] || !!this.buttons[c]); }
+  hit(...codes) {
+    for (const c of codes) if (this.pressed[c]) { this.pressed[c] = false; return true; }
+    return false;
+  }
+  endFrame() { this.pressed = {}; this.lookDX = 0; this.lookDY = 0; this.zoom = 0; }
+}
+
+/* ============================================================
+   Game
+   ============================================================ */
+export class Game {
+  constructor(canvas, ui) {
+    this.canvas = canvas;
+    this.ui = ui;
+    this.input = new Input(canvas);
+    this.audio = new Score();
+    this.store = new SaveStore();
+    this.f = BLANK();
+    this.slot = 0;
+    this.state = 'title';
+    this.time = 0;
+    this.slowmo = 1;
+    this.slowmoT = 0;
+
+    /* Quality governs itself: the frame time decides how much the renderer
+       is allowed to do, so a slow machine loses effects instead of frames. */
+    this.perfTier = 3;
+    this._frameLog = [];
+    this._tierT = 0;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // the post stack already caps itself at 1.5; matching the base render
+    // costs about 45% of the fragment work and nothing visible on a
+    // high-density display
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // keep r150-era light units and output, so the art does not shift under us
+    if ('useLegacyLights' in this.renderer) this.renderer.useLegacyLights = true;
+    if ('outputColorSpace' in this.renderer) this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 4000);
+    this.scene = new THREE.Scene();
+    this.gradient = makeToonGradient(5);
+    setActorGradient(this.gradient);
+    setPropGradient(this.gradient);
+    setLookGradient(this.gradient);
+    // the look has to be settled before a single material is built
+    let want = 'natural';
+    try { want = localStorage.getItem('fourcorners.open.look') || 'natural'; } catch (e) {}
+    setStyle(want, []);
+    setLookRenderer(this.renderer);
+
+    this.enemies = [];
+    this.travellers = [];
+    this.townsfolk = [];
+    this.projectiles = [];
+    this.effects = [];
+    this.pickups = [];
+    this.propNodes = new Map();
+    this.labels = [];
+
+    // camera rig
+    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, height: 1.68, shake: 0, manualT: 9, combat: 0 };
+    this.lockTarget = null;
+
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    if (this.post) this.post.resize(w, h);
+  }
+
+  /* ---------------- boot ---------------- */
+  async boot(onProgress) {
+    const step = async (label, fn) => { onProgress && onProgress(label); await new Promise(r => setTimeout(r, 0)); return fn(); };
+
+    // external models if this build can reach any; a no-op in the artifact
+    await step('looking for assets', () => loadAssets());
+
+    await this.buildWorld(randomSeed(), step);
+
+    await step('cutting the deep places', () => {
+      this.delveScene = new THREE.Scene();
+      this.delveScene.background = new THREE.Color(0x05070c);
+      this.delveScene.fog = new THREE.Fog(0x05070c, 10, 48);
+      this.delveScene.add(new THREE.AmbientLight(0x4a5f78, 0.8));
+      const key = new THREE.DirectionalLight(0x9fd8ff, 0.55);
+      key.position.set(6, 14, 8);
+      this.delveScene.add(key);
+      this.delveRoom = null;
+    });
+
+    await step('lighting the scene', async () => {
+      this.post = await makeComposer(this.renderer, this.scene, this.camera);
+      if (this.post) {
+        this.applyPostForStyle();
+        this.ui.setPostAvailable(true);
+      }
+    });
+
+    await step('waking the traveller', () => {
+      const ext = modelFor('player');
+      if (ext) {
+        this.player = new THREE.Group();
+        this.player.add(ext);
+      } else {
+        this.player = makePlayer();
+        addOutline(this.player, 0.021);
+      }
+
+      this.player.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      this.scene.add(this.player);
+      this.p = {
+        x: PLATEAU.x, y: 0, z: PLATEAU.z + 40, vx: 0, vy: 0, vz: 0,
+        yaw: 0, speed: 0, grounded: true, state: 'idle', phase: 0,
+        attackT: 0, combo: 0, chargeT: 0, drawn: false, weapon: 'sword',
+        invuln: 0, hurtT: 0, climbT: 0, gliding: false, swimming: false,
+        bob: 0, lean: 0, turn: 0, headYaw: 0, dodgeT: 0, dodgeDir: [0, 0],
+        aim: 0, bowDraw: 0, stepT: 0, fallFrom: 0,
+        wetT: 0, lastGroundY: 0,
+      };
+      this.p.y = heightAt(this.p.x, this.p.z);
+    });
+
+    this.store.loadLocal();
+    this.store.onStatus = s => this.ui.setSyncStatus(s);
+    this.store.connect().then(() => this.ui.setFiles(this.store.files));
+    onProgress && onProgress('ready');
+    this.ui.setFiles(this.store.files);
+    this.loop();
+  }
+
+  /* ---------------- people on the road ----------------
+     The road exists to connect places, so somebody has to be using it.
+     Travellers are placed by distance along the road rather than in the
+     world, which keeps them on the paving however it bends, and they are
+     only kept alive in the stretch the player can actually see. */
+  updateTravellers(dt) {
+    if (this.mode === 'delve') return;
+    const p = this.p;
+    const near = roadProject(p.x, p.z);
+    const live = this.travellers;
+
+    for (let i = live.length - 1; i >= 0; i--) {
+      const tr = live[i];
+      if (Math.abs(tr.s - near.s) > 340 || near.dist > 460) {
+        for (const part of tr.parts) this.scene.remove(part.obj);
+        live.splice(i, 1);
+      }
+    }
+
+    if (near.dist < 400) {
+      while (live.length < 6) {
+        const ahead = Math.random() < 0.5 ? 1 : -1;
+        const s = near.s + ahead * (80 + Math.random() * 210);
+        if (s < 14 || s > ROAD_LENGTH - 14) break;
+        const party = this.makeRoadParty(s);
+        if (!party) break;
+        live.push(party);
+      }
+    }
+
+    for (const tr of live) {
+      tr.s += tr.dir * tr.speed * dt;
+      if (tr.s < 10 || tr.s > ROAD_LENGTH - 10) tr.dir *= -1;
+      tr.phase += tr.speed * dt * 2.6;
+
+      for (const part of tr.parts) {
+        if (part.rides) {
+          // carried by whatever it sits on, so only the pose is ours
+          poseEnemy(part.obj, {
+            t: this.time, dt, phase: tr.phase, speed: 0,
+            yaw: 0, attack: 0, alert: false, squash: 0,
+          });
+          this.seatPose(part, tr);
+          continue;
+        }
+        // every member is placed by its own offset along the road, so a
+        // team stays in front of the shafts however the road bends
+        const pt = roadPointAt(tr.s + part.offs * tr.dir);
+        const nx = -pt.dz, nz = pt.dx;
+        const x = pt.x + nx * (tr.lane + part.lat);
+        const z = pt.z + nz * (tr.lane + part.lat);
+        const y = heightAt(x, z);
+        part.obj.position.set(x, y + (part.lift || 0), z);
+        part.obj.rotation.y = Math.atan2(pt.dx * tr.dir, pt.dz * tr.dir);
+
+        if (part.wheels) {
+          for (const w of part.wheels) {
+            const spin = w.userData.spin || w;
+            spin.rotation.z -= (tr.speed * dt) / (w.userData.r || 0.5) * tr.dir;
+          }
+        } else if (part.pose) {
+          poseEnemy(part.obj, {
+            t: this.time, dt, phase: tr.phase + (part.phase || 0),
+            speed: part.mounted ? 0 : tr.speed,
+            yaw: 0, attack: 0, alert: false, squash: 0,
+          });
+          if (part.mounted) this.seatPose(part, tr);
+        }
+      }
+    }
+  }
+
+  /* ---------------- people in the towns ----------------
+     Townsfolk are not going anywhere in particular: they cross the
+     square, stop at a stall or the well for a while, then pick
+     somewhere else. That loitering is what separates a lived-in town
+     from a set of empty buildings. */
+  updateTownsfolk(dt) {
+    if (this.mode === 'delve') return;
+    const p = this.p;
+    let town = null, best = Infinity;
+    for (const t of TOWNS) {
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      if (d < best) { best = d; town = t; }
+    }
+    const live = this.townsfolk;
+
+    if (!town || best > town.r + 150) {
+      for (const f of live) this.scene.remove(f.obj);
+      live.length = 0;
+      return;
+    }
+
+    const pick = () => {
+      // most errands are in the square; the rest are out among the houses
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() < 0.55 ? Math.random() * town.r * 0.3
+                                     : town.r * (0.4 + Math.random() * 0.5);
+      return { x: town.x + Math.cos(a) * r, z: town.z + Math.sin(a) * r };
+    };
+
+    while (live.length < 9) {
+      const kind = (Math.random() * 5) | 0;
+      const noble = Math.random() < 0.25;
+      const obj = noble ? makeNoble(kind) : makeTraveller(kind);
+      addOutline(obj, 0.024);
+      obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      this.scene.add(obj);
+      const at = pick();
+      live.push({
+        obj, x: at.x, z: at.z, target: pick(),
+        speed: 1.1 + Math.random() * 0.8,
+        phase: Math.random() * 6.28, wait: Math.random() * 3,
+        yaw: Math.random() * 6.28,
+      });
+    }
+
+    for (const f of live) {
+      const dx = f.target.x - f.x, dz = f.target.z - f.z;
+      const d = Math.hypot(dx, dz);
+      let moving = 0;
+      if (f.wait > 0) {
+        f.wait -= dt;                       // standing and talking
+      } else if (d < 1.2) {
+        f.target = pick();
+        f.wait = 1.5 + Math.random() * 5;   // a reason to stop
+      } else {
+        const step = f.speed * dt;
+        f.x += (dx / d) * step;
+        f.z += (dz / d) * step;
+        f.yaw = Math.atan2(dx, dz);
+        f.phase += f.speed * dt * 2.8;
+        moving = f.speed;
+      }
+      const y = heightAt(f.x, f.z);
+      f.obj.position.set(f.x, y, f.z);
+      f.obj.rotation.y = f.yaw;
+      poseEnemy(f.obj, {
+        t: this.time, dt, speed: moving, phase: f.phase,
+        yaw: 0, attack: 0, alert: false, squash: 0,
+      });
+    }
+  }
+
+  /** Sit a figure down: thighs forward, knees under, hands on the reins. */
+  seatPose(part, tr) {
+    const u = part.obj.userData;
+    const sway = Math.sin(tr.phase * 0.5) * 0.05;
+    // astride a horse the legs drop and splay; on a bench they reach
+    // forward to the footboard
+    const thigh = part.astride ? -0.22 : -1.4;
+    const knee = part.astride ? 0.95 : 1.5;
+    const splay = part.astride ? 0.62 : 0.06;   // legs out around the barrel
+    if (u.legL) { u.legL.rotation.x = thigh + sway; u.legL.rotation.z = splay; }
+    if (u.legR) { u.legR.rotation.x = thigh - sway; u.legR.rotation.z = -splay; }
+    if (u.kneeL) u.kneeL.rotation.x = knee;
+    if (u.kneeR) u.kneeR.rotation.x = knee;
+    if (u.chest) u.chest.rotation.x = 0.12;
+    if (u.armL) u.armL.rotation.x = -0.7 + sway * 0.5;
+    if (u.armR) u.armR.rotation.x = -0.7 - sway * 0.5;
+    if (u.elbowL) u.elbowL.rotation.x = -0.4;
+    if (u.elbowR) u.elbowR.rotation.x = -0.4;
+  }
+
+  /** One unit of traffic: who is travelling together and in what. */
+  makeRoadParty(s) {
+    const roll = Math.random();
+    const add = (obj, offs, lat, extra = {}) => {
+      addOutline(obj, 0.024);
+      obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      this.scene.add(obj);
+      return { obj, offs, lat, ...extra };
+    };
+    const base = {
+      s, dir: Math.random() < 0.5 ? 1 : -1,
+      lane: (Math.random() - 0.5) * 2.6,
+      phase: Math.random() * 6.28, parts: [],
+    };
+    const kind = (Math.random() * 5) | 0;
+
+    if (roll < 0.40) {
+      // on foot
+      base.speed = 1.5 + Math.random() * 1.0;
+      base.parts.push(add(makeTraveller(kind), 0, 0, { pose: true }));
+      if (Math.random() < 0.35) {
+        base.parts.push(add(makeTraveller((kind + 2) % 5), -1.3, 0.7, { pose: true, phase: 1.7 }));
+      }
+    } else if (roll < 0.60) {
+      // a nobleman riding
+      base.speed = 3.8 + Math.random() * 1.4;
+      const horse = makeHorse(kind);
+      base.parts.push(add(horse, 0, 0, { pose: true }));
+      // sat on the horse itself, so he stays in the saddle through every
+      // bend rather than being placed near it and drifting off
+      const rider = makeNoble(kind);
+      rider.scale.setScalar(0.96);
+      rider.position.set(0, 0.62, -0.28);   // saddle height less his hip height
+      horse.add(rider);
+      base.parts.push({ obj: rider, rides: true, mounted: true, astride: true });
+    } else if (roll < 0.80) {
+      // a farm cart behind a single horse
+      base.speed = 2.1 + Math.random() * 0.7;
+      const cart = makeCart(kind);
+      base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels }));
+      base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true }));
+      const farmer = makeTraveller((kind + 3) % 5);
+      farmer.position.set(0, 0.38, 0.70);       // hips on the plank
+      cart.add(farmer);
+      base.parts.push({ obj: farmer, rides: true, mounted: true });
+    } else {
+      // a coach and pair
+      base.speed = 3.4 + Math.random() * 1.0;
+      const coach = makeCoach(kind);
+      base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels }));
+      base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true }));
+      base.parts.push(add(makeHorse((kind + 2) % 5), 4.4, 0.55, { pose: true, phase: 2.1 }));
+      const driver = makeTraveller((kind + 1) % 5);
+      driver.position.set(0, 0.78, 1.40);       // hips on the bench
+      coach.add(driver);
+      base.parts.push({ obj: driver, rides: true, mounted: true });
+    }
+    return base;
+  }
+
+  /* ---------------- the land ----------------
+     Every file carries its own seed, so one traveller's coastline is not
+     another's. Walking back into a file rebuilds exactly the land it had. */
+  async buildWorld(seed, step) {
+    const stage = step || (async (label, fn) => fn());
+    reseed(seed);
+    this.worldSeed = WORLD.seed;
+
+    // the land is eroded before anything is placed on it, because where the
+    // water ends up decides where everything else belongs
+    await stage('surveying the Four Corners', () => {});
+    await bakeTerrain(hydraulic, thermal, flowMap, label => {
+      if (step) this.ui.loadStep ? this.ui.loadStep(label) : null;
+    }, resolveWater);
+    this.heightmap = await stage('drawing the map', () => buildHeightmap(512));
+    this.pois = await stage('setting the waystones', () => buildPOIs());
+    this.poiById = new Map(this.pois.map(p => [p.id, p]));
+
+    await stage('raising the land', () => {
+      if (this.sea) {
+        this.scene.remove(this.sea.mesh);
+        this.sea.mesh.geometry.dispose();
+        this.sea.mesh.material.dispose();
+      }
+      if (this.terrain) this.terrain.rebuild();
+      else this.terrain = new Terrain(this.scene, this.gradient);
+      this.sea = new Sea(this.scene, this.heightmap);
+      if (!this.sky) {
+        this.sky = new Sky(this.scene);
+        this.rain = new Rain(this.scene);
+      }
+    });
+
+    await stage('sowing the fields', () => {
+      if (!this.grass) {
+        this.grass = makeGrass(this.scene, this.gradient);
+        this.trees = makeTrees(this.scene, this.gradient);
+        this.rocks = makeRocks(this.scene, this.gradient);
+        this.bushes = makeBushes(this.scene, this.gradient);
+      }
+      // kerbs are laid against the road's actual ground, so they are rebuilt
+      // with the land rather than kept from whatever world came before
+      if (this.kerbs) {
+        for (const m of this.kerbs.live.values()) this.scene.remove(m);
+        this.kerbs.live.clear();
+      }
+      this.kerbs = makeKerbs(this.scene);
+    });
+  }
+
+  /* ---------------- files ---------------- */
+  async startFile(slot, name) {
+    this.slot = slot;
+    const existing = this.store.files[slot];
+    this.f = existing && existing.used ? JSON.parse(JSON.stringify(existing)) : BLANK();
+    if (!this.f.seed) this.f.seed = randomSeed();
+    if (this.f.seed !== this.worldSeed) {
+      this.ui.showLoading('walking out the road');
+      await this.buildWorld(this.f.seed, async (label, fn) => {
+        this.ui.loadStep(label);
+        await new Promise(r => setTimeout(r, 0));
+        return fn();
+      });
+      this.ui.hideLoading();
+    }
+    if (!this.f.used) {
+      this.f.name = (name || 'KESTREL').toUpperCase().slice(0, 10);
+      this.f.used = true;
+      this.f.pos = [PLATEAU.x, PLATEAU.z + 40];
+    }
+    const pos = this.f.pos || [PLATEAU.x, PLATEAU.z + 40];
+    this.p.x = pos[0]; this.p.z = pos[1];
+    this.p.y = heightAt(this.p.x, this.p.z) + 0.2;
+    this.p.vx = this.p.vy = this.p.vz = 0;
+    this.p.yaw = this.f.yaw || 0;
+    this.cam.yaw = this.p.yaw + Math.PI;
+    this.sky.setTime(this.f.timeOfDay ?? 0.34);
+
+    this.clearWorldActors();
+    for (const tr of this.travellers) for (const part of tr.parts) this.scene.remove(part.obj);
+    this.travellers.length = 0;
+    for (const f of this.townsfolk) this.scene.remove(f.obj);
+    this.townsfolk.length = 0;
+    this.terrain.prime(this.p.x, this.p.z);
+    this.grass.update(this.p.x, this.p.z, 999);
+    this.trees.update(this.p.x, this.p.z, 999);
+    this.rocks.update(this.p.x, this.p.z, 999);
+    this.bushes.update(this.p.x, this.p.z, 999);
+    if (this.kerbs) this.kerbs.update(this.p.x, this.p.z, 999);
+    this.refreshProps(true);
+
+    this.state = 'play';
+    this.ui.hideMenus();
+    this.ui.setHudVisible(true);
+    this.audio.init();
+    this.audio.setMood(this.sky.isNight ? 'night' : 'field');
+    this.save();
+    this.ui.toast('THE ROAD IS OPEN, ' + this.f.name);
+  }
+
+  async save() {
+    this.f.pos = [this.p.x, this.p.z];
+    this.f.yaw = this.p.yaw;
+    this.f.timeOfDay = this.sky.time;
+    const res = await this.store.write(this.slot, JSON.parse(JSON.stringify(this.f)));
+    this.ui.setFiles(this.store.files);
+    this.ui.toast(res === 'cloud' ? 'ADVENTURE LOG SYNCED' : 'SAVED ON THIS DEVICE');
+    this.audio.sfx('save');
+  }
+
+  clearWorldActors() {
+    for (const e of this.enemies) this.scene.remove(e.obj);
+    for (const p of this.projectiles) (p.scene || this.scene).remove(p.obj);
+    for (const e of this.effects) (e.scene || this.scene).remove(e.obj);
+    for (const p of this.pickups) this.scene.remove(p.obj);
+    this.enemies = [];
+    this.travellers = [];
+    this.townsfolk = []; this.projectiles = []; this.effects = []; this.pickups = [];
+    for (const [, node] of this.propNodes) this.scene.remove(node.obj);
+    this.propNodes.clear();
+  }
+
+  /* ============================================================
+     Props — spawn what is close, retire what is not
+     ============================================================ */
+  refreshProps(force) {
+    const px = this.p.x, pz = this.p.z;
+    const RANGE = 460, FAR = 2600;
+    const wanted = new Set();
+    for (const poi of this.pois) {
+      const d = Math.hypot(poi.x - px, poi.z - pz);
+      const range = poi.kind === POI.UNIVERSITY ? FAR : poi.kind === POI.TOWN ? 900
+        : poi.kind === POI.WAYSTONE ? 1500 : RANGE;
+      if (d > range) continue;
+      wanted.add(poi.id);
+      if (this.propNodes.has(poi.id)) continue;
+      const node = this.buildProp(poi);
+      if (node) { this.propNodes.set(poi.id, node); this.scene.add(node.obj); }
+    }
+    for (const [id, node] of this.propNodes) {
+      if (!wanted.has(id)) { this.scene.remove(node.obj); this.propNodes.delete(id); }
+    }
+  }
+
+  buildProp(poi) {
+    let obj = null, extra = {};
+    switch (poi.kind) {
+      case POI.WAYSTONE: obj = modelFor('waystone') || makeWaystone(); break;
+      case POI.DELVE: obj = modelFor('delve') || makeDelve(); break;
+      case POI.CHEST: obj = modelFor('chest') || makeChest(poi.loot >= 4); break;
+      case POI.RUNE: {
+        // runes hide: under a rock, inside a ring of stones, up a tree
+        obj = new THREE.Group();
+        const k = makeRune();
+        k.visible = false;
+        obj.add(k);
+        extra.rune = k;
+        if (poi.style === 0) {
+          const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0),
+            solid(0x8d8676, 'rock'));
+          r.position.y = 0.6; r.castShadow = true;
+          obj.add(r);
+          extra.cover = r;
+        } else if (poi.style === 1) {
+          const ring = new THREE.Group();
+          for (let i = 0; i < 7; i++) {
+            const a = i / 8 * TAU;
+            const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0),
+              solid(0x8d8676, 'rock'));
+            s.position.set(Math.cos(a) * 2.4, heightAt(poi.x + Math.cos(a) * 2.4, poi.z + Math.sin(a) * 2.4) - poi.y + 0.2, Math.sin(a) * 2.4);
+            s.castShadow = true;
+            ring.add(s);
+          }
+          obj.add(ring);
+          extra.ring = ring;
+          extra.gapAngle = 7 / 8 * TAU;
+        } else {
+          const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0),
+            solid(0x8d8676, 'rock'));
+          r.position.y = 0.45; r.castShadow = true;
+          obj.add(r);
+          extra.cover = r;
+        }
+        break;
+      }
+      case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
+      case POI.CAMP: obj = makeCamp(); break;
+      case POI.INN: obj = modelFor('inn') || makeInn(); break;
+      case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(); break;
+      case POI.TOWN: obj = modelFor('town') || makeTown(poi.seed, poi.radius); break;
+      default: return null;
+    }
+    if (!obj) return null;
+    // sit it into the hillside rather than on top of a bump
+    const foot = obj.userData && (obj.userData.footprint || obj.userData.collide);
+    if (foot && foot > 0.6 && foot < 60) {
+      const ud = obj.userData;
+      obj.add(groundSkirt(foot, (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y,
+        ud.terraceColor || 0x3b372f, 0, ud.footprint > 20 ? 10 : 2.6, 0.12));
+    }
+    obj.position.set(poi.x, poi.y, poi.z);
+    obj.rotation.y = hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+    const node = { poi, obj, ...extra };
+    // apply remembered state
+    if (poi.kind === POI.WAYSTONE && this.f.waystones[poi.id]) this.litWaystone(node);
+    if (poi.kind === POI.DELVE && this.f.delves[poi.id]) this.litDelve(node);
+    if (poi.kind === POI.CHEST && this.f.chests[poi.id]) { obj.userData.open = true; obj.userData.lid.rotation.x = -2.1; }
+    if (poi.kind === POI.RUNE && this.f.runes[poi.id]) { obj.visible = false; }
+    return node;
+  }
+
+  litWaystone(node) {
+    for (const l of node.obj.userData.lights) l.material.color.setHex(0xffb44a);
+    if (!node.light) {
+      node.light = new THREE.PointLight(0xffb44a, 2.6, 60, 1.5);
+      node.light.position.y = 13;
+      node.obj.add(node.light);
+    }
+  }
+  litDelve(node) {
+    for (const l of node.obj.userData.lights) l.material.color.setHex(0xffb44a);
+    if (!node.light) {
+      node.light = new THREE.PointLight(0xffb44a, 2.0, 24, 1.6);
+      node.light.position.y = 4;
+      node.obj.add(node.light);
+    }
+  }
+
+  /* ============================================================
+     Main loop
+     ============================================================ */
+  /** Step the quality tier from measured frame time. */
+  governQuality(dt) {
+    const log = this._frameLog;
+    log.push(dt * 1000);
+    if (log.length < 45) return;
+    this._tierT -= dt;
+    const sorted = log.slice().sort((a, b) => a - b);
+    const med = sorted[sorted.length >> 1];
+    log.length = 0;
+    if (this._tierT > 0) return;
+    let tier = this.perfTier;
+    if (med > 24 && tier > 0) tier--;
+    else if (med < 13 && tier < 3) tier++;
+    if (tier === this.perfTier) return;
+    this.perfTier = tier;
+    this._tierT = 2.0;
+    this.applyTier();
+  }
+
+  applyTier() {
+    const t = this.perfTier;
+    const pr = [0.7, 0.85, 1.0, 1.25][t];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
+    this.resize();
+    if (this.post) this.applyPostForStyle();
+    if (this.grass && this.grass.bands) {
+      // the near band is the expensive one; shorten it before anything visible
+      const reach = [16, 20, 24, 24][t];
+      for (const b of this.grass.bands) {
+        if (b.minRadius === 0) { b.radius = reach; b.lastKey = null; }
+      }
+    }
+  }
+
+  loop() {
+    let last = performance.now();
+    const frame = now => {
+      let dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.governQuality(dt);
+      this.time += dt;
+      this.input.pollPad();
+      try { this.update(dt); } catch (err) { console.error(err); }
+      this.input.endFrame();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  update(dt) {
+    const inp = this.input;
+
+    if (inp.hit('KeyM')) { this.audio.setMuted(!this.audio.muted); this.ui.toast(this.audio.muted ? 'SOUND OFF' : 'SOUND ON'); }
+
+    if (this.state === 'title' || this.state === 'loading') {
+      this.sky.update(dt, this.camera.position, this.time);
+      updateEnv(this.renderer, this.sky);
+      this.draw(this.scene);
+      return;
+    }
+
+    if (this.state === 'dialog') {
+      this.ui.updateDialog(this, dt);
+      this.renderWorld(dt, 0);
+      return;
+    }
+
+    if (this.state === 'map') {
+      if (inp.hit('Escape') || inp.hit('Tab') || inp.hit('Pad_select')) this.closeMap();
+      this.renderWorld(dt, 0);
+      return;
+    }
+
+    if (this.state === 'pause') {
+      if (inp.hit('Escape') || inp.hit('Pad_start')) this.closePause();
+      this.renderWorld(dt, 0);
+      return;
+    }
+
+    if (this.state === 'dead') {
+      this.renderWorld(dt, dt);
+      return;
+    }
+
+    // ---- live play ----
+    if (inp.hit('Escape') || inp.hit('Pad_start')) { this.openPause(); return; }
+    if (inp.hit('KeyH')) { this.openPause('controls'); return; }
+    if (inp.hit('Tab', 'Pad_select')) { this.openMap(); return; }
+
+    // flurry-rush slow motion
+    if (this.slowmoT > 0) {
+      this.slowmoT -= dt;
+      this.slowmo = damp(this.slowmo, 0.28, 10, dt);
+      if (this.slowmoT <= 0) this.slowmo = 1;
+    } else this.slowmo = damp(this.slowmo, 1, 6, dt);
+    const sdt = dt * this.slowmo;
+
+    this.ui.clearPrompt();
+    this.updateCamera(dt);
+    if (this.mode === 'delve') this.updateDelve(sdt);
+    this.updatePlayer(sdt);
+    this.updateEnemies(sdt);
+    this.updateTravellers(sdt);
+    this.updateTownsfolk(sdt);
+    this.updateProjectiles(sdt);
+    this.updateEffects(sdt);
+    this.updatePickups(sdt);
+    this.updateInteractions(dt);
+
+    if (this.mode !== 'delve') {
+      this.streamWorld(dt);
+      this.markSeen();
+    }
+    this.f.playtime += dt;
+    this.renderWorld(dt, sdt);
+    this.ui.tick(this, dt);
+  }
+
+  renderWorld(dt, sdt) {
+    const camPos = this.camera.position;
+    if (this.mode === 'delve') {
+      this.draw(this.delveScene);
+      return;
+    }
+    this.sky.update(dt, camPos, this.time);
+    tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4);
+    updateEnv(this.renderer, this.sky);
+    this.sea.update(dt, camPos, this.sky, this.time);
+    this.rain.update(dt, camPos, this.sky.rain);
+    updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25);
+    this.audio.setWeather(this.sky.rain, 0.4 + Math.sin(this.time * 0.11) * 0.2);
+    this.draw(this.scene);
+  }
+
+  /** One place that knows whether the composer is in play. */
+  /** Swap the whole pipeline between the ink and the natural look. */
+  restyle(mode) {
+    const swap = setStyle(mode, [this.scene, this.delveScene]);
+    // the terrain hands its material to every chunk it streams in later, so
+    // the stashed reference has to follow the switch too
+    if (this.terrain && swap && swap.has(this.terrain.material)) {
+      this.terrain.material = swap.get(this.terrain.material);
+    }
+    applyHulls(this.scene);
+    applyHulls(this.delveScene);
+    if (this.post) this.applyPostForStyle();
+    updateEnv(this.renderer, this.sky, true);
+    try { localStorage.setItem('fourcorners.open.look', mode); } catch (e) {}
+  }
+
+  applyPostForStyle() {
+    const nat = lookStyle() === 'natural';
+    this.post.setQuality({
+      ssao: nat && this.ui.fx === 'full' && this.perfTier >= 3,
+      bloom: (nat || !!this.ui.fxBloom) && this.perfTier >= 2,
+      smaa: this.ui.fx !== 'fast' && this.perfTier >= 2,
+      grade: nat ? 1 : 0,
+    });
+    if (this.post.bloom) {
+      this.post.bloom.threshold = nat ? 0.92 : 0.96;
+      this.post.bloom.strength = nat ? 0.18 : 0.22;
+    }
+  }
+
+  draw(scene) {
+    if (!this.post) { this.renderer.render(scene, this.camera); return; }
+    this.post.use(scene, this.camera);
+    this._outlined = this._outlined || [];
+    this._outlined.length = 0;
+    if (this.player && this.player.parent === scene) this._outlined.push(this.player);
+    for (const e of this.enemies) if (e.alive && e.scene === scene) this._outlined.push(e.obj);
+    for (const [, node] of this.propNodes) {
+      if (node.poi.kind === 'chest' || node.poi.kind === 'rune') this._outlined.push(node.obj);
+    }
+    this.post.setOutlined(this._outlined);
+    this.post.render();
+  }
+
+  streamWorld(dt) {
+    const px = this.p.x, pz = this.p.z;
+    this.terrain.update(px, pz, 2);
+    this.grass.update(px, pz, 14);
+    this.trees.update(px, pz, 10);
+    this.rocks.update(px, pz, 10);
+    this.bushes.update(px, pz, 10);
+    this._propT = (this._propT || 0) - dt;
+    if (this._propT <= 0) { this._propT = 0.6; this.refreshProps(); this.spawnEnemiesNearby(); }
+
+    // the score follows the situation
+    const fighting = this.enemies.some(e => e.alive && e.alert && Math.hypot(e.x - px, e.z - pz) < 40);
+    const nearInn = [...this.propNodes.values()].some(n => n.poi.kind === POI.INN && Math.hypot(n.poi.x - px, n.poi.z - pz) < 26);
+    const nearUniversity = Math.hypot(px - UNIVERSITY.x, pz - UNIVERSITY.z) < 300;
+    const inTown = TOWNS.some(t => Math.hypot(t.x - px, t.z - pz) < t.r + 40);
+    const mood = fighting ? 'combat' : nearUniversity ? 'university'
+      : (inTown || nearInn) ? 'inn' : this.sky.isNight ? 'night' : 'field';
+    this.audio.setMood(mood);
+  }
+
+  markSeen() {
+    const cx = Math.round(this.p.x / 128), cz = Math.round(this.p.z / 128);
+    const k = cx + ',' + cz;
+    if (!this.f.seen[k]) { this.f.seen[k] = 1; this.ui.mapDirty = true; }
+  }
+
+  /* ============================================================
+     Camera
+     ============================================================ */
+  updateCamera(dt) {
+    const inp = this.input, cam = this.cam, p = this.p;
+
+    /* ---- what the player asked for ---- */
+    const sens = 0.0022 * (this.ui.sensitivity || 1) * (inp.locked ? 1 : 0.62);
+    const invert = inp.invertY ? -1 : 1;
+    let manual = false;
+    if (inp.lookDX || inp.lookDY) {
+      cam.yaw -= inp.lookDX * sens;
+      cam.pitch += inp.lookDY * sens * invert;
+      manual = true;
+    }
+    if (inp.pad && (Math.abs(inp.pad.rx) > 0.05 || Math.abs(inp.pad.ry) > 0.05)) {
+      cam.yaw -= inp.pad.rx * dt * 2.6;
+      cam.pitch += inp.pad.ry * dt * 1.9 * invert;
+      manual = true;
+    }
+    if (inp.down('ArrowLeft')) { cam.yaw += dt * 2.2; manual = true; }
+    if (inp.down('ArrowRight')) { cam.yaw -= dt * 2.2; manual = true; }
+    if (inp.down('ArrowUp')) { cam.pitch -= dt * 1.6 * invert; manual = true; }
+    if (inp.down('ArrowDown')) { cam.pitch += dt * 1.6 * invert; manual = true; }
+    cam.manualT = manual ? 0 : cam.manualT + dt;
+    if (inp.down('Minus')) cam.want += dt * 6;
+    if (inp.down('Equal')) cam.want -= dt * 6;
+    if (inp.zoom) cam.want += inp.zoom;
+    cam.want = clamp(cam.want, 2.2, 14);
+
+    if (inp.hit('KeyQ', 'Mouse2', 'Pad_lb')) this.toggleLock();
+    if (this.lockTarget && (!this.lockTarget.alive || Math.hypot(this.lockTarget.x - p.x, this.lockTarget.z - p.z) > 42)) {
+      this.lockTarget = null;
+      this.audio.sfx('lock_off');
+    }
+
+    /* ---- who is trying to hit us ---- */
+    let threats = 0, tx = 0, tz = 0, nearest = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive || !e.alert) continue;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d > 26) continue;
+      threats++; tx += e.x; tz += e.z;
+      nearest = Math.min(nearest, d);
+    }
+    cam.combat = damp(cam.combat || 0, threats ? 1 : 0, threats ? 3 : 1.2, dt);
+
+    /* ---- and what the camera decides on its own ----
+       Auto work only ever happens after the player has let go for a moment,
+       and it ramps in, so it never fights a hand on the stick. */
+    const mode = this.ui.autoCam == null ? 2 : this.ui.autoCam;
+    if (mode > 0 && !this.lockTarget) {
+      const ease = clamp((cam.manualT - 0.5) / 0.9, 0, 1);
+      const gain = mode === 2 ? 1 : 0.5;
+      const moving = clamp((p.speed - 1.0) / (RUN - 1.0), 0, 1);
+
+      // swing around behind the hero as he runs
+      // behind the hero, and only behind the hero. Framing a fight is what
+      // lock-on is for; doing it unasked just steers the player
+      const wantYaw = p.yaw + Math.PI;
+      const follow = (0.9 + moving * 2.1) * ease * gain;
+      cam.yaw += angDiff(cam.yaw, wantYaw) * Math.min(1, dt * follow);
+
+      // settle the height: lower and flatter at speed, lifted on a wall,
+      // well above the horizon under the wind-calling, pulled up in a fight
+      let wantPitch = 0.17 - moving * 0.07;
+      if (p.state === 'climb') wantPitch = 0.05;
+      else if (p.state === 'glide') wantPitch = 0.42;
+      else if (p.state === 'swim') wantPitch = 0.12;
+      else if (!p.grounded && p.vy < -6) wantPitch = 0.34;     // look where you will land
+      cam.pitch += (wantPitch - cam.pitch) * Math.min(1, dt * 1.1 * ease * gain);
+    }
+    cam.pitch = clamp(cam.pitch, -0.95, 1.15);
+
+    /* ---- distance ---- */
+    let targetDist = cam.want;
+    if (p.aim > 0.5) targetDist = 2.0;
+    else if (this.lockTarget) {
+      // frame the pair: step back as the gap between them opens
+      const sep = Math.hypot(this.lockTarget.x - p.x, this.lockTarget.z - p.z);
+      targetDist = clamp(cam.want * 0.92 + sep * 0.34, 5.0, 13.5);
+    } else {
+      targetDist = cam.want;
+    }
+    cam.dist = damp(cam.dist, targetDist, 6, dt);
+
+    if (this.lockTarget) {
+      const t = this.lockTarget;
+      const want = Math.atan2(t.x - p.x, t.z - p.z) + Math.PI;
+      cam.yaw += angDiff(cam.yaw, want) * Math.min(1, dt * 6);
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      const wantPitch = clamp(0.12 + (t.y + t.stats.height * 0.6 - p.y - 1.2) / Math.max(4, d) * -1.0, -0.3, 0.7);
+      cam.pitch += (wantPitch - cam.pitch) * Math.min(1, dt * 4);
+    }
+
+    /* ---- place it ---- */
+    const focusY = p.y + cam.height + (p.aim > 0.5 ? 0.3 : 0);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const ox = Math.sin(cam.yaw) * cp, oz = Math.cos(cam.yaw) * cp, oy = sp;
+    let dist = cam.dist;
+
+    // never let the ground come between the camera and the hero
+    if (this.mode !== 'delve') {
+      for (let st = 0.25; st <= 1.0; st += 0.125) {
+        const d = dist * st;
+        const y = focusY + oy * d;
+        if (y < heightAt(p.x + ox * d, p.z + oz * d) + 0.6) { dist = d * 0.92; break; }
+      }
+    }
+
+    // nor let a building. Cast from the hero's head out along the boom and
+    // stop short of whatever it hits first
+    if (this.propNodes && this.propNodes.size) {
+      const ray = this._camRay || (this._camRay = new THREE.Raycaster());
+      const dir = this._camDir || (this._camDir = new THREE.Vector3());
+      const org = this._camOrg || (this._camOrg = new THREE.Vector3());
+      dir.set(ox, oy, oz).normalize();
+      org.set(p.x, focusY, p.z);
+      ray.set(org, dir);
+      ray.far = dist;
+      const hits = this._camHits || (this._camHits = []);
+      hits.length = 0;
+      for (const [, node] of this.propNodes) {
+        const poi = node.poi;
+        const reach = (poi.kind === POI.UNIVERSITY ? 70 : 14) + dist;
+        if (Math.hypot(poi.x - p.x, poi.z - p.z) > reach) continue;
+        hits.push(node.obj);
+      }
+      if (hits.length) {
+        const found = ray.intersectObjects(hits, true);
+        for (const h of found) {
+          // ignore anything you can see through, and the glow bars
+          if (h.object.userData && h.object.userData.noOutline) continue;
+          if (h.object.material && h.object.material.transparent) continue;
+          if (h.distance < dist) dist = Math.max(0.9, h.distance - 0.35);
+          break;
+        }
+      }
+    }
+
+    let shakeX = 0, shakeY = 0;
+    if (cam.shake > 0) {
+      cam.shake = Math.max(0, cam.shake - dt * 2.4);
+      shakeX = (Math.random() - 0.5) * cam.shake * 0.5;
+      shakeY = (Math.random() - 0.5) * cam.shake * 0.5;
+    }
+
+    const side = p.aim > 0.5 ? 0.75 : 0;
+    const rightX = Math.cos(cam.yaw), rightZ = -Math.sin(cam.yaw);
+    const camY = focusY + oy * dist + shakeY;
+    const floor = this.mode === 'delve' ? -99 : heightAt(p.x + ox * dist, p.z + oz * dist) + 0.5;
+    this.camera.position.set(
+      p.x + ox * dist + rightX * side + shakeX,
+      Math.max(camY, floor),
+      p.z + oz * dist + rightZ * side,
+    );
+    const look = new THREE.Vector3(p.x + rightX * side, focusY, p.z + rightZ * side);
+    if (this.lockTarget) {
+      const t = this.lockTarget;
+      const sep = Math.hypot(t.x - p.x, t.z - p.z);
+      look.lerp(new THREE.Vector3(t.x, t.y + t.stats.height * 0.5, t.z), clamp(0.22 + sep * 0.018, 0.22, 0.45));
+    }
+    this.camera.lookAt(look);
+    this.camera.fov = damp(this.camera.fov,
+      62 + (p.speed > RUN ? 7 : 0) + cam.combat * 3 - (p.aim > 0.5 ? 16 : 0), 5, dt);
+    this.camera.updateProjectionMatrix();
+  }
+
+  toggleLock() {
+    if (this.lockTarget) { this.lockTarget = null; this.audio.sfx('lock_off'); return; }
+    const p = this.p;
+    let best = null, bestScore = Infinity;
+    const fx = Math.sin(this.cam.yaw + Math.PI), fz = Math.cos(this.cam.yaw + Math.PI);
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - p.x, dz = e.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 38) continue;
+      const dot = (dx * fx + dz * fz) / (d || 1);
+      if (dot < 0.1) continue;
+      const score = d * (1.6 - dot);
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    if (best) { this.lockTarget = best; this.audio.sfx('lock_on'); }
+    else this.audio.sfx('error');
+  }
+
+  /* ============================================================
+     Player
+     ============================================================ */
+  moveDir() {
+    const inp = this.input;
+    let ix = 0, iz = 0;
+    if (inp.down('KeyW')) iz -= 1;
+    if (inp.down('KeyS')) iz += 1;
+    if (inp.down('KeyA')) ix -= 1;
+    if (inp.down('KeyD')) ix += 1;
+    if (inp.pad) { ix += inp.pad.lx; iz += inp.pad.ly; }
+    const m = Math.hypot(ix, iz);
+    if (m < 0.02) return null;
+    const nx = ix / Math.max(1, m), nz = iz / Math.max(1, m);
+    // relative to where the camera looks
+    const c = Math.cos(this.cam.yaw), s = Math.sin(this.cam.yaw);
+    return { x: nx * c + nz * s, z: -nx * s + nz * c, mag: Math.min(1, m) };
+  }
+
+  updatePlayer(dt) {
+    const p = this.p, inp = this.input;
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.hurtT = Math.max(0, p.hurtT - dt);
+    p.wetT = Math.max(0, p.wetT - dt);
+
+    const gy = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
+    const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : slopeAt(p.x, p.z, 1.2);
+    const waterDepth = this.mode === 'delve' ? -1 : -gy;
+    const inWater = this.mode !== 'delve' && p.y < 0.45 && waterDepth > 0.75;
+
+    const dir = this.moveDir();
+    const wantSprint = inp.down('ShiftLeft', 'ShiftRight') || (inp.pad && inp.pad.l3);
+
+    /* ----- delve / mode-independent action input ----- */
+    const ATTACK = ['Mouse0', 'KeyJ', 'KeyZ', 'Pad_y'];
+    const attackPressed = inp.buffered(...ATTACK);
+    const attackHeld = inp.down('Mouse0', 'KeyJ', 'KeyZ') || (inp.pad && inp.pad.y);
+    const bowHeld = (inp.down('KeyR') || (inp.pad && inp.pad.rt)) && this.f.hasBow && this.f.arrows > 0;
+    const jumpPressed = inp.hit('Space', 'Pad_a');
+
+    /* ----- states that take over the controller ----- */
+    if (p.hurtT > 0) {
+      p.state = 'hurt';
+      this.cancelSwing();            // a hit mid-swing cancels it outright
+    } else if (p.dodgeT > 0) {
+      p.dodgeT -= dt;
+      p.state = 'dodge';
+      p.dodgeK = 1 - p.dodgeT / 0.42;
+      this.cancelSwing();
+      p.vx = p.dodgeDir[0] * 13 * Math.max(0.2, p.dodgeT / 0.42);
+      p.vz = p.dodgeDir[1] * 13 * Math.max(0.2, p.dodgeT / 0.42);
+      if (p.dodgeT <= 0) p.state = 'idle';
+    } else if (p.attackT > 0 && (p.state === 'attack' || p.state === 'spin')) {
+      p.attackT += dt / (p.state === 'spin' ? 0.75 : 0.42);
+      const w = WEAPONS[this.f.weapon];
+      if (p.state === 'attack' && !p.hitDone && p.attackT > 0.34) { p.hitDone = true; this.swingHit(w, 1); }
+      if (p.state === 'spin') {
+        p.yaw += dt * 16;
+        if (!p.spinHits) p.spinHits = 0;
+        if (p.attackT > 0.2 && p.spinHits < 1) { p.spinHits = 1; this.swingHit(w, 1.5, true); }
+      }
+      if (p.attackT >= 1) { p.state = 'idle'; p.attackT = 0; p.hitDone = false; p.spinHits = 0; }
+      // slide forward a touch on a swing
+      const f = p.state === 'attack' ? Math.max(0, 1 - p.attackT * 2) * 4 : 0;
+      p.vx = damp(p.vx, Math.sin(p.yaw) * f, 10, dt);
+      p.vz = damp(p.vz, Math.cos(p.yaw) * f, 10, dt);
+    }
+
+    const busy = p.hurtT > 0 || p.dodgeT > 0 || (p.attackT > 0 && (p.state === 'attack' || p.state === 'spin'));
+
+    /* ----- climbing ----- */
+    if (p.state === 'climb') {
+      const stam = this.f.alar;
+      if (stam <= 0 || inWater) { p.state = 'air'; p.vy = 0; }
+      else {
+        // forward climbs the face, sideways traverses it
+        if (dir) {
+          const climbUp = -(dir.x * slope.nx + dir.z * slope.nz);
+          p.y += clamp(climbUp, -1, 1) * CLIMB_SPEED * dt;
+          const sideX = -slope.nz, sideZ = slope.nx;
+          const sideAmt = (dir.x * sideX + dir.z * sideZ);
+          p.x += sideX * sideAmt * CLIMB_SPEED * dt;
+          p.z += sideZ * sideAmt * CLIMB_SPEED * dt;
+          p.phase += dt * 4.5;
+        }
+        p.yaw = Math.atan2(-slope.nx, -slope.nz);
+        this.f.alar -= (dir ? STAM_CLIMB : STAM_CLIMB * 0.1) * dt;
+        p.vy = 0;
+        if (this.time - (p.lastClimbSfx || 0) > 0.55 && dir) { p.lastClimbSfx = this.time; this.audio.sfx('climb'); }
+        if (jumpPressed && this.f.alar > STAM_JUMP_CLIMB) {
+          this.f.alar -= STAM_JUMP_CLIMB;
+          p.y += 1.5; p.vy = 4.2;
+          this.audio.sfx('jump');
+        }
+        const nowGround = heightAt(p.x, p.z);
+        if (p.y <= nowGround + 0.05) { p.state = 'idle'; p.y = nowGround; }
+        if (slopeAt(p.x, p.z, 1.2).steep < 0.5 && p.y > nowGround + 0.3) {
+          // reached the lip: step over
+          p.state = 'idle';
+        }
+        if (inp.hit('KeyC')) p.state = 'air';
+        this.finishPlayerFrame(dt, gy, inWater);
+        return;
+      }
+    }
+
+    /* ----- swimming ----- */
+    if (inWater && p.state !== 'climb') {
+      p.state = 'swim';
+      p.y = damp(p.y, -0.25, 8, dt);
+      p.vy = 0;
+      const sp = SWIM_SPEED * (this.f.alar > 0 ? 1 : 0.4);
+      if (dir) {
+        p.vx = damp(p.vx, dir.x * sp, 5, dt);
+        p.vz = damp(p.vz, dir.z * sp, 5, dt);
+        p.yaw += angDiff(p.yaw, Math.atan2(dir.x, dir.z)) * Math.min(1, dt * 7);
+        this.f.alar -= STAM_SWIM * dt;
+        if (this.time - (p.lastSwim || 0) > 0.5) { p.lastSwim = this.time; this.audio.sfx('step_water', { vol: 0.7 }); }
+      } else {
+        p.vx = damp(p.vx, 0, 3, dt);
+        p.vz = damp(p.vz, 0, 3, dt);
+      }
+      if (this.f.alar <= 0) {
+        this.damagePlayer(1, p.x, p.z, true);
+        this.f.alar = 0.3;
+        // wash up at the nearest shore
+        const a = Math.atan2(p.z, p.x);
+        p.x -= Math.cos(a) * 6; p.z -= Math.sin(a) * 6;
+      }
+      p.wetT = 3;
+      this.finishPlayerFrame(dt, gy, inWater);
+      return;
+    }
+
+    /* ----- gliding ----- */
+    if (p.state === 'glide') {
+      if (this.f.alar <= 0 || p.y <= gy + 0.3) { p.state = 'air'; }
+      else {
+        this.f.alar -= STAM_GLIDE * dt;
+        p.vy = damp(p.vy, -GLIDE_FALL, 4, dt);
+        const fwd = dir || { x: Math.sin(p.yaw), z: Math.cos(p.yaw), mag: 1 };
+        p.vx = damp(p.vx, fwd.x * GLIDE_SPEED, 2.2, dt);
+        p.vz = damp(p.vz, fwd.z * GLIDE_SPEED, 2.2, dt);
+        if (dir) p.yaw += angDiff(p.yaw, Math.atan2(dir.x, dir.z)) * Math.min(1, dt * 3);
+        if (jumpPressed || inp.hit('KeyC')) p.state = 'air';
+        if (this.time - (p.lastGlide || 0) > 1.4) { p.lastGlide = this.time; this.audio.sfx('glide', { vol: 0.5 }); }
+      }
+    }
+
+    /* ----- grounded / air locomotion ----- */
+    if (!busy && p.state !== 'glide') {
+      const onGround = p.y <= gy + 0.06;
+      p.grounded = onGround;
+
+      if (p.aim > 0.5) p.state = 'bow';
+      else if (!onGround) p.state = 'air';
+      else if (p.speed > 0.6) p.state = 'run';
+      else p.state = 'idle';
+
+      let target = 0;
+      if (dir) {
+        const canSprint = wantSprint && this.f.alar > 0 && p.aim < 0.5;
+        const base = p.aim > 0.5 ? WALK * 0.5 : (wantSprint ? SPRINT : RUN);
+        target = base * dir.mag * (canSprint || !wantSprint ? 1 : 0.62);
+        if (canSprint && onGround) {
+          this.f.alar -= STAM_SPRINT * dt;
+          if (this.f.alar <= 0) { this.f.alar = 0; this.audio.sfx('alar_empty'); }
+        }
+        const accel = onGround ? 14 : 3.2;
+        p.vx = damp(p.vx, dir.x * target, accel, dt);
+        p.vz = damp(p.vz, dir.z * target, accel, dt);
+        const wantYaw = this.lockTarget && p.aim < 0.5 && onGround
+          ? Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z)
+          : p.aim > 0.5 ? this.cam.yaw + Math.PI : Math.atan2(dir.x, dir.z);
+        const turn = angDiff(p.yaw, wantYaw);
+        p.turn = damp(p.turn, turn, 8, dt);
+        p.yaw += turn * Math.min(1, dt * (onGround ? 11 : 5));
+      } else {
+        p.vx = damp(p.vx, 0, onGround ? 13 : 1.6, dt);
+        p.vz = damp(p.vz, 0, onGround ? 13 : 1.6, dt);
+        p.turn = damp(p.turn, 0, 6, dt);
+        if (this.lockTarget || p.aim > 0.5) {
+          const wantYaw = this.lockTarget && p.aim < 0.5
+            ? Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z) : this.cam.yaw + Math.PI;
+          p.yaw += angDiff(p.yaw, wantYaw) * Math.min(1, dt * 8);
+        }
+      }
+
+      // jump / dodge / glide
+      if (jumpPressed) {
+        if (onGround) {
+          if (this.lockTarget && dir) {
+            // sidestep or backflip while locked on
+            p.dodgeT = 0.42;
+            p.dodgeDir = [dir.x, dir.z];
+            p.invuln = Math.max(p.invuln, 0.3);
+            this.audio.sfx('jump');
+            this.checkPerfectDodge();
+          } else {
+            p.vy = JUMP_V;
+            p.y += 0.05;
+            this.audio.sfx('jump');
+          }
+        } else if (this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
+          p.state = 'glide';
+          this.audio.sfx('glide');
+        }
+      }
+
+      // start a climb by walking into a wall
+      if (onGround === false && slope.steep > 0.62 && dir && this.f.alar > 0.03 && this.mode !== 'delve') {
+        const into = -(dir.x * slope.nx + dir.z * slope.nz);
+        if (into > 0.3) p.state = 'climb';
+      }
+      if (onGround && slope.steep > 0.66 && dir && this.mode !== 'delve') {
+        const into = -(dir.x * slope.nx + dir.z * slope.nz);
+        p.climbT = into > 0.35 ? p.climbT + dt : 0;
+        if (p.climbT > 0.18 && this.f.alar > 0.03) { p.state = 'climb'; p.climbT = 0; p.y += 0.25; }
+      } else p.climbT = 0;
+    }
+
+    /* ----- attacks ----- */
+    if (!busy && p.state !== 'glide' && p.state !== 'climb') {
+      if (bowHeld) {
+        p.aim = damp(p.aim, 1, 9, dt);
+        p.bowDraw = Math.min(1, p.bowDraw + dt * 1.8);
+        p.weapon = 'bow';
+        if (p.bowDraw < 0.1) this.audio.sfx('bow_draw');
+      } else if (p.aim > 0.01) {
+        if (p.bowDraw > 0.25) this.shootArrow(p.bowDraw);
+        p.bowDraw = 0;
+        p.aim = damp(p.aim, 0, 9, dt);
+        p.weapon = 'sword';
+      }
+
+      if (p.aim < 0.5) {
+        if (attackHeld) {
+          p.chargeT += dt;
+          if (p.chargeT > 0.42) p.state = 'charge';
+        }
+        if (!attackHeld && p.chargeT > 0) {
+          if (p.chargeT > 0.42 && this.f.alar >= STAM_SPIN) {
+            this.f.alar -= STAM_SPIN;
+            p.state = 'spin'; p.attackT = 0.001; p.spinHits = 0;
+            inp.consume(...ATTACK);
+            this.audio.sfx('swing_heavy');
+            this.cam.shake = 0.5;
+          }
+          p.chargeT = 0;
+        }
+        if (attackPressed && p.state !== 'charge' && p.state !== 'attack' && p.state !== 'spin') {
+          inp.consume(...ATTACK);
+          p.drawn = true;
+          p.state = 'attack';
+          p.attackT = 0.001;
+          p.hitDone = false;
+          p.combo = (p.combo + 1) % 3;
+          this.audio.sfx(p.combo === 2 ? 'swing_heavy' : 'swing');
+          if (this.lockTarget) {
+            p.yaw = Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z);
+            const d = Math.hypot(this.lockTarget.x - p.x, this.lockTarget.z - p.z);
+            if (d > 2 && d < 9) { p.vx = Math.sin(p.yaw) * 9; p.vz = Math.cos(p.yaw) * 9; }
+          }
+        }
+      }
+
+      if (inp.hit('KeyG', 'Pad_b') && this.f.bombs > 0) this.throwBomb();
+    }
+    if (!p.drawn && (p.state === 'attack' || p.state === 'charge')) p.drawn = true;
+    if (inp.hit('KeyX')) { p.drawn = !p.drawn; this.audio.sfx('menu'); }
+
+    /* ----- integrate ----- */
+    const wasAir = !p.grounded;
+    p.vy -= GRAVITY * dt * (p.state === 'glide' ? 0.12 : 1);
+    this.moveWithCollision(dt);
+    p.y += p.vy * dt;
+
+    const groundNow = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
+    if (p.y <= groundNow) {
+      if (wasAir && p.vy < -8) {
+        const fall = p.fallFrom - p.y;
+        this.audio.sfx('land');
+        this.cam.shake = Math.min(0.6, fall * 0.02);
+        if (fall > 16 && p.state !== 'glide') this.damagePlayer(Math.floor((fall - 16) / 6) + 1, p.x, p.z, true);
+      }
+      p.y = groundNow;
+      p.vy = 0;
+      p.grounded = true;
+      p.fallFrom = p.y;
+      if (p.state === 'glide' || p.state === 'air') p.state = 'idle';
+    } else {
+      p.grounded = false;
+      if (p.vy > 0) p.fallFrom = p.y;
+    }
+
+    this.finishPlayerFrame(dt, groundNow, inWater);
+  }
+
+  /** Clear everything the swing owns. Called wherever a swing can be
+      interrupted, so its clock can never outlive the state that reads it. */
+  cancelSwing() {
+    const p = this.p;
+    p.attackT = 0; p.hitDone = false; p.spinHits = 0; p.chargeT = 0;
+  }
+
+  finishPlayerFrame(dt, gy, inWater) {
+    const p = this.p;
+    // belt and braces: if nothing is swinging, the swing clock reads zero
+    if (p.state !== 'attack' && p.state !== 'spin') {
+      p.attackT = 0; p.hitDone = false; p.spinHits = 0;
+    }
+    p.speed = Math.hypot(p.vx, p.vz);
+
+    // alar recovery
+    const spending = p.state === 'climb' || p.state === 'glide' || p.state === 'swim'
+      || (p.speed > RUN + 0.4 && p.grounded);
+    if (!spending) this.f.alar = Math.min(this.f.maxAlar, this.f.alar + STAM_REGEN * dt);
+    this.f.alar = clamp(this.f.alar, 0, this.f.maxAlar);
+
+    // footsteps
+    if (p.grounded && p.speed > 1.2 && p.state !== 'swim') {
+      p.stepT -= dt * p.speed;
+      if (p.stepT <= 0) {
+        p.stepT = 3.6;
+        const b = this.mode === 'delve' ? -1 : biomeAt(p.x, p.z, gy, 0);
+        this.audio.sfx(b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH ? 'step_grass' : 'step',
+          { vol: Math.min(1, p.speed / RUN) });
+      }
+    }
+
+    // animation params
+    const run = clamp(p.speed / RUN, 0, 1.6);
+    p.phase += dt * (p.state === 'climb' ? 3.4 : (4.2 + run * 5.6)) * (p.speed > 0.4 || p.state === 'climb' ? 1 : 0);
+    p.bob = p.grounded && p.speed > 1 ? Math.abs(Math.sin(p.phase)) * 0.035 * run : 0;
+    p.lean = damp(p.lean, clamp(p.speed / SPRINT, 0, 1) * 0.3, 6, dt);
+    p.headYaw = this.lockTarget
+      ? clamp(angDiff(p.yaw, Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z)), -0.8, 0.8)
+      : damp(p.headYaw, 0, 4, dt);
+
+    this.player.position.set(p.x, p.y, p.z);
+    this.player.rotation.y = p.yaw;
+    if (p.state === 'climb') this.player.position.y = p.y + 0.1;
+    if (p.state === 'swim') this.player.position.y = p.y - 0.15;
+
+    posePlayer(this.player, {
+      t: this.time, dt, speed: p.speed, state: p.state, phase: p.phase, bob: p.bob,
+      lean: p.lean, turn: p.turn, headYaw: p.headYaw, combo: p.combo,
+      attackT: p.state === 'dodge' ? (p.dodgeK || 0) : p.attackT,
+      drawn: p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin',
+      weapon: p.aim > 0.5 || p.weapon === 'bow' ? 'bow' : 'sword',
+      hasSword: this.f.weapon > 0, ground: p.grounded,
+    });
+
+    if (this.f.hearts <= 1 && this.f.hearts > 0) {
+      this._beep = (this._beep || 0) - dt;
+      if (this._beep <= 0) { this._beep = 1.4; this.audio.sfx('low_health'); }
+    }
+  }
+
+  moveWithCollision(dt) {
+    const p = this.p;
+    let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+    if (this.mode === 'delve') {
+      const lim = 11.6;
+      nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
+      const walls = this.delveRoom && this.delveRoom.userData.pieces;
+      if (walls && walls.barrier && walls.barrier.visible && nz < -5.2 && Math.abs(nx) < 3.6) nz = -5.2;
+      if (walls && walls.crackedWall && walls.crackedWall.visible && nz < -5.2 && Math.abs(nx) < 3.6) nz = -5.2;
+      p.x = nx; p.z = nz;
+      return;
+    }
+    // trees and props push you around
+    for (const t of this.trees.near(nx, nz, PLAYER_R + 1.2)) {
+      const dx = nx - t.x, dz = nz - t.z;
+      const d = Math.hypot(dx, dz), min = PLAYER_R + t.r;
+      if (d < min && d > 0.0001) { nx = t.x + dx / d * min; nz = t.z + dz / d * min; }
+    }
+    for (const [, node] of this.propNodes) {
+      const r = node.obj.userData.collide;
+      if (!r) continue;
+      const dx = nx - node.poi.x, dz = nz - node.poi.z;
+      const d = Math.hypot(dx, dz), min = PLAYER_R + r;
+      if (d < min && d > 0.0001) { nx = node.poi.x + dx / d * min; nz = node.poi.z + dz / d * min; }
+    }
+    p.x = nx; p.z = nz;
+    const lim = WORLD.extent * 0.48;
+    p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
+  }
+
+  checkPerfectDodge() {
+    for (const e of this.enemies) {
+      if (!e.alive || !e.alert) continue;
+      if (e.attackT > 0.1 && e.attackT < 0.72 && Math.hypot(e.x - this.p.x, e.z - this.p.z) < e.stats.reach + 2.2) {
+        this.slowmoT = 1.3;
+        this.p.invuln = 0.9;
+        this.audio.sfx('parry');
+        this.ui.flash('#fffbe8', 0.35);
+        this.ui.toast('A CLEAN TURN');
+        return;
+      }
+    }
+  }
+
+  /* ---------------- combat ---------------- */
+  swingHit(weapon, mult = 1, all = false) {
+    const p = this.p;
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    const reach = weapon.reach + 0.9;
+    let any = false;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - p.x, dz = e.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > reach + e.radius) continue;
+      if (!all) {
+        const dot = (dx * fx + dz * fz) / (d || 1);
+        if (dot < 0.25) continue;
+      }
+      this.hurtEnemy(e, Math.round(weapon.dmg * mult * (p.combo === 2 ? 1.4 : 1)), fx, fz);
+      any = true;
+    }
+    // the swing also cuts grass and pops things open
+    const sx = p.x + fx * reach * 0.7, sz = p.z + fz * reach * 0.7;
+    const slash = makeSlash();
+    slash.position.set(sx, p.y + 1.0, sz);
+    slash.rotation.set(-Math.PI / 2 + 0.6, 0, -p.yaw + (p.combo % 2 ? 0.6 : -0.6));
+    slash.scale.setScalar(mult);
+    this.scene.add(slash);
+    this.effects.push({ kind: 'slash', obj: slash, t: 0, life: 0.18 });
+    if (any) this.cam.shake = Math.max(this.cam.shake, 0.3);
+    this.cutProps(sx, sz);
+  }
+
+  cutProps(x, z) {
+    for (const [id, node] of this.propNodes) {
+      if (node.poi.kind !== POI.RUNE || this.f.runes[id]) continue;
+      if (Math.hypot(node.poi.x - x, node.poi.z - z) > 2.2) continue;
+      if (node.cover) this.revealRune(node);
+    }
+  }
+
+  hurtEnemy(e, dmg, fx, fz) {
+    if (!e || !e.alive) return;
+    e.hp -= dmg;
+    e.hurtT = 0.25;
+    e.alert = true;
+    e.stagger = 0.3;
+    e.vx += fx * 7; e.vz += fz * 7;
+    this.audio.sfx(e.type === 'sentry' ? 'hit_metal' : 'hit_flesh');
+    this.ui.damageNumber(e.x, e.y + e.stats.height, e.z, dmg, this);
+    const burst = makeBurst(e.type === 'sentry' ? 0xff9a4a : 0xff5a5a, 6);
+    burst.position.set(e.x, e.y + e.stats.height * 0.6, e.z);
+    this.scene.add(burst);
+    this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.5 });
+    if (e.hp <= 0) this.killEnemy(e);
+  }
+
+  killEnemy(e) {
+    e.alive = false;
+    /* A patch that has been fought clear stays clear for a while. Without
+       this the cell only checks for living enemies, so killing a wanderer
+       frees its cell to repopulate on the next tick — which is what made
+       them feel endless. */
+    if (e.cellKey) {
+      this.f.cleared = this.f.cleared || {};
+      this.f.cleared[e.cellKey] = this.f.playtime;
+    }
+    e.dieT = 0;
+    this.audio.sfx('enemy_die');
+    const smoke = makeSmoke();
+    smoke.position.set(e.x, e.y + e.stats.height * 0.4, e.z);
+    this.scene.add(smoke);
+    this.effects.push({ kind: 'smoke', obj: smoke, t: 0, life: 0.9 });
+    if (this.lockTarget === e) this.lockTarget = null;
+
+    const n = Math.random() < e.stats.talent ? 1 + Math.floor(Math.random() * 2) : 0;
+    for (let i = 0; i < n; i++) {
+      this.dropPickup('talent', e.x + rnd(-0.8, 0.8), e.y + 1, e.z + rnd(-0.8, 0.8),
+        { kind: Math.random() < 0.7 ? 0 : Math.random() < 0.7 ? 1 : 2 });
+    }
+    if (Math.random() < 0.3) this.dropPickup('heart', e.x + rnd(-0.6, 0.6), e.y + 1, e.z + rnd(-0.6, 0.6));
+    if (e.campId) {
+      const camp = this.enemies.filter(x => x.campId === e.campId && x.alive);
+      if (!camp.length) {
+        this.f.camps[e.campId] = 1;
+        this.ui.toast('THE CAMP IS QUIET');
+        this.audio.sfx('discover');
+        const node = this.propNodes.get(e.campId);
+        if (node) this.dropPickup('chestLoot', node.poi.x, node.poi.y + 1.2, node.poi.z + 2.5);
+      }
+    }
+    if (this.delveGuard === e) {
+      this.delveGuard = null;
+      this.completeDelvePuzzle();
+    }
+    (e.scene || this.scene).remove(e.obj);
+    this.disposeActor(e.obj);
+    this.enemies = this.enemies.filter(x => x !== e);
+  }
+
+  /** Release the per-enemy material clones when its rig leaves the world. */
+  disposeActor(obj) {
+    obj.traverse(o => {
+      if (o.isMesh && o.material && o.material.isMeshToonMaterial) o.material.dispose();
+    });
+  }
+
+  damagePlayer(amount, sx, sz, unavoidable) {
+    const p = this.p;
+    if (p.invuln > 0 && !unavoidable) return;
+    this.f.hearts = Math.max(0, this.f.hearts - amount / 4);
+    p.invuln = 1.0;
+    p.hurtT = 0.4;
+    const a = Math.atan2(p.x - sx, p.z - sz);
+    p.vx = Math.sin(a) * 7; p.vz = Math.cos(a) * 7; p.vy = 3.4;
+    this.audio.sfx('hurt');
+    this.cam.shake = 0.7;
+    this.ui.flash('#c8182e', 0.5);
+    if (this.f.hearts <= 0) this.die();
+  }
+
+  die() {
+    this.state = 'dead';
+    this.audio.sfx('die');
+    this.audio.setMood('night');
+    this.f.deaths++;
+    this.ui.showGameOver(this);
+  }
+
+  reviveAtLastSafe() {
+    this.f.hearts = this.f.maxHearts;
+    this.f.alar = this.f.maxAlar;
+    this.cancelSwing();
+    this.p.dodgeT = 0; this.p.state = 'idle'; this.p.aim = 0; this.p.bowDraw = 0;
+    const pos = this.f.pos || [PLATEAU.x, PLATEAU.z + 40];
+    this.p.x = pos[0]; this.p.z = pos[1];
+    this.p.y = heightAt(this.p.x, this.p.z) + 0.3;
+    this.p.vx = this.p.vy = this.p.vz = 0;
+    this.p.hurtT = 0; this.p.invuln = 1.5;
+    this.lockTarget = null;
+    if (this.mode === 'delve') this.exitDelve(true);
+    this.terrain.prime(this.p.x, this.p.z);
+    this.state = 'play';
+    this.ui.hideMenus();
+  }
+
+  shootArrow(power) {
+    if (this.f.arrows <= 0) { this.audio.sfx('error'); return; }
+    this.f.arrows--;
+    const p = this.p;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const obj = makeArrow();
+    const origin = new THREE.Vector3(p.x, p.y + 1.35, p.z).add(dir.clone().multiplyScalar(0.8));
+    obj.position.copy(origin);
+    obj.lookAt(origin.clone().add(dir));
+    (this.mode === 'delve' ? this.delveScene : this.scene).add(obj);
+    this.projectiles.push({
+      kind: 'arrow', obj, from: 'player',
+      v: dir.multiplyScalar(42 + power * 28), t: 0, life: 6,
+      dmg: Math.round(6 + power * 10), scene: this.mode === 'delve' ? this.delveScene : this.scene,
+    });
+    this.audio.sfx('bow_shoot');
+    this.cam.shake = 0.18;
+  }
+
+  throwBomb() {
+    this.f.bombs--;
+    const p = this.p;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const obj = makeBomb(true);
+    obj.position.set(p.x + dir.x * 1.1, p.y + 1.3, p.z + dir.z * 1.1);
+    const scene = this.mode === 'delve' ? this.delveScene : this.scene;
+    scene.add(obj);
+    this.projectiles.push({
+      kind: 'bomb', obj, from: 'player', scene,
+      v: new THREE.Vector3(dir.x * 13, 6 + dir.y * 12, dir.z * 13),
+      t: 0, life: 3.2, fuse: 2.6,
+    });
+    this.audio.sfx('bomb_place');
+  }
+
+  explode(x, y, z, radius = 5, dmg = 18) {
+    const scene = this.mode === 'delve' ? this.delveScene : this.scene;
+    const burst = makeBurst(0xffc46a, 18);
+    burst.position.set(x, y, z);
+    burst.scale.setScalar(2.2);
+    scene.add(burst);
+    this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.7, scene });
+    const smoke = makeSmoke();
+    smoke.position.set(x, y, z);
+    smoke.scale.setScalar(2.4);
+    scene.add(smoke);
+    this.effects.push({ kind: 'smoke', obj: smoke, t: 0, life: 1.4, scene });
+    const light = new THREE.PointLight(0xffa040, 10, 30, 1.6);
+    light.position.set(x, y + 1, z);
+    scene.add(light);
+    this.effects.push({ kind: 'flashlight', obj: light, t: 0, life: 0.35, scene });
+    this.audio.sfx('bomb');
+    this.cam.shake = 1.0;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - x, e.z - z);
+      if (d < radius) this.hurtEnemy(e, Math.round(dmg * (1 - d / radius)), (e.x - x) / (d || 1), (e.z - z) / (d || 1));
+    }
+    const pd = Math.hypot(this.p.x - x, this.p.z - z);
+    if (pd < radius * 0.8) this.damagePlayer(4, x, z);
+    // cracked delve wall
+    if (this.mode === 'delve' && this.delveRoom) {
+      const w = this.delveRoom.userData.pieces.crackedWall;
+      if (w && w.visible && Math.hypot(x - w.position.x, z - w.position.z) < radius + 2) {
+        w.visible = false;
+        this.audio.sfx('discover');
+        this.completeDelvePuzzle();
+      }
+    }
+    for (const [id, node] of this.propNodes) {
+      if (node.poi.kind === POI.RUNE && !this.f.runes[id] && node.cover
+        && Math.hypot(node.poi.x - x, node.poi.z - z) < radius) this.revealRune(node);
+    }
+  }
+
+  /* ============================================================
+     Enemies
+     ============================================================ */
+  spawnEnemiesNearby() {
+    if (this.mode === 'delve') return;
+    const px = this.p.x, pz = this.p.z;
+    const night = this.sky.isNight;
+
+    // camps
+    for (const [id, node] of this.propNodes) {
+      if (node.poi.kind !== POI.CAMP) continue;
+      if (this.f.camps[id]) continue;
+      if (this.enemies.some(e => e.campId === id)) continue;
+      if (Math.hypot(node.poi.x - px, node.poi.z - pz) > 170) continue;
+      const n = node.poi.size;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU + hash2(i, n, 5) * 1.2;
+        const r = 3 + hash2(i, n, 7) * 5;
+        const roll = hash2(Math.round(node.poi.x) + i, Math.round(node.poi.z), 13);
+        let type = 'bandit';
+        if (roll > 0.88) type = 'mercenary';
+        else if (roll > 0.7) type = 'scrael';
+        else if (night && roll < 0.25) type = 'husk';
+        const tier = Math.min(3, Math.floor(hash2(i, Math.round(node.poi.x), 17) * 3));
+        this.spawnEnemy(type, node.poi.x + Math.cos(a) * r, node.poi.z + Math.sin(a) * r, { tier, campId: id, home: [node.poi.x, node.poi.z] });
+      }
+      // a draccus guards the biggest camps, high up
+      if (node.poi.size >= 4 && node.poi.y > 110) {
+        this.spawnEnemy('draccus', node.poi.x + 6, node.poi.z + 6, { campId: id, home: [node.poi.x, node.poi.z] });
+      }
+    }
+
+    // wanderers, deterministic per cell so the world feels inhabited
+    const CELL = 170;
+    const c0x = Math.round(px / CELL), c0z = Math.round(pz / CELL);
+    for (let j = -1; j <= 1; j++) {
+      for (let i = -1; i <= 1; i++) {
+        const cx = c0x + i, cz = c0z + j;
+        const key = 'w' + cx + ':' + cz;
+        if (this.enemies.some(e => e.cellKey === key)) continue;
+        // cleared ground refills slowly: a full in-game day, not instantly
+        const clearedAt = this.f.cleared && this.f.cleared[key];
+        if (clearedAt !== undefined && this.f.playtime - clearedAt < this.sky.dayLength) continue;
+        const roll = hash2(cx, cz, night ? 91 : 89);
+        if (roll > 0.62) continue;
+        const x = cx * CELL + (hash2(cx, cz, 31) - 0.5) * CELL * 0.7;
+        const z = cz * CELL + (hash2(cx, cz, 37) - 0.5) * CELL * 0.7;
+        if (Math.hypot(x - px, z - pz) > 150) continue;
+        const h = heightAt(x, z);
+        if (h < 1.5) continue;
+        const b = biomeAt(x, z, h, 0);
+        let type;
+        if (night) type = roll < 0.22 ? 'husk' : roll < 0.4 ? 'nightwing' : roll < 0.5 ? 'sympathist' : 'bandit';
+        else if (b === BIOME.MARSH || b === BIOME.OCEAN) type = 'creeper';
+        else if (h > 140) type = 'scrael';
+        else type = roll < 0.18 ? 'creeper' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
+        const count = type === 'nightwing' ? 3 : 1 + Math.floor(hash2(cx, cz, 43) * 2);
+        for (let k = 0; k < count; k++) {
+          this.spawnEnemy(type, x + rnd(-6, 6), z + rnd(-6, 6), {
+            tier: Math.floor(hash2(cx + k, cz, 47) * 3), cellKey: key, home: [x, z],
+          });
+        }
+      }
+    }
+
+    // retire anything far away
+    for (const e of [...this.enemies]) {
+      if (Math.hypot(e.x - px, e.z - pz) > 230) {
+        (e.scene || this.scene).remove(e.obj);
+        this.disposeActor(e.obj);
+        this.enemies = this.enemies.filter(x => x !== e);
+        if (this.lockTarget === e) this.lockTarget = null;
+      }
+    }
+  }
+
+  spawnEnemy(type, x, z, opts = {}) {
+    const stats = ENEMY_STATS[type];
+    if (!stats) return null;
+    // a hard cap keeps the draw-call budget (and the frame) honest
+    if (!opts.scene && this.enemies.length >= 14) return null;
+    const build = ENEMY_BUILDERS[type];
+    const tier = opts.tier || 0;
+    const obj = build(tier);
+    addOutline(obj, type === 'draccus' ? 0.04 : 0.026);
+    obj.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      // a skinned body already builds its own material; everything else is
+      // shared from a cache and has to be cloned so the hit flash stays local
+      if (o.material && o.material.isMeshToonMaterial && !o.isSkinnedMesh) {
+        o.material = o.material.clone();
+      }
+    });
+    const scene = opts.scene || this.scene;
+    scene.add(obj);
+    const y = opts.y != null ? opts.y : (scene === this.delveScene ? 0 : heightAt(x, z));
+    const tierScale = 1 + tier * 0.12;
+    const e = {
+      type, obj, stats, tier, scene,
+      x, y, z, vx: 0, vz: 0, vy: 0, yaw: Math.random() * TAU,
+      hp: Math.round(stats.hp * tierScale), maxHp: Math.round(stats.hp * tierScale),
+      dmg: Math.round(stats.dmg * tierScale),
+      alive: true, alert: false, alertT: 0, attackT: 0, cooldown: rnd(0.5, 2),
+      phase: Math.random() * TAU, hurtT: 0, stagger: 0, squash: 0, hop: 0,
+      radius: 0.5 + stats.height * 0.2, campId: opts.campId, cellKey: opts.cellKey,
+      home: opts.home || [x, z], wander: rnd(0, TAU), wanderT: 0, sleep: false,
+    };
+    obj.scale.setScalar(tierScale);
+    this.enemies.push(e);
+    return e;
+  }
+
+  updateEnemies(dt) {
+    const p = this.p;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      e.hurtT = Math.max(0, e.hurtT - dt);
+      e.stagger = Math.max(0, e.stagger - dt);
+      e.cooldown -= dt;
+      const dx = p.x - e.x, dz = p.z - e.z;
+      const dist = Math.hypot(dx, dz);
+      const toPlayer = Math.atan2(dx, dz);
+      const s = e.stats;
+
+      // notice
+      if (!e.alert && dist < s.sight && p.state !== 'swim') {
+        const facing = Math.abs(angDiff(e.yaw, toPlayer)) < 1.5;
+        if (facing || dist < s.sight * 0.4) {
+          e.alert = true;
+          e.alertT = 0;
+        }
+      } else if (e.alert && dist > s.sight * 1.7) {
+        e.alert = false;
+      }
+
+      let speed = 0;
+      if (e.stagger > 0) {
+        e.vx = damp(e.vx, 0, 6, dt); e.vz = damp(e.vz, 0, 6, dt);
+      } else if (e.alert) {
+        e.alertT += dt;
+        e.yaw += angDiff(e.yaw, toPlayer) * Math.min(1, dt * 6);
+        if (e.attackT > 0) {
+          e.attackT += dt / (s.windup + 0.45);
+          if (!e.hitDone && e.attackT > 0.62) {
+            e.hitDone = true;
+            if (s.ranged) this.enemyShoot(e);
+            else if (dist < s.reach + 1.0) this.damagePlayer(e.dmg, e.x, e.z);
+          }
+          if (e.attackT >= 1) { e.attackT = 0; e.hitDone = false; e.cooldown = rnd(0.6, 1.5) / (1 + e.tier * 0.2); }
+        } else if (dist < (s.ranged ? s.reach : s.reach + 0.4) && e.cooldown <= 0) {
+          e.attackT = 0.001;
+          e.hitDone = false;
+          if (s.ranged) this.audio.sfx(e.type === 'sentry' ? 'sentry_charge' : 'swing', { vol: 0.5 });
+        } else if (dist > (s.ranged ? s.reach * 0.65 : s.reach - 0.3)) {
+          speed = s.speed * (e.type === 'nightwing' ? (1 + Math.sin(this.time * 4 + e.phase) * 0.3) : 1);
+          e.vx = damp(e.vx, Math.sin(toPlayer) * speed, 5, dt);
+          e.vz = damp(e.vz, Math.cos(toPlayer) * speed, 5, dt);
+        } else {
+          // strafe when in range but cooling down
+          const sidewaysA = toPlayer + Math.PI / 2 * (e.phase > 3 ? 1 : -1);
+          e.vx = damp(e.vx, Math.sin(sidewaysA) * s.speed * 0.4, 4, dt);
+          e.vz = damp(e.vz, Math.cos(sidewaysA) * s.speed * 0.4, 4, dt);
+        }
+      } else {
+        // idle wander around home
+        e.wanderT -= dt;
+        if (e.wanderT <= 0) { e.wanderT = rnd(2, 5); e.wander = Math.random() * TAU; e.resting = Math.random() < 0.45; }
+        const hx = e.home[0] - e.x, hz = e.home[1] - e.z;
+        const hd = Math.hypot(hx, hz);
+        const a = hd > 18 ? Math.atan2(hx, hz) : e.wander;
+        const target = e.resting && hd < 18 ? 0 : s.speed * 0.3;
+        e.vx = damp(e.vx, Math.sin(a) * target, 3, dt);
+        e.vz = damp(e.vz, Math.cos(a) * target, 3, dt);
+        if (target > 0) e.yaw += angDiff(e.yaw, a) * Math.min(1, dt * 3);
+      }
+
+      e.x += e.vx * dt; e.z += e.vz * dt;
+      const gy = e.scene === this.delveScene ? 0 : heightAt(e.x, e.z);
+      if (s.fly) {
+        e.y = damp(e.y, gy + (e.type === 'nightwing' ? 2.2 + Math.sin(this.time * 2 + e.phase) * 0.7 : 1.1), 4, dt);
+      } else {
+        e.vy -= GRAVITY * dt;
+        e.y += e.vy * dt;
+        if (e.y <= gy) { e.y = gy; e.vy = 0; }
+      }
+      if (e.type === 'creeper') {
+        const cyc = (this.time * 1.6 + e.phase) % 1;
+        e.squash = Math.sin(cyc * Math.PI) * 0.5;
+        e.hop = Math.max(0, Math.sin(cyc * Math.PI)) * 0.55;
+      }
+
+      const sp = Math.hypot(e.vx, e.vz);
+      e.phase += dt * (3 + sp * 1.6);
+      e.obj.position.set(e.x, e.y + (e.hop || 0), e.z);
+      e.obj.rotation.y = e.yaw;
+      poseEnemy(e.obj, {
+        t: this.time, speed: sp, phase: e.phase, alert: e.alert,
+        attack: e.attackT, squash: e.squash, hop: 0, yaw: e.yaw,
+      });
+
+      // hit flash
+      if (e.hurtT > 0) {
+        const on = Math.floor(this.time * 30) % 2 === 0;
+        e.obj.traverse(o => { if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(on ? 0x992222 : 0x000000); });
+        e._flashed = true;
+      } else if (e._flashed) {
+        e._flashed = false;
+        e.obj.traverse(o => { if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(0x000000); });
+      }
+    }
+  }
+
+  enemyShoot(e) {
+    const p = this.p;
+    const scene = e.scene;
+    const from = new THREE.Vector3(e.x, e.y + e.stats.height * 0.75, e.z);
+    const to = new THREE.Vector3(p.x, p.y + 1.1, p.z);
+    const dir = to.sub(from).normalize();
+    if (e.type === 'sentry') {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 6),
+        new THREE.MeshBasicMaterial({ color: 0xff6a3a }));
+      beam.position.copy(from);
+      scene.add(beam);
+      this.projectiles.push({ kind: 'beam', obj: beam, from: 'enemy', scene, v: dir.multiplyScalar(60), t: 0, life: 1.6, dmg: e.dmg });
+      this.audio.sfx('sentry_fire');
+    } else {
+      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1),
+        new THREE.MeshBasicMaterial({ color: e.tier % 4 === 1 ? 0x6fc8ff : 0xff8a3a }));
+      orb.position.copy(from);
+      scene.add(orb);
+      const l = new THREE.PointLight(0xff9a50, 2, 12, 1.6);
+      orb.add(l);
+      this.projectiles.push({ kind: 'magic', obj: orb, from: 'enemy', scene, v: dir.multiplyScalar(18), t: 0, life: 3.4, dmg: e.dmg });
+      this.audio.sfx('bow_shoot', { vol: 0.5 });
+    }
+  }
+
+  /* ---------------- projectiles ---------------- */
+  updateProjectiles(dt) {
+    const p = this.p;
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.t += dt;
+      if (pr.kind !== 'beam') pr.v.y -= (pr.kind === 'bomb' ? GRAVITY : GRAVITY * 0.35) * dt;
+      pr.obj.position.addScaledVector(pr.v, dt);
+      if (pr.kind === 'arrow') pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
+      if (pr.kind === 'beam') {
+        pr.obj.scale.set(1, 3.4, 1);
+        pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
+        pr.obj.rotateX(Math.PI / 2);
+      }
+      if (pr.kind === 'bomb') {
+        pr.obj.rotation.x += dt * 3; pr.obj.rotation.z += dt * 2;
+        const flash = Math.sin(pr.t * (6 + pr.t * 6)) > 0;
+        for (const s of pr.obj.userData.seams) s.material.color.setHex(flash ? 0xffffff : 0x6fe8ff);
+      }
+
+      const pos = pr.obj.position;
+      const gy = pr.scene === this.delveScene ? 0 : heightAt(pos.x, pos.z);
+      let dead = pr.t > pr.life;
+
+      if (pr.kind === 'bomb') {
+        if (pos.y <= gy + 0.3) {
+          pos.y = gy + 0.3;
+          pr.v.set(pr.v.x * 0.4, Math.abs(pr.v.y) * 0.25, pr.v.z * 0.4);
+        }
+        if (pr.t > pr.fuse) {
+          this.explode(pos.x, pos.y, pos.z);
+          dead = true;
+        }
+      } else if (pos.y <= gy) {
+        dead = true;
+      }
+
+      if (!dead && pr.from === 'player') {
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          if (pos.distanceTo(new THREE.Vector3(e.x, e.y + e.stats.height * 0.6, e.z)) > e.radius + 0.5) continue;
+          const head = pos.y > e.y + e.stats.height * 0.78;
+          this.hurtEnemy(e, Math.round(pr.dmg * (head ? 2.4 : 1)), pr.v.x * 0.1, pr.v.z * 0.1);
+          if (head) this.ui.toast('HEADSHOT');
+          this.audio.sfx('arrow_hit');
+          dead = true;
+          break;
+        }
+      } else if (!dead && pr.from === 'enemy') {
+        if (pos.distanceTo(new THREE.Vector3(p.x, p.y + 1.0, p.z)) < 0.9) {
+          this.damagePlayer(pr.dmg, pos.x, pos.z);
+          dead = true;
+        }
+      }
+      if (dead) { pr.scene.remove(pr.obj); this.projectiles.splice(i, 1); }
+    }
+  }
+
+  updateEffects(dt) {
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i];
+      e.t += dt;
+      const k = e.t / e.life;
+      if (e.kind === 'slash') {
+        e.obj.scale.setScalar(1 + k * 1.3);
+        e.obj.material.opacity = 0.9 * (1 - k);
+      } else if (e.kind === 'burst') {
+        for (const c of e.obj.children) {
+          c.position.addScaledVector(c.userData.v, dt);
+          c.userData.v.y -= 14 * dt;
+          c.rotation.x += dt * 9; c.rotation.y += dt * 7;
+          c.material.opacity = 1 - k;
+        }
+      } else if (e.kind === 'smoke') {
+        for (const c of e.obj.children) {
+          c.position.addScaledVector(c.userData.v, dt);
+          c.userData.v.multiplyScalar(1 - dt * 2);
+          c.scale.setScalar(1 + k * 1.6);
+          c.material.opacity = 0.6 * (1 - k);
+        }
+      } else if (e.kind === 'flashlight') {
+        e.obj.intensity = 10 * (1 - k);
+      }
+      if (e.t >= e.life) {
+        (e.scene || this.scene).remove(e.obj);
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+
+  /* ---------------- pickups ---------------- */
+  dropPickup(kind, x, y, z, opts = {}) {
+    let obj;
+    if (kind === 'talent') obj = makeTalent(opts.kind || 0);
+    else if (kind === 'heart') obj = makeHeartPickup();
+    else if (kind === 'orb') obj = makeSpiritOrb();
+    else if (kind === 'seed') obj = makeRuneSeed();
+    else if (kind === 'chestLoot') obj = makeChest(false);
+    else obj = makeTalent(0);
+    obj.position.set(x, y, z);
+    const scene = this.mode === 'delve' ? this.delveScene : this.scene;
+    scene.add(obj);
+    const item = { kind, obj, x, y, z, vy: kind === 'talent' || kind === 'heart' ? 4 : 0, t: 0, scene, opts, magnet: kind !== 'chestLoot' };
+    this.pickups.push(item);
+    return item;
+  }
+
+  updatePickups(dt) {
+    const p = this.p;
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const it = this.pickups[i];
+      it.t += dt;
+      const gy = it.scene === this.delveScene ? 0.3 : heightAt(it.x, it.z) + 0.4;
+      if (it.magnet) {
+        it.vy -= GRAVITY * dt;
+        it.y += it.vy * dt;
+        if (it.y < gy) { it.y = gy; it.vy = 0; }
+        const d = Math.hypot(p.x - it.x, p.z - it.z);
+        if (d < 3.2) {
+          it.x = damp(it.x, p.x, 7, dt);
+          it.z = damp(it.z, p.z, 7, dt);
+          it.y = damp(it.y, p.y + 0.9, 7, dt);
+        }
+        it.obj.rotation.y += dt * 2.6;
+        it.obj.position.set(it.x, it.y + Math.sin(it.t * 3) * 0.08, it.z);
+        if (d < 1.0 && Math.abs(p.y + 0.9 - it.y) < 1.6) { this.collect(it); this.pickups.splice(i, 1); }
+      } else {
+        it.obj.position.set(it.x, gy - 0.4, it.z);
+        if (Math.hypot(p.x - it.x, p.z - it.z) < 2.0) {
+          this.ui.setPrompt('OPEN', 'KeyE');
+          if (this.input.hit('KeyE', 'Pad_a')) { this.collect(it); this.pickups.splice(i, 1); }
+        }
+      }
+    }
+  }
+
+  collect(it) {
+    const scene = it.scene || this.scene;
+    scene.remove(it.obj);
+    switch (it.kind) {
+      case 'talent': {
+        const vals = [1, 5, 20, 50, 100, 300];
+        const v = vals[it.opts.kind || 0];
+        this.f.talents = Math.min(999999, this.f.talents + v);
+        this.audio.sfx('talent');
+        this.ui.toast('+' + v + ' TALENTS');
+        break;
+      }
+      case 'heart':
+        this.f.hearts = Math.min(this.f.maxHearts, this.f.hearts + 1);
+        this.audio.sfx('heart');
+        break;
+      case 'seed':
+        this.f.rune++;
+        this.audio.sfx('rune');
+        this.ui.toast('RUNE RUBBING  ×' + this.f.rune);
+        break;
+      case 'orb':
+        this.f.orbs++;
+        this.audio.sfx('orb');
+        this.ui.toast('ALAR  ×' + this.f.orbs);
+        break;
+      case 'chestLoot': {
+        const roll = Math.random();
+        if (roll < 0.3) { this.f.arrows += 10; this.ui.toast('ARROW ×10'); }
+        else if (roll < 0.55) { this.f.bombs += 5; this.ui.toast('BOMB ×5'); }
+        else if (roll < 0.8) { this.f.talents += 50; this.ui.toast('+50 TALENTS'); }
+        else if (this.f.weapon < 3) { this.f.weapon++; this.ui.toast(WEAPONS[this.f.weapon].name); }
+        else { this.f.talents += 100; this.ui.toast('+100 TALENTS'); }
+        this.audio.sfx('chest');
+        break;
+      }
+    }
+  }
+
+  /* ============================================================
+     Interactions
+     ============================================================ */
+  updateInteractions(dt) {
+    const p = this.p, inp = this.input;
+    if (this.mode === 'delve') { this.delveInteractions(dt); return; }
+
+    for (const [id, node] of this.propNodes) {
+      const poi = node.poi;
+      const d = Math.hypot(poi.x - p.x, poi.z - p.z);
+
+      if (poi.kind === POI.WAYSTONE) {
+        // light the pedestal once you reach the crown
+        // you wake it by putting a hand on it, not by climbing it
+        const atTop = d < 5.0;
+        if (atTop && !this.f.waystones[id]) {
+          this.ui.setPrompt('WAKE THE WAYSTONE', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.activateWaystone(node);
+        }
+      } else if (poi.kind === POI.DELVE) {
+        if (d < 6) {
+          const done = this.f.delves[id];
+          this.ui.setPrompt('GO DOWN', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.enterDelve(node);
+        }
+      } else if (poi.kind === POI.CHEST) {
+        if (d < 2.4 && !this.f.chests[id]) {
+          this.ui.setPrompt('OPEN CHEST', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.openChest(node);
+        }
+      } else if (poi.kind === POI.STATUE) {
+        if (d < 4.5) {
+          this.ui.setPrompt('SIT A WHILE', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.pray(node);
+        }
+      } else if (poi.kind === POI.INN) {
+        if (d < 8) {
+          this.ui.setPrompt('TAKE A ROOM  ·  SAVE', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.restAtInn();
+        }
+      } else if (poi.kind === POI.RUNE) {
+        if (this.f.runes[id]) continue;
+        if (node.rune && node.rune.visible) {
+          node.rune.rotation.y += dt * 2;
+          node.rune.position.y = 0.3 + Math.sin(this.time * 3) * 0.1;
+          if (d < 2.4) {
+            this.ui.setPrompt('TAKE A RUBBING', 'KeyE');
+            if (inp.hit('KeyE', 'Pad_a')) this.takeRune(node);
+          }
+        } else if (node.ring && d < 6) {
+          this.ui.setPrompt('A RING OF STONES  ·  SET THE LAST ONE', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.revealRune(node);
+        } else if (node.cover && d < 2.6) {
+          this.ui.setPrompt('LIFT THE STONE', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.revealRune(node);
+        }
+      }
+
+      // campfire flicker
+      if (poi.kind === POI.CAMP) {
+        const u = node.obj.userData;
+        const alive = !this.f.camps[id];
+        u.flame.visible = alive;
+        u.light.visible = alive;
+        if (alive) {
+          const f = 1 + Math.sin(this.time * 11 + poi.x) * 0.16;
+          u.f1.scale.set(f, 1 + Math.sin(this.time * 9) * 0.2, f);
+          u.light.intensity = 2.2 + Math.sin(this.time * 13) * 0.6;
+        }
+      }
+      if (poi.kind === POI.UNIVERSITY) {
+        const u = node.obj.userData;
+        u.malice.forEach((m, i) => { m.rotation.z += dt * (0.1 + i * 0.03); });
+        u.beam.intensity = 3.5 + Math.sin(this.time * 1.6) * 1.2;
+      }
+      if (poi.kind === POI.WAYSTONE && this.f.waystones[id] && node.light) {
+        node.light.intensity = 2.6 + Math.sin(this.time * 1.4) * 0.6;
+      }
+    }
+  }
+
+  activateWaystone(node) {
+    this.f.waystones[node.poi.id] = 1;
+    this.litWaystone(node);
+    this.audio.sfx('waystone_rise');
+    this.ui.flash('#ffb44a', 0.6);
+    this.ui.bigTitle(node.poi.name, 'THE WAYSTONE WAKES');
+    // reveal the map around the waystone
+    for (let j = -6; j <= 6; j++) {
+      for (let i = -6; i <= 6; i++) {
+        if (Math.hypot(i, j) > 6) continue;
+        this.f.seen[(Math.round(node.poi.x / 128) + i) + ',' + (Math.round(node.poi.z / 128) + j)] = 1;
+      }
+    }
+    this.ui.mapDirty = true;
+    if (!this.f.hasGlider) {
+      this.f.hasGlider = true;
+      this.ui.bigTitle('CALLING THE WIND', 'HOLD JUMP IN THE AIR');
+    }
+    this.save();
+  }
+
+  openChest(node) {
+    this.f.chests[node.poi.id] = 1;
+    node.obj.userData.open = true;
+    this.audio.sfx('chest');
+    const lid = node.obj.userData.lid;
+    const anim = { t: 0 };
+    const spin = () => {
+      anim.t += 0.05;
+      lid.rotation.x = -2.1 * Math.min(1, anim.t);
+      if (anim.t < 1) requestAnimationFrame(spin);
+    };
+    spin();
+    const loot = node.poi.loot;
+    if (loot === 0) { this.f.arrows += 10; this.ui.bigTitle('ARROW ×10'); }
+    else if (loot === 1) { this.f.bombs += 5; this.ui.bigTitle('BOMB ×5'); }
+    else if (loot === 2) { this.f.talents += 100; this.ui.bigTitle('+100 TALENTS'); }
+    else if (loot === 3) { this.f.talents += 50; this.f.arrows += 5; this.ui.bigTitle('A TRAVELLER\'S CACHE'); }
+    else if (loot === 4 && this.f.weapon < 3) { this.f.weapon++; this.ui.bigTitle(WEAPONS[this.f.weapon].name); }
+    else { this.f.talents += 200; this.ui.bigTitle('+200 TALENTS'); }
+    this.save();
+  }
+
+  pray(node) {
+    if (this.f.orbs < 4) {
+      this.ui.dialog('THE IRON WHEEL',
+        'Four measures of Alar will buy you something lasting.\n\nYou have ' + this.f.orbs + '.');
+      return;
+    }
+    this.ui.choice('THE IRON WHEEL', 'Four measures of Alar. What will you make of them?', [
+      {
+        label: 'HEART CONTAINER', run: () => {
+          this.f.orbs -= 4; this.f.maxHearts++; this.f.hearts = this.f.maxHearts;
+          this.audio.sfx('upgrade'); this.ui.bigTitle('A STRONGER BODY'); this.save();
+        }
+      },
+      {
+        label: 'ALAR VESSEL', run: () => {
+          this.f.orbs -= 4; this.f.maxAlar = Math.min(3, this.f.maxAlar + 0.4);
+          this.f.alar = this.f.maxAlar;
+          this.audio.sfx('upgrade'); this.ui.bigTitle('A DEEPER ALAR'); this.save();
+        }
+      },
+      { label: 'NOT YET', run: () => {} },
+    ]);
+  }
+
+  restAtInn() {
+    this.sky.setTime(0.3);
+    this.f.hearts = this.f.maxHearts;
+    this.f.alar = this.f.maxAlar;
+    this.audio.sfx('save');
+    this.ui.flash('#000000', 0.9);
+    this.ui.bigTitle('MORNING', 'RESTED, AND THE ROAD WAITS');
+    this.save();
+  }
+
+  revealRune(node) {
+    if (node.rune.visible) return;
+    node.rune.visible = true;
+    node.rune.position.y = 0.3;
+    if (node.cover) {
+      node.cover.visible = false;
+      const burst = makeBurst(0x9ad46a, 8);
+      burst.position.set(node.poi.x, node.poi.y + 0.7, node.poi.z);
+      this.scene.add(burst);
+      this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.6 });
+    }
+    if (node.ring) node.ring.visible = true;
+    this.audio.sfx('rune');
+    this.ui.toast('A RUNE, CUT DEEP');
+  }
+
+  takeRune(node) {
+    this.f.runes[node.poi.id] = 1;
+    node.obj.visible = false;
+    this.f.rune++;
+    this.audio.sfx('rune');
+    this.ui.bigTitle('RUNE RUBBING', 'YOU HAVE ' + this.f.rune);
+    this.save();
+  }
+
+  /* ============================================================
+     Delves
+     ============================================================ */
+  enterDelve(node) {
+    const poi = node.poi;
+    this.mode = 'delve';
+    this.delveId = poi.id;
+    this.delveDone = !!this.f.delves[poi.id];
+    this.audio.sfx('warp');
+    this.audio.setMood('delve');
+    this.ui.flash('#e8c89a', 0.8);
+
+    this.savedOverworldPos = [this.p.x, this.p.z, this.p.y];
+    if (this.delveRoom) this.delveScene.remove(this.delveRoom);
+    this.delveRoom = makeDelveRoom(poi.variant);
+    this.delveScene.add(this.delveRoom);
+
+    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.delveScene.remove(e.obj);
+    this.enemies = this.enemies.filter(e => e.scene !== this.delveScene);
+
+    this.scene.remove(this.player);
+    this.delveScene.add(this.player);
+    this.p.x = 0; this.p.z = 10; this.p.y = 0;
+    this.p.vx = this.p.vy = this.p.vz = 0;
+    this.p.yaw = Math.PI;
+    this.cancelSwing();
+    this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
+    this.cam.yaw = 0;
+    this.lockTarget = null;
+
+    const pieces = this.delveRoom.userData.pieces;
+    if (pieces.combat && !this.delveDone) {
+      this.delveGuard = this.spawnEnemy('sentry', 0, -5, { scene: this.delveScene, y: 0 });
+    }
+    if (this.delveDone) {
+      if (pieces.barrier) pieces.barrier.visible = false;
+      if (pieces.crackedWall) pieces.crackedWall.visible = false;
+      this.delvePuzzleDone = true;
+    } else {
+      this.delvePuzzleDone = !pieces.barrier && !pieces.crackedWall && !pieces.combat;
+    }
+    this.ui.bigTitle('THE UNDERTHING', poi.variant === 0 ? 'A QUIET ROOM' : poi.variant === 1 ? 'SOMETHING STILL WORKS DOWN HERE' : poi.variant === 2 ? 'THE WEIGHT OF STONE' : 'A CRACK IN THE WALL');
+  }
+
+  delveFloor(x, z) { return 0; }
+
+  updateDelve(dt) {
+    const room = this.delveRoom;
+    if (!room) return;
+    const pieces = room.userData.pieces;
+    // rolling ball onto the plate
+    for (const b of pieces.balls) {
+      const m = b.mesh;
+      const dx = m.position.x - this.p.x, dz = m.position.z - this.p.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1.5 && this.p.speed > 1) {
+        b.vx += (dx / d) * this.p.speed * dt * 4;
+        b.vz += (dz / d) * this.p.speed * dt * 4;
+      }
+      b.vx *= 1 - dt * 1.2; b.vz *= 1 - dt * 1.2;
+      m.position.x = clamp(m.position.x + b.vx * dt, -11, 11);
+      m.position.z = clamp(m.position.z + b.vz * dt, -11, 11);
+      m.rotation.x += b.vz * dt * 1.2;
+      m.rotation.z -= b.vx * dt * 1.2;
+      for (const pl of pieces.plates) {
+        const on = Math.hypot(m.position.x - pl.pos.x, m.position.z - pl.pos.z) < 1.7;
+        pl.ring.material.color.setHex(on ? 0x6fe8ff : 0xd87a2a);
+        if (on && !this.delvePuzzleDone) this.completeDelvePuzzle();
+      }
+    }
+    room.userData.monkGlow.scale.setScalar(1 + Math.sin(this.time * 2) * 0.08);
+  }
+
+  completeDelvePuzzle() {
+    if (this.delvePuzzleDone) return;
+    this.delvePuzzleDone = true;
+    const pieces = this.delveRoom.userData.pieces;
+    if (pieces.barrier) pieces.barrier.visible = false;
+    this.audio.sfx('delve_activate');
+    this.ui.toast('THE WAY OPENS');
+  }
+
+  delveInteractions(dt) {
+    const p = this.p, inp = this.input;
+    const altarD = Math.hypot(p.x - 0, p.z + 9.5);
+    if (altarD < 3.4 && this.delvePuzzleDone) {
+      if (this.f.delves[this.delveId]) {
+        this.ui.setPrompt('CLIMB OUT', 'KeyE');
+        if (inp.hit('KeyE', 'Pad_a')) this.exitDelve();
+      } else {
+        this.ui.setPrompt('TAKE WHAT IS HERE', 'KeyE');
+        if (inp.hit('KeyE', 'Pad_a')) {
+          this.f.delves[this.delveId] = 1;
+          this.f.orbs++;
+          this.audio.sfx('orb');
+          this.ui.bigTitle('ALAR', 'YOUR WILL HOLDS ' + this.f.orbs);
+          this.ui.flash('#ffe9a8', 0.7);
+          this.save();
+        }
+      }
+    }
+    if (Math.hypot(p.x, p.z - 11) < 2.2) {
+      this.ui.setPrompt('CLIMB OUT', 'KeyE');
+      if (inp.hit('KeyE', 'Pad_a')) this.exitDelve();
+    }
+  }
+
+  exitDelve(silent) {
+    this.mode = null;
+    this.delveScene.remove(this.player);
+    this.scene.add(this.player);
+    if (this.delveRoom) { this.delveScene.remove(this.delveRoom); this.delveRoom = null; }
+    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.delveScene.remove(e.obj);
+    this.enemies = this.enemies.filter(e => e.scene !== this.delveScene);
+    for (const pr of this.projectiles.filter(p => p.scene === this.delveScene)) this.delveScene.remove(pr.obj);
+    this.projectiles = this.projectiles.filter(p => p.scene !== this.delveScene);
+    this.delveGuard = null;
+    const node = this.propNodes.get(this.delveId);
+    if (node && this.f.delves[this.delveId]) this.litDelve(node);
+    const [x, z] = this.savedOverworldPos || [PLATEAU.x, PLATEAU.z];
+    this.p.x = x; this.p.z = z + 5;
+    this.p.y = heightAt(this.p.x, this.p.z) + 0.2;
+    this.p.vx = this.p.vy = this.p.vz = 0;
+    this.cancelSwing();
+    this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
+    if (!silent) { this.audio.sfx('warp'); this.ui.flash('#e8c89a', 0.7); }
+    this.audio.setMood(this.sky.isNight ? 'night' : 'field');
+    this.terrain.prime(this.p.x, this.p.z);
+  }
+
+  /** Capture the pointer only under the mouse scheme; trackpads never need it,
+      and some embeds refuse it outright. Dragging always works either way. */
+  lockPointer() {
+    if (this.input.usingTrackpad) return;
+    this.input.requestLock();
+  }
+
+  /* ---------------- menus ---------------- */
+  openPause(tab) { this.state = 'pause'; this.ui.openPause(this, tab); document.exitPointerLock?.(); this.audio.sfx('menu'); }
+  closePause() { this.state = 'play'; this.ui.closePause(); this.lockPointer(); }
+  openMap() { this.state = 'map'; this.ui.openMap(this); document.exitPointerLock?.(); this.audio.sfx('menu'); }
+  closeMap() { this.state = 'play'; this.ui.closeMap(); this.lockPointer(); }
+
+  /* ---------------- helpers for UI ---------------- */
+  project(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
+  }
+  get weaponName() { return WEAPONS[this.f.weapon].name; }
+  get regionName() {
+    let best = null, bd = Infinity;
+    for (const poi of this.pois) {
+      if (poi.kind !== POI.WAYSTONE) continue;
+      const d = Math.hypot(poi.x - this.p.x, poi.z - this.p.z);
+      if (d < bd) { bd = d; best = poi; }
+    }
+    return best ? best.name : 'THE FOUR CORNERS';
+  }
+}
+
+export { WEAPONS, ENEMY_STATS };

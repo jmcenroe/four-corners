@@ -1,0 +1,10 @@
+# renders made while auditioning the score
+theme-*.wav
+
+# external models, if any are ever dropped in
+assets/*.glb
+assets/*.gltf
+assets/*.fbx
+assets/manifest.json
+
+.DS_Store
