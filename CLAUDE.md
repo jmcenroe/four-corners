@@ -68,7 +68,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `ui.js` | HUD, menus, map, controls reference, world speech |
 
 Plus `LORE.md` — the setting, and the reading of *The Doors of Stone*
-that the waystones, the signs and the four-plate door are built on.
+that the waystones, the signs and the four-plate door are built on —
+and `NEXT.md`, the roadmap: the economy, the book's map, a connected
+Underthing, Stonebridge, towns worth stopping in, and seasons.
 
 ## Decisions worth knowing
 
