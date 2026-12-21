@@ -422,13 +422,41 @@
   }
   #stickPad.live #stickNub { background: rgba(216,189,114,.5); }
 
+  /* ---- the action cluster ----
+     Seven buttons at once is a wall. Only the three you press constantly
+     stay out — HIT, JUMP, and the tray toggle — plus USE, which appears
+     by itself whenever there is actually something to interact with.
+     Everything else lives in a tray that opens upward and shuts again
+     the moment you have used it. */
   #touchBtns {
     position: absolute;
     right: calc(14px + env(safe-area-inset-right));
     bottom: calc(14px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(3, 58px);
-    grid-template-rows: repeat(3, 58px); gap: 8px; pointer-events: none;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    pointer-events: none;
   }
+  #tbMain {
+    display: grid; gap: 10px;
+    grid-template-columns: 62px 74px; grid-template-rows: 62px 74px;
+    place-items: center;
+  }
+  #tbMore { grid-area: 1 / 1; width: 46px; height: 46px; font-size: 15px; letter-spacing: 0; }
+  #tbUse  { grid-area: 1 / 2; width: 60px; height: 60px; }
+  #tbJump { grid-area: 2 / 1; width: 62px; height: 62px; }
+  /* HIT is pressed more than everything else combined, so it gets the
+     corner the thumb rests on and the biggest circle to land in */
+  #tbHit  { grid-area: 2 / 2; width: 74px; height: 74px; }
+
+  #tbTray {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    margin-right: 8px;
+  }
+  #tbTray .tbtn { width: 56px; height: 56px; }
+  /* closed, the tray takes no room at all and cannot be tapped */
+  #tbTray { max-height: 0; opacity: 0; overflow: hidden; pointer-events: none;
+    transition: max-height .18s ease, opacity .14s; }
+  #touchBtns.open #tbTray { max-height: 280px; opacity: 1; }
+  #touchBtns.open #tbMore { background: rgba(216,189,114,.3); color: var(--gold); }
   .tbtn {
     pointer-events: auto; touch-action: none;
     border-radius: 50%; border: 1px solid var(--edge-strong);
@@ -459,18 +487,6 @@
      are playing. `.rest` is set from JS after a few seconds of nothing. */
   #touchBtns.rest .tbtn, #stickPad.rest { opacity: .38; }
   #touchTop.rest .tbtn { opacity: .3; }
-  /* every button keeps its cell, so hiding one you cannot use never
-     shuffles the others out from under a thumb mid-fight */
-  #tbLock  { grid-area: 1 / 3; }
-  #tbDrink { grid-area: 2 / 1; }
-  #tbBomb  { grid-area: 2 / 2; }
-  #tbUse   { grid-area: 2 / 3; }
-  #tbBow   { grid-area: 3 / 1; }
-  #tbJump  { grid-area: 3 / 2; }
-  /* HIT is pressed more than everything else combined, so it gets the
-     corner the thumb rests on and a bigger circle to land in */
-  #tbHit   { grid-area: 3 / 3; width: 70px; height: 70px;
-             justify-self: end; align-self: end; margin: -6px -6px 0 0; }
 
   #touchTop {
     position: absolute;
@@ -627,13 +643,18 @@
     <button class="tbtn ghost" id="tbMenu">MENU</button>
   </div>
   <div id="touchBtns">
-    <button class="tbtn ghost" id="tbLock">LOCK</button>
-    <button class="tbtn ghost" id="tbDrink">DRINK</button>
-    <button class="tbtn ghost" id="tbBow">BOW</button>
-    <button class="tbtn ghost" id="tbBomb">BOMB</button>
-    <button class="tbtn" id="tbUse">USE</button>
-    <button class="tbtn" id="tbJump">JUMP</button>
-    <button class="tbtn big" id="tbHit">HIT</button>
+    <div id="tbTray">
+      <button class="tbtn ghost" id="tbDrink">DRINK</button>
+      <button class="tbtn ghost" id="tbBomb">BOMB</button>
+      <button class="tbtn ghost" id="tbBow">BOW</button>
+      <button class="tbtn ghost" id="tbLock">LOCK</button>
+    </div>
+    <div id="tbMain">
+      <button class="tbtn ghost" id="tbMore" aria-label="more actions">•••</button>
+      <button class="tbtn" id="tbUse">USE</button>
+      <button class="tbtn" id="tbJump">JUMP</button>
+      <button class="tbtn big" id="tbHit">HIT</button>
+    </div>
   </div>
 </div>
 

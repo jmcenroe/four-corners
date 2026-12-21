@@ -220,9 +220,14 @@ draw calls and 445k triangles — nowhere near geometry-bound.
   of 0.1-4000 (fog is opaque by 1600 anyway, and a 40,000:1 range
   z-fights on a 16-bit depth buffer), and the MSAA context flag is off
   on touch, where it is paid for and never used.
-- Buttons: haptics on press, bigger HIT in the corner, hit areas 7 px
-  wider than the circles, no iOS callout or tap highlight, and the whole
-  cluster fades back after four seconds of no input.
+- Buttons: haptics on press, hit areas 7 px wider than the circles, no
+  iOS callout or tap highlight, and the whole cluster fades back after
+  four seconds of no input.
+- Only HIT, JUMP and a tray toggle stay on screen. LOCK, BOW, BOMB and
+  DRINK open upward out of the tray and it shuts again on release,
+  except while one of them is held — the bow is drawn for as long as
+  you like. USE shows itself whenever a prompt is up, which is the only
+  time it means anything, so it costs nothing when it is not.
 
 **Still open:**
 

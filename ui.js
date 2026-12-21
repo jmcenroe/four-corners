@@ -667,6 +667,10 @@ export class UI {
         ? ({ KeyE: 'USE', KeyF: 'DRINK', KeyG: 'BOMB', Space: 'JUMP' }[key] || 'USE')
         : key.replace('Key', '');
     } else pr.classList.remove('on');
+    /* USE shows itself. It is only ever meaningful when something is
+       in reach, and that is exactly when the prompt is up — so the
+       button appears with the prompt instead of sitting there dark. */
+    if (game.input.touch) $('tbUse').hidden = !this._prompt;
 
     if (this._hintState !== game.state) { this._hintState = game.state; this.renderHint(); }
 

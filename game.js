@@ -619,33 +619,63 @@ class Input {
     }
     addEventListener('blur', clear);
 
+    /* ---- the tray ----
+       Only HIT, JUMP and this toggle stay on screen; the rest open
+       upward out of it. It shuts again as soon as you have used
+       something, because every one of those is a one-shot action and
+       leaving it open just puts a wall back over the world. */
+    const cluster = root.querySelector('#touchBtns');
+    let trayT = 0;
+    const setTray = open => {
+      cluster.classList.toggle('open', open);
+      clearTimeout(trayT);
+      if (open) trayT = setTimeout(() => cluster.classList.remove('open'), 6000);
+    };
+
     /* ---- action buttons ----
        `hold` buttons mirror a key being held (attack charges, the bow
-       draws); the rest fire a single edge the way a keypress does. */
+       draws); the rest fire a single edge the way a keypress does.
+       `tray` ones live behind the toggle and close it on release. */
     const BTN = {
       tbHit:   { code: 'Mouse0', hold: true },
       tbJump:  { code: 'Space' },
       tbUse:   { code: 'KeyE' },
-      tbDrink: { code: 'KeyF' },
-      tbBomb:  { code: 'KeyG' },
-      tbBow:   { code: 'KeyR', hold: true },
-      tbLock:  { code: 'KeyQ' },
+      tbDrink: { code: 'KeyF', tray: true },
+      tbBomb:  { code: 'KeyG', tray: true },
+      tbBow:   { code: 'KeyR', hold: true, tray: true },
+      tbLock:  { code: 'KeyQ', tray: true },
       tbMap:   { code: 'Tab' },
       tbMenu:  { code: 'Escape' },
     };
+
+    const more = root.querySelector('#tbMore');
+    if (more) {
+      more.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        buzz(9);
+        setTray(!cluster.classList.contains('open'));
+      });
+      more.addEventListener('contextmenu', e => e.preventDefault());
+    }
     for (const id2 in BTN) {
       const el = root.querySelector('#' + id2);
       if (!el) continue;
-      const { code, hold } = BTN[id2];
+      const { code, hold, tray } = BTN[id2];
       el.addEventListener('pointerdown', e => {
         e.preventDefault();
         this.focusCanvas();
         this.press(code);
         buzz(hold ? 12 : 9);
+        // the tray must not time out from under a thumb that is holding
+        // one of its buttons — the bow is drawn for as long as you like
+        if (tray) clearTimeout(trayT);
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
         if (hold) { this.buttons[code] = true; el.classList.add('on'); }
       });
-      const off = () => { if (hold) { this.buttons[code] = false; el.classList.remove('on'); } };
+      const off = () => {
+        if (hold) { this.buttons[code] = false; el.classList.remove('on'); }
+        if (tray) setTray(false);
+      };
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, off);
       addEventListener('blur', off);
       el.addEventListener('contextmenu', e => e.preventDefault());
