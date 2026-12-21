@@ -7,8 +7,11 @@
 
 import {
   WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, PLATEAU,
-  reseed, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS,
+  reseed, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROAD, townEdge,
+  eldDepth, FAE_RING,
 } from './world.js';
+
+const SAFE_TOWNS = TOWNS.filter(t => t.safe);
 import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
 import { Terrain, Sea, makeToonGradient } from './terrain.js';
 import { Sky, Rain } from './sky.js';
@@ -18,7 +21,7 @@ import {
 } from './actors.js';
 import {
   setPropGradient, groundSkirt, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
-  makeCamp, makeInn, makeUniversity, makeDelveRoom, makeArrow, makeBomb, makeSlash,
+  makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
 } from './props.js';
 import { Score } from './audio.js';
@@ -35,8 +38,240 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
+/* ---------------- the people on the road ----------------
+   Travellers and townsfolk are not scenery. You can walk into them, you
+   can speak to them, and — because a world where the only thing you can
+   swing at is a monster is not a world — you can raise a hand against
+   them, which is its own kind of answer. */
+const FOLK = (role = 'traveller') => ({
+  person: role, hp: role === 'adem' ? 34 : 12, bulk: 0.46,
+});
+const BEAST = () => ({ beast: true, hp: 20, bulk: 0.95 });
+
+/* Who is actually on the Great Stone Road: mostly people going about
+   their business, and now and then somebody worth stopping for. */
+const ROAD_ROLES = ['traveller', 'traveller', 'traveller', 'traveller',
+  'student', 'trouper', 'tinker', 'adem'];
+const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
+  'townsfolk', 'student', 'trouper', 'tinker'];
+const roleFrom = t => t[(Math.random() * t.length) | 0];
+
+/* Each person keeps their own shuffled hand of these, so two travellers
+   on one stretch of road do not say the same thing and talking to someone
+   twice is not an echo. */
+const FOLK_LINES = {
+  traveller: [
+    'Long way yet. The stones hold, at least.',
+    'Keep to the paving after dark. The verge is where things wait.',
+    'Four days out of Tarbean and my boots know every one of them.',
+    'Mind the cutting ahead. The wind funnels straight through it.',
+    'There is a greystone off the road a way. I do not camp near it.',
+    'Saw a light under the hill last night. Did not go and look.',
+    'They say the roads were safe once. I am not old enough to say.',
+    'Something took a sheep off the Hallows road. Not a wolf.',
+    'A road is just a promise that somebody went first.',
+    'If you are carrying coin, carry it quietly. Drabs on top, talents under.',
+    'Tax collectors twice this season. Twice. For this road.',
+    'My sister walks this the other way. We have not met once in nine years.',
+  ],
+  farmer: [
+    'Cart is full, so the horse walks and I walk. That is the arrangement.',
+    'Market by evening, if the axle holds.',
+    'They dug this flat through the spur before my grandfather. Still flat.',
+    'Turnips. Before you ask. It is always turnips.',
+    'Give the horse room. She has views about strangers.',
+    'Bad business out past Trebon. A whole wedding party, they say.',
+    'I leave the grey stone in the top field alone and it leaves me alone.',
+    'Weight on a slope like this used to break a cart a season.',
+    'You are walking light. Either rich or desperate.',
+    'Iron on the door and the fire banked high. Costs nothing to be careful.',
+  ],
+  noble: [
+    'Stand aside, or do not. The horse has opinions either way.',
+    'A good road is worth more than a good army. Write that down.',
+    'I am expected at Severen. I am always expected at Severen.',
+    'They tax the paving and call it upkeep. Look at the paving.',
+    'The Maer taxes the road, the Church taxes the soul, and I pay both.',
+    'My father rode this when it was mud to the knee. He still complains.',
+    'One does not hurry. One arrives.',
+    'If you reach the town before me, say nothing of it.',
+  ],
+  driver: [
+    'Two inside, and neither of them says please.',
+    'I drive it, I do not own it. Different trades entirely.',
+    'Flat is money. Every rise costs me a horse an hour.',
+    'Step wide of the wheels. They do not stop for apologies.',
+    'Eleven years with this team. They know the turns better than I do.',
+    'Would not take this road at night. Not for a Vintish noble, not for two.',
+    'Whatever you are selling, the people inside have already bought one.',
+  ],
+  student: [
+    'Three terms in and my tuition went up again. They set it to what hurts.',
+    'I am on the Archives list. Reading, not shelving. There is a difference.',
+    'Do not go to the Medica with something you could have slept off.',
+    'Kilvin will not sign off on the lamp. The lamp is fine. The lamp is excellent.',
+    'They put a student on the horns last month. I watched. I would rather not again.',
+    'Naming is not a subject. It is a thing that occasionally happens to you.',
+    'There is a door down in the Archives with four copper plates on it.',
+    'Nobody has opened it. Not the Chancellor. Not anyone.',
+    'I spent a term reading about the Amyr and came out knowing less.',
+    'Sympathy is just believing two things at once. The trick is the believing.',
+    'If you have Alar you have everything. I have about half of one.',
+    'Ask me again when I have slept.',
+  ],
+  trouper: [
+    'Edema Ruh. We were somewhere last night and we will be somewhere tomorrow.',
+    'There is one family of us, and you are looking at a piece of it.',
+    'Play for your supper and you eat better than most men who work.',
+    'We do not sing the old Lanre song any more. Nobody will say why.',
+    'A troupe went quiet on the Levinshir road. Just stopped arriving places.',
+    'Give me a fire, a lute and somebody who has not heard the ending.',
+    'Half the towns think we steal children. We can barely feed the ones we have.',
+    'My father says a good story is true whether it happened or not.',
+    'Seven of them in the stories. Always seven. Count them next time.',
+  ],
+  tinker: [
+    'Pots mended, knives ground, news carried. Which are you short of?',
+    'A tinker\'s debt is always paid. Remember that, it will matter.',
+    'I have string, salt, a good blanket and three things you do not need yet.',
+    'Buy the lot and I will tell you what is on the Eld road.',
+    'Take the second one. The second one is always the one.',
+    'I sold a man a whistle last spring. It saved his life. I charged him a jot.',
+    'Iron is dear this year. Ask yourself why that would be.',
+    'Nothing I carry is cursed. Nothing I carry is free, either.',
+  ],
+  adem: [
+    'You are loud. Not your mouth. Your walking.',
+    'I am paid to go to Severen. Speaking to you is not in it.',
+    'The Lethani is not a rule. It is the question you ask before the rule.',
+    'Your hands are wrong. Everything after the hands will also be wrong.',
+    'In Haert we would not have this conversation. We would both be working.',
+    'A sword with a name has a history. Yours does not have either.',
+  ],
+  townsfolk: [
+    'Mind the well. The rope is older than I am.',
+    'Everything costs talents. Even the asking.',
+    'Three drabs to a jot, ten jots to a talent, and none of it stays in my hand.',
+    'Market was thin today. It is thin most days now.',
+    'If you want a bed, ask at the inn before the light goes.',
+    'My boy walked out along the road last spring. Still waiting on word.',
+    'Strangers used to be news. Now they are just weather.',
+    'The stones in the square came off the road. Same quarry, they reckon.',
+    'Tehlin came through preaching about the road. Took a collection. Left.',
+    'Do not buy the bread after noon. That is all the advice I have.',
+    'There is a greystone up the hill. Children dare each other. I did too.',
+    'Quiet here. I would not call it peaceful.',
+  ],
+};
+
+/* What somebody says when you walk straight into them. */
+const BUMP_LINES = {
+  traveller: [
+    'Oi — eyes up.',
+    'Mind yourself!',
+    'Plenty of road for the both of us.',
+    'Steady on.',
+    'You walk like the paving owes you money.',
+    'Watch where you are putting those boots.',
+  ],
+  farmer: [
+    'Careful, you will have the cart over.',
+    'Walk round, not through.',
+    'There is a whole road there and you found me.',
+    'Easy! Easy.',
+  ],
+  noble: [
+    'Do you know who I am? No. Evidently not.',
+    'Kindly keep your distance.',
+    'That was my shoulder, and it is not yours to move.',
+    'Extraordinary.',
+  ],
+  driver: [
+    'Off the wheels, I said!',
+    'You will lose a foot doing that.',
+    'Mind the team, they spook.',
+    'I cannot stop this for you.',
+  ],
+  student: [
+    'Mind the notes! Those are a term of notes.',
+    'I am already on report, do not help.',
+    'Was that sympathy? That was not sympathy, that was you.',
+    'Some of us are thinking.',
+  ],
+  trouper: [
+    'Mind the lute. Mind the lute.',
+    'You will pay for anything you break, friend.',
+    'That is an instrument, not a doorpost.',
+    'Careful. We are poorer than we look.',
+  ],
+  tinker: [
+    'Mind the pack! There is glass in the pack.',
+    'You could have asked and I would have moved.',
+    'Three drabs says you do that again.',
+    'Walk round, lad. Walk round.',
+  ],
+  adem: [
+    'You are in my way. That is twice now.',
+    'Do not touch me again.',
+    'That was clumsy. Be better.',
+  ],
+  townsfolk: [
+    'Here — watch it!',
+    'Some of us are standing still on purpose.',
+    'Was that necessary?',
+    'Mind my basket.',
+    'There is room enough, surely.',
+  ],
+};
+
+/* The Underthing: the drowned architecture under the University, which
+   is what a delve is here. */
+const UNDERTHING = [
+  ['THE DOWNINGS', 'WATER SOMEWHERE BELOW, AND NO WAY TO IT'],
+  ['THROUGHBOTTOM', 'SOMETHING DOWN HERE STILL TURNS'],
+  ['THE MANTLE', 'THE WEIGHT OF THE WHOLE UNIVERSITY'],
+  ['CANDLEBEAR', 'A CRACK, AND COLD AIR COMING THROUGH IT'],
+  ['THE BELOWS', 'OLDER THAN THE SCHOOL ABOVE IT'],
+];
+
+/* Seven of them, and nobody who talks about them lives where they can be
+   overheard. A sign is never attributed in play — the world simply goes
+   wrong for a moment, and the more doors you have opened, the oftener. */
+const SIGNS = [
+  ['THE FIRE BURNS BLUE', 'NOBODY SAYS ANYTHING ABOUT IT'],
+  ['RUST, ON GOOD IRON', 'IT WAS BRIGHT THIS MORNING'],
+  ['COLD, WITH NO WIND IN IT', 'THE AIR HAS GONE STILL AND WRONG'],
+  ['ROT IN A SOUND TREE', 'IT WAS GREEN YESTERDAY'],
+  ['THE SHADOWS FALL WRONG', 'EVERYTHING LEANS AWAY FROM NOTHING'],
+];
+
 /* ---------------- tuning ---------------- */
 const WALK = 4.4, RUN = 7.6, SPRINT = 12.4;
+
+/* How fast you can take a grade, as a multiple of your speed on the
+   flat. Positive is uphill. Downhill is quicker, with the gain tailing
+   off — you cannot keep accelerating down a mountainside — and uphill
+   falls away hard enough that a steep face has to be climbed rather
+   than jogged up. */
+function gradeSpeed(g) {
+  if (g > 0) return 1 / (1 + 3.2 * g + 2.2 * g * g);
+  const u = -g;
+  return Math.min(1.28, 1 + 0.55 * u / (1 + 1.1 * u));
+}
+
+/* The same rule for anything else that walks. `sl` is one slopeAt for
+   the mover's position; the direction decides how much of that slope it
+   is actually taking. A hill is a hill whoever is climbing it. */
+function gradeMul(sl, ax, az, load = 1) {
+  if (!sl) return 1;
+  const g = -(ax * sl.nx + az * sl.nz) / (sl.ny || 1);
+  /* `load` is how much more of the hill a thing feels than a walker
+     does. A loaded cart labours up a rise a man would barely notice,
+     and coming down it is held back rather than let run — a ton of
+     oak and turnips on a slope is a problem, not a free ride. */
+  if (g > 0) return gradeSpeed(g * load);
+  return 1 + (gradeSpeed(g) - 1) / load;
+}
 const GRAVITY = 26, JUMP_V = 8.4, GLIDE_FALL = 2.3, GLIDE_SPEED = 11.5;
 const CLIMB_SPEED = 2.6, SWIM_SPEED = 4.2;
 const STAM_SPRINT = 0.26, STAM_CLIMB = 0.13, STAM_GLIDE = 0.055, STAM_SWIM = 0.08;
@@ -44,10 +279,10 @@ const STAM_REGEN = 0.42, STAM_JUMP_CLIMB = 0.22, STAM_SPIN = 0.5;
 const PLAYER_R = 0.42, EYE = 1.5;
 
 const WEAPONS = [
-  { name: 'FISTS', dmg: 2, reach: 1.1 },
-  { name: "TRAVELLER'S SWORD", dmg: 5, reach: 1.5 },
-  { name: "KNIGHT'S BROADSWORD", dmg: 9, reach: 1.7 },
-  { name: 'ROYAL CLAYMORE', dmg: 14, reach: 1.9 },
+  { name: 'THE KETAN', dmg: 2, reach: 1.1 },
+  { name: "A TRAVELLER'S SWORD", dmg: 5, reach: 1.5 },
+  { name: 'VINTISH ARMING SWORD', dmg: 9, reach: 1.7 },
+  { name: 'ADEMIC STEEL', dmg: 14, reach: 1.9 },
   { name: 'A NAMED BLADE', dmg: 22, reach: 2.0 },
 ];
 
@@ -359,6 +594,7 @@ export class Game {
     this.enemies = [];
     this.travellers = [];
     this.townsfolk = [];
+    this.roadPoints = ROAD;   // the minimap draws it as a line
     this.projectiles = [];
     this.effects = [];
     this.pickups = [];
@@ -471,12 +707,43 @@ export class Game {
       }
     }
 
+    /* Same-side traffic still has to not occupy the same stretch of
+       road: ease overlapping parties apart and hold the one behind. */
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i];
+      a.hold = 1;
+      for (let j = 0; j < live.length; j++) {
+        if (i === j) continue;
+        const b = live[j];
+        /* A party is several metres long — horses run three or four in
+           front of the shafts — so the window has to be wider than the
+           gap between two centres, or they interleave. */
+        const ds = a.s - b.s;
+        if (Math.abs(ds) > 12 || Math.abs(a.lane - b.lane) > 3.2) continue;
+        const push = (a.lane >= b.lane ? 1 : -1) * dt * 4.0;
+        a.lane = clamp(a.lane + push, -3.4, 3.4);
+        // whoever is behind in their own direction gives way
+        if (a.dir * ds < 0 && Math.abs(ds) < 9) a.hold = 0.3;
+      }
+    }
+
     for (const tr of live) {
-      tr.s += tr.dir * tr.speed * dt;
+      // frightened parties put their heads down and make distance
+      if (tr.spook > 0) tr.spook -= dt;
+      /* Even a graded road has grades on it, and a loaded cart feels
+         them. The whole party takes the pace of the line it is on. */
+      const here = roadPointAt(tr.s);
+      const sl = slopeAt(here.x, here.z, 1.2);
+      const grade = gradeMul(sl, here.dx * tr.dir, here.dz * tr.dir, tr.load || 1);
+      const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * (tr.hold || 1) * grade;
+      // what the road is doing underfoot, for the pitch below
+      tr.pitch = Math.atan(-(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
+      tr.s += tr.dir * pace * dt;
       if (tr.s < 10 || tr.s > ROAD_LENGTH - 10) tr.dir *= -1;
-      tr.phase += tr.speed * dt * 2.6;
+      tr.phase += pace * dt * 2.6;
 
       for (const part of tr.parts) {
+        if (part.gone) continue;
         if (part.rides) {
           // carried by whatever it sits on, so only the pose is ours
           poseEnemy(part.obj, {
@@ -484,27 +751,44 @@ export class Game {
             yaw: 0, attack: 0, alert: false, squash: 0,
           });
           this.seatPose(part, tr);
+          // close enough for a shoulder or a blade: the saddle is never
+          // more than a stride from the animal carrying it
+          const par = part.obj.parent;
+          if (par) { part.wx = par.position.x; part.wz = par.position.z; }
           continue;
         }
         // every member is placed by its own offset along the road, so a
         // team stays in front of the shafts however the road bends
         const pt = roadPointAt(tr.s + part.offs * tr.dir);
         const nx = -pt.dz, nz = pt.dx;
-        const x = pt.x + nx * (tr.lane + part.lat);
-        const z = pt.z + nz * (tr.lane + part.lat);
+        // a shoulder knocks them off their line, and they drift back
+        const x = pt.x + nx * (tr.lane + part.lat) + (part.shoveX || 0);
+        const z = pt.z + nz * (tr.lane + part.lat) + (part.shoveZ || 0);
         const y = heightAt(x, z);
         part.obj.position.set(x, y + (part.lift || 0), z);
-        part.obj.rotation.y = Math.atan2(pt.dx * tr.dir, pt.dz * tr.dir);
+        const heading = part.look > 0 && part.person
+          ? Math.atan2(p.x - x, p.z - z)          // turned to see who that was
+          : Math.atan2(pt.dx * tr.dir, pt.dz * tr.dir);
+        /* People stay upright; a horse or a vehicle noses up the rise
+           and down the fall, or a cart on a grade has one axle buried
+           and the other in the air. */
+        if (part.person) {
+          part.obj.rotation.y = heading;
+        } else {
+          part.obj.rotation.order = 'YXZ';
+          part.obj.rotation.set(-tr.pitch, heading, 0);
+        }
+        part.wx = x; part.wz = z;
 
         if (part.wheels) {
           for (const w of part.wheels) {
             const spin = w.userData.spin || w;
-            spin.rotation.z -= (tr.speed * dt) / (w.userData.r || 0.5) * tr.dir;
+            spin.rotation.z -= (pace * dt) / (w.userData.r || 0.5) * tr.dir;
           }
         } else if (part.pose) {
           poseEnemy(part.obj, {
             t: this.time, dt, phase: tr.phase + (part.phase || 0),
-            speed: part.mounted ? 0 : tr.speed,
+            speed: part.mounted ? 0 : pace,
             yaw: 0, attack: 0, alert: false, squash: 0,
           });
           if (part.mounted) this.seatPose(part, tr);
@@ -534,15 +818,40 @@ export class Game {
       return;
     }
 
+    const pp = this._pp || (this._pp = [0, 0]);
     const pick = () => {
-      // most errands are in the square; the rest are out among the houses
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.random() < 0.55 ? Math.random() * town.r * 0.3
-                                     : town.r * (0.4 + Math.random() * 0.5);
-      return { x: town.x + Math.cos(a) * r, z: town.z + Math.sin(a) * r };
+      // most errands are in the square; the rest are out among the houses.
+      // Try a few times for somewhere that is not inside a wall, or they
+      // spend the day walking into the back of a house.
+      for (let k = 0; k < 6; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() < 0.55 ? Math.random() * town.r * 0.3
+                                       : town.r * (0.4 + Math.random() * 0.5);
+        const x = town.x + Math.cos(a) * r, z = town.z + Math.sin(a) * r;
+        this.pushOutOfSolids(x, z, 0.46, pp);
+        if (Math.hypot(pp[0] - x, pp[1] - z) < 0.02) return { x, z };
+      }
+      return { x: town.x, z: town.z };
     };
 
-    while (live.length < 9) {
+    /* Bast keeps the inn's yard in Newarre and does not go anywhere.
+       He is the only person in the Four Corners who will trade you
+       something for a thing you saw rather than a thing you own. */
+    if (town.safe && !live.some(f => f.person === 'bast')) {
+      const obj = makeNoble(1);
+      addOutline(obj, 0.024);
+      obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      this.scene.add(obj);
+      const bx = town.x + 7, bz = town.z - 30;
+      live.push({
+        obj, x: bx, z: bz, target: { x: bx, z: bz }, fixed: true,
+        speed: 0, phase: 0, wait: 1e9, yaw: 2.4,
+        spook: 0, person: 'bast', hp: 999, bulk: 0.46,
+      });
+    }
+
+    // a town where blood has been spilt does not refill itself
+    while (live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
       const kind = (Math.random() * 5) | 0;
       const noble = Math.random() < 0.25;
       const obj = noble ? makeNoble(kind) : makeTraveller(kind);
@@ -555,29 +864,61 @@ export class Game {
         speed: 1.1 + Math.random() * 0.8,
         phase: Math.random() * 6.28, wait: Math.random() * 3,
         yaw: Math.random() * 6.28,
+        spook: 0, ...FOLK(roleFrom(TOWN_ROLES)),
       });
     }
 
     for (const f of live) {
+      if (f.spook > 0) f.spook -= dt;
+      const pace = f.speed * (f.spook > 0 ? 2.3 : 1);
       const dx = f.target.x - f.x, dz = f.target.z - f.z;
       const d = Math.hypot(dx, dz);
       let moving = 0;
-      if (f.wait > 0) {
+      if (f.fixed) {
+        f.phase += dt * 0.6;
+      } else if (f.wait > 0 && f.spook <= 0) {
         f.wait -= dt;                       // standing and talking
       } else if (d < 1.2) {
         f.target = pick();
-        f.wait = 1.5 + Math.random() * 5;   // a reason to stop
+        f.wait = f.spook > 0 ? 0 : 1.5 + Math.random() * 5;   // a reason to stop
       } else {
-        const step = f.speed * dt;
-        f.x += (dx / d) * step;
-        f.z += (dz / d) * step;
+        // the hill slows them the way it slows you
+        const ax = dx / d, az = dz / d;
+        const step = pace * gradeMul(slopeAt(f.x, f.z, 1.2), ax, az) * dt;
+        let tx = f.x + ax * step, tz = f.z + az * step;
+
+        // walls and houses stop them the way they stop you
+        this.pushOutOfSolids(tx, tz, 0.46, pp);
+        tx = pp[0]; tz = pp[1];
+
+        // and so does anyone else standing in the way, the player included
+        for (const o of live) {
+          if (o === f) continue;
+          const ox = tx - o.x, oz = tz - o.z;
+          const od = Math.hypot(ox, oz);
+          if (od < 0.92 && od > 0.0001) { tx = o.x + ox / od * 0.92; tz = o.z + oz / od * 0.92; }
+        }
+        const px2 = tx - p.x, pz2 = tz - p.z;
+        const pd = Math.hypot(px2, pz2);
+        if (pd < 0.88 && pd > 0.0001) { tx = p.x + px2 / pd * 0.88; tz = p.z + pz2 / pd * 0.88; }
+
+        /* If all that left them barely moving they are wedged, so give
+           them somewhere else to be rather than grinding on a corner. */
+        const went = Math.hypot(tx - f.x, tz - f.z);
+        f.stuck = went < step * 0.3 ? (f.stuck || 0) + dt : 0;
+        if (f.stuck > 0.8) { f.target = pick(); f.stuck = 0; }
+
+        f.x = tx; f.z = tz;
         f.yaw = Math.atan2(dx, dz);
-        f.phase += f.speed * dt * 2.8;
-        moving = f.speed;
+        // the legs animate at the pace the hill actually allows
+        moving = step / dt;
+        f.phase += moving * dt * 2.8;
       }
-      const y = heightAt(f.x, f.z);
-      f.obj.position.set(f.x, y, f.z);
-      f.obj.rotation.y = f.yaw;
+      const sx = f.x + (f.shoveX || 0), sz = f.z + (f.shoveZ || 0);
+      const y = heightAt(sx, sz);
+      f.obj.position.set(sx, y, sz);
+      f.obj.rotation.y = f.look > 0 ? Math.atan2(p.x - sx, p.z - sz) : f.yaw;
+      f.wx = sx; f.wz = sz;
       poseEnemy(f.obj, {
         t: this.time, dt, speed: moving, phase: f.phase,
         yaw: 0, attack: 0, alert: false, squash: 0,
@@ -614,9 +955,12 @@ export class Game {
       this.scene.add(obj);
       return { obj, offs, lat, ...extra };
     };
+    /* Traffic keeps to its own side. Random lanes put a coach and a
+       farm cart through each other every time they met head-on. */
+    const dir = Math.random() < 0.5 ? 1 : -1;
     const base = {
-      s, dir: Math.random() < 0.5 ? 1 : -1,
-      lane: (Math.random() - 0.5) * 2.6,
+      s, dir,
+      lane: dir * 1.6 + (Math.random() - 0.5) * 0.8,
       phase: Math.random() * 6.28, parts: [],
     };
     const kind = (Math.random() * 5) | 0;
@@ -624,43 +968,49 @@ export class Game {
     if (roll < 0.40) {
       // on foot
       base.speed = 1.5 + Math.random() * 1.0;
-      base.parts.push(add(makeTraveller(kind), 0, 0, { pose: true }));
+      base.load = 1.0;                       // on foot, like you
+      base.parts.push(add(makeTraveller(kind), 0, 0,
+        { pose: true, ...FOLK(roleFrom(ROAD_ROLES)) }));
       if (Math.random() < 0.35) {
-        base.parts.push(add(makeTraveller((kind + 2) % 5), -1.3, 0.7, { pose: true, phase: 1.7 }));
+        base.parts.push(add(makeTraveller((kind + 2) % 5), -1.3, 0.7,
+          { pose: true, phase: 1.7, ...FOLK(roleFrom(ROAD_ROLES)) }));
       }
     } else if (roll < 0.60) {
       // a nobleman riding
       base.speed = 3.8 + Math.random() * 1.4;
+      base.load = 0.85;                      // a horse takes a rise well
       const horse = makeHorse(kind);
-      base.parts.push(add(horse, 0, 0, { pose: true }));
+      base.parts.push(add(horse, 0, 0, { pose: true, ...BEAST() }));
       // sat on the horse itself, so he stays in the saddle through every
       // bend rather than being placed near it and drifting off
       const rider = makeNoble(kind);
       rider.scale.setScalar(0.96);
       rider.position.set(0, 0.62, -0.28);   // saddle height less his hip height
       horse.add(rider);
-      base.parts.push({ obj: rider, rides: true, mounted: true, astride: true });
+      base.parts.push({ obj: rider, rides: true, mounted: true, astride: true, ...FOLK('noble') });
     } else if (roll < 0.80) {
       // a farm cart behind a single horse
       base.speed = 2.1 + Math.random() * 0.7;
+      base.load = 2.1;                       // one horse, and a full bed
       const cart = makeCart(kind);
-      base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels }));
-      base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true }));
+      base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels, bulk: 1.5 }));
+      base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true, ...BEAST() }));
       const farmer = makeTraveller((kind + 3) % 5);
       farmer.position.set(0, 0.38, 0.70);       // hips on the plank
       cart.add(farmer);
-      base.parts.push({ obj: farmer, rides: true, mounted: true });
+      base.parts.push({ obj: farmer, rides: true, mounted: true, ...FOLK('farmer') });
     } else {
       // a coach and pair
       base.speed = 3.4 + Math.random() * 1.0;
+      base.load = 1.7;                       // heavier, but a pair to pull it
       const coach = makeCoach(kind);
-      base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels }));
-      base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true }));
-      base.parts.push(add(makeHorse((kind + 2) % 5), 4.4, 0.55, { pose: true, phase: 2.1 }));
+      base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels, bulk: 1.9 }));
+      base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true, ...BEAST() }));
+      base.parts.push(add(makeHorse((kind + 2) % 5), 4.4, 0.55, { pose: true, phase: 2.1, ...BEAST() }));
       const driver = makeTraveller((kind + 1) % 5);
       driver.position.set(0, 0.78, 1.40);       // hips on the bench
       coach.add(driver);
-      base.parts.push({ obj: driver, rides: true, mounted: true });
+      base.parts.push({ obj: driver, rides: true, mounted: true, ...FOLK('driver') });
     }
     return base;
   }
@@ -854,7 +1204,11 @@ export class Game {
       case POI.CAMP: obj = makeCamp(); break;
       case POI.INN: obj = modelFor('inn') || makeInn(); break;
       case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(); break;
-      case POI.TOWN: obj = modelFor('town') || makeTown(poi.seed, poi.radius); break;
+      case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
+      case POI.TOWN:
+        obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
+          (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y);
+        break;
       default: return null;
     }
     if (!obj) return null;
@@ -866,7 +1220,16 @@ export class Game {
         ud.terraceColor || 0x3b372f, 0, ud.footprint > 20 ? 10 : 2.6, 0.12));
     }
     obj.position.set(poi.x, poi.y, poi.z);
-    obj.rotation.y = hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+    obj.rotation.y = obj.userData.town ? (poi.gateYaw || 0)
+      : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+    if (obj.userData.blockers && obj.rotation.y) {
+      // the boxes are authored in plan space, so they turn with the plan
+      const c = Math.cos(obj.rotation.y), si = Math.sin(obj.rotation.y);
+      for (const b of obj.userData.blockers) {
+        const x = b.x * c + b.z * si, z = -b.x * si + b.z * c;
+        b.x = x; b.z = z; b.rot += obj.rotation.y;
+      }
+    }
     obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
     const node = { poi, obj, ...extra };
@@ -925,9 +1288,19 @@ export class Game {
     if (this.post) this.applyPostForStyle();
     if (this.grass && this.grass.bands) {
       // the near band is the expensive one; shorten it before anything visible
-      const reach = [16, 20, 24, 24][t];
+      const reach = [17, 20, 22, 22][t];
       for (const b of this.grass.bands) {
-        if (b.minRadius === 0) { b.radius = reach; b.lastKey = null; }
+        if (b.minRadius === 0 && b.radius < 30) { b.radius = reach; b.lastKey = null; }
+      }
+    }
+    /* Full-detail trees too: the Eld is dense enough that its near band
+       is the heaviest thing in the world, and a forest at a lower tier
+       still reads as a forest because the reduced LOD takes over. */
+    if (this.trees && this.trees.scatters) {
+      const tr = [44, 52, 62, 62][t];
+      for (const sc of this.trees.scatters) {
+        if (sc.minRadius === 0) { sc.radius = tr; sc.lastKey = null; }
+        else if (sc.minRadius > 0 && sc.minRadius < 100) { sc.minRadius = tr; sc.lastKey = null; }
       }
     }
   }
@@ -1002,6 +1375,8 @@ export class Game {
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
     this.updateTownsfolk(sdt);
+    this.updateFolkReactions(sdt);
+    this.updateSigns(sdt);
     this.updateProjectiles(sdt);
     this.updateEffects(sdt);
     this.updatePickups(sdt);
@@ -1010,6 +1385,7 @@ export class Game {
     if (this.mode !== 'delve') {
       this.streamWorld(dt);
       this.markSeen();
+      this.markTrail();
     }
     this.f.playtime += dt;
     this.renderWorld(dt, sdt);
@@ -1023,11 +1399,22 @@ export class Game {
       return;
     }
     this.sky.update(dt, camPos, this.time);
-    tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4);
+    /* Under the Eld it is darker and greener than the hour says — a
+       closed canopy takes most of the sky before it reaches you. */
+    const shade = eldDepth(this.p.x, this.p.z);
+    if (shade > 0.01 || this._shade > 0.01) {
+      this._shade = damp(this._shade || 0, shade, 2.2, dt);
+      const k = 1 - this._shade * 0.52;
+      this.sky.sun.intensity *= k;
+      this.sky.hemi.intensity *= 1 - this._shade * 0.34;
+      this.sky.sun.color.offsetHSL(0, this._shade * 0.03, 0);
+    }
+    tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
     this.rain.update(dt, camPos, this.sky.rain);
-    updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25);
+    updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25,
+      this.camera.position);
     this.audio.setWeather(this.sky.rain, 0.4 + Math.sin(this.time * 0.11) * 0.2);
     this.draw(this.scene);
   }
@@ -1079,7 +1466,10 @@ export class Game {
   streamWorld(dt) {
     const px = this.p.x, pz = this.p.z;
     this.terrain.update(px, pz, 2);
-    this.grass.update(px, pz, 14);
+    /* The grass bands cover four times the ground they used to, so a
+       fourteen-cell budget could not keep up with a running player and
+       the middle distance went bare until you stopped. */
+    this.grass.update(px, pz, 20);
     this.trees.update(px, pz, 10);
     this.rocks.update(px, pz, 10);
     this.bushes.update(px, pz, 10);
@@ -1094,6 +1484,22 @@ export class Game {
     const mood = fighting ? 'combat' : nearUniversity ? 'university'
       : (inTown || nearInn) ? 'inn' : this.sky.isNight ? 'night' : 'field';
     this.audio.setMood(mood);
+  }
+
+  /* A record of the ground you have covered, sampled sparsely. Fog of war
+     tells you which squares you have seen; this tells you the route you
+     took through them, which is what people actually want from a map. */
+  markTrail() {
+    const f = this.f;
+    if (!f.trail) f.trail = [];
+    const n = f.trail.length;
+    if (n >= 2) {
+      const dx = this.p.x - f.trail[n - 2], dz = this.p.z - f.trail[n - 1];
+      if (dx * dx + dz * dz < 100) return;            // every ten metres
+    }
+    f.trail.push(Math.round(this.p.x), Math.round(this.p.z));
+    if (f.trail.length > 4000) f.trail.splice(0, 400);  // keep it bounded
+    this.ui.mapDirty = true;
   }
 
   markSeen() {
@@ -1239,6 +1645,28 @@ export class Game {
           if (h.distance < dist) dist = Math.max(0.9, h.distance - 0.35);
           break;
         }
+      }
+    }
+
+    /* Nor let a tree. Trunks are instanced, so a raycast would have to
+       walk every instance — but a trunk is a vertical cylinder, which
+       is a 2D problem: pull the boom in to clear any trunk whose
+       circle the sightline passes through. */
+    if (this.mode !== 'delve' && this.trees) {
+      const fx = ox, fz = oz;
+      const flen = Math.hypot(fx, fz) || 1;
+      const ux = fx / flen, uz = fz / flen;
+      for (const t of this.trees.near(p.x, p.z, dist + 2)) {
+        const rx = t.x - p.x, rz = t.z - p.z;
+        const along = rx * ux + rz * uz;              // toward the camera
+        if (along < 0.4) continue;                    // behind the hero
+        const side = Math.abs(rx * uz - rz * ux);
+        const clear = t.r + 0.55;
+        if (side > clear) continue;
+        // where the sightline first enters the trunk's circle
+        const back = Math.sqrt(Math.max(0, clear * clear - side * side));
+        const hit = (along - back) * (flen / (Math.hypot(ox, oy, oz) || 1));
+        if (hit > 0.9 && hit < dist) dist = hit;
       }
     }
 
@@ -1452,9 +1880,31 @@ export class Game {
       if (dir) {
         const canSprint = wantSprint && this.f.alar > 0 && p.aim < 0.5;
         const base = p.aim > 0.5 ? WALK * 0.5 : (wantSprint ? SPRINT : RUN);
-        target = base * dir.mag * (canSprint || !wantSprint ? 1 : 0.62);
-        if (canSprint && onGround) {
-          this.f.alar -= STAM_SPRINT * dt;
+        /* The land has a say in how fast you cross it. slope.nx/nz point
+           downhill, so the rise over the run in the direction you are
+           actually travelling is -(dir . nh) / ny. */
+        const ny = slope.ny || 1;
+        p.grade = onGround ? -(dir.x * slope.nx + dir.z * slope.nz) / ny : 0;
+        target = base * dir.mag * (canSprint || !wantSprint ? 1 : 0.62)
+          * (onGround ? gradeSpeed(p.grade) : 1)
+          * (onGround ? 1 - (p.brush || 0) : 1);
+        p.sprinting = canSprint && onGround;
+        if (p.sprinting) {
+          /* A hill used to charge you twice: a higher rate per second,
+             and more seconds on the hill because being steep already
+             slows you down. Those compounded to over five times the
+             Alar per metre of ground covered on a moderate slope.
+
+             So the drain follows the ground you actually cover, with a
+             floor so that toiling slowly uphill is never free, and a
+             modest surcharge for the climb itself. A descent costs
+             less, but never nothing — holding a sprint together
+             downhill is its own kind of work. */
+          const pace = gradeSpeed(p.grade);
+          const effort = 0.45 + 0.55 * pace;
+          const climb = p.grade >= 0 ? 1 + p.grade * 0.9
+                                     : Math.max(0.6, 1 + p.grade * 0.8);
+          this.f.alar -= STAM_SPRINT * dt * effort * climb;
           if (this.f.alar <= 0) { this.f.alar = 0; this.audio.sfx('alar_empty'); }
         }
         const accel = onGround ? 14 : 3.2;
@@ -1467,6 +1917,7 @@ export class Game {
         p.turn = damp(p.turn, turn, 8, dt);
         p.yaw += turn * Math.min(1, dt * (onGround ? 11 : 5));
       } else {
+        p.sprinting = false;
         p.vx = damp(p.vx, 0, onGround ? 13 : 1.6, dt);
         p.vz = damp(p.vz, 0, onGround ? 13 : 1.6, dt);
         p.turn = damp(p.turn, 0, 6, dt);
@@ -1562,11 +2013,27 @@ export class Game {
 
     /* ----- integrate ----- */
     const wasAir = !p.grounded;
+    const wasGrounded = p.grounded;
     p.vy -= GRAVITY * dt * (p.state === 'glide' ? 0.12 : 1);
     this.moveWithCollision(dt);
     p.y += p.vy * dt;
 
     const groundNow = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
+
+    /* Ground snapping. Running downhill, the land drops away about ten
+       times faster than gravity can pull you into it over the first
+       frame, so every descent was a string of little hops. If we began
+       the frame on the ground, are not on the way up, and the surface
+       is no more than a stride below, stay on it. The allowance scales
+       with speed so a fast descent holds, and stays small enough that
+       running off a real edge still drops you. */
+    const snap = 0.3 + p.speed * dt * 2.4;
+    if (wasGrounded && p.vy <= 0 && p.state !== 'glide'
+        && p.y > groundNow && p.y - groundNow <= snap) {
+      p.y = groundNow;
+      p.vy = 0;
+    }
+
     if (p.y <= groundNow) {
       if (wasAir && p.vy < -8) {
         const fall = p.fallFrom - p.y;
@@ -1603,10 +2070,15 @@ export class Game {
     p.speed = Math.hypot(p.vx, p.vz);
 
     // alar recovery
+    /* Spending is a matter of what you are doing, not how fast it is
+       getting you there: a grade slows a sprint below the old speed
+       test, which quietly refilled your Alar while you toiled up a
+       mountainside. */
     const spending = p.state === 'climb' || p.state === 'glide' || p.state === 'swim'
-      || (p.speed > RUN + 0.4 && p.grounded);
-    if (!spending) this.f.alar = Math.min(this.f.maxAlar, this.f.alar + STAM_REGEN * dt);
-    this.f.alar = clamp(this.f.alar, 0, this.f.maxAlar);
+      || (p.sprinting && p.grounded);
+    const cap = this.alarCap;
+    if (!spending) this.f.alar = Math.min(cap, this.f.alar + STAM_REGEN * dt);
+    this.f.alar = clamp(this.f.alar, 0, cap);
 
     // footsteps
     if (p.grounded && p.speed > 1.2 && p.state !== 'swim') {
@@ -1648,6 +2120,71 @@ export class Game {
     }
   }
 
+  /* Push a circle out of everything solid in the world: buildings and
+     walls, trees, and props with a collide radius. The player is not
+     the only thing that should be stopped by a wall — townsfolk walked
+     straight through their own houses before this existed.
+     Writes the resolved position into `out` and returns it. */
+  pushOutOfSolids(x, z, r, out) {
+    for (const t of this.trees.near(x, z, r + 1.2)) {
+      const dx = x - t.x, dz = z - t.z;
+      const d = Math.hypot(dx, dz), min = r + t.r;
+      if (d < min && d > 0.0001) { x = t.x + dx / d * min; z = t.z + dz / d * min; }
+    }
+    /* Shrubs: some stop you, some only cost you. Holly and gorse are
+       walls; heather is a mat you walk over; a bramble is the one you
+       remember crossing. The worst drag you are standing in is handed
+       to the controller as `p.brush`. */
+    let brush = 0;
+    if (this.bushes && this.bushes.scatters) {
+      for (const sc of this.bushes.scatters) {
+        if (!sc.block && !sc.drag) continue;
+        for (const it of sc.items) {
+          const dx = x - it.x, dz = z - it.z;
+          if (Math.abs(dx) > 2.6 || Math.abs(dz) > 2.6) continue;
+          const d = Math.hypot(dx, dz);
+          if (sc.block) {
+            const min = r + it.scale * sc.block;
+            if (d < min && d > 0.0001) { x = it.x + dx / d * min; z = it.z + dz / d * min; }
+          } else {
+            const reach = it.scale * 0.6;
+            if (d < reach) brush = Math.max(brush, sc.drag * (1 - d / reach));
+          }
+        }
+      }
+    }
+    this.p.brush = brush;
+    for (const [, node] of this.propNodes) {
+      const boxes = node.obj.userData.blockers;
+      if (boxes) {
+        const px = node.poi.x, pz = node.poi.z, reach = node.poi.radius * 2.2;
+        if (Math.abs(x - px) < reach && Math.abs(z - pz) < reach) {
+          for (const b of boxes) {
+            const bx = px + b.x, bz = pz + b.z;
+            const c = Math.cos(-b.rot), si = Math.sin(-b.rot);
+            const dx = x - bx, dz = z - bz;
+            const lx = dx * c - dz * si, lz = dx * si + dz * c;
+            const ex = b.hw + r, ez = b.hd + r;
+            if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) continue;
+            let ox = lx, oz = lz;
+            if (ex - Math.abs(lx) < ez - Math.abs(lz)) ox = (lx < 0 ? -1 : 1) * ex;
+            else oz = (lz < 0 ? -1 : 1) * ez;
+            const cc = Math.cos(b.rot), ss = Math.sin(b.rot);
+            x = bx + (ox * cc - oz * ss);
+            z = bz + (ox * ss + oz * cc);
+          }
+        }
+      }
+      const cr = node.obj.userData.collide;
+      if (!cr) continue;
+      const dx = x - node.poi.x, dz = z - node.poi.z;
+      const d = Math.hypot(dx, dz), min = r + cr;
+      if (d < min && d > 0.0001) { x = node.poi.x + dx / d * min; z = node.poi.z + dz / d * min; }
+    }
+    out[0] = x; out[1] = z;
+    return out;
+  }
+
   moveWithCollision(dt) {
     const p = this.p;
     let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
@@ -1660,19 +2197,22 @@ export class Game {
       p.x = nx; p.z = nz;
       return;
     }
-    // trees and props push you around
-    for (const t of this.trees.near(nx, nz, PLAYER_R + 1.2)) {
-      const dx = nx - t.x, dz = nz - t.z;
-      const d = Math.hypot(dx, dz), min = PLAYER_R + t.r;
-      if (d < min && d > 0.0001) { nx = t.x + dx / d * min; nz = t.z + dz / d * min; }
-    }
-    for (const [, node] of this.propNodes) {
-      const r = node.obj.userData.collide;
-      if (!r) continue;
-      const dx = nx - node.poi.x, dz = nz - node.poi.z;
+    // trees, buildings and walls push you around
+    const pp = this._pp || (this._pp = [0, 0]);
+    this.pushOutOfSolids(nx, nz, PLAYER_R, pp);
+    nx = pp[0]; nz = pp[1];
+    /* People and animals take up room. Walking clean through a traveller
+       is the one thing that most makes a road read as wallpaper. */
+    this.eachPerson(rec => {
+      const r = rec.bulk;
+      if (!r) return;
+      const dx = nx - rec.wx, dz = nz - rec.wz;
       const d = Math.hypot(dx, dz), min = PLAYER_R + r;
-      if (d < min && d > 0.0001) { nx = node.poi.x + dx / d * min; nz = node.poi.z + dz / d * min; }
-    }
+      if (d < min && d > 0.0001) {
+        nx = rec.wx + dx / d * min; nz = rec.wz + dz / d * min;
+        this.jostle(rec, -dx / d, -dz / d);
+      }
+    });
     p.x = nx; p.z = nz;
     const lim = WORLD.extent * 0.48;
     p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
@@ -1710,6 +2250,26 @@ export class Game {
       this.hurtEnemy(e, Math.round(weapon.dmg * mult * (p.combo === 2 ? 1.4 : 1)), fx, fz);
       any = true;
     }
+
+    /* ...and whoever else happens to be standing there. A single swing
+       takes the nearest one only — a spin takes everybody in reach. */
+    const dmg = Math.round(weapon.dmg * mult * (p.combo === 2 ? 1.4 : 1));
+    const struck = this._struck || (this._struck = []);
+    struck.length = 0;
+    let near = null, nd = Infinity;
+    this.eachPerson((rec) => {
+      if (!rec.person && !rec.beast) return;
+      if (rec.hp <= 0) return;
+      const dx = rec.wx - p.x, dz = rec.wz - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > reach + rec.bulk) return;
+      if (!all && (dx * fx + dz * fz) / (d || 1) < 0.25) return;
+      if (all) struck.push(rec);
+      else if (d < nd) { nd = d; near = rec; }
+    });
+    if (near) struck.push(near);
+    for (const rec of struck) { this.hurtPerson(rec, rec.host, dmg, fx, fz); any = true; }
+
     // the swing also cuts grass and pops things open
     const sx = p.x + fx * reach * 0.7, sz = p.z + fz * reach * 0.7;
     const slash = makeSlash();
@@ -1810,17 +2370,25 @@ export class Game {
     if (this.f.hearts <= 0) this.die();
   }
 
+  /** What your Alar is actually capped at. Dying costs you your name,
+      and a man without his name does not hold two things at once as
+      well as he used to. */
+  get alarCap() {
+    return this.f.maxAlar * (this.f.nameLost ? 0.55 : 1);
+  }
+
   die() {
     this.state = 'dead';
     this.audio.sfx('die');
     this.audio.setMood('night');
     this.f.deaths++;
+    this.f.nameLost = 1;
     this.ui.showGameOver(this);
   }
 
   reviveAtLastSafe() {
     this.f.hearts = this.f.maxHearts;
-    this.f.alar = this.f.maxAlar;
+    this.f.alar = this.alarCap;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.state = 'idle'; this.p.aim = 0; this.p.bowDraw = 0;
     const pos = this.f.pos || [PLATEAU.x, PLATEAU.z + 40];
@@ -1962,6 +2530,8 @@ export class Game {
         if (Math.hypot(x - px, z - pz) > 150) continue;
         const h = heightAt(x, z);
         if (h < 1.5) continue;
+        // nothing hunts in Newarre, which is the entire point of Newarre
+        if (SAFE_TOWNS.some(t => townEdge(t, x, z) < 90)) continue;
         const b = biomeAt(x, z, h, 0);
         let type;
         if (night) type = roll < 0.22 ? 'husk' : roll < 0.4 ? 'nightwing' : roll < 0.5 ? 'sympathist' : 'bandit';
@@ -2048,6 +2618,9 @@ export class Game {
         e.alert = false;
       }
 
+      // one sample for this mover this frame; the branches below read it
+      const sl = (s.fly || e.scene === this.delveScene) ? null : slopeAt(e.x, e.z, 1.2);
+
       let speed = 0;
       if (e.stagger > 0) {
         e.vx = damp(e.vx, 0, 6, dt); e.vz = damp(e.vz, 0, 6, dt);
@@ -2068,13 +2641,17 @@ export class Game {
           if (s.ranged) this.audio.sfx(e.type === 'sentry' ? 'sentry_charge' : 'swing', { vol: 0.5 });
         } else if (dist > (s.ranged ? s.reach * 0.65 : s.reach - 0.3)) {
           speed = s.speed * (e.type === 'nightwing' ? (1 + Math.sin(this.time * 4 + e.phase) * 0.3) : 1);
-          e.vx = damp(e.vx, Math.sin(toPlayer) * speed, 5, dt);
-          e.vz = damp(e.vz, Math.cos(toPlayer) * speed, 5, dt);
+          const ax = Math.sin(toPlayer), az = Math.cos(toPlayer);
+          speed *= gradeMul(sl, ax, az);
+          e.vx = damp(e.vx, ax * speed, 5, dt);
+          e.vz = damp(e.vz, az * speed, 5, dt);
         } else {
           // strafe when in range but cooling down
           const sidewaysA = toPlayer + Math.PI / 2 * (e.phase > 3 ? 1 : -1);
-          e.vx = damp(e.vx, Math.sin(sidewaysA) * s.speed * 0.4, 4, dt);
-          e.vz = damp(e.vz, Math.cos(sidewaysA) * s.speed * 0.4, 4, dt);
+          const ax = Math.sin(sidewaysA), az = Math.cos(sidewaysA);
+          const v = s.speed * 0.4 * gradeMul(sl, ax, az);
+          e.vx = damp(e.vx, ax * v, 4, dt);
+          e.vz = damp(e.vz, az * v, 4, dt);
         }
       } else {
         // idle wander around home
@@ -2083,9 +2660,10 @@ export class Game {
         const hx = e.home[0] - e.x, hz = e.home[1] - e.z;
         const hd = Math.hypot(hx, hz);
         const a = hd > 18 ? Math.atan2(hx, hz) : e.wander;
-        const target = e.resting && hd < 18 ? 0 : s.speed * 0.3;
-        e.vx = damp(e.vx, Math.sin(a) * target, 3, dt);
-        e.vz = damp(e.vz, Math.cos(a) * target, 3, dt);
+        const ax = Math.sin(a), az = Math.cos(a);
+        const target = (e.resting && hd < 18 ? 0 : s.speed * 0.3) * gradeMul(sl, ax, az);
+        e.vx = damp(e.vx, ax * target, 3, dt);
+        e.vz = damp(e.vz, az * target, 3, dt);
         if (target > 0) e.yaw += angDiff(e.yaw, a) * Math.min(1, dt * 3);
       }
 
@@ -2094,9 +2672,15 @@ export class Game {
       if (s.fly) {
         e.y = damp(e.y, gy + (e.type === 'nightwing' ? 2.2 + Math.sin(this.time * 2 + e.phase) * 0.7 : 1.1), 4, dt);
       } else {
+        /* Same ground snapping as the player: without it anything
+           running downhill hops, because the land falls away faster
+           than gravity pulls it down over a single frame. */
+        const wasDown = e.grounded !== false;
         e.vy -= GRAVITY * dt;
         e.y += e.vy * dt;
-        if (e.y <= gy) { e.y = gy; e.vy = 0; }
+        const snap = 0.3 + Math.hypot(e.vx, e.vz) * dt * 2.4;
+        if (wasDown && e.vy <= 0 && e.y > gy && e.y - gy <= snap) { e.y = gy; e.vy = 0; }
+        if (e.y <= gy) { e.y = gy; e.vy = 0; e.grounded = true; } else e.grounded = false;
       }
       if (e.type === 'creeper') {
         const cyc = (this.time * 1.6 + e.phase) % 1;
@@ -2185,6 +2769,23 @@ export class Game {
         }
       } else if (pos.y <= gy) {
         dead = true;
+      }
+
+      if (!dead && pr.from === 'player' && this.mode !== 'delve') {
+        // an arrow does not ask who it is pointed at
+        let shot = null, sd = Infinity;
+        this.eachPerson((rec) => {
+          if ((!rec.person && !rec.beast) || rec.hp <= 0) return;
+          const gh = heightAt(rec.wx, rec.wz);
+          const d = Math.hypot(pos.x - rec.wx, pos.z - rec.wz);
+          if (d > rec.bulk + 0.6 || pos.y < gh || pos.y > gh + 2.1) return;
+          if (d < sd) { sd = d; shot = rec; }
+        });
+        if (shot) {
+          this.hurtPerson(shot, shot.host, Math.round(pr.dmg), pr.v.x * 0.1, pr.v.z * 0.1);
+          this.audio.sfx('arrow_hit');
+          dead = true;
+        }
       }
 
       if (!dead && pr.from === 'player') {
@@ -2343,6 +2944,9 @@ export class Game {
         if (atTop && !this.f.waystones[id]) {
           this.ui.setPrompt('WAKE THE WAYSTONE', 'KeyE');
           if (inp.hit('KeyE', 'Pad_a')) this.activateWaystone(node);
+        } else if (atTop && this.f.nameLost) {
+          this.ui.setPrompt('TAKE YOUR NAME BACK', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.reclaimName();
         }
       } else if (poi.kind === POI.DELVE) {
         if (d < 6) {
@@ -2393,9 +2997,35 @@ export class Game {
           const f = 1 + Math.sin(this.time * 11 + poi.x) * 0.16;
           u.f1.scale.set(f, 1 + Math.sin(this.time * 9) * 0.2, f);
           u.light.intensity = 2.2 + Math.sin(this.time * 13) * 0.6;
+          // nobody at the fire will remark on it, and it passes
+          const blue = this.blueFlameT > 0;
+          if (u.wasBlue !== blue) {
+            u.wasBlue = blue;
+            u.f1.material.color.setHex(blue ? 0x4a86ff : 0xff9a3a);
+            u.f2.material.color.setHex(blue ? 0xa8d0ff : 0xffe08a);
+            u.light.color.setHex(blue ? 0x6fa8ff : 0xffae5a);
+          }
         }
       }
+      if (poi.kind === POI.FAERING) {
+        const u = node.obj.userData;
+        if (u.lights && u.lights[0]) {
+          u.lights[0].intensity = 0.7 + Math.sin(this.time * 0.8) * 0.3
+            + (this.f.faeSeen ? 0.5 : 0);
+        }
+        if (d < FAE_RING.r + 3) {
+          this.ui.setPrompt(this.f.faeSeen ? 'STEP THROUGH' : 'STAND IN THE RING', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.faeRing();
+        }
+      }
+
       if (poi.kind === POI.UNIVERSITY) {
+        // the halls have a wide footprint and push you out of them, so
+        // the door is reachable from the courtyard rather than the walls
+        if (d < 48) {
+          this.ui.setPrompt('THE FOUR-PLATE DOOR', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.fourPlateDoor();
+        }
         const u = node.obj.userData;
         u.malice.forEach((m, i) => { m.rotation.z += dt * (0.1 + i * 0.03); });
         u.beam.intensity = 3.5 + Math.sin(this.time * 1.6) * 1.2;
@@ -2404,6 +3034,313 @@ export class Game {
         node.light.intensity = 2.6 + Math.sin(this.time * 1.4) * 0.6;
       }
     }
+
+    this.folkInteraction();
+  }
+
+  /* ---------------- the people ---------------- */
+
+  /** Everyone standing in the world right now, road and town alike. */
+  eachPerson(fn) {
+    for (const tr of this.travellers) {
+      for (const part of tr.parts) {
+        if (part.gone || part.wx === undefined) continue;
+        part.host = tr;
+        fn(part, tr);
+      }
+    }
+    for (const f of this.townsfolk) {
+      if (f.gone || f.wx === undefined) continue;
+      f.host = null;
+      fn(f, null);
+    }
+  }
+
+  /** Whoever is closest and in front, within arm's reach. */
+  nearestPerson(range) {
+    const p = this.p;
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    let best = null, bd = Infinity;
+    this.eachPerson((rec) => {
+      if (!rec.person) return;
+      const dx = rec.wx - p.x, dz = rec.wz - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range + rec.bulk) return;
+      if ((dx * fx + dz * fz) / (d || 1) < 0.1) return;
+      if (d < bd) { bd = d; best = rec; }
+    });
+    return best;
+  }
+
+  folkInteraction() {
+    if (this.mode === 'delve') return;
+    const rec = this.nearestPerson(2.9);
+    if (!rec) return;
+    if (rec.spook > 0 || (rec.host && rec.host.spook > 0)) {
+      this.ui.setPrompt('THEY WILL NOT STOP', 'KeyE');
+      return;
+    }
+    this.ui.setPrompt('SPEAK', 'KeyE');
+    if (this.input.hit('KeyE', 'Pad_a')) this.speakTo(rec);
+  }
+
+  /** A line from this person's own shuffled hand, refilled when spent. */
+  pickLine(rec, kind) {
+    const table = kind === 'bump' ? BUMP_LINES : FOLK_LINES;
+    const pool = table[rec.person] || table.traveller;
+    const key = kind === 'bump' ? 'bumpDeck' : 'talkDeck';
+    let deck = rec[key];
+    if (!deck || !deck.length) {
+      deck = pool.map((_, i) => i);
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = (Math.random() * (i + 1)) | 0;
+        const t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+      }
+      rec[key] = deck;
+    }
+    return pool[deck.pop()];
+  }
+
+  folkName(rec) {
+    return ({
+      bast: 'BAST',
+      townsfolk: 'A TOWNSFOLK',
+      noble: 'A RIDER IN GOOD CLOTH',
+      farmer: 'A CARTER',
+      driver: 'A COACHMAN',
+      student: 'A STUDENT OF THE UNIVERSITY',
+      trouper: 'ONE OF THE EDEMA RUH',
+      tinker: 'A TINKER',
+      adem: 'AN ADEM MERCENARY',
+    })[rec.person] || 'A TRAVELLER';
+  }
+
+  speakTo(rec) {
+    if (rec.person === 'bast') { this.bastTrade(); return; }
+    this.audio.sfx('text');
+    this.ui.dialog(this.folkName(rec), this.pickLine(rec, 'talk'));
+  }
+
+  /* He deals in secrets, favours and bargains, and he is bored enough
+     to want yours. What he gives up for it is a box his master keeps in
+     a chest with three locks on it. */
+  bastTrade() {
+    this.audio.sfx('text');
+    if (this.f.box) {
+      this.ui.dialog('BAST',
+        'You still have it, then. Good.\n\nI would not open it, if I were '
+        + 'you. Not that I think you could.\n\nCome back when you have '
+        + 'seen something new.');
+      return;
+    }
+    const seen = this.f.signsSeen || 0;
+    if (seen < 3) {
+      this.ui.dialog('BAST',
+        'You want something from me. Everyone does.\n\nI trade, I do not '
+        + 'give. Bring me something true that nobody else has told me — '
+        + 'something you saw go wrong out there — and we will talk.');
+      return;
+    }
+    this.ui.choice('BAST',
+      'Three times now you have watched the world go wrong and said '
+      + 'nothing to anybody. I can see it on you.\n\nTell me, and I will '
+      + 'give you a thing my master keeps in a chest with three locks on '
+      + 'it. He will not miss it tonight.', [
+      {
+        label: 'TELL HIM WHAT YOU SAW', run: () => {
+          this.f.box = 1;
+          this.audio.sfx('chest');
+          this.ui.bigTitle('THE LACKLESS BOX',
+            'ROAH WOOD. NO HINGE, NO LID, AND SOMETHING INSIDE IT');
+          this.save();
+        },
+      },
+      { label: 'KEEP IT TO YOURSELF', run: () => {} },
+    ]);
+  }
+
+  /* Walking into someone. They give ground, they turn on you, and they
+     say so — a person you can shoulder straight through is furniture. */
+  jostle(rec, awayX, awayZ) {
+    /* Giving ground, but only so much: the push is re-applied every frame
+       you stay pressed against them, so without a cap a steady lean walks
+       a traveller clean off the road. */
+    const give = rec.beast ? 0.14 : 0.3;    // a horse gives less ground
+    const cap = rec.beast ? 0.35 : 0.7;
+    let sx = (rec.shoveX || 0) + awayX * give;
+    let sz = (rec.shoveZ || 0) + awayZ * give;
+    const m = Math.hypot(sx, sz);
+    if (m > cap) { sx = sx / m * cap; sz = sz / m * cap; }
+    rec.shoveX = sx; rec.shoveZ = sz;
+    rec.look = 1.8;
+    if (rec.bumpT > 0) return;
+    rec.bumpT = 3.4 + Math.random() * 2.4;
+    if (rec.beast) { this.audio.sfx('step'); return; }
+    if (!rec.person) return;
+    this.audio.sfx('text');
+    this.ui.bark(rec, this.pickLine(rec, 'bump'));
+  }
+
+  /* ---------------- the signs ----------------
+     Every door you open is noticed. Nothing is ever named and nobody in
+     the world will discuss it; the air simply goes wrong for a while,
+     and the more waystones you have woken the oftener it happens. */
+  updateSigns(dt) {
+    if (this.mode === 'delve') return;
+    if (this.blueFlameT > 0) this.blueFlameT -= dt;
+    const doors = Object.keys(this.f.waystones || {}).length;
+    if (!doors) return;
+    if (this.signT === undefined) this.signT = 220;
+    this.signT -= dt * (0.7 + doors * 0.3);
+    if (this.signT > 0) return;
+    this.signT = 260 + Math.random() * 280;
+
+    const i = (Math.random() * SIGNS.length) | 0;
+    this.f.signsSeen = (this.f.signsSeen || 0) + 1;
+    this.ui.bigTitle(SIGNS[i][0], SIGNS[i][1]);
+    this.audio.sfx('low_health');
+    if (i === 0) this.blueFlameT = 26;               // the fire burns blue
+    if (i === 2) this.ui.flash('#9fd0ff', 0.22);     // cold, with no wind
+    if (i === 4) this.cam.shake = Math.max(this.cam.shake, 0.25);
+  }
+
+  /** Let the shove ease out and the turned head come back round. */
+  updateFolkReactions(dt) {
+    const k = Math.exp(-2.0 * dt);
+    this.eachPerson(rec => {
+      if (rec.bumpT > 0) rec.bumpT -= dt;
+      if (rec.look > 0) rec.look -= dt;
+      if (rec.shoveX) rec.shoveX *= k;
+      if (rec.shoveZ) rec.shoveZ *= k;
+    });
+  }
+
+  /* Raising a hand against someone who is not a monster. They do not
+     fight back — they bleed, they run, and the road remembers. */
+  hurtPerson(rec, host, dmg, fx, fz) {
+    if (!rec || rec.gone || rec.hp <= 0) return;
+    rec.hp -= dmg;
+    const y = heightAt(rec.wx, rec.wz);
+    this.audio.sfx('hit_flesh');
+    this.ui.damageNumber(rec.wx, y + (rec.beast ? 1.4 : 1.6), rec.wz, dmg, this);
+    const burst = makeBurst(0xff5a5a, 6);
+    burst.position.set(rec.wx, y + 1.0, rec.wz);
+    this.scene.add(burst);
+    this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.5 });
+    this.spookNearby(rec);
+    if (rec.hp <= 0) this.strikeDown(rec, host);
+  }
+
+  /** Word travels: everyone who could have seen it makes distance. */
+  spookNearby(from) {
+    const sp = roadProject(this.p.x, this.p.z).s;
+    const p = this.p;
+    this.eachPerson((rec, host) => {
+      if (Math.hypot(rec.wx - from.wx, rec.wz - from.wz) > 30) return;
+      if (host) {
+        host.spook = 16;
+        host.dir = host.s > sp ? 1 : -1;
+      } else {
+        const ax = rec.wx - p.x, az = rec.wz - p.z, m = Math.hypot(ax, az) || 1;
+        rec.spook = 14; rec.wait = 0;
+        rec.target = { x: rec.wx + ax / m * 34, z: rec.wz + az / m * 34 };
+      }
+    });
+  }
+
+  strikeDown(rec, host) {
+    rec.gone = true; rec.hp = 0;
+    const y = heightAt(rec.wx, rec.wz);
+    const smoke = makeSmoke();
+    smoke.position.set(rec.wx, y + 0.6, rec.wz);
+    this.scene.add(smoke);
+    this.effects.push({ kind: 'smoke', obj: smoke, t: 0, life: 0.9 });
+    if (rec.obj.parent) rec.obj.parent.remove(rec.obj);
+    this.audio.sfx('enemy_die');
+    if (rec.person) {
+      this.f.folkSlain = (this.f.folkSlain || 0) + 1;
+      this.ui.toast(this.f.folkSlain === 1 ? 'THAT WAS A PERSON' : 'THE ROAD IS WATCHING');
+      this.dropPickup('talent', rec.wx + rnd(-0.6, 0.6), y + 1, rec.wz + rnd(-0.6, 0.6),
+        { kind: 1 });
+    }
+    if (!host) {
+      const i = this.townsfolk.indexOf(rec);
+      if (i >= 0) this.townsfolk.splice(i, 1);
+    }
+  }
+
+  /* Down in the Archives, under everything: copper plates, a word, and
+     no hinge, handle or keyhole anywhere on it. It does not open for
+     anything you are carrying yet. */
+  fourPlateDoor() {
+    const woken = Object.keys(this.f.waystones || {}).length;
+    const total = this.pois.filter(p => p.kind === POI.WAYSTONE).length || 10;
+    if (woken >= total && this.f.box) {
+      this.f.doorOpened = 1;
+      this.audio.sfx('waystone_rise');
+      this.ui.flash('#ffffff', 0.9);
+      this.ui.bigTitle('THE DOOR IS OPEN', 'IT WAS NEVER KEEPING YOU OUT');
+      this.save();
+      this.ui.dialog('THE FOUR-PLATE DOOR',
+        'Every greystone in the Four Corners stands open a crack. The box '
+        + 'is in your hand and it is warm, which it has never been.\n\n'
+        + 'The plates turn. There was no keyhole because there was never '
+        + 'anything to lock — the door was holding, and you have stopped '
+        + 'it holding.\n\nSomething on the other side has been waiting a '
+        + 'very long time, and it is not surprised to see you.');
+      return;
+    }
+    if (woken >= total) {
+      this.ui.dialog('THE FOUR-PLATE DOOR',
+        'Every greystone in the Four Corners stands open a crack, and the '
+        + 'door knows it.\n\nThere is still a thing tight-held in keeping, '
+        + 'and you are not holding it.\n\nNot yet.');
+      return;
+    }
+    this.ui.dialog('THE FOUR-PLATE DOOR',
+      'Four copper plates. No hinge, no handle, no keyhole, and one word '
+      + 'cut into the stone that you can read and cannot say.\n\nYou have '
+      + 'woken ' + woken + ' of ' + total + ' greystones. The door is '
+      + 'patient about it.');
+  }
+
+  /* A hand on the stone and the will to mean it. Nobody else can give
+     it back to you — that is the whole trouble with names. */
+  reclaimName() {
+    this.f.nameLost = 0;
+    this.f.alar = this.alarCap;
+    this.audio.sfx('upgrade');
+    this.ui.flash('#ffb44a', 0.4);
+    this.ui.bigTitle('YOU TAKE YOUR NAME BACK', 'YOUR ALAR IS WHOLE');
+    this.save();
+  }
+
+  /* The ring in the Eld. Nothing in the world points you at it; you
+     find it by walking far enough into the old wood. */
+  faeRing() {
+    this.audio.sfx('waystone_rise');
+    if (!this.f.faeSeen) {
+      this.f.faeSeen = 1;
+      this.ui.flash('#7fd8c8', 0.7);
+      this.ui.bigTitle('THE AIR GOES THIN', 'SOMETHING ON THE OTHER SIDE NOTICES');
+      this.ui.dialog('A RING OF GREYSTONES',
+        'Eight stones, leaning, and the grass inside them has not grown '
+        + 'in a long time.\n\nStanding in the middle, the light comes from '
+        + 'the wrong direction and the wood has gone quiet in a way woods '
+        + 'do not.\n\nThere is a door here. It is not open, and you are '
+        + 'fairly sure you do not want it to be.');
+      this.save();
+      return;
+    }
+    this.ui.flash('#9ff0e0', 0.9);
+    this.ui.bigTitle('THE WAY IS OPEN', 'AND YOU ARE EXPECTED');
+    this.ui.dialog('A RING OF GREYSTONES',
+      'The stones are warm this time.\n\nStep through and the Eld is still '
+      + 'there, but the colours are all slightly wrong and the sun is in a '
+      + 'part of the sky it has no business being in.\n\nSomewhere not far '
+      + 'off, something is glad you came.');
+    this.f.faeOpen = 1;
+    this.save();
   }
 
   activateWaystone(node) {
@@ -2476,7 +3413,7 @@ export class Game {
   restAtInn() {
     this.sky.setTime(0.3);
     this.f.hearts = this.f.maxHearts;
-    this.f.alar = this.f.maxAlar;
+    this.f.alar = this.alarCap;
     this.audio.sfx('save');
     this.ui.flash('#000000', 0.9);
     this.ui.bigTitle('MORNING', 'RESTED, AND THE ROAD WAITS');
@@ -2549,7 +3486,8 @@ export class Game {
     } else {
       this.delvePuzzleDone = !pieces.barrier && !pieces.crackedWall && !pieces.combat;
     }
-    this.ui.bigTitle('THE UNDERTHING', poi.variant === 0 ? 'A QUIET ROOM' : poi.variant === 1 ? 'SOMETHING STILL WORKS DOWN HERE' : poi.variant === 2 ? 'THE WEIGHT OF STONE' : 'A CRACK IN THE WALL');
+    this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
+      UNDERTHING[poi.variant % UNDERTHING.length][1]);
   }
 
   delveFloor(x, z) { return 0; }

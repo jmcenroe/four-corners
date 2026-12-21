@@ -5,19 +5,31 @@ Claude Artifact at
 
     https://claude.ai/code/artifact/953ca670-1ffb-4119-a0a9-1c0007f8fa5e
 
-Everything in it is original work made for this project — world, creatures,
-characters, props, textures and music. Nothing is modelled on, named after,
-or copied from another game, and no text from any book appears in it. Keep
-it that way: if something needs a new creature, building or tune, invent
-one rather than reaching for an existing property's version.
+**It is set in Patrick Rothfuss's Kingkiller Chronicle** — deliberately,
+as fan work, drawing on *The Name of the Wind*, *The Wise Man's Fear*,
+*The Lightning Tree* / *The Narrow Road Between Desires*, and a
+speculative reading of *The Doors of Stone*. See `LORE.md`, which holds
+the world mapping and the Doors of Stone interpretation the game is
+built on; read it before adding any place, creature or line of dialogue.
+
+Two rules on top of that:
+
+- **No prose from the books is reproduced** — no verse, no song, no line
+  of narration. Names, places and ideas are borrowed; every word in the
+  game is written for it.
+- **Not for sale.** It is a personal project in someone else's world.
+
+The art, music, terrain and code are all still original to this project,
+and still procedural — see the hard constraint below.
 
 ## Running it
 
 ```bash
-cd hyrule-open && python3 -m http.server 8781
+python3 -c "import http.server,os;os.chdir('hyrule-open');H=type('H',(http.server.SimpleHTTPRequestHandler,),{'end_headers':lambda s:(s.send_header('Cache-Control','no-store'),http.server.SimpleHTTPRequestHandler.end_headers(s))});http.server.ThreadingHTTPServer(('127.0.0.1',8781),H).serve_forever()"
 ```
 
-Node 22 is installed via nvm (the system `node` is v8, so source
+A plain `python3 -m http.server 8781` works too, but caches — see
+Working style. Node 22 is installed via nvm (the system `node` is v8, so source
 `~/.nvm/nvm.sh` first if a tool needs it).
 
 ## Hard constraints
@@ -53,7 +65,10 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `save.js` | three save files, artifact store with localStorage fallback |
-| `ui.js` | HUD, menus, map, controls reference |
+| `ui.js` | HUD, menus, map, controls reference, world speech |
+
+Plus `LORE.md` — the setting, and the reading of *The Doors of Stone*
+that the waystones, the signs and the four-plate door are built on.
 
 ## Decisions worth knowing
 
@@ -69,12 +84,223 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
   polyline as uniforms and measures distance per fragment. Never infer
   "this is road" from the vertex colour — that paved every grey rock in the
   world and was the cause of a long bug.
+- **The road is surveyed, not draped.** `gradeRoad` in `world.js` runs
+  after erosion and after `carveLandmarks`: it samples the eroded land
+  along the centreline, smooths it with three wide box blurs, caps the
+  embankment at 11 m, then holds it to 8.5 % in two exact min-sweeps.
+  Lowering only, so the cap survives and a spur is cut through rather
+  than climbed. The grid is then blended toward that line over a width
+  that grows with the depth of the cut, which is what makes a pass. The
+  blend weight is kept in `ROADW` so `heightAt` can switch its detail
+  noise off over a surface that was graded flat on purpose. Pairwise
+  relaxation is *not* enough here — it diffuses about ten stations per
+  ninety passes and leaves 30 % gradients standing.
+- **Road traffic keeps its side.** A party's lane is set by its
+  direction, and overlapping parties ease apart while the one behind
+  holds back. The window has to be wider than the gap between two
+  centres — a coach and pair is several metres long — or they
+  interleave instead of passing.
+- **People are solid, speakable and mortal.** Travellers, their horses
+  and townsfolk all carry `bulk`, `hp` and (for people) a `person` role.
+  `eachPerson` walks them; `moveWithCollision`, `swingHit`, the arrow
+  path and `folkInteraction` all go through it. Riders take their world
+  position from their parent, which is set earlier in the same loop.
+- **Bumping someone is an event.** The collision resolve calls `jostle`,
+  which shoves them aside, turns them to face you and fires a `bark` —
+  a line that rides above their head rather than opening the dialogue
+  panel. The shove is re-applied every frame you stay leaning on them,
+  so it is capped; without the cap a steady lean walks a traveller clean
+  off the road.
+- **Everyone keeps their own hand of lines.** `pickLine` deals each
+  person a private shuffled deck of the pool for their role and refills
+  it only once spent, so one person runs the whole pool before repeating
+  and two people on the same stretch say different things.
 - **Figures' origins are at their feet.** To seat someone on a bench at
   height h, set their local y to `h − hipY`, not to `h`.
 - **Riders are parented to what they ride**, not placed alongside by road
   distance; otherwise they drift off on every bend.
 - **Cleared ground stays clear.** Killing a wanderer records its cell in
   `f.cleared`; the spawner skips cells cleared within an in-game day.
+- **Settlements are authored, not generated.** `makeTown` takes a plan
+  name — `grid` (Tarbean, a port in blocks behind a rectangular wall),
+  `terrace` (Severen, two tiers split by a retaining wall and a stair)
+  or `ribbon` (Newarre, one road and an inn). Nothing is a ring of
+  houses on a disc, and the levelling pad under a town is a rounded
+  rectangle (`townEdge`) rather than a circle.
+- **Everything in a town is solid, for everyone.** Each house, wall
+  length, tower and gate pier pushes an oriented box into
+  `userData.blockers`. `pushOutOfSolids` is the one resolve — trees,
+  blocker boxes and `collide` radii — and the player *and* the
+  townsfolk both go through it. Townsfolk also separate from each other
+  and from you, re-pick a target that is not inside a wall, and give up
+  on one they have been grinding against for 0.8 s.
+- **The plan turns to face the road.** A town is authored with its gate
+  on the plan's +z side; `poi.gateYaw` points that at the road, and
+  `makeProp` rotates the blocker boxes to match (they are authored in
+  plan space). Without it the traffic walks in through the wall.
+- **Nothing in a town floats.** Walls build in ~5 m lengths, each
+  sampled against `heightAt` and sunk 4 m; a building seats on its
+  *lowest* corner and sinks a plinth past its highest; streets are
+  tiled, not one slab sampled at the middle; gate piers each take their
+  own level; stair steps are solid blocks from under the ground up to
+  the tread. The test that matters compares an object's whole AABB
+  minimum against the *highest* ground under its footprint — a per-mesh
+  check just flags every roof and lintel.
+- **A wall segment's yaw is the run direction, with no right angle
+  added.** The box is built long in local z and `rotation.y = yaw` maps
+  local +z onto `(sin yaw, cos yaw)`. Adding π/2 lays every length
+  across the wall line instead of along it, which is what it used to do.
+- **Newarre is safe.** `t.safe` keeps wanderers and hostile POIs out
+  within 80–90 m. Bast stands in the inn yard and trades the Lackless
+  box for what you have seen.
+- **Dying takes your name.** `game.alarCap` — not `f.maxAlar` — is the
+  real ceiling, 55% of it while `f.nameLost`. Any waystone gives it
+  back. Read Alar through the getter, never the raw field.
+- **Waystones are doors.** Waking one is the central act, not a save
+  point: it advances a counter that the four-plate door at the
+  University reports against, and that drives how often the Chandrian
+  signs land (`updateSigns`). No sign is ever attributed in play — the
+  fire just burns blue and nobody at it says anything.
+- **The land decides everyone's pace.** `gradeSpeed` scales the target
+  speed by the rise over the run *in the direction you are travelling* —
+  `-(dir . slope_horizontal) / slope.ny`, positive uphill. Downhill is
+  quicker with the gain tailing off; uphill falls away hard, so a steep
+  face has to be climbed rather than jogged up. Sprinting is judged by
+  intent (`p.sprinting`), not by resulting speed: the old `speed > RUN`
+  test refilled your Alar while you toiled up a mountain.
+- **Alar follows ground covered, not seconds.** A grade already slows
+  you, so charging a higher rate per second as well made a hill cost
+  twice over — more than five times the Alar per metre on a moderate
+  slope. The drain scales with `gradeSpeed` (floored at 0.45 so a slow
+  climb is never free) plus a modest surcharge for the climb itself.
+  Measured: the rate per second is near-flat on any grade, while the
+  cost per metre runs 1.0 flat, 1.8 at grade 0.35, 3.9 at 0.77, and
+  0.6 downhill.
+- **Ground snapping.** Running downhill the land drops away roughly ten
+  times faster than gravity pulls you into it over one frame, so a
+  descent used to be a string of little hops. If the frame began
+  grounded, `p.vy <= 0`, and the surface is within `0.3 + speed*dt*2.4`
+  below, the player is snapped back onto it. The allowance scales with
+  speed so a fast descent holds and stays small enough that a real drop
+  (anything past one stride) is still a fall — verified: 0.4 m already
+  produces an airborne arc, and jumping is untouched.
+- **NPCs run the same rules.** `gradeMul` takes one `slopeAt` for a
+  mover, a direction, and a `load` — how much more of the hill that
+  thing feels than a walker does (on foot 1.0, horseback 0.85, coach
+  1.7, farm cart 2.1). Uphill the grade is multiplied by the load;
+  downhill the *gain* is divided by it, because a loaded cart is held
+  back on a descent rather than let run. Enemies (chase, strafe and
+  wander), townsfolk and road parties all go through it.
+- **Vehicles and animals pitch to the road.** `tr.pitch` is the road's
+  grade along the party's heading; every non-person part is set with
+  `rotation.order = 'YXZ'` and `rotation.x = -pitch`, so a cart noses up
+  the rise instead of burying one axle. People stay upright, and riders
+  pitch with the animal under them because they are its children. Walking
+  enemies carry the same ground snapping, since they hopped downhill
+  for exactly the same reason the player did. Flyers and anything in a
+  delve skip both.
+- **Relief is near-field only.** The triplanar normal perturbation is
+  what draws concentric arcs across the middle distance — isolated by
+  setting `uBumpAmt` to zero, which removes them and nothing else. It
+  now fades over 6-26 m from the camera, which arrives as the explicit
+  `uCamPos` uniform pushed by `tickLook`: the built-in fragment-stage
+  camera position was not usable here (a fade derived from it did
+  nothing while a literal zero in the same place worked). The paving
+  colour pattern is separately antialiased by pixel footprint and the
+  ground textures run at anisotropy 16.
+- **A field is a surface, not a scattering of plants.** Three things
+  carry it, and the geometry is the least of them:
+  1. **The sward texture** is the field. Blade geometry reaches 20 m;
+     everything past that is this map, so it is rasterised as thousands
+     of directional strokes combed by a slow-turning angle field rather
+     than isotropic blob noise, which only ever gives a mottle.
+  2. **Metre-scale swathes.** 5 cm strokes are gone by ten metres — a
+     mip level averages them out. What reads at range is the broad
+     banding, made by smearing the patchiness along the same comb.
+     Keep it gentle: at full strength whole hillsides go to straw.
+  3. **Clumps that interlock.** They spread wider than their spacing so
+     they close over the ground, with segments per blade traded away to
+     pay for blades per clump.
+- **Grass placement is combed, not random.** A shared low-frequency
+  direction field sets the yaw so neighbours lean together and the lean
+  sweeps across the ground; fully random yaw is what reads as scattered
+  litter. Height moves in broad swathes too. Width and height scale
+  *independently* — multiplying them compounds into blades twice the
+  intended size.
+- **The texture's contrast has to survive the shader.** The albedo is
+  re-normalised by its own luminance and then re-lit; the original
+  curve compressed a 2:1 range in the map to 1.3:1, which is how a
+  texture that plainly looks like grass on its own arrives as flat
+  green on the ground.
+- **Forks get a collar.** Two swept tubes meeting end to end always
+  show the seam — different radii, frames that do not line up — so
+  `grow` wraps each junction in a lump of wood a shade bigger than
+  either, which is also what a real branch collar looks like. Paint it
+  the same bark as the limb it sits on or it reads as a light band
+  wrapped round the trunk: a new seam for an old one.
+- **Rock is bedded and jointed, not swirled.** Ridged noise over smooth
+  noise — what `cliffRock` used to be — makes concentric rings, and a
+  mountain covered in them reads as contour lines. It is now built from
+  what a cliff actually shows: strata as warped level bands, joints as
+  the edges of a cell pattern squashed so blocks are wider than tall,
+  at two scales so they group into masses instead of an even honeycomb.
+- **Shrubs block or drag, never both.** Each entry in `SHRUBS` carries
+  `block` (a radius you cannot pass — holly, gorse) or `drag` (a cost
+  to push through — bramble 0.62, raspberry 0.40, sage 0.26, heather
+  0.14). The worst drag you are standing in reaches the controller as
+  `p.brush`. Trees and rocks are always solid.
+- **The Eld is its own place.** `eldDepth(x, z)` is 0 outside and 1 at
+  its heart; it forces FOREST in `biomeAt` (without that the old wood
+  only existed on seeds whose noise happened to put forest there — one
+  seed came out desert at its centre), drives tree density toward a
+  closed canopy, and sets the
+  light under it (sun down 52%, hemisphere down 34%, eased so walking
+  in and out is not a switch). `FAE_RING` sits off-centre in it,
+  unmarked on any map, and nothing else generates within three radii.
+- **Seven shrubs, not one bush.** `SHRUBS` in `flora.js` carries holly,
+  bramble, raspberry, gorse, heather, sagebrush and selas, each built
+  from a different structure (mound, arching canes, spined cushion, low
+  mat) so they read apart, each with biome and elevation weights.
+  Bramble is boosted in the Eld; selas is tended rather than wild, so
+  it is rare everywhere except around Newarre. Grass stands near a
+  metre, so a shrub that does not clear it is just a dark patch.
+- **Species are chosen by height, not just biome.** Each entry in
+  `SPECIES` carries a `weight(h)` that the scatter multiplies into the
+  biome density: broadleaf gives out on the shoulders, pine takes over
+  as it climbs and is the only thing left high, palm sits just above
+  the tideline, deadwood is commonest where nothing else grows. There
+  is also a hard treeline — everything fades out past 120 m whatever
+  the biome says.
+- **A swept limb needs a fallback frame at its base.** `limbGeo` takes
+  its side vector from the axis, and the axis is exactly vertical at
+  t=0 for every limb (the bend grows as t²) — so the frame collapsed
+  and the first ring degenerated to a point. Every branch in the world
+  was a spike tapering to nothing, which read as trunks and limbs
+  floating apart. Keep a fixed frame for when there is no lean to take
+  one from.
+- **Tree trunks are circles, not meshes, to the camera.** Instanced
+  trunks would cost a raycast per instance; `updateCamera` instead
+  pulls the boom in wherever the sightline passes inside a trunk's
+  radius, using `trees.near`.
+- **A Scatter rebuild is all-or-nothing.** `update` re-buckets every
+  item and rewrites every instance matrix whenever the player crosses a
+  cell boundary. Two consequences: cell size is a performance setting,
+  not a detail one (1.5 m cells meant eight full rebuilds a second at a
+  run), and when the generation budget runs out the ring must be left
+  alone and retried next frame — skipping uncached cells mid-rebuild
+  draws the field with holes in it, which is what "blanks in the middle
+  distance while moving" actually was.
+- **Measure while moving, with rAF.** Every grass/tree timing taken
+  from a stationary camera is worthless: the cost is in the rebuild,
+  which only happens when you move.
+- **Scatter bands fade, they do not stop.** A band that simply ends at
+  its radius leaves a mown line across the field with bare ground
+  beyond. `addWind` takes a `fade: [start, end]` and shrinks each
+  instance to nothing over that range, using `windUniforms.uEye`
+  (pushed by `updateWind`). Keep it on ONE material shared by all
+  bands — giving the outer band its own material to carry a different
+  range breaks batching; a fade starting past the inner band's radius
+  leaves that band alone anyway.
 - **Quality governs itself.** `governQuality` watches frame time and moves
   a tier that drives pixel ratio, bloom, AA and grass reach.
 
@@ -82,10 +308,22 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 
 - Verify in the browser preview before publishing; drive frames manually
   with `g.update(1/60)` when rAF is throttled.
+- **Measure frames with rAF, and only while the pane is visible.** A
+  tight synchronous `g.update()` loop starves rAF and the renderer
+  queues work until it stalls — successive batches measured 15, 191,
+  237, 244 ms at a fixed viewpoint with nothing changing. Sample
+  `requestAnimationFrame` deltas instead (drop the first few, take the
+  median); take a screenshot first so the pane is compositing, or rAF
+  is throttled to nothing and never returns.
 - A temporary `window.__g = game;` appended to `main.js` makes the game
   reachable from `preview_eval`. **Always remove it before publishing.**
-- Module caching in the preview is sticky: reload with
-  `location.href = location.pathname + '?v=' + Date.now()`.
+- Module caching in the preview is sticky, and a query string on the
+  *document* does not reach the modules it imports — the browser serves
+  them from the HTTP cache and you test yesterday's code. The launch
+  config therefore runs a `SimpleHTTPRequestHandler` that sends
+  `Cache-Control: no-store`; a plain `python3 -m http.server` will lie to
+  you. If a module still looks stale, `fetch(url, {cache: 'reload'})` the
+  file list and then reload.
 - Publish with the full `files` map so no module goes stale.
 - The page can save its own versions. If a publish is refused, read the live
   version and merge onto it rather than forcing.

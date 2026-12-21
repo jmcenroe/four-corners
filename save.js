@@ -35,6 +35,14 @@ export const BLANK = () => ({
   cleared: {},          // wander cell -> playtime it was fought clear
   statues: {},
   seen: {},             // coarse map cells walked
+  trail: [],            // x,z pairs of the route actually taken
+  folkSlain: 0,         // travellers and townsfolk struck down; the towns thin out
+  signsSeen: 0,         // how often the world has gone wrong near you
+  nameLost: 0,          // dying costs your name; a greystone gives it back
+  box: 0,               // the Lackless box — carried, never opened
+  doorOpened: 0,        // the four-plate door, and what it was holding
+  faeSeen: 0,           // the ring of greystones in the Eld
+  faeOpen: 0,
   seed: 0,              // filled on the first start; the land is this number
   pos: null,
   yaw: 0,

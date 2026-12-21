@@ -115,7 +115,7 @@ function dataTexture(bytes, size, srgb) {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;
+  t.anisotropy = 16;   // these are ground planes seen at grazing angles
   if (srgb && 'colorSpace' in t) t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   return t;
@@ -165,54 +165,238 @@ function stone(size) {
   return { albedo: dataTexture(alb, size, true), normal: dataTexture(normalFromHeight(bed, size, 3.4), size) };
 }
 
+/* The ground a field is made of.
+
+   Isotropic blob noise gives a mottle, and a mottle is what the sward
+   used to be — fine from two metres up, nothing like grass from twenty.
+   What reads as grass at range is thousands of fine directional strokes
+   that comb together in slow-turning swathes, because that is what you
+   actually see: not individual plants, but the grain of a surface made
+   of them.
+
+   The scattered blade geometry only reaches twenty metres. Everything
+   past that is this texture, so this is what most of a field IS.
+*/
 function sward(size) {
-  // the ground between the blades: moss, thatch, bare patches
-  const clump = heightField(size, 0x9e3b, { octaves: 4, base: 9, gain: 0.5, warp: 0.5 });
-  const fine = heightField(size, 0x1d4e, { octaves: 3, base: 34, gain: 0.5 });
+  const mask = size - 1;                  // size is a power of two
   const h = new Float32Array(size * size);
-  for (let i = 0; i < h.length; i++) h[i] = clump[i] * 0.66 + fine[i] * 0.34;
+  const tone = new Float32Array(size * size);
+
+  // broad patchiness: where the sward is thick, thin, or gone to straw
+  const clump = heightField(size, 0x9e3b, { octaves: 4, base: 6, gain: 0.52, warp: 0.5 });
+
+  let seed = 0x51ab7c3;
+  const rnd = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  /* One stroke per few pixels. Drawn with wraparound so the map still
+     tiles, and brightest-wins so blades overlap rather than smear. */
+  const strokes = Math.round(size * size * 0.55);
+  for (let i = 0; i < strokes; i++) {
+    const x0 = rnd() * size, y0 = rnd() * size;
+    // the comb: a slow direction field, plus a little scatter per blade
+    const comb = Math.sin(x0 * 0.021) * 1.5 + Math.cos(y0 * 0.016) * 1.5;
+    const ang = comb + (rnd() - 0.5) * 1.3;
+    const len = 3.5 + rnd() * 9.0;
+    const bright = 0.30 + rnd() * 0.70;
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const steps = Math.max(2, Math.ceil(len));
+    for (let t = 0; t <= steps; t++) {
+      const f = t / steps;
+      const px = ((x0 + dx * len * f) | 0) & mask;
+      const py = ((y0 + dy * len * f) | 0) & mask;
+      const k = py * size + px;
+      const v = bright * (1 - f * 0.55);        // tips are lighter and thinner
+      if (v > h[k]) { h[k] = v; tone[k] = f; }
+    }
+  }
+
+  // a touch of blur so a stroke is a blade and not a row of lit pixels
+  const blur = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const k = y * size + x;
+      blur[k] = (h[k] * 2
+        + h[y * size + ((x + 1) & mask)] + h[y * size + ((x - 1) & mask)]
+        + h[((y + 1) & mask) * size + x] + h[((y - 1) & mask) * size + x]) / 6;
+    }
+  }
+
+  /* Fine strokes are gone by ten metres — a 5 cm blade in a 2.4 m tile
+     is below the mip level the ground is sampled at. What survives
+     minification, and what you actually read a field by from across a
+     valley, is metre-scale banding. So smear the patchiness along the
+     same comb the blades follow: the result is swathes of lighter and
+     darker grass lying in the direction the field is brushed. */
+  const swathe = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const ang = Math.sin(x * 0.021) * 1.5 + Math.cos(y * 0.016) * 1.5;
+      const dx = Math.cos(ang) * 7, dy = Math.sin(ang) * 7;
+      let acc = 0;
+      for (let t = -3; t <= 3; t++) {
+        const sx = ((x + dx * t) | 0) & mask, sy = ((y + dy * t) | 0) & mask;
+        acc += clump[sy * size + sx];
+      }
+      swathe[y * size + x] = acc / 7;
+    }
+  }
 
   const alb = new Uint8Array(size * size * 4);
-  for (let i = 0; i < h.length; i++) {
-    const v = h[i];
-    const dry = Math.min(1, Math.max(0, (v - 0.56) / 0.4));
-    const deep = Math.min(1, Math.max(0, (0.4 - v) / 0.34));
-    let r = 92, g = 118, b = 58;
-    r += dry * 74; g += dry * 54; b += dry * 34;          // straw
-    r -= deep * 36; g -= deep * 30; b -= deep * 16;        // shadowed moss
+  for (let i = 0; i < blur.length; i++) {
+    const v = blur[i];
+    const c = swathe[i] * 0.78 + clump[i] * 0.22;
+    // base green, shifted toward straw where the patch is thin and
+    // toward deep shade where it is thick
+    /* Banding wide enough to survive the mips, but gentle: at full
+       strength whole hillsides went to straw and the verge beside the
+       road read as a wheatfield. */
+    const dry = Math.min(1, Math.max(0, (c - 0.60) / 0.32));
+    const lush = Math.min(1, Math.max(0, (0.44 - c) / 0.30));
+    let r = 84, g = 112, b = 52;
+    r += dry * 46; g += dry * 34; b += dry * 14;
+    r -= lush * 26; g -= lush * 15; b -= lush * 9;
+    /* The blades themselves: lighter than the floor they stand on, and
+       lighter again toward the tip. The gap between them is the shade
+       down in the thatch, which is what gives a field its depth. */
+    const lift = v * 96 + tone[i] * 30;
+    const floorShade = (1 - Math.min(1, v * 2.2)) * 46;
+    r = r + lift - floorShade;
+    g = g + lift * 1.12 - floorShade;
+    b = b + lift * 0.55 - floorShade * 0.7;
     const k = i * 4;
-    alb[k] = r; alb[k + 1] = g; alb[k + 2] = b; alb[k + 3] = 255;
+    alb[k] = Math.max(0, Math.min(255, r));
+    alb[k + 1] = Math.max(0, Math.min(255, g));
+    alb[k + 2] = Math.max(0, Math.min(255, b));
+    alb[k + 3] = 255;
   }
-  return { albedo: dataTexture(alb, size, true), normal: dataTexture(normalFromHeight(h, size, 2.0), size) };
+  return {
+    albedo: dataTexture(alb, size, true),
+    normal: dataTexture(normalFromHeight(blur, size, 2.6), size),
+  };
 }
 
 function cliffRock(size) {
-  /* Mountain rock is nothing like a kerbstone: big fracture planes
-     metres across, a coarse joint pattern, and lichen in the shade.
-     Giving cliffs their own map is what stops every grey surface in
-     the world reading as the same material. */
-  const mass = heightField(size, 0x5c17, { octaves: 5, base: 3, gain: 0.58, warp: 0.55 });
-  const fract = heightField(size, 0x8e22, { octaves: 3, base: 11, gain: 0.46, warp: 0.7 });
+  /* Rock is not a swirl. Ridged noise laid over smooth noise — which is
+     what this used to be — makes concentric rings, and a mountain
+     covered in them reads as contour lines or a fingerprint.
+
+     What a cliff actually shows is two things: bedding, the level
+     layers it was laid down in, and jointing, the straight cracks it
+     broke along. So build those directly — strata as warped horizontal
+     bands, joints as the edges of an angular cell pattern — and keep
+     the noise for grain inside the blocks. */
+  const mask = size - 1;
   const h = new Float32Array(size * size);
-  for (let i = 0; i < h.length; i++) {
-    // ridged fracture: sharp creases rather than rolling bumps
-    const r = 1 - Math.abs(fract[i] * 2 - 1);
-    h[i] = mass[i] * 0.62 + r * r * 0.38;
+  const warp = heightField(size, 0x5c17, { octaves: 3, base: 2, gain: 0.5 });
+  const grain = heightField(size, 0x8e22, { octaves: 4, base: 22, gain: 0.52 });
+
+  // --- bedding: level layers, thickness varying down the face ---
+  const strata = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const k = y * size + x;
+      // the bed line wanders, so the layers are not ruled with a pen
+      const yy = y + (warp[k] - 0.5) * 26;
+      const band = Math.sin(yy * 0.19) * 0.5 + 0.5;
+      const hard = Math.sin(yy * 0.051 + 1.7) * 0.5 + 0.5;   // harder courses
+      strata[k] = band * 0.55 + hard * 0.45;
+    }
   }
 
-  const lich = heightField(size, 0x2a93, { octaves: 3, base: 16, gain: 0.5, warp: 0.4 });
+  /* --- jointing: an angular cell pattern. Cell centres are jittered on
+     a coarse grid; the distance between the nearest two centres gives a
+     crack that runs straight between blocks instead of curling. --- */
+  /* Blocks are wider than they are tall, because bedding decides where
+     rock breaks: squash the grid vertically and the cells stop reading
+     as crazy paving and start reading as courses of stone. */
+  const CELL = 44, SQUASH = 0.28;
+  const joints = new Float32Array(size * size);
+  const jit = (cx, cy, o) => {
+    const n = Math.sin((cx * 127.1 + cy * 311.7 + o * 74.7)) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const ys = y / SQUASH;
+      const gx = Math.floor(x / CELL), gy = Math.floor(ys / CELL);
+      let d1 = 1e9, d2 = 1e9;
+      for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+          const cx = gx + i, cy = gy + j;
+          // wrap the grid so the map still tiles
+          const wx = ((cx % (size / CELL)) + size / CELL) % (size / CELL);
+          const wy = ((cy % (size / CELL)) + size / CELL) % (size / CELL);
+          const px = (cx + jit(wx, wy, 1)) * CELL;
+          const py = (cy + jit(wx, wy, 2)) * CELL;
+          const dx = px - x, dy = (py - ys) * SQUASH;
+          const d = Math.hypot(dx, dy);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+        }
+      }
+      // d2 - d1 is small only along the line between two blocks
+      joints[y * size + x] = Math.min(1, (d2 - d1) / 5);
+    }
+  }
+
+  /* A second, coarser set of joints. One grid alone gives an even
+     honeycomb; overlaying a bigger one groups the blocks into masses
+     the way a real face breaks — a few big slabs, cracked across. */
+  const BIG = 104, BSQ = 0.34;
+  const big = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const ys = y / BSQ;
+      const gx = Math.floor(x / BIG), gy = Math.floor(ys / BIG);
+      let d1 = 1e9, d2 = 1e9;
+      for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+          const cx = gx + i, cy = gy + j;
+          const px = (cx + jit(cx, cy, 5)) * BIG;
+          const py = (cy + jit(cx, cy, 6)) * BIG;
+          const dx = px - x, dy = (py - ys) * BSQ;
+          const d = Math.hypot(dx, dy);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+        }
+      }
+      big[y * size + x] = Math.min(1, (d2 - d1) / 9);
+    }
+  }
+
+  for (let i = 0; i < h.length; i++) {
+    // blocks stand proud, joints are cut into them, grain on the faces
+    h[i] = strata[i] * 0.46 + joints[i] * 0.22 + big[i] * 0.21 + grain[i] * 0.11;
+  }
+
+  const lich = heightField(size, 0x2a93, { octaves: 3, base: 9, gain: 0.5, warp: 0.4 });
   const alb = new Uint8Array(size * size * 4);
   for (let i = 0; i < h.length; i++) {
-    const v = h[i];
-    const t0 = Math.min(1, Math.max(0, (v - 0.18) / 0.7));
-    let r = 72 + t0 * 96, g = 70 + t0 * 92, b = 68 + t0 * 86;
-    // lichen only where the rock is not freshly broken
-    const m = Math.max(0, lich[i] - 0.58) * (1 - t0 * 0.6) * 1.9;
-    r -= m * 26; g += m * 16; b -= m * 22;
+    // courses differ in colour as well as in hardness
+    /* Bedding has to show in the colour, not just the relief — a cliff
+       read at distance is stripes of lighter and darker stone, and the
+       joints only matter close to. */
+    const course = strata[i];
+    let r = 86 + course * 72, g = 83 + course * 68, b = 78 + course * 58;
+    const crack = (1 - joints[i]) * 0.6 + (1 - big[i]) * 0.7;
+    r -= crack * 46; g -= crack * 44; b -= crack * 39;      // shadow in the joint
+    const gr = (grain[i] - 0.5) * 26;
+    r += gr; g += gr; b += gr * 0.9;
+    const moss = Math.max(0, lich[i] - 0.62) * 1.9 * joints[i];
+    r += moss * -26; g += moss * 16; b += moss * -20;        // lichen in the cracks
     const k = i * 4;
-    alb[k] = r; alb[k + 1] = g; alb[k + 2] = b; alb[k + 3] = 255;
+    alb[k] = Math.max(0, Math.min(255, r));
+    alb[k + 1] = Math.max(0, Math.min(255, g));
+    alb[k + 2] = Math.max(0, Math.min(255, b));
+    alb[k + 3] = 255;
   }
-  return { albedo: dataTexture(alb, size, true), normal: dataTexture(normalFromHeight(h, size, 4.2), size) };
+  return {
+    albedo: dataTexture(alb, size, true),
+    normal: dataTexture(normalFromHeight(h, size, 2.2), size),
+  };
 }
 
 let CACHE = null;
@@ -235,6 +419,17 @@ export function textures() { return CACHE; }
    surface normal. Flat ground takes the Y projection, a vertical face
    takes X or Z, and the join between them is a smooth crossfade.
    ============================================================ */
+/* Every triplanar material's injected uniforms, so the camera can be
+   pushed to them once a frame. The built-in camera-position uniform
+   was not
+   reaching this fragment stage — a fade derived from it did nothing
+   while a literal zero in the same place worked — so the distance the
+   detail fades over is carried explicitly. */
+const TRI_UNIFORMS = [];
+export function setTriCamera(x, y, z) {
+  for (const u of TRI_UNIFORMS) u.uCamPos.value.set(x, y, z);
+}
+
 export function triplanar(mat, kind) {
   const tex = buildTextures();
   const ground = kind === 'ground';
@@ -258,7 +453,12 @@ export function triplanar(mat, kind) {
       s.uniforms.uRoad = { value: ROAD_UNIFORM };
       s.uniforms.uRoadN = { value: ROAD_UNIFORM.length - 1 };
       s.uniforms.uRoadOn = { value: ground ? 1.0 : 0.0 };
-      s.uniforms.uTexAmt = { value: ground ? 0.78 : 0.62 };
+      s.uniforms.uTexAmt = { value: ground ? 0.92 : 0.62 };
+      s.uniforms.uBumpAmt = { value: 0.7 };
+      s.uniforms.uCamPos = { value: new THREE.Vector3() };
+      TRI_UNIFORMS.push(s.uniforms);
+      // a handle on the injected uniforms, so they can be poked at
+      mat.userData.tri = s.uniforms;
 
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
@@ -271,7 +471,8 @@ export function triplanar(mat, kind) {
         .replace('#include <common>', `#include <common>
           varying vec3 vTriPos; varying vec3 vTriNrm;
           uniform sampler2D uNearAlb, uNearNrm, uCliffAlb, uCliffNrm, uSoilAlb, uPaveAlb, uPaveNrm;
-          uniform float uScale, uTexAmt, uRoadOn;
+          uniform float uScale, uTexAmt, uRoadOn, uBumpAmt;
+          uniform vec3 uCamPos;
           uniform vec2 uRoad[8];
           uniform int uRoadN;
 
@@ -301,11 +502,41 @@ export function triplanar(mat, kind) {
             return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
           }
 
+          /* How much hand-cut detail is worth drawing at this range.
+             Procedural setts have no mip chain, so past a certain
+             distance every pixel covers whole courses of stone and the
+             pattern turns into moire. Fade it out and let the stone
+             read as stone. */
+          float detailFade(float d) { return 1.0 - smoothstep(45.0, 150.0, d); }
+          float farFade(float d) { return 1.0 - smoothstep(180.0, 620.0, d) * 0.62; }
+
+          /* How much of one feature of size cell a single pixel
+             covers, per axis — the footprint. Past about a feature per
+             pixel there is nothing left to resolve, and carrying on
+             drawing it is what produces the rings. Measured per axis
+             because at a grazing angle the footprint is many features
+             long and barely one wide. */
+          float footprint(vec2 world, vec2 cell) {
+            float fwx = length(vec2(dFdx(world.x), dFdy(world.x))) / cell.x;
+            float fwy = length(vec2(dFdx(world.y), dFdy(world.y))) / cell.y;
+            return max(fwx, fwy);
+          }
+          /* Colour tolerates a lot of minification — a mip chain averages
+             it into something honest. Relief does not: a normal map needs
+             several pixels per feature or the averaged normal tips the
+             specular about and draws rings. Hence two thresholds. */
+          float fadeColour(vec2 world, vec2 cell) {
+            return 1.0 - smoothstep(0.30, 0.85, footprint(world, cell));
+          }
+          float fadeRelief(vec2 world, vec2 cell) {
+            return 1.0 - smoothstep(0.05, 0.30, footprint(world, cell));
+          }
+
           /* Setts: a course of stones, every other course offset, each one
              its own size and shade, with a mortar joint between. Returns
              the stone's tint in rgb and how close this fragment is to a
              joint in a. Without this a road is a flat grey stripe. */
-          vec4 paving(vec2 world) {
+          vec4 paving(vec2 world, float fade) {
             vec2 cell = vec2(0.40, 0.28);
             float row = floor(world.y / cell.y);
             float stagger = mod(row, 2.0) * 0.5;
@@ -317,9 +548,21 @@ export function triplanar(mat, kind) {
             float jy = (phash(id + 7.3) - 0.5) * 0.16;
             vec2 d = abs(f - 0.5 - vec2(jx, jy));
             float edge = max(d.x, d.y * (cell.x / cell.y));
-            float joint = smoothstep(0.30, 0.46, edge);
 
-            float shade = 0.80 + phash(id + 3.1) * 0.34;
+            /* How much of a stone this one pixel covers, measured per
+               axis in units of the cell. Taken from the world
+               coordinate rather than from the edge value, which jumps
+               at every cell border and would spike there. Per axis
+               matters: looking along the road the footprint is many
+               stones long and barely one wide, and an isotropic
+               estimate under-blurs the stretched axis into bands. */
+            float fwx = length(vec2(dFdx(world.x), dFdy(world.x))) / cell.x;
+            float fwy = length(vec2(dFdx(world.y), dFdy(world.y))) / cell.y;
+            float aa = clamp(max(fwx, fwy) * 0.7, 0.0, 0.55);
+            fade *= fadeColour(world, cell);
+            float joint = smoothstep(0.30 - aa, 0.46 + aa, edge) * fade;
+
+            float shade = mix(1.0, 0.80 + phash(id + 3.1) * 0.34, fade);
             vec3 tint = vec3(0.98, 0.97, 0.94) * shade;
             return vec4(tint, joint);
           }`)
@@ -330,6 +573,8 @@ export function triplanar(mat, kind) {
             vec3 w = pow(abs(n), vec3(4.0));
             w /= (w.x + w.y + w.z);
             vec3 p = vTriPos * uScale;
+            float camD = distance(vTriPos, uCamPos);
+            float near1 = detailFade(camD), far1 = farFade(camD);
             vec3 flat3 = triSample(uNearAlb, p, w);
             vec3 steep = triSample(uCliffAlb, p * 0.7, w);
             vec3 grit = triSample(uSoilAlb, p * 2.6, w);
@@ -340,7 +585,7 @@ export function triplanar(mat, kind) {
             float paved = uRoadOn * (1.0 - smoothstep(3.0, 5.2, roadDistance(vTriPos.xz)));
             vec3 surf = mix(mix(flat3, grit, 0.22), steep, rock);
             if (paved > 0.01) {
-              vec4 pv = paving(vTriPos.xz);
+              vec4 pv = paving(vTriPos.xz, near1);
               /* The setts are cut from quarried stone, not from the turf
                  they were laid over — sample the paving map rather than
                  tinting whatever the ground happened to be. */
@@ -351,8 +596,22 @@ export function triplanar(mat, kind) {
             }
             // the generated maps carry the detail; the vertex colour still
             // carries the biome, so modulate rather than replace
+            /* And ease the whole texture off towards the horizon: the
+               triplanar weights come from the interpolated normal, and
+               on a distant clipmap ring those swing about enough to
+               make a mountainside crawl. The vertex colour underneath
+               is smooth, so leaning on it is the quiet answer. */
+            /* Colour carries all the way out. The rings were the normal
+               map, not this — fading the albedo with range only made
+               distant fields into flat paint, and the grain of the
+               sward is most of what a field looks like from far off. */
             vec3 lum = vec3(dot(surf, vec3(0.299, 0.587, 0.114)));
-            diffuseColor.rgb *= mix(vec3(1.0), surf / max(lum.r, 0.08) * (0.55 + lum.r * 0.9), uTexAmt);
+            /* The re-application of luminance was compressing a 2:1
+               range in the map down to 1.3:1, which is why a texture
+               that plainly looks like grass on its own arrived as flat
+               green on the ground. */
+            diffuseColor.rgb *= mix(vec3(1.0), surf / max(lum.r, 0.08) * (0.22 + lum.r * 1.6),
+              uTexAmt);
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
@@ -360,6 +619,8 @@ export function triplanar(mat, kind) {
             vec3 w = pow(abs(gn), vec3(4.0));
             w /= (w.x + w.y + w.z);
             vec3 p = vTriPos * uScale;
+            float camD = distance(vTriPos, uCamPos);
+            float near1 = detailFade(camD), far1 = farFade(camD);
             vec3 nf = triSample(uNearNrm, p, w) * 2.0 - 1.0;
             vec3 nc = triSample(uCliffNrm, p * 0.7, w) * 2.0 - 1.0;
             float rock = smoothstep(0.78, 0.42, gn.y);
@@ -367,15 +628,35 @@ export function triplanar(mat, kind) {
             {
               float pav = uRoadOn * (1.0 - smoothstep(3.0, 5.2, roadDistance(vTriPos.xz)));
               if (pav > 0.01) {
-                vec4 pv = paving(vTriPos.xz);
-                bump = mix(bump, triSample(uPaveNrm, p * 1.9, w) * 2.0 - 1.0, pav * 0.6);
-                // tilt each sett slightly, and cut the joint in
+                vec4 pv = paving(vTriPos.xz, near1);
+                /* The stone's own grain is a near-field thing. Isolated
+                   by setting the whole bump amplitude to zero: every
+                   ring on the road came from here, so it goes out by
+                   forty metres and the setts are carried by colour. */
+                float pfade = fadeRelief(vTriPos.xz, vec2(1.0 / (uScale * 1.9)))
+                  * (1.0 - smoothstep(10.0, 40.0, camD));
+                bump = mix(bump, triSample(uPaveNrm, p * 1.9, w) * 2.0 - 1.0,
+                  pav * 0.6 * pfade);
+                /* The joint relief is a screen-space derivative of a
+                   pattern that is already at the limit of what a pixel
+                   can hold, multiplied by nine. Up close it reads as
+                   cut stone; at any range it is pure sparkle, so it
+                   goes out with the rest of the near detail. */
                 vec2 g2 = vec2(dFdx(pv.a), dFdy(pv.a)) * 9.0;
-                bump = mix(bump, vec3(g2.x, g2.y, 1.0), pav * 0.55);
+                bump = mix(bump, vec3(g2.x, g2.y, 1.0), pav * 0.55 * near1);
               }
             }
-            // whiteout blend: perturb the shading normal, keep it unit length
-            normal = normalize(normal + vec3(bump.x, bump.y, 0.0) * 0.85);
+            /* Whiteout blend: perturb the shading normal, keep it unit
+               length — and let the perturbation go as the ground detail
+               stops being resolvable. A normal map a pixel cannot
+               resolve does not read as roughness, it reads as rings. */
+            /* Relief is a near-field thing. Tuned against the artifact
+               rather than against theory: at full strength the road
+               drew heavy arcs across the middle distance, and this is
+               where they stop. */
+            float nFade = (1.0 - smoothstep(6.0, 26.0, camD))
+              * fadeRelief(vTriPos.xz, vec2(1.0 / uScale));
+            normal = normalize(normal + vec3(bump.x, bump.y, 0.0) * uBumpAmt * far1 * nFade);
           }`);
   };
   // three's default implementation reads `this.onBeforeCompile`, so the

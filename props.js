@@ -325,120 +325,366 @@ export function makeInn() {
    inward, runs a lane out toward the road, and finishes with a well,
    stalls and a low boundary wall.
    ============================================================ */
-export function makeTown(seed = 1, radius = 74) {
+/* ============================================================
+   Settlements
+
+   Three authored plans, not one generator with a different seed. A port
+   city, a Maer's terraced city and a nowhere village should not share a
+   silhouette, and none of them is a ring of houses round a disc — real
+   places are laid out along the things that made them: a quay, a cliff,
+   a road.
+
+   Every plan is built through the same helpers, which do three things
+   the old ring did not: each building sits on the ground under it and
+   carries a plinth down into it, every solid thing registers a box in
+   `userData.blockers` so you cannot walk through it, and walls are
+   stitched to the land segment by segment instead of floating at a
+   single height.
+   ============================================================ */
+export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
   const rnd = (() => {
     let s = seed >>> 0 || 7;
     return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   })();
+  const at = ground || (() => 0);
 
   const g = new THREE.Group();
+  const blockers = [];
+  const lights = [];
   const WALL = toon(0xa39b86), TIMBER = toon(0x5b4630), THATCH = toon(0x9a8043);
-  const SLATE = toon(0x4b5159), DIRT = toon(0x7d7058);
+  const SLATE = toon(0x4b5159), DIRT = toon(0x7d7058), PLASTER = toon(0xbdb49c);
+  const CITYSTONE = toon(0x938b7c);
 
-  /* a house: plastered walls between timbers, under a pitched roof */
-  const house = (x, z, face, w, d, h, roofKind) => {
+  const block = (x, z, hw, hd, rot) => blockers.push({ x, z, hw, hd, rot });
+
+  /* A building: plastered walls between timbers under a pitched roof,
+     seated on whatever the ground is doing underneath it and carrying a
+     plinth far enough down that no corner of it is ever in the air. */
+  const house = (x, z, face, w, d, h, opt = {}) => {
     const b = new THREE.Group();
-    b.position.set(x, 0, z);
+    /* Seat it on its lowest corner and sink the plinth past its highest,
+       or a wide house on a slope stands with one corner in the air. */
+    const c = Math.cos(face), si = Math.sin(face);
+    let lo = Infinity, hi = -Infinity;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const ox = sx * w / 2, oz = sz * d / 2;
+      const gh = at(x + ox * c + oz * si, z - ox * si + oz * c);
+      if (gh < lo) lo = gh;
+      if (gh > hi) hi = gh;
+    }
+    const gy = lo;
+    const sink = 3.2 + (hi - lo);
+    b.position.set(x, gy, z);
     b.rotation.y = face;
     g.add(b);
 
-    mesh(b, new THREE.BoxGeometry(w, h, d), WALL, 0, h / 2, 0);
-    // corner posts and a beam, so the walls are not blank slabs
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      mesh(b, new THREE.BoxGeometry(0.22, h, 0.22), TIMBER, sx * (w / 2 - 0.11), h / 2, sz * (d / 2 - 0.11));
+    const body = opt.stone ? CITYSTONE : (opt.plaster ? PLASTER : WALL);
+    // the plinth: down into the hillside, so a sloping site shows stone
+    // rather than daylight under the sill
+    mesh(b, new THREE.BoxGeometry(w + 0.3, sink, d + 0.3), toon(STONE_DK), 0, 0.1 - sink / 2, 0)
+      .userData.grounded = true;
+    mesh(b, new THREE.BoxGeometry(w, h, d), body, 0, h / 2, 0);
+    if (!opt.stone) {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        mesh(b, new THREE.BoxGeometry(0.22, h, 0.22), TIMBER,
+          sx * (w / 2 - 0.11), h / 2, sz * (d / 2 - 0.11));
+      }
+      mesh(b, new THREE.BoxGeometry(w + 0.1, 0.2, d + 0.1), TIMBER, 0, h - 0.1, 0);
     }
-    mesh(b, new THREE.BoxGeometry(w + 0.1, 0.2, d + 0.1), TIMBER, 0, h - 0.1, 0);
 
-    // roof: two pitched slabs meeting at a ridge
-    const roofMat = roofKind ? THATCH : SLATE;
-    const pitch = 0.62, rh = Math.min(2.4, d * 0.5);
-    for (const s of [-1, 1]) {
+    const roofMat = opt.thatch ? THATCH : SLATE;
+    const rh = Math.min(2.6, d * 0.5);
+    for (const sgn of [-1, 1]) {
       const slab = mesh(b, new THREE.BoxGeometry(w + 0.6, 0.16, Math.hypot(d / 2, rh) + 0.3),
-        roofMat, 0, h + rh / 2, s * d / 4);
-      slab.rotation.x = s * pitch;
+        roofMat, 0, h + rh / 2, sgn * d / 4);
+      slab.rotation.x = sgn * 0.62;
     }
     mesh(b, new THREE.BoxGeometry(w + 0.7, 0.16, 0.2), roofMat, 0, h + rh, 0);
 
-    // door facing the square, and a window beside it
     mesh(b, new THREE.BoxGeometry(0.9, 1.9, 0.1), toon(0x3b2b1c), -w * 0.18, 0.95, d / 2 + 0.03);
-    mesh(b, new THREE.BoxGeometry(0.7, 0.7, 0.1), toon(0x22303a), w * 0.22, h * 0.6, d / 2 + 0.03);
-
-    // chimney
-    if (rnd() < 0.7) {
-      mesh(b, new THREE.BoxGeometry(0.5, rh + 1.1, 0.5), WALL, w * 0.3, h + (rh + 1.1) / 2 - 0.2, -d * 0.2);
+    const rows = Math.max(1, Math.round(h / 3));
+    for (let r = 0; r < rows; r++) {
+      mesh(b, new THREE.BoxGeometry(0.7, 0.7, 0.1), toon(0x22303a),
+        w * 0.22, 1.1 + r * 2.6, d / 2 + 0.03);
     }
+    if (rnd() < 0.7) {
+      mesh(b, new THREE.BoxGeometry(0.5, rh + 1.2, 0.5), body, w * 0.3, h + (rh + 1.2) / 2 - 0.2, -d * 0.2);
+    }
+    block(x, z, w / 2, d / 2, face);
     return b;
   };
 
-  // the square itself: beaten earth, slightly proud of the turf
-  const square = mesh(g, new THREE.CylinderGeometry(radius * 0.3, radius * 0.3, 0.3, 16), DIRT, 0, 0.1);
-
-  // two rings of houses, all facing the centre
-  for (const [ring, count, rr] of [[0, 9, radius * 0.52], [1, 12, radius * 0.8]]) {
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + ring * 0.26 + rnd() * 0.12;
-      const d0 = rr * (0.9 + rnd() * 0.2);
-      const x = Math.cos(a) * d0, z = Math.sin(a) * d0;
-      const w = 4.4 + rnd() * 3.0, dp = 4.0 + rnd() * 2.4;
-      const h = 3.0 + rnd() * (ring ? 1.2 : 2.6);
-      house(x, z, Math.atan2(-x, -z), w, dp, h, rnd() < 0.55);
+  /* A wall run from a to b, stitched to the ground in short lengths so
+     it follows the land instead of hanging over it. */
+  const wallRun = (ax, az, bx, bz, h = 2.6, thick = 0.7, mat = toon(STONE_DK)) => {
+    const len = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.round(len / 5));
+    const rot = Math.atan2(bx - ax, bz - az);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      const gy = at(x, z);
+      const seg = len / n + 0.3;
+      // 4 m of buried wall below the sill: the land can move that far
+      // under a long run and never show a gap
+      /* rotation.y = yaw puts the box's local +z along the run, and the
+         box is built long in z — adding a right angle laid every length
+         across the wall line instead of along it. */
+      const m = mesh(g, new THREE.BoxGeometry(thick, h + 4, seg), mat, x, gy + h / 2 - 2, z);
+      m.rotation.y = rot;
+      m.userData.grounded = true;
+      block(x, z, thick / 2, seg / 2, rot);
     }
-  }
+  };
 
-  // the well at the middle of the square
-  const well = new THREE.Group();
-  g.add(well);
-  mesh(well, new THREE.CylinderGeometry(1.0, 1.1, 1.0, 12), toon(STONE), 0, 0.5);
-  mesh(well, new THREE.TorusGeometry(1.0, 0.12, 6, 14), toon(STONE_DK), 0, 1.0).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) mesh(well, new THREE.BoxGeometry(0.16, 2.0, 0.16), TIMBER, s * 0.9, 1.9, 0);
-  mesh(well, new THREE.BoxGeometry(2.4, 0.14, 1.2), THATCH, 0, 2.95, 0);
-  mesh(well, new THREE.CylinderGeometry(0.1, 0.1, 1.9, 6), TIMBER, 0, 2.7, 0).rotation.z = Math.PI / 2;
+  /* A way in: two piers, a lintel over them, and a pair of timber leaves
+     standing open. Walls get one of these or they get a hole. */
+  const gate = (x, z, face, span = 6) => {
+    const gy = at(x, z);
+    const gt = new THREE.Group();
+    gt.position.set(x, gy, z);
+    gt.rotation.y = face;
+    g.add(gt);
+    for (const sgn of [-1, 1]) {
+      // the piers stand several metres apart, so each takes its own level
+      const off = sgn * (span / 2 + 0.8);
+      const py = at(x + Math.cos(face) * off, z - Math.sin(face) * off) - gy;
+      mesh(gt, new THREE.BoxGeometry(1.6, 11, 1.6), toon(STONE), off, py + 1.5, 0)
+        .userData.grounded = true;
+      mesh(gt, new THREE.BoxGeometry(2.0, 0.5, 2.0), toon(STONE), off, 6.4, 0);
+      // a leaf, standing open against its pier
+      const leaf = mesh(gt, new THREE.BoxGeometry(span / 2 - 0.2, 3.6, 0.22), TIMBER,
+        sgn * (span / 2 + 0.3), 1.8, -1.3);
+      leaf.rotation.y = sgn * 1.15;
+      const wx = x + Math.sin(face) * 0 + Math.cos(face) * sgn * (span / 2 + 0.8);
+      const wz = z - Math.sin(face) * sgn * (span / 2 + 0.8);
+      block(wx, wz, 0.8, 0.8, face);
+    }
+    mesh(gt, new THREE.BoxGeometry(span + 3.6, 1.1, 1.8), toon(STONE), 0, 7.0, 0);
+    const l = new THREE.PointLight(0xffb86a, 1.6, 26, 1.6);
+    l.position.set(0, 5.2, 0.9);
+    gt.add(l); lights.push(l);
+    return gt;
+  };
 
-  // market stalls around the well
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.4;
-    const d0 = radius * 0.2;
+  const lamp = (x, z) => {
+    const gy = at(x, z);
+    mesh(g, new THREE.BoxGeometry(0.16, 4.0, 0.16), TIMBER, x, gy + 2.0, z);
+    const l = new THREE.PointLight(0xffb86a, 1.5, 30, 1.6);
+    l.position.set(x, gy + 4.1, z);
+    g.add(l); lights.push(l);
+  };
+
+  /* beaten earth, laid as a rectangle because streets are rectangles */
+  /* Beaten earth, laid in tiles. A ninety-metre slab sampled at its
+     middle is a ramp hanging over both ends of the street. */
+  const paving = (x, z, w, d, rot = 0) => {
+    const nx = Math.max(1, Math.round(w / 10)), nz = Math.max(1, Math.round(d / 10));
+    const tw = w / nx, td = d / nz;
+    const c = Math.cos(rot), si = Math.sin(rot);
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < nz; j++) {
+        const ox = (i + 0.5 - nx / 2) * tw, oz = (j + 0.5 - nz / 2) * td;
+        const px = x + ox * c + oz * si, pz = z - ox * si + oz * c;
+        const m = mesh(g, new THREE.BoxGeometry(tw + 0.2, 1.2, td + 0.2), DIRT,
+          px, at(px, pz) - 0.5, pz);
+        m.rotation.y = rot;
+        m.castShadow = false;
+      }
+    }
+  };
+
+  const well = (x, z) => {
+    const gy = at(x, z);
+    const w = new THREE.Group();
+    w.position.set(x, gy, z);
+    g.add(w);
+    mesh(w, new THREE.CylinderGeometry(1.0, 1.1, 1.0, 12), toon(STONE), 0, 0.5);
+    mesh(w, new THREE.TorusGeometry(1.0, 0.12, 6, 14), toon(STONE_DK), 0, 1.0).rotation.x = Math.PI / 2;
+    for (const sgn of [-1, 1]) mesh(w, new THREE.BoxGeometry(0.16, 2.0, 0.16), TIMBER, sgn * 0.9, 1.9, 0);
+    mesh(w, new THREE.BoxGeometry(2.4, 0.14, 1.2), THATCH, 0, 2.95, 0);
+    block(x, z, 1.2, 1.2, 0);
+  };
+
+  const stall = (x, z, rot, i) => {
+    const gy = at(x, z);
     const st = new THREE.Group();
-    st.position.set(Math.cos(a) * d0, 0, Math.sin(a) * d0);
-    st.rotation.y = -a;
+    st.position.set(x, gy, z);
+    st.rotation.y = rot;
     g.add(st);
     mesh(st, new THREE.BoxGeometry(2.4, 0.16, 1.2), TIMBER, 0, 0.95, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       mesh(st, new THREE.BoxGeometry(0.1, 1.0, 0.1), TIMBER, sx * 1.1, 0.5, sz * 0.5);
     }
     const canopy = [0xa6443c, 0x3f6a8a, 0x8a7a3c, 0x55713f, 0x7a4a7c][i % 5];
-    for (const s of [-1, 1]) {
-      const sheet = mesh(st, new THREE.BoxGeometry(2.6, 0.08, 1.0), toon(canopy), 0, 1.9, s * 0.42);
-      sheet.rotation.x = s * 0.5;
+    for (const sgn of [-1, 1]) {
+      const sheet = mesh(st, new THREE.BoxGeometry(2.6, 0.08, 1.0), toon(canopy), 0, 1.9, sgn * 0.42);
+      sheet.rotation.x = sgn * 0.5;
     }
-    for (const sx of [-1, 1]) mesh(st, new THREE.BoxGeometry(0.09, 1.0, 0.09), TIMBER, sx * 1.2, 1.45, 0);
+  };
+
+  /* ---------------- the plans ---------------- */
+
+  if (plan === 'ribbon') {
+    /* NEWARRE. One road, a handful of buildings either side of it, the
+       Waystone Inn at the top end and a field wall where the fields
+       start. Nothing here is defended because nothing here is worth it. */
+    const L = radius * 1.5;
+    paving(0, 0, 9, L);
+    for (let i = 0; i < 5; i++) {
+      const z = -L * 0.34 + i * (L * 0.17);
+      house(-9.5 - rnd() * 2, z + rnd() * 3, Math.PI / 2,
+        5.0 + rnd() * 2, 5.0 + rnd() * 1.6, 3.2 + rnd() * 1.1, { thatch: true });
+      if (i < 4) {
+        house(9.5 + rnd() * 2, z + 5 + rnd() * 3, -Math.PI / 2,
+          5.0 + rnd() * 2, 5.0 + rnd() * 1.6, 3.2 + rnd() * 1.0, { thatch: true });
+      }
+    }
+    // the inn: two storeys, a yard, and a bracket with no sign on it
+    const inn = house(0, -L * 0.46, 0, 11, 8, 6.4, { plaster: true });
+    mesh(inn, new THREE.BoxGeometry(0.16, 0.16, 1.6), TIMBER, 4.4, 6.0, 4.6);
+    mesh(inn, new THREE.BoxGeometry(0.1, 1.2, 1.0), toon(0x3b2b1c), 4.4, 5.3, 5.3);
+    lamp(5.6, -L * 0.46 + 6);
+    well(-5.5, L * 0.08);
+    // a low drystone field wall down each side, open where the road runs
+    wallRun(-16, -L * 0.30, -16, L * 0.42, 1.2, 0.6);
+    wallRun(16, -L * 0.24, 16, L * 0.42, 1.2, 0.6);
+    wallRun(-16, L * 0.42, -5, L * 0.42, 1.2, 0.6);
+    wallRun(5, L * 0.42, 16, L * 0.42, 1.2, 0.6);
+    gate(0, L * 0.42, 0, 8);
+    lamp(-6, -6);
+
+  } else if (plan === 'terrace') {
+    /* SEVEREN. Two tiers on a hillside, split by a retaining wall with
+       a stair through it, grand houses on the upper, trade on the lower,
+       and a proper gate at the bottom of the hill. */
+    const W = radius * 1.25, D = radius * 1.5;
+    const split = -D * 0.06;
+    paving(0, D * 0.22, W * 0.5, D * 0.3);
+    paving(0, -D * 0.26, W * 0.42, D * 0.26);
+
+    // lower town: trade, two facing streets
+    for (let i = 0; i < 6; i++) {
+      const z = D * 0.06 + (i % 3) * 11;
+      const sgn = i < 3 ? -1 : 1;
+      house(sgn * (W * 0.27), z, sgn > 0 ? -Math.PI / 2 : Math.PI / 2,
+        7 + rnd() * 2, 6 + rnd() * 2, 5.5 + rnd() * 2, { plaster: true });
+    }
+    for (let i = 0; i < 5; i++) stall(-W * 0.12 + i * (W * 0.06), D * 0.3, 0.3, i);
+    well(W * 0.1, D * 0.26);
+
+    // the retaining wall, and a stair up through the middle of it
+    wallRun(-W * 0.52, split, -5.5, split, 5.0, 1.4, toon(STONE));
+    wallRun(5.5, split, W * 0.52, split, 5.0, 1.4, toon(STONE));
+    /* Each step is a solid block from under the ground up to its tread.
+       Treads stacked at a fixed rise over sloping ground leave the top
+       of the flight hanging four metres clear of the hillside. */
+    const lowY = at(0, split + 4.0);
+    for (let i = 0; i < 9; i++) {
+      const sz2 = split + 3.6 - i * 0.92;
+      const top = lowY + 0.45 + i * 0.6;
+      const gh = Math.min(at(0, sz2), lowY);
+      const hgt = top - gh + 3;
+      mesh(g, new THREE.BoxGeometry(10, hgt, 1.02), toon(STONE), 0, top - hgt / 2, sz2)
+        .userData.grounded = true;
+    }
+
+    // upper town: the Maer's side. Stone, slate, tall.
+    for (let i = 0; i < 7; i++) {
+      const col = i % 4, row = (i / 4) | 0;
+      house(-W * 0.33 + col * (W * 0.22), -D * 0.2 - row * 14, Math.PI,
+        9 + rnd() * 2.5, 8 + rnd() * 2, 8.5 + rnd() * 3.5, { stone: true });
+    }
+    lamp(-W * 0.2, D * 0.12); lamp(W * 0.2, D * 0.12); lamp(0, -D * 0.12);
+
+    // perimeter: a rectangle with the corners cut, gate at the low end
+    const w2 = W * 0.6, d2 = D * 0.58, c = 12;
+    wallRun(-w2, -d2 + c, -w2, d2 - c, 4.2, 1.0);
+    wallRun(w2, -d2 + c, w2, d2 - c, 4.2, 1.0);
+    wallRun(-w2 + c, -d2, w2 - c, -d2, 4.2, 1.0);
+    wallRun(-w2, -d2 + c, -w2 + c, -d2, 4.2, 1.0);
+    wallRun(w2 - c, -d2, w2, -d2 + c, 4.2, 1.0);
+    wallRun(-w2, d2 - c, -w2 + c, d2, 4.2, 1.0);
+    wallRun(w2 - c, d2, w2, d2 - c, 4.2, 1.0);
+    wallRun(-w2 + c, d2, -5, d2, 4.2, 1.0);
+    wallRun(5, d2, w2 - c, d2, 4.2, 1.0);
+    gate(0, d2, 0, 7);
+
+  } else {
+    /* TARBEAN. A port: blocks of tall narrow houses on a grid of
+       streets, packed hard against a rectangular wall, with one
+       gatehouse and no room anywhere. */
+    const W = radius * 1.35, D = radius * 1.15;
+    paving(0, 0, W * 0.9, 7);
+    paving(0, 0, 7, D * 1.0);
+    const cols = 4, rows = 3;
+    for (let cx = 0; cx < cols; cx++) {
+      for (let cz = 0; cz < rows; cz++) {
+        // 0.38 put the outer columns through the side wall: the block
+        // centre reached W*0.57 and the wall stands at W*0.62
+        const bx = (cx - (cols - 1) / 2) * (W * 0.30);
+        const bz = (cz - (rows - 1) / 2) * (D * 0.38);
+        if (Math.abs(bx) < W * 0.1 && Math.abs(bz) < D * 0.1) continue;   // the crossroads
+        // a block: four narrow houses back to back
+        for (let k = 0; k < 4; k++) {
+          const ox = (k % 2 ? 1 : -1) * 4.2, oz = (k < 2 ? -1 : 1) * 4.6;
+          house(bx + ox, bz + oz, k < 2 ? Math.PI : 0,
+            3.6 + rnd() * 1.2, 4.4 + rnd() * 1.2, 5.5 + rnd() * 4.0,
+            { plaster: rnd() < 0.5 });
+        }
+      }
+    }
+    well(W * 0.14, D * 0.1);
+    for (let i = 0; i < 5; i++) stall(-W * 0.2 + i * (W * 0.1), 4.6, 0.2, i);
+    lamp(-W * 0.3, 0); lamp(W * 0.3, 0); lamp(0, -D * 0.34);
+
+    const w2 = W * 0.62, d2 = D * 0.66;
+    wallRun(-w2, -d2, w2, -d2, 5.0, 1.1);
+    wallRun(-w2, -d2, -w2, d2, 5.0, 1.1);
+    wallRun(w2, -d2, w2, d2, 5.0, 1.1);
+    wallRun(-w2, d2, -5, d2, 5.0, 1.1);
+    wallRun(5, d2, w2, d2, 5.0, 1.1);
+    gate(0, d2, 0, 7);
+    // corner towers, because a port city has them
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const tx = sx * w2, tz = sz * d2, ty = at(tx, tz);
+      const tw = new THREE.Group();
+      tw.position.set(tx, ty, tz);
+      g.add(tw);
+      mesh(tw, new THREE.BoxGeometry(5, 17, 5), toon(STONE), 0, 2.0, 0).userData.grounded = true;
+      mesh(tw, new THREE.BoxGeometry(6, 0.7, 6), toon(STONE_DK), 0, 10.6, 0);
+      block(tx, tz, 2.5, 2.5, 0);
+    }
   }
 
-  // a low boundary wall with a gap where the road comes in
-  const segs = 30;
-  for (let i = 0; i < segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    if (Math.abs(((a + Math.PI) % (Math.PI * 2)) - Math.PI) < 0.42) continue;   // the gate
-    const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
-    const w = mesh(g, new THREE.BoxGeometry(radius * 0.22, 1.5 + rnd() * 0.3, 0.6), toon(STONE_DK), x, 0.75, z);
-    w.rotation.y = -a + Math.PI / 2;
-  }
-  // gate piers
-  for (const s of [-1, 1]) {
-    mesh(g, new THREE.BoxGeometry(1.2, 3.4, 1.2), toon(STONE), radius * Math.cos(s * 0.5), 1.7, radius * Math.sin(s * 0.5));
-  }
+  g.userData = { town: true, lights, blockers, collide: 0, footprint: 0 };
+  return g;
+}
 
-  // lamps so the place reads at dusk
+/* A ring of greystones where the Eld is oldest. Eight leaning stones
+   and nothing growing between them — the kind of place the stories say
+   you should walk around, not through. */
+export function makeFaeRing(radius = 11) {
+  const g = new THREE.Group();
+  const stone = toon(0x6e6a63), dark = toon(0x4a4740);
   const lights = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + 0.9;
-    const l = new THREE.PointLight(0xffb86a, 1.5, 34, 1.6);
-    l.position.set(Math.cos(a) * radius * 0.26, 4.2, Math.sin(a) * radius * 0.26);
-    g.add(l);
-    lights.push(l);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
+    const h = 2.6 + (i % 3) * 0.7;
+    const m = mesh(g, new THREE.BoxGeometry(0.9, h + 3, 0.7), stone, x, h / 2 - 1.5, z);
+    m.rotation.y = -a;
+    m.rotation.z = (i % 2 ? 1 : -1) * (0.05 + (i % 3) * 0.03);
+    m.userData.grounded = true;
   }
-
-  g.userData = { town: true, lights, collide: 0, footprint: 0 };
+  // the floor of the ring: beaten bare, nothing has grown here in years
+  mesh(g, new THREE.CylinderGeometry(radius * 0.86, radius * 0.9, 0.3, 20),
+    toon(0x4b4336), 0, 0.02);
+  // and a low light that is not coming from the sky
+  const l = new THREE.PointLight(0x7fd8c8, 0.9, radius * 3.4, 1.8);
+  l.position.set(0, 1.2, 0);
+  g.add(l); lights.push(l);
+  g.userData = { faering: true, lights, collide: 0, footprint: 0, radius };
   return g;
 }
 

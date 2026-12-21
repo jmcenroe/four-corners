@@ -1,0 +1,230 @@
+# The Four Corners — what this game is set in
+
+This is a fan game set in the world of Patrick Rothfuss's **Kingkiller
+Chronicle**, drawing on *The Name of the Wind*, *The Wise Man's Fear*,
+*The Lightning Tree* / *The Narrow Road Between Desires*, and on a
+speculative reading of the unpublished *The Doors of Stone*.
+
+Two rules hold throughout:
+
+- **No prose from the books appears in the game.** Not a line of the
+  Lackless rhyme, not a verse of a song, not a sentence of narration. The
+  names, places, creatures and ideas are borrowed; the words are written
+  for this project. Where a rhyme or a story is referenced, it is
+  referenced by what it says, never by quoting it.
+- **It is not for sale.** This is someone's personal project in a world
+  they love.
+
+---
+
+## Part one — the published world
+
+The map compresses the Four Corners onto about four kilometres square.
+Scale is sacrificed; relative position is kept.
+
+| Place | What it is here |
+|---|---|
+| **The University** | The centre of the map and the end of the game's long thread. Archives, Mains, the Fishery, the Medica, and one blunt tower. |
+| **Imre** | Across the Omethi from the University. Music, money, and the Eolian. |
+| **Tarbean** | Western terminus of the Great Stone Road. Docks, Waterside and Hillside as two halves of one unhappy town. |
+| **Severen** | Eastern terminus. The Maer's city, built on a cliff in two tiers. |
+| **Trebon** | Hill-country mining town north of the road. The Mauthen farm is out past it. |
+| **Levinshir** | A small town that minds its own business and should not have had to. |
+| **Haert** | In Ademre, high and cold. The Latantha school. |
+| **The Eld** | Old forest. Bandits in it, and worse things under it. |
+| **The Stormwal** | The mountain wall at the edge of everything. |
+| **Newarre** | A nowhere village with a stone bridge and an inn called the Waystone. |
+
+**Money** is Cealdish: talents, then jots, then drabs, and iron drabs
+below that. The game counts talents and converts.
+
+**Alar** is the will — the riding crop, the believing of two things at
+once. In play it is the meter that sprinting, climbing, calling the wind
+and the spin attack all draw on, which is close enough to right.
+
+**Waystones** are greystones. More on that below, because they are the
+whole point.
+
+**The Underthing** is what the delves are: the drowned architecture
+under the University, with the named places in it — Downings, Belows,
+the Mantle, Throughbottom, Candlebear — as delve variants.
+
+**The Lethani** and the **Ketan** are the unarmed start. You begin with
+no sword because you begin with hands and a discipline.
+
+### The bestiary
+
+| Creature | Source |
+|---|---|
+| **Scrael** | Spider-things of black chitin. They come out of the Fae, and their showing up on the road is the first sign in the frame story that the world has gone wrong. |
+| **Draccus** | Not a dragon. A very large, very stupid lizard that eats trees, and is catastrophic when it eats the wrong plant. |
+| **Skin dancer** | Wears people. The hardest thing in the open world, and it does not stay dead where you killed it. |
+| **Shamble-man** | Folklore made real at the edges of the map. |
+| **Sympathist** | A ranged caster. Binds heat out of you from across a field. |
+| **Adem mercenary** | Fast, patient, and better than you. Not hostile unless you make them so. |
+| **Tehlin enforcer** | Iron wheel on the surcoat. The Church's reach, out where nobody is watching. |
+
+### Bast's village
+
+*The Lightning Tree* gives Newarre its own small economy: a fae creature
+who grants children's wishes out of boredom and loneliness, and takes his
+payment in secrets, favours and bargains at a trading rock. In this game
+Newarre is the one settlement where nothing attacks you and every
+conversation is a transaction.
+
+---
+
+## Part two — my reading of *The Doors of Stone*
+
+This is speculation. It is argued, not guessed, and the game is built on
+it, so it is worth stating properly.
+
+### The title names one thing four times
+
+Everything in the series that is locked, is locked the same way.
+
+1. **The four-plate door** in the Archives, with a word on it and no
+   handle, hinges or keyhole. Copper plates, four of them.
+2. **The greystones.** Doors between worlds, standing on roads and
+   hilltops, and the thing everyone says about them is that the door is
+   shut.
+3. **The Lackless box.** Roah wood, no hinge and no lid, with something
+   inside that moves when you shake it. Kvothe's mother's family kept it
+   for generations and nobody has opened it.
+4. **Kvothe himself.** The sleeping mind behind a door he cannot open on
+   purpose; and behind that, a name he has shut away.
+
+The books train you to read these as four separate mysteries. I think
+they are one mystery, and the third book is about which of them gets
+opened — and by whom.
+
+### The Lackless rhyme is an inventory, not a riddle
+
+The children's rhyme Kvothe's mother sang him lists seven things that
+stand before the way in. Read it as a list of what the door requires
+rather than as a poem about a family, and most of the entries resolve:
+
+- **a son who brings the blood** — Kvothe. Netalia Lackless's son, which
+  is the one piece of his own heritage he does not know he is carrying
+  for most of two books.
+- **a thing tight-held in keeping** — the box. It is not a prize behind
+  the door; it is a part of the key, and Kvothe has it in the frame
+  story, in the thrice-locked chest, in the inn.
+- **a word that is forsworn** — a name, spoken and then taken back. This
+  is the mechanism, and it is also what Kvothe did to himself.
+- **a door that holds the flood** — the doors are not keeping us out of
+  somewhere. They are keeping something in.
+
+That last line is the one that decides the ending. The Lackless door is
+described, in the family's own rhyme, as holding back a flood. You do not
+open that.
+
+### Kvothe unmade himself, and it worked
+
+The frame story's innkeeper is not a man in hiding or a man in
+depression. He cannot lift a sword he used to be deadly with, cannot
+work sympathy he taught, cannot do a trick of light he could do as a
+child. Bast's experiments on him are attempts to wake something that is
+not asleep but *gone*.
+
+Naming, in this world, is how you change what a thing is. Kvothe is
+arguably the strongest namer of his generation, and the one name he had
+been chasing his whole life was his own. I think he found it, and used
+it, and named himself into an innkeeper called Kote. The name he picked
+is the Siaru word for ruin or catastrophe — a man naming himself after
+the thing he did.
+
+This is why the restoration Bast wants cannot be done to him. A name
+holds because the namer means it. Kvothe would have to want to be Kvothe
+again, and the whole posture of the frame is a man who has decided, with
+full information, that the world is safer without him.
+
+### The Cthaeh poisoned everything downstream
+
+The Cthaeh sees every consequence of every path and says only what
+produces the worst outcome. Kvothe talks to it in the middle of book two.
+Everything after that — Denna, the Maer, Ademre, the road home through
+Levinshir, and whatever happens in book three — is a path the Cthaeh
+chose by speaking.
+
+So the third book's tragedy does not need a villain to engineer it. It
+is already engineered. Kvothe will make a sequence of choices that each
+look right and are each the worst available, and he will not be able to
+tell, and neither will we until the end.
+
+This also means the obvious reading of Denna's patron is a trap. Master
+Ash is Cinder, Denna knows more than Kvothe does, and Kvothe's certainty
+that he must save her is precisely the kind of noble instinct the Cthaeh
+would aim him with.
+
+### The Chandrian are not the enemy; the Amyr are
+
+Skarpi's version: Lanre, grief-broken and unable to die, is cursed by
+Selitos to wear his own name as a shadow. The Chandrian since then have
+been systematically erasing every trace of knowledge about themselves —
+killing a wedding party over a painted pot, burning a troupe for singing
+the wrong song.
+
+If you are immortal, suicidal, and have been hunted for millennia by an
+order that believes anything is permitted for the greater good, then
+erasing the people who could find you is not villainy. It is tactics.
+
+The Amyr are the ones with the open-ended moral licence, the ones who
+went underground inside the Church and stayed there, and the ones Kvothe
+spends two books wanting to join. That want is the hook the third book
+pulls.
+
+### What I think happens
+
+Kvothe opens the door.
+
+Not out of villainy and not by accident — because he will have a reason
+that is genuinely good, probably Denna, probably a war already starting,
+and because the Cthaeh set the path up so that opening it is the only
+move that looks like it saves anyone. He will be the son who brings the
+blood, carrying the thing tight-held in keeping, speaking the word that
+is forsworn, and what the doors were holding will come through.
+
+That is the "disaster" he named himself after. That is why the frame
+story's roads have scrael on them, why there are soldiers and taxes and
+a skin dancer in a nowhere village: the war did not start in book three.
+It started before the frame did, and we have been reading its aftermath
+from page one.
+
+The title of the whole work is *The Kingkiller Chronicle*, and the king
+is the smaller of his two crimes.
+
+**The ending I expect:** the frame catches up. Bast's gamble works in the
+worst way — not restoring Kvothe but opening him, and what comes back is
+not the boy from the story. Chronicler gets out with the book, which is
+the object we have been holding the whole time. And the last door in the
+series is the one on the inn: a waystone, standing by a road, with
+something shut inside it.
+
+---
+
+## Part three — how that lands in the game
+
+The reading above is not decoration. It is the game's spine.
+
+- **Waystones are doors, and waking one opens it a crack.** The existing
+  "wake the waystone" is now the central act of the game rather than a
+  save point. Each one you wake reveals map and gives you the wind — and
+  advances a world counter.
+- **The signs follow you.** The more doors you have opened, the more
+  often the Chandrian signs turn up in the world: blue flame in a
+  campfire, rust on good iron, cold with no wind in it, rot in a tree
+  that was sound yesterday. The game never says who is near. It just
+  gets colder.
+- **The four-plate door** stands at the University and does not open for
+  anything you can carry at the start. It is the long thread.
+- **The Lackless box** is the key, and it is the one item in the game you
+  can hold but not use.
+- **The Ketan** is why you start unarmed, and remains a real fighting
+  option rather than a penalty.
+- **Dying takes your name.** The death penalty is a cap on your Alar
+  until you reclaim it at a waystone — a small, playable version of what
+  Kvothe did to himself.
+- **Newarre is safe.** Nothing hostile spawns there, nobody can be
+  attacked without the village turning on you, and Bast will trade you
+  anything for a secret.

@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, treeDensity, grassDensity, roadDist, townDist, ROAD } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, treeDensity, grassDensity, roadDist, townDist, ROAD, ELD, TOWNS } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 
 const THREE = window.THREE;
@@ -61,23 +61,37 @@ export const windUniforms = {
   uTime: { value: 0 },
   uWind: { value: new THREE.Vector2(0.78, 0.52) },
   uGust: { value: 0.0 },
+  // where the eye is, for anything that thins out with range
+  uEye: { value: new THREE.Vector2(0, 0) },
 };
 
-function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness = 1.6 } = {}) {
+function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness = 1.6,
+  fade = null } = {}) {
+  /* `fade` is [start, end] in metres. A scatter band that simply stops
+     at its radius leaves a mown line across the field with bare ground
+     beyond it. Shrinking each instance to nothing over the last few
+     metres costs one distance per vertex and no sorting, and the band
+     ends where nobody can see it end. */
+  const fadeCode = fade ? `
+          {
+            float fd = distance(iPos.xz, uEye);
+            transformed *= 1.0 - smoothstep(${fade[0].toFixed(1)}, ${fade[1].toFixed(1)}, fd);
+          }` : '';
   material.onBeforeCompile = shader => {
     shader.uniforms.uTime = windUniforms.uTime;
     shader.uniforms.uWind = windUniforms.uWind;
     shader.uniforms.uGust = windUniforms.uGust;
+    shader.uniforms.uEye = windUniforms.uEye;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; uniform vec2 uWind; uniform float uGust;`)
+        uniform float uTime; uniform vec2 uWind; uniform float uGust; uniform vec2 uEye;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           #ifdef USE_INSTANCING
             vec3 iPos = instanceMatrix[3].xyz;
           #else
             vec3 iPos = vec3(0.0);
-          #endif
+          #endif${fadeCode}
           float up = max(transformed.y - ${pivot.toFixed(3)}, 0.0) / ${height.toFixed(3)};
           float w = pow(clamp(up, 0.0, 1.0), ${sharpness.toFixed(2)});
           float phase = iPos.x * 0.23 + iPos.z * 0.19;
@@ -88,7 +102,8 @@ function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness
           transformed.y -= w * abs(wave) * amp * 0.22;
         }`);
   };
-  material.customProgramCacheKey = () => 'wind' + pivot + amount + height + sharpness;
+  material.customProgramCacheKey = () =>
+    'wind' + pivot + amount + height + sharpness + (fade ? fade.join('_') : '');
   return material;
 }
 
@@ -171,21 +186,39 @@ class Scatter {
     const r = Math.ceil(this.radius / c);
     const c0x = Math.floor(px / c), c0z = Math.floor(pz / c);
     const S = this.sector;
+
+    /* Fill the cache first, and only rebuild once the whole ring is
+       in it. Skipping uncached cells mid-rebuild draws the field with
+       holes in it — which is what the middle distance going bare while
+       running actually was. A frame of slightly stale grass nobody
+       sees; a frame of missing grass everybody does. */
+    let generated = 0, missing = 0;
+    for (let j = -r; j <= r; j++) {
+      for (let i = -r; i <= r; i++) {
+        const cx = c0x + i, cz = c0z + j;
+        const dist = Math.hypot((cx + 0.5) * c - px, (cz + 0.5) * c - pz);
+        if (dist > this.radius || dist < this.minRadius) continue;
+        if (this.cache.has(cx + ':' + cz)) continue;
+        if (generated < budget) { this._cellData(cx, cz); generated++; }
+        else missing++;
+      }
+    }
+    if (missing > 0) {
+      this.pending = [1];      // keep what is on screen, finish next frame
+      this.lastKey = null;     // and come back even if we have not moved
+      return;
+    }
+
     const bucket = this._bucket;
     bucket.clear();
     const flat = [];
-    let generated = 0, total = 0;
+    let total = 0;
 
     for (let j = -r; j <= r; j++) {
       for (let i = -r; i <= r; i++) {
         const cx = c0x + i, cz = c0z + j;
         const dist = Math.hypot((cx + 0.5) * c - px, (cz + 0.5) * c - pz);
         if (dist > this.radius || dist < this.minRadius) continue;
-        const key = cx + ':' + cz;
-        if (!this.cache.has(key)) {
-          if (generated >= budget) continue;        // finish next frame
-          generated++;
-        }
         for (const it of this._cellData(cx, cz)) {
           if (total >= this.max) break;
           // an item belongs to the sector it stands in, not the cell
@@ -199,7 +232,7 @@ class Scatter {
         }
       }
     }
-    this.pending = generated >= budget ? [1] : [];
+    this.pending = [];
     this.items = flat;
 
     // retire sectors that have left the ring
@@ -260,7 +293,12 @@ class Scatter {
    as grass rather than as triangles stuck in the ground. Each blade
    tapers to a point, bends further the taller it is, and runs from a
    dark base to a sun-bleached tip. */
-function tuftGeometry(blades = 7) {
+/* A clump, not a tuft. A field is not dotted with little rosettes — it
+   is a closed mat of blades that interlock with their neighbours, so
+   these spread wider than their spacing and carry enough blades to
+   leave no ground showing. Segments per blade are cut to pay for it:
+   the bend only needs three for something a few centimetres wide. */
+function tuftGeometry(blades = 7, segs = 3, spread = 0.17) {
   const pos = [], nor = [], col = [];
   const dark = new THREE.Color(0x3c5c28);
   const mid = new THREE.Color(0x6f9a3e);
@@ -279,11 +317,17 @@ function tuftGeometry(blades = 7) {
     const a = rnd() * Math.PI * 2;
     const lean = 0.18 + rnd() * 0.5;                 // how far it falls over
     const h = 0.26 + rnd() * 0.34;
-    const w = 0.012 + rnd() * 0.010;
-    const ox = Math.cos(a) * rnd() * 0.09;
-    const oz = Math.sin(a) * rnd() * 0.09;
-    const dx = Math.cos(a), dz = Math.sin(a);
-    const segs = 4;
+    /* Wider than a real blade on purpose: screen coverage per vertex is
+       what closes the mat, and a 12 mm blade at ten metres is thinner
+       than the pixel trying to draw it. */
+    const w = 0.021 + rnd() * 0.017;
+    const rr = Math.sqrt(rnd()) * spread;       // even over the disc
+    const ox = Math.cos(a) * rr;
+    const oz = Math.sin(a) * rr;
+    /* Blades lean outward from where they stand rather than every which
+       way, which is what makes a clump read as one plant. */
+    const la = a + (rnd() - 0.5) * 1.5;
+    const dx = Math.cos(la), dz = Math.sin(la);
     for (let i = 0; i < segs; i++) {
       const t0 = i / segs, t1 = (i + 1) / segs;
       const y0 = h * t0, y1 = h * t1;
@@ -318,15 +362,87 @@ function tuftGeometry(blades = 7) {
 }
 
 /* Grass takes its base colour from the country it grows in. */
+/* scratch, so placing ten thousand tufts allocates nothing */
+const TILT = new THREE.Matrix4();
+const SCL = new THREE.Vector3();
+const DRY = new THREE.Color(0xc0ae6a);
+const LUSH = new THREE.Color(0x4e8a33);
+
 const GRASS_TINT = {
   [BIOME.FIELD]: 0x9cc45c, [BIOME.FOREST]: 0x7fae4e, [BIOME.MARSH]: 0x87b85a,
   [BIOME.HIGHLAND]: 0x9aa062, [BIOME.BEACH]: 0xc2bd7a, [BIOME.SNOW]: 0xcfe0e4,
   [BIOME.DESERT]: 0xcbb878, [BIOME.OCEAN]: 0x8fae5c, [BIOME.VOLCANO]: 0x8a6a4a,
 };
 
+/* A second kind: a few tall stems carrying a seed head. Scattered
+   thinly through the tufts, this is what stops a meadow reading as one
+   stamped shape repeated ten thousand times. */
+function stemGeometry(stems = 3) {
+  const pos = [], nor = [], col = [];
+  const tmp = new THREE.Color();
+  const stalk = new THREE.Color(0x8ea551);
+  const head = new THREE.Color(0xc8b86e);
+  const rnd = rng(0x51c7);
+
+  const push = (x, y, z, c, nx, ny, nz) => {
+    pos.push(x, y, z); nor.push(nx, ny, nz); col.push(c.r, c.g, c.b);
+  };
+
+  for (let b = 0; b < stems; b++) {
+    const a = rnd() * Math.PI * 2;
+    const lean = 0.12 + rnd() * 0.34;
+    const h = 0.34 + rnd() * 0.26;             // a head taller than a tuft
+    const w = 0.009 + rnd() * 0.006;
+    const ox = Math.cos(a) * rnd() * 0.06, oz = Math.sin(a) * rnd() * 0.06;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const sx = -dz, sz = dx;
+    const nx = -dz * 0.3, ny = 0.72, nz = dx * 0.3;
+    const segs = 3;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs;
+      const y0 = h * t0, y1 = h * t1;
+      const b0 = lean * h * t0 * t0, b1 = lean * h * t1 * t1;
+      const px0 = ox + dx * b0, pz0 = oz + dz * b0;
+      const px1 = ox + dx * b1, pz1 = oz + dz * b1;
+      tmp.copy(stalk);
+      push(px0 - sx * w, y0, pz0 - sz * w, tmp, nx, ny, nz);
+      push(px0 + sx * w, y0, pz0 + sz * w, tmp, nx, ny, nz);
+      push(px1 + sx * w, y1, pz1 + sz * w, tmp, nx, ny, nz);
+      push(px0 - sx * w, y0, pz0 - sz * w, tmp, nx, ny, nz);
+      push(px1 + sx * w, y1, pz1 + sz * w, tmp, nx, ny, nz);
+      push(px1 - sx * w, y1, pz1 + sz * w, tmp, nx, ny, nz);
+    }
+    // the head: a narrow spike of four little quads up the last stretch
+    const hb = lean * h, hx = ox + dx * hb, hz = oz + dz * hb;
+    const hw = 0.022 + rnd() * 0.012, hh = 0.1 + rnd() * 0.08;
+    for (let k = 0; k < 4; k++) {
+      const y0 = h - hh + hh * (k / 4), y1 = h - hh + hh * ((k + 1) / 4);
+      const t = 1 - k / 4;
+      const w0 = hw * t, w1 = hw * (1 - (k + 1) / 4);
+      tmp.copy(head);
+      push(hx - sx * w0, y0, hz - sz * w0, tmp, nx, ny, nz);
+      push(hx + sx * w0, y0, hz + sz * w0, tmp, nx, ny, nz);
+      push(hx + sx * w1, y1, hz + sz * w1, tmp, nx, ny, nz);
+      push(hx - sx * w0, y0, hz - sz * w0, tmp, nx, ny, nz);
+      push(hx + sx * w1, y1, hz + sz * w1, tmp, nx, ny, nz);
+      push(hx - sx * w1, y1, hz - sz * w1, tmp, nx, ny, nz);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
 export function makeGrass(scene, gradient) {
-  const mat = surfaceRaw({ vertexColors: true, kind: 'foliage', side: THREE.DoubleSide, grain: 0 },
-    m => addWind(m, { amount: 0.3, height: 0.5, sharpness: 1.7 }));
+  /* One material for both bands. Giving the outer band its own was the
+     obvious way to carry a different fade range and cost a third of
+     the frame time in lost batching — the near band only reaches 20 m,
+     so a fade that starts at 30 m leaves it alone anyway. */
+  const mat = surfaceRaw(
+    { vertexColors: true, kind: 'foliage', side: THREE.DoubleSide, grain: 0 },
+    m => addWind(m, { amount: 0.3, height: 0.5, sharpness: 1.7, fade: [50, 66] }));
 
   const tint = new THREE.Color();
   /* Two bands of the same grass. Close in you get the full seven-blade
@@ -352,12 +468,30 @@ export function makeGrass(scene, gradient) {
         if (townDist(x, z) < 4) continue;        // nor does grass grow in a street
         const s = slopeAt(x, z, 2.0);
         if (s.steep > 0.56) continue;
+        /* Variety per tuft rather than per biome: brightness, then a
+           drift toward dry straw or deep shade, so a field is made of
+           clumps that have had different weather rather than one
+           colour at ten thousand brightnesses. */
         tint.setHex(GRASS_TINT[b] ?? 0x9cc45c);
-        const v = 0.82 + hash2(cx + i, cz - i, 9) * 0.36;
+        const dry = hash2(cx * 5 + i, cz * 7 - i, 23);
+        if (dry > 0.70) tint.lerp(DRY, (dry - 0.70) / 0.30 * 0.62);
+        else if (dry < 0.20) tint.lerp(LUSH, (0.20 - dry) / 0.20 * 0.45);
+        const v = 0.76 + hash2(cx + i, cz - i, 9) * 0.46;
+        /* Height moves in broad swathes across the field, not per
+           plant. That slow banding is most of what makes a meadow look
+           like a meadow instead of a texture of identical clumps. */
+        const swathe = 0.74 + (Math.sin(x * 0.047 + Math.cos(z * 0.031) * 1.7) * 0.5 + 0.5) * 0.52;
+        const sw = 0.80 + hash2(cx * 3 + i, cz * 5, 19) * 0.55;
+        const sh = swathe * (0.80 + hash2(cx * 3 + i, cz * 5, 29) * 0.48);
+        /* And they are combed. A slow-turning direction field means
+           neighbours lean together and the lean sweeps across the
+           ground; fully random yaw is what reads as scattered litter. */
+        const comb = Math.sin(x * 0.011 + Math.cos(z * 0.008) * 2.2) * Math.PI;
         out.push({
           x, y: h - 0.04, z,
-          rot: hash2(cx - i, cz + i, 17) * Math.PI * 2,
-          scale: 0.8 + hash2(cx * 3 + i, cz * 5, 19) * 0.75,
+          rot: comb + (hash2(cx - i, cz + i, 17) - 0.5) * 1.2,
+          sw, sh,
+          tilt: 0.10 + hash2(cx * 11 + i, cz * 13, 31) * 0.30,
           r: tint.r * v, g: tint.g * v, b: tint.b * v,
         });
       }
@@ -365,16 +499,43 @@ export function makeGrass(scene, gradient) {
     },
     place(m, it) {
       m.makeRotationY(it.rot);
-      m.scale(new THREE.Vector3(it.scale, it.scale, it.scale));
+      if (it.tilt) { TILT.makeRotationX(it.tilt); m.multiply(TILT); }
+      m.scale(SCL.set(it.sw, it.sh, it.sw));
       m.setPosition(it.x, it.y, it.z);
     },
   });
 
-  const near = band(tuftGeometry(4), 0, 20, 5, 4200, 2.4);
-  const far = band(tuftGeometry(2), 20, 44, 3, 3600, 3.6);
+  /* Same reach and the same instance budget as before — widening the
+     band cost a third of the frame time for no visible gain. What
+     changed is that the outer band now shrinks away over its last
+     fourteen metres instead of stopping at a line. */
+  /* Enough clumps, spread wide enough, that they close over the ground.
+     Blades per clump pay for coverage; segments per blade pay for the
+     bend, and the bend is the cheaper thing to give up. */
+  /* Three overlapping bands, not two abutting ones. A step in density
+     at a fixed radius is a mown line however the geometry fades; the
+     mid band carries nearly the near band's coverage out to forty
+     metres, and only the outer one thins away. */
+  /* Cell size is not a detail setting — it is how often the whole band
+     is rebuilt. `update` re-buckets every item and rewrites every
+     instance matrix each time the player crosses a cell boundary, so a
+     1.5 m cell meant eight full rebuilds a second at a run, which is
+     both the stutter and the gaps (anything past the budget that frame
+     is simply skipped). Big cells, proportionally more per cell: the
+     same density, a fifth as many rebuilds. */
+  /* Blades per clump is the vertex multiplier and the frame is GPU
+     bound, so coverage comes from spread instead: fewer blades, each
+     clump reaching further, same closed mat for forty per cent of the
+     geometry. */
+  const near = band(tuftGeometry(12, 2, 0.40), 0, 22, 150, 10000, 6.0);
+  const mid = band(tuftGeometry(8, 2, 0.46), 20, 46, 112, 14000, 7.0);
+  const far = band(tuftGeometry(5, 2, 0.56), 44, 66, 56, 10000, 9.0);
+  // the tall stuff, thin on the ground and only where you can see it
+  const stems = band(stemGeometry(3), 0, 26, 18, 2000, 8.0);
+  const all = [near, mid, far, stems];
   return {
-    bands: [near, far],
-    update(px, pz, budget) { near.update(px, pz, budget); far.update(px, pz, budget); },
+    bands: all,
+    update(px, pz, budget) { for (const b of all) b.update(px, pz, budget); },
   };
 }
 
@@ -404,9 +565,15 @@ function limbGeo(len, r0, r1, sides, bend, segs = 4) {
     const cx = ax * t * t, cz = az * t * t;
     const dirLen = Math.hypot(cx, 1, cz);
     const ux = cx / dirLen, uy = 1 / dirLen, uz = cz / dirLen;
-    // a frame square to the axis
+    /* A frame square to the axis. The axis is exactly vertical at the
+       base of every limb (the bend grows as t²), so -uz and ux are
+       both zero there and this frame collapses — which made the first
+       ring a single point and every branch a spike tapering to
+       nothing. Fall back to a fixed frame when there is no lean to
+       take one from. */
     let sx = -uz, sy = 0, sz = ux;
-    const sl = Math.hypot(sx, sz) || 1;
+    let sl = Math.hypot(sx, sz);
+    if (sl < 1e-5) { sx = 1; sz = 0; sl = 1; }
     sx /= sl; sz /= sl;
     const tx = uy * sz - uz * sy, ty = uz * sx - ux * sz, tz = ux * sy - uy * sx;
     const bx = px + cx * len * 0.5, by = py + t * len, bz = pz + cz * len * 0.5;
@@ -453,8 +620,29 @@ function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
     return;
   }
 
-  // leaves also sit along the upper limbs, not only at the very ends
-  if (cfg.leaf && depth >= cfg.depth - 2 && rnd() < 0.55) cfg.leaf(parts, tip, rnd, len * 0.75);
+  /* A collar at the fork. Two tubes meeting end to end always show the
+     seam — different radii, and frames that do not line up — so wrap
+     the junction in a lump of wood a shade bigger than either. That is
+     also what a real branch collar looks like. */
+  if (depth < 2) {            // only where a seam is big enough to see
+    const kr = rad * cfg.taper * 1.28;
+    const k = new THREE.IcosahedronGeometry(kr, 0);
+    const kp = k.attributes.position;
+    for (let v = 0; v < kp.count; v++) {
+      const j = 1 + (rnd() - 0.5) * 0.3;
+      kp.setXYZ(v, kp.getX(v) * j, kp.getY(v) * j * 0.8, kp.getZ(v) * j);
+    }
+    k.computeVertexNormals();
+    k.translate(tip[0], tip[1], tip[2]);
+    // the same wood as the limb it sits on, or the collar reads as a
+    // lighter band wrapped round the trunk — a new seam for an old one
+    parts.push(paint(k, depth === 0 ? cfg.bark : cfg.barkThin));
+  }
+
+  /* Foliage belongs on the outer third of the crown. Hanging it off
+     every limb buries the branching that makes a tree read as grown,
+     and scatters lobes down the trunk where no leaves grow. */
+  if (cfg.leaf && depth === cfg.depth - 1 && rnd() < 0.6) cfg.leaf(parts, tip, rnd, len * 0.8);
 
   const n = 2 + (rnd() < cfg.trident ? 1 : 0);
   const spin = rnd() * Math.PI * 2;
@@ -469,19 +657,63 @@ function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
 }
 
 /** A clump of foliage: several squashed shells, offset from each other. */
+/* Foliage is a mass with a ragged edge, not two faceted balls stuck on
+   a stick. Several overlapping lobes, each with its vertices pushed
+   about so no silhouette is a clean polyhedron, and colour varied per
+   vertex so the inside of the canopy has depth instead of reading as
+   flat-shaded chunks. The clumps are what hide the joints — a limb you
+   can see the whole length of is what makes a tree look assembled. */
+const SPRAY_C = new THREE.Color();
+
 function leafClump(colors) {
+  const c0 = new THREE.Color();
   return (parts, at, rnd, scale) => {
-    const n = 2 + (rnd() < 0.6 ? 1 : 0);
+    const n = 4 + ((rnd() * 3) | 0);
     for (let i = 0; i < n; i++) {
-      const r = scale * (0.42 + rnd() * 0.3);
+      // bigger and rounder: twenty flat faces at arm's length is a
+      // crystal, not a canopy
+      /* Detail 1 is four times the vertices and the tree came out at
+         a hundred thousand. Detail 0 with the vertices pushed about
+         and enough overlap reads the same at any distance you ever see
+         a whole tree from. */
+      const r = scale * (0.72 + rnd() * 0.52);
       const b = new THREE.IcosahedronGeometry(r, 0);
-      // squash and shear so the clump is not a ball
-      b.scale(1.15 + rnd() * 0.3, 0.72 + rnd() * 0.25, 1.1 + rnd() * 0.3);
+      b.scale(1.1 + rnd() * 0.5, 0.64 + rnd() * 0.34, 1.05 + rnd() * 0.5);
+
+      // rough the surface up: a lobe, not a solid
+      const pos = b.attributes.position;
+      for (let v = 0; v < pos.count; v++) {
+        const k = 1 + (rnd() - 0.5) * 0.44;
+        pos.setXYZ(v, pos.getX(v) * k, pos.getY(v) * k, pos.getZ(v) * k);
+      }
+      b.computeVertexNormals();
+
+      b.rotateY(rnd() * Math.PI * 2);
+      b.rotateX((rnd() - 0.5) * 0.5);
+
+      /* Colour BEFORE the translate. Shading off the vertex's y after
+         it has been moved up the tree reads the trunk height, not the
+         vertex's place on its own lobe — which multiplied the tint by
+         twenty near the crown and is why the tops glowed white. */
+      const base = colors[(rnd() * colors.length) | 0];
+      const col = [];
+      const np = b.attributes.position;
+      for (let v = 0; v < np.count; v++) {
+        c0.setHex(base);
+        const lift = 0.62 + rnd() * 0.38;
+        // undersides sit in their own shade
+        const dy = Math.max(-1, Math.min(1, np.getY(v) / (r || 1)));
+        const shade = 0.78 + Math.max(0, dy) * 0.22;
+        c0.multiplyScalar(Math.min(1, lift * shade));
+        col.push(c0.r, c0.g, c0.b);
+      }
+      b.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+
       b.translate(
-        at[0] + (rnd() - 0.5) * scale * 0.8,
-        at[1] + (rnd() - 0.4) * scale * 0.45,
-        at[2] + (rnd() - 0.5) * scale * 0.8);
-      parts.push(paint(b, colors[(rnd() * colors.length) | 0]));
+        at[0] + (rnd() - 0.5) * scale * 0.85,
+        at[1] + (rnd() - 0.40) * scale * 0.50,
+        at[2] + (rnd() - 0.5) * scale * 0.85);
+      parts.push(b);
     }
   };
 }
@@ -490,10 +722,10 @@ function broadleaf() {
   const parts = [];
   const rnd = rng(0x51a7);
   grow(parts, {
-    depth: 4, spread: 0.72, wander: 0.46, shorten: 0.7, thin: 0.6, taper: 0.76,
-    trident: 0.45, bark: 0x6b4a2e, barkThin: 0x7a5736,
+    depth: 4, spread: 0.48, wander: 0.34, shorten: 0.80, thin: 0.80, taper: 0.84,
+    trident: 0.55, bark: 0x6b4a2e, barkThin: 0x7a5736,
     leaf: leafClump([0x3f7a35, 0x4a8a3c, 0x35682c, 0x56954a]),
-  }, rnd, 0, [0, 0, 0], { x: 0.05, z: -0.04 }, 3.2, 0.3);
+  }, rnd, 0, [0, 0, 0], { x: 0.05, z: -0.04 }, 3.0, 0.46);
   return mergeGeos(parts);
 }
 
@@ -509,18 +741,36 @@ function pine() {
     const t = w / 9;
     const y = 1.1 + t * 5.9;
     const reach = (1.9 - t * 1.45) * (0.8 + rnd() * 0.45);
+    /* More sprays, smaller, each roughed up and shaded per vertex.
+       Four clean cones per whorl is origami; a dozen ragged ones at
+       varied reach and droop is a bough. */
     const n = 4 + ((rnd() * 3) | 0);
     for (let i = 0; i < n; i++) {
-      const a = rnd() * Math.PI * 2;
+      const a = (i / n) * Math.PI * 2 + rnd() * 0.7;
       const dx = Math.cos(a), dz = Math.sin(a);
-      const spray = new THREE.ConeGeometry(reach * 0.42, reach * 1.5, 5);
+      const rr = reach * (0.62 + rnd() * 0.62);
+      const spray = new THREE.ConeGeometry(rr * 0.34, rr * 1.45, 5);
+      const pos = spray.attributes.position;
+      for (let v = 0; v < pos.count; v++) {
+        const k = 1 + (rnd() - 0.5) * 0.4;
+        pos.setXYZ(v, pos.getX(v) * k, pos.getY(v), pos.getZ(v) * k);
+      }
       spray.rotateX(Math.PI / 2);
-      spray.translate(0, 0, reach * 0.55);
-      spray.rotateX(0.55 + rnd() * 0.3);              // needles hang
+      spray.translate(0, 0, rr * 0.55);
+      spray.rotateX(0.42 + rnd() * 0.55);             // needles hang
       spray.rotateY(Math.atan2(dx, dz));
-      spray.scale(1, 0.42, 1);
-      spray.translate(0, y, 0);
-      parts.push(paint(spray, greens[(rnd() * 3) | 0]));
+      spray.scale(1, 0.40, 1);
+      spray.translate(0, y + (rnd() - 0.5) * 0.5, 0);
+      spray.computeVertexNormals();
+      const base = greens[(rnd() * 3) | 0];
+      const col = [];
+      const np = spray.attributes.position;
+      for (let v = 0; v < np.count; v++) {
+        SPRAY_C.setHex(base).multiplyScalar(0.66 + rnd() * 0.34);
+        col.push(SPRAY_C.r, SPRAY_C.g, SPRAY_C.b);
+      }
+      spray.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      parts.push(spray);
     }
   }
   const crown = new THREE.ConeGeometry(0.5, 1.5, 6);
@@ -598,12 +848,35 @@ function deadTreeFar() {
   return mergeGeos(parts);
 }
 
+/* Which tree grows where is not just a biome lookup — the same wood
+   turns from broadleaf to evergreen as it climbs. Each species carries
+   a weight over elevation: `band` is [full by, gone by] for a species
+   that likes it low, or [gone by, full by] reversed for one that likes
+   it high. */
 const SPECIES = [
-  { make: broadleaf, cheap: broadleafFar, biomes: [BIOME.FIELD, BIOME.FOREST, BIOME.MARSH], radius: 1.0 },
-  { make: pine, cheap: pineFar, biomes: [BIOME.FOREST, BIOME.HIGHLAND, BIOME.SNOW], radius: 0.9 },
-  { make: palm, biomes: [BIOME.BEACH, BIOME.DESERT], radius: 0.8 },
-  { make: deadTree, cheap: deadTreeFar, biomes: [BIOME.SNOW, BIOME.VOLCANO, BIOME.DESERT, BIOME.HIGHLAND], radius: 0.7 },
+  { make: broadleaf, cheap: broadleafFar, radius: 1.0,
+    biomes: [BIOME.FIELD, BIOME.FOREST, BIOME.MARSH],
+    // oak and ash hold the valleys and give out on the shoulders
+    weight: h => 1 - smoothBand(h, 55, 115) },
+  { make: pine, cheap: pineFar, radius: 0.9,
+    biomes: [BIOME.FOREST, BIOME.HIGHLAND, BIOME.SNOW],
+    // evergreen takes over as it climbs, and is the only thing left high
+    weight: h => 0.28 + 0.82 * smoothBand(h, 40, 100) },
+  { make: palm, radius: 0.8,
+    biomes: [BIOME.BEACH, BIOME.DESERT],
+    // only just above the tideline
+    weight: h => 1 - smoothBand(h, 8, 30) },
+  { make: deadTree, cheap: deadTreeFar, radius: 0.7,
+    biomes: [BIOME.SNOW, BIOME.VOLCANO, BIOME.DESERT, BIOME.HIGHLAND],
+    // standing deadwood: thin everywhere, commoner where nothing else is
+    weight: h => 0.35 + 0.5 * smoothBand(h, 70, 130) },
 ];
+
+/** 0 below `lo`, 1 above `hi`, eased between. */
+function smoothBand(h, lo, hi) {
+  const t = Math.max(0, Math.min(1, (h - lo) / (hi - lo)));
+  return t * t * (3 - 2 * t);
+}
 
 /* The same tree with two thirds of its branching taken out. Past a
    hundred metres the missing twigs are smaller than a pixel. */
@@ -620,7 +893,7 @@ export function makeTrees(scene, gradient) {
       cell: 26, radius, minRadius, max, sector: 104, perSector: 190, tall: 9,
       perCell(cx, cz, c) {
         const out = [];
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 5; i++) {
           const x = cx * c + hash2(cx * 41 + i, cz * 7, 101 + si) * c;
           const z = cz * c + hash2(cx * 11, cz * 53 + i, 211 + si) * c;
           const h = heightAt(x, z);
@@ -631,7 +904,8 @@ export function makeTrees(scene, gradient) {
           if (sl > 0.5) continue;
           const b = biomeAt(x, z, h, sl);
           if (!sp.biomes.includes(b)) continue;
-          const d = treeDensity(x, z, h, b) * (b === BIOME.FOREST ? 1 : 0.5);
+          let d = treeDensity(x, z, h, b) * (b === BIOME.FOREST ? 1 : 0.5);
+          if (sp.weight) d *= sp.weight(h);     // the right tree for the height
           if (hash2(cx + i * 3, cz - i * 5, 307 + si) > d) continue;
           const v = 0.82 + hash2(cx * 7 + i, cz * 3, 401) * 0.34;
           out.push({
@@ -650,8 +924,8 @@ export function makeTrees(scene, gradient) {
         m.setPosition(it.x, it.y, it.z);
       },
     });
-    const near = build(sp.make(), 0, 110, 300);
-    const far = build(reduce(sp), 110, 380, 900);
+    const near = build(sp.make(), 0, 62, 340);
+    const far = build(reduce(sp), 62, 300, 1300);
     near.setShadows(true, true);
     far.setShadows(false, true);          // distant trees cost nothing in shadow
     scatters.push(near, far);
@@ -815,50 +1089,297 @@ export function makeKerbs(scene) {
   return s;
 }
 
-export function makeBushes(scene, gradient) {
-  const parts = [];
-  for (const [x, y, z, r] of [[0, 0.5, 0, 0.72], [0.5, 0.35, 0.3, 0.5], [-0.45, 0.4, -0.25, 0.46]]) {
-    const b = new THREE.IcosahedronGeometry(r, 0);
-    b.translate(x, y, z);
-    parts.push(paint(b, 0x4a8a3c));
+/* ============================================================
+   Undergrowth
+
+   Seven shrubs, because "a bush" is three green balls and a country
+   is not planted with one plant. Each is built from a different
+   structure — a mound, a tangle of canes, a spiny cushion, a low mat
+   — so they read apart at a glance, and each grows where it would.
+   ============================================================ */
+
+const SHRUB_C = new THREE.Color();
+
+/** Paint a geometry per vertex, darker toward its underside. */
+function shade(g, hex, lift = 0.30) {
+  const pos = g.attributes.position, col = [];
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i); if (y < lo) lo = y; if (y > hi) hi = y;
   }
-  const mat = surfaceRaw({ vertexColors: true, kind: 'foliage' },
-    m => addWind(m, { pivot: 0.2, amount: 0.14, height: 1.0, sharpness: 1.2 }));
-  const s = new Scatter(scene, mergeGeos(parts), mat, {
-    cell: 14, radius: 150, max: 1400, sector: 50, perSector: 180, tall: 1.6,
-    perCell(cx, cz, c) {
-      const out = [];
-      for (let i = 0; i < 2; i++) {
-        if (hash2(cx * 37 + i, cz * 43, 1103) > 0.3) continue;
-        const x = cx * c + hash2(cx + i * 2, cz, 1109) * c;
-        const z = cz * c + hash2(cx, cz + i * 2, 1117) * c;
-        const h = heightAt(x, z);
-        if (h < 1.6) continue;
-        const sl = slopeAt(x, z, 2.5).steep;
-        if (sl > 0.5) continue;
-        const b = biomeAt(x, z, h, sl);
-        if (b === BIOME.SNOW || b === BIOME.DESERT || b === BIOME.VOLCANO) continue;
-        const v = 0.8 + hash2(cx, cz + i, 1123) * 0.4;
-        out.push({
-          x, y: h - 0.1, z,
-          rot: hash2(cx, cz, 1129) * Math.PI * 2,
-          scale: 0.7 + hash2(cx + i, cz, 1151) * 0.8,
-          r: v, g: v, b: v,
-        });
-      }
-      return out;
-    },
-    place(m, it) {
-      m.makeRotationY(it.rot);
-      m.scale(new THREE.Vector3(it.scale, it.scale, it.scale));
-      m.setPosition(it.x, it.y, it.z);
-    },
-  });
-  s.setShadows(true, false);
-  return s;
+  const span = (hi - lo) || 1;
+  for (let i = 0; i < pos.count; i++) {
+    const t = (pos.getY(i) - lo) / span;
+    SHRUB_C.setHex(hex).multiplyScalar(Math.min(1, (1 - lift) + t * lift * 2));
+    col.push(SHRUB_C.r, SHRUB_C.g, SHRUB_C.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
 }
 
-export function updateWind(t, gust) {
+/** A clustered mound of lobes — the body most shrubs are built on. */
+function mound(parts, rnd, hex, n, r0, r1, w, hgt) {
+  for (let i = 0; i < n; i++) {
+    const r = r0 + rnd() * (r1 - r0);
+    const g = new THREE.IcosahedronGeometry(r, 0);
+    const p = g.attributes.position;
+    for (let v = 0; v < p.count; v++) {
+      const k = 1 + (rnd() - 0.5) * 0.5;
+      p.setXYZ(v, p.getX(v) * k, p.getY(v) * k, p.getZ(v) * k);
+    }
+    g.scale(1, 0.72 + rnd() * 0.3, 1);
+    g.translate((rnd() - 0.5) * w, hgt * (0.3 + rnd() * 0.7), (rnd() - 0.5) * w);
+    g.computeVertexNormals();
+    parts.push(shade(g, hex));
+  }
+}
+
+/** An arching cane: thin, bent over by its own weight. */
+function cane(parts, rnd, hex, len, rad, lean, origin) {
+  const segs = 4, pos = [], idx = [], sides = 4;
+  const a = rnd() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+  for (let s2 = 0; s2 <= segs; s2++) {
+    const t = s2 / segs;
+    // rises then falls over: the arc a bramble makes
+    const y = len * Math.sin(t * 1.9) * 0.78;
+    const out = len * lean * t * t;
+    const r = rad * (1 - t * 0.7);
+    for (let k = 0; k < sides; k++) {
+      const th = k / sides * Math.PI * 2;
+      pos.push(dx * out + Math.cos(th) * r, y, dz * out + Math.sin(th) * r);
+    }
+    if (s2 > 0) {
+      const b0 = (s2 - 1) * sides, b1 = s2 * sides;
+      for (let k = 0; k < sides; k++) {
+        const n2 = (k + 1) % sides;
+        idx.push(b0 + k, b1 + k, b0 + n2, b0 + n2, b1 + k, b1 + n2);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.translate(origin[0], origin[1], origin[2]);
+  parts.push(shade(g, hex, 0.2));
+  return [origin[0] + dx * len * lean, len * 0.74, origin[2] + dz * len * lean];
+}
+
+/** Small round fruit or flower heads. */
+function beads(parts, rnd, hex, n, at, spread, r) {
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.IcosahedronGeometry(r * (0.7 + rnd() * 0.6), 0);
+    g.translate(at[0] + (rnd() - 0.5) * spread,
+      at[1] + (rnd() - 0.5) * spread * 0.6,
+      at[2] + (rnd() - 0.5) * spread);
+    parts.push(shade(g, hex, 0.12));
+  }
+}
+
+/** A spike — gorse, holly, anything that does not want to be eaten. */
+function spike(parts, rnd, hex, len, r, at) {
+  const g = new THREE.ConeGeometry(r, len, 4);
+  g.rotateX(Math.PI / 2);
+  g.rotateY(rnd() * Math.PI * 2);
+  g.rotateX(-0.9 - rnd() * 0.9);
+  g.translate(at[0], at[1], at[2]);
+  parts.push(shade(g, hex, 0.25));
+}
+
+/* ---- the seven ---- */
+
+/* Selas: a trailing vine rather than a hedge, dark leaves low to the
+   ground and deep-throated red flowers held just clear of them. */
+function selas() {
+  const parts = [], rnd = rng(0x5e1a);
+  mound(parts, rnd, 0x2f5c33, 5, 0.22, 0.40, 1.05, 0.26);
+  for (let i = 0; i < 7; i++) {
+    const a = rnd() * Math.PI * 2, d = 0.25 + rnd() * 0.5;
+    const at = [Math.cos(a) * d, 0.30 + rnd() * 0.26, Math.sin(a) * d];
+    const f = new THREE.ConeGeometry(0.075, 0.2, 5, 1, true);
+    f.rotateX(-0.5 - rnd() * 0.8);
+    f.rotateY(rnd() * Math.PI * 2);
+    f.translate(at[0], at[1], at[2]);
+    parts.push(shade(f, 0x7c1222, 0.45));
+  }
+  return mergeGeos(parts);
+}
+
+/* Holly: a tight dark dome of spined leaves and hard red berries. */
+function holly() {
+  const parts = [], rnd = rng(0x4077);
+  mound(parts, rnd, 0x1d4524, 6, 0.26, 0.44, 0.9, 0.62);
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2 + rnd() * 0.5, d = 0.3 + rnd() * 0.3;
+    spike(parts, rnd, 0x235029, 0.16 + rnd() * 0.1, 0.07,
+      [Math.cos(a) * d, 0.2 + rnd() * 0.6, Math.sin(a) * d]);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 0.32;
+    beads(parts, rnd, 0xb81c1c, 3, [Math.cos(a) * d, 0.35 + rnd() * 0.4, Math.sin(a) * d], 0.1, 0.035);
+  }
+  return mergeGeos(parts);
+}
+
+/* Bramble: a tangle of arching canes that catches at you, with fruit
+   so dark it reads black until you are close. */
+function bramble() {
+  const parts = [], rnd = rng(0x8b22);
+  for (let i = 0; i < 7; i++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 0.3;
+    const tip = cane(parts, rnd, 0x4a3a2a, 0.75 + rnd() * 0.5, 0.030, 0.85,
+      [Math.cos(a) * d, 0, Math.sin(a) * d]);
+    mound(parts, rnd, 0x2d4a2a, 2, 0.14, 0.24, 0.3, 0);
+    parts[parts.length - 1].translate(tip[0], tip[1] * 0.85, tip[2]);
+    parts[parts.length - 2].translate(tip[0], tip[1] * 0.85, tip[2]);
+    if (rnd() < 0.7) beads(parts, rnd, 0x241228, 3, [tip[0], tip[1] * 0.8, tip[2]], 0.17, 0.04);
+  }
+  return mergeGeos(parts);
+}
+
+/* Raspberry: the same family, but upright and open, and the fruit is
+   the one thing in the undergrowth you are pleased to find. */
+function raspberry() {
+  const parts = [], rnd = rng(0x7c31);
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 0.22;
+    const tip = cane(parts, rnd, 0x6a5a3a, 0.7 + rnd() * 0.35, 0.024, 0.26,
+      [Math.cos(a) * d, 0, Math.sin(a) * d]);
+    mound(parts, rnd, 0x4e7a3c, 2, 0.13, 0.2, 0.26, 0);
+    parts[parts.length - 1].translate(tip[0], tip[1] * 0.9, tip[2]);
+    parts[parts.length - 2].translate(tip[0], tip[1] * 0.9, tip[2]);
+    if (rnd() < 0.6) beads(parts, rnd, 0xb0364c, 2, [tip[0], tip[1] * 0.82, tip[2]], 0.13, 0.038);
+  }
+  return mergeGeos(parts);
+}
+
+/* Gorse: a cushion of spines that flowers anyway, and in a hard yellow
+   you can pick out across a whole hillside. */
+function gorse() {
+  const parts = [], rnd = rng(0x9f14);
+  mound(parts, rnd, 0x3c5230, 4, 0.22, 0.36, 0.8, 0.34);
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2 + rnd() * 0.5, d = rnd() * 0.42;
+    spike(parts, rnd, 0x44602f, 0.2 + rnd() * 0.14, 0.035,
+      [Math.cos(a) * d, 0.1 + rnd() * 0.5, Math.sin(a) * d]);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 0.4;
+    beads(parts, rnd, 0xdcae1e, 2, [Math.cos(a) * d, 0.25 + rnd() * 0.4, Math.sin(a) * d], 0.1, 0.045);
+  }
+  return mergeGeos(parts);
+}
+
+/* Heather: barely a bush. A low mat that turns a moor purple. */
+function heather() {
+  const parts = [], rnd = rng(0x6d55);
+  mound(parts, rnd, 0x4a5340, 5, 0.2, 0.34, 1.0, 0.1);
+  for (let i = 0; i < 14; i++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 0.55;
+    const g = new THREE.ConeGeometry(0.035, 0.17, 4);
+    g.translate(Math.cos(a) * d, 0.14 + rnd() * 0.1, Math.sin(a) * d);
+    parts.push(shade(g, 0x8f5684, 0.4));
+  }
+  return mergeGeos(parts);
+}
+
+/* Sage and the dry herbs: grey-green, woody, and the only green thing
+   for a long way in either direction. */
+function sagebrush() {
+  const parts = [], rnd = rng(0xa3c8);
+  for (let i = 0; i < 4; i++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 0.16;
+    cane(parts, rnd, 0x6a6150, 0.34 + rnd() * 0.2, 0.026, 0.5,
+      [Math.cos(a) * d, 0, Math.sin(a) * d]);
+  }
+  mound(parts, rnd, 0x8d9a78, 5, 0.16, 0.30, 0.78, 0.4);
+  return mergeGeos(parts);
+}
+
+/* Where each one grows. `weight` is elevation, as with the trees. */
+/* `block` is a radius you cannot pass; `drag` is how much a thing you
+   can push through costs you. Heather is a mat you walk over, a holly
+   is a wall, and a bramble is the one in between that you remember. */
+const SHRUBS = [
+  { make: holly, biomes: [BIOME.FOREST, BIOME.FIELD], d: 0.5,
+    weight: h => 1 - smoothBand(h, 70, 130), block: 0.42 },
+  { make: bramble, biomes: [BIOME.FOREST, BIOME.MARSH, BIOME.FIELD], d: 0.8,
+    weight: h => 1 - smoothBand(h, 80, 140), eld: 1.1, drag: 0.62 },
+  { make: raspberry, biomes: [BIOME.FOREST, BIOME.MARSH], d: 0.38,
+    weight: h => 1 - smoothBand(h, 70, 120), drag: 0.40 },
+  { make: gorse, biomes: [BIOME.HIGHLAND, BIOME.FIELD], d: 0.55,
+    weight: h => smoothBand(h, 30, 90), block: 0.38 },
+  { make: heather, biomes: [BIOME.HIGHLAND, BIOME.SNOW, BIOME.FIELD], d: 0.6,
+    weight: h => smoothBand(h, 45, 100), drag: 0.14 },
+  { make: sagebrush, biomes: [BIOME.DESERT, BIOME.BEACH, BIOME.VOLCANO, BIOME.HIGHLAND], d: 0.5,
+    weight: h => 1, drag: 0.26 },
+  // the Waystone's patch: selas is tended, not wild, so it grows where
+  // somebody is tending it and almost nowhere else
+  { make: selas, biomes: [BIOME.FIELD, BIOME.FOREST], d: 0.04,
+    weight: h => 1 - smoothBand(h, 40, 90), newarre: 14, drag: 0.12 },
+];
+
+export function makeBushes(scene, gradient) {
+  const mat = surfaceRaw({ vertexColors: true, kind: 'foliage' },
+    m => addWind(m, { pivot: 0.15, amount: 0.12, height: 0.9, sharpness: 1.2 }));
+  const newarre = TOWNS.find(t => t.name === 'NEWARRE');
+  const scatters = SHRUBS.map((sp, si) => {
+    const s = new Scatter(scene, sp.make(), mat, {
+      cell: 16, radius: 120, max: 900, sector: 56, perSector: 150, tall: 1.6,
+      perCell(cx, cz, c) {
+        const out = [];
+        for (let i = 0; i < 3; i++) {
+          const x = cx * c + hash2(cx * 37 + i, cz * 43, 1103 + si * 7) * c;
+          const z = cz * c + hash2(cx * 7, cz * 53 + i, 1117 + si * 11) * c;
+          const h = heightAt(x, z);
+          if (h < 1.6) continue;
+          if (roadDist(x, z) < 8) continue;
+          if (townDist(x, z) < 6) continue;
+          const sl = slopeAt(x, z, 2.5).steep;
+          if (sl > 0.52) continue;
+          const b = biomeAt(x, z, h, sl);
+          if (!sp.biomes.includes(b)) continue;
+          let d = sp.d * sp.weight(h);
+          if (sp.eld) {
+            const e = Math.hypot(x - ELD.x, z - ELD.z);
+            if (e < ELD.r) d *= 1 + (sp.eld - 1) * (1 - e / ELD.r);
+          }
+          if (sp.newarre && newarre) {
+            const n = Math.hypot(x - newarre.x, z - newarre.z);
+            d *= n < 160 ? sp.newarre * (1 - n / 160) + 1 : 1;
+          }
+          if (hash2(cx + i * 3, cz - i * 5, 1307 + si) > d) continue;
+          const v = 0.84 + hash2(cx, cz + i, 1123 + si) * 0.3;
+          out.push({
+            x, y: h - 0.08, z,
+            rot: hash2(cx, cz + i, 1129 + si) * Math.PI * 2,
+            // grass stands near a metre tall, so a shrub that does not
+            // clear it is just a dark patch in the sward
+            scale: 1.25 + hash2(cx + i, cz, 1151 + si) * 0.95,
+            r: v, g: v, b: v,
+          });
+        }
+        return out;
+      },
+      place(m, it) {
+        m.makeRotationY(it.rot);
+        m.scale(SCL.set(it.scale, it.scale, it.scale));
+        m.setPosition(it.x, it.y, it.z);
+      },
+    });
+    s.setShadows(true, false);
+    s.block = sp.block || 0;
+    s.drag = sp.drag || 0;
+    return s;
+  });
+  return {
+    scatters,
+    update(px, pz, budget) { for (const s of scatters) s.update(px, pz, budget); },
+  };
+}
+
+export function updateWind(t, gust, eye) {
   windUniforms.uTime.value = t;
   windUniforms.uGust.value = gust;
+  if (eye) windUniforms.uEye.value.set(eye.x, eye.z);
 }

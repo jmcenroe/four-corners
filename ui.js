@@ -6,6 +6,7 @@ import { WORLD, BIOME, POI } from './world.js';
 import { WEAPONS } from './game.js';
 
 const $ = id => document.getElementById(id);
+const BARK_AT = new window.THREE.Vector3();
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const MAP_BIOME = {
@@ -181,6 +182,7 @@ export class UI {
     this.toastT = 0;
     this.bigT = 0;
     this.dmgNodes = [];
+    this.barkNodes = [];
     this.dlg = null;
     this.baseMap = null;
     this.mini = $('minimap').getContext('2d');
@@ -496,6 +498,29 @@ export class UI {
     this.dmgNodes.push({ el, x, y, z, t: 0, vy: 1.6 + Math.random() * 0.6, ox: (Math.random() - 0.5) * 30 });
   }
 
+  /* A line said out in the world rather than in a panel. Being shouldered
+     aside should not stop the game to open a dialogue box, so the words
+     ride above the speaker's head and fade. */
+  bark(rec, text) {
+    if (rec.barkNode) {
+      const i = this.barkNodes.indexOf(rec.barkNode);
+      if (i >= 0) this.barkNodes.splice(i, 1);
+      rec.barkNode.el.remove();
+    }
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.cssText = 'position:absolute;transform:translate(-50%,-100%);'
+      + 'padding:5px 11px;background:rgba(13,17,24,.78);'
+      + 'border:1px solid rgba(216,199,160,.32);color:#efe7d4;'
+      + "font:13px/1.3 'Barlow Semi Condensed',system-ui,sans-serif;"
+      + 'letter-spacing:.04em;white-space:nowrap;pointer-events:none;'
+      + 'text-shadow:0 1px 4px rgba(0,0,0,.9);transition:opacity .2s';
+    $('hud').appendChild(el);
+    const node = { el, rec, t: 0, life: 3.0 };
+    rec.barkNode = node;
+    this.barkNodes.push(node);
+  }
+
   /* ---------------- dialogue ---------------- */
   dialog(who, text) {
     $('dlgWho').textContent = who;
@@ -572,7 +597,8 @@ export class UI {
 
     // alar wheel, drawn beside the hero the way the game does it
     const wheel = $('stamWrap');
-    const full = f.alar >= f.maxAlar - 0.001;
+    const cap = game.alarCap;
+    const full = f.alar >= cap - 0.001;
     const show = !full || p.state === 'climb' || p.state === 'glide';
     wheel.classList.toggle('hidden', !show);
     if (show) {
@@ -581,7 +607,7 @@ export class UI {
       wheel.style.top = (s.y - 60) + 'px';
       const arc = $('stamArc');
       const C = 2 * Math.PI * 38;
-      const frac = Math.max(0, Math.min(1, f.alar / f.maxAlar));
+      const frac = Math.max(0, Math.min(1, f.alar / cap));
       arc.setAttribute('stroke-dasharray', `${C * frac} ${C}`);
       arc.setAttribute('stroke', f.alar <= 0.001 ? '#e8862a' : full ? '#a8e05a' : '#cfe85a');
     }
@@ -633,6 +659,30 @@ export class UI {
       if (d.t > 1.1 || s.behind) { d.el.remove(); this.dmgNodes.splice(i, 1); }
     }
 
+    // spoken lines, which follow whoever said them
+    for (let i = this.barkNodes.length - 1; i >= 0; i--) {
+      const b = this.barkNodes[i];
+      b.t += dt;
+      const r = b.rec;
+      const o = r.obj;
+      let drop = b.t > b.life || r.gone || !o || !o.parent;
+      if (!drop) {
+        o.getWorldPosition(BARK_AT);
+        const s = game.project(BARK_AT.x, BARK_AT.y + 2.05, BARK_AT.z);
+        if (s.behind) drop = true;
+        else {
+          b.el.style.left = s.x + 'px';
+          b.el.style.top = s.y + 'px';
+          b.el.style.opacity = String(Math.min(1, (b.life - b.t) / 0.5));
+        }
+      }
+      if (drop) {
+        b.el.remove();
+        this.barkNodes.splice(i, 1);
+        if (r.barkNode === b) r.barkNode = null;
+      }
+    }
+
     // transient panels
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('on'); }
     if (this.bigT > 0) { this.bigT -= dt; if (this.bigT <= 0) $('bigtitle').classList.remove('on'); }
@@ -643,7 +693,35 @@ export class UI {
       f.hearts <= 1 ? 0.3 + Math.sin(game.time * 4) * 0.12 : 0));
 
     this.drawMinimap(game);
-    $('compassN').style.transform = `rotate(0deg)`;
+    /* The dial is turned so the camera's view is up, so north sits at
+       whatever angle is left over, and the pip has to show the player's
+       own heading rather than the camera's — they are rarely the same,
+       and with the camera trailing a turn the difference reads as the
+       arrow pointing the wrong way entirely. */
+    /* The dial is drawn with its vertical axis flipped, so that world
+       north is up and the world's right hand is the dial's right hand.
+       Without that flip a rotation can put the view at the top or put
+       right on the right, but never both — which is why headings read
+       backwards however the angle was tweaked. */
+    const dial = -(game.cam.yaw + Math.PI);
+    $('compassN').style.transform = `rotate(${dial}rad)`;
+    const pip = $('minimapPip');
+    if (pip) {
+      /* Work the arrow out through the same transform the dial itself
+         uses, rather than deriving an angle by hand: put a point one
+         step ahead along the direction of travel, run it through the
+         rotation the canvas applies, and aim at where it lands. Doing
+         the trigonometry separately is how it ended up mirrored. */
+      const p = game.p;
+      const moving = Math.hypot(p.vx, p.vz) > 0.6;
+      const head = moving ? Math.atan2(p.vx, p.vz) : p.yaw;
+      const ax = Math.sin(head), az = Math.cos(head);
+      const cs = Math.cos(dial), sn = Math.sin(dial);
+      const sx = ax * cs + az * sn;          // where the canvas puts it
+      const sy = ax * sn - az * cs;          // ...including the flip
+      pip.style.transform =
+        `translate(-50%, -50%) rotate(${Math.atan2(sx, -sy)}rad)`;
+    }
   }
 
   /* ---------------- minimap ---------------- */
@@ -699,10 +777,28 @@ export class UI {
     const srcSpan = span / (hm.half * 2) * base.width;
     c.translate(S / 2, S / 2);
     c.rotate(-(game.cam.yaw + Math.PI));
+    c.scale(1, -1);                  // flip z so right stays right
     c.imageSmoothingEnabled = true;
     c.drawImage(base, px - srcSpan / 2, pz - srcSpan / 2, srcSpan, srcSpan, -S / 2, -S / 2, S, S);
-    // markers
     const scale = S / span;
+
+    /* the road, drawn as the line it is: without it the dial is a green
+       disc with dots on it and tells you nothing about where you are */
+    if (game.roadPoints) {
+      c.lineWidth = 7; c.strokeStyle = 'rgba(146,138,122,.85)';
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath();
+      let started = false;
+      for (const [rx, rz] of game.roadPoints) {
+        const dx = (rx - game.p.x) * scale, dz = (rz - game.p.z) * scale;
+        if (!started) { c.moveTo(dx, dz); started = true; } else c.lineTo(dx, dz);
+      }
+      c.stroke();
+      c.lineWidth = 2.4; c.strokeStyle = 'rgba(196,188,170,.6)';
+      c.stroke();
+    }
+
+    // markers
     for (const poi of game.pois) {
       const dx = poi.x - game.p.x, dz = poi.z - game.p.z;
       if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) continue;
@@ -716,12 +812,47 @@ export class UI {
       if (!col) continue;
       c.save();
       c.translate(dx * scale, dz * scale);
+      c.scale(1, -1);                // undo the flip for the glyph
       c.rotate(game.cam.yaw + Math.PI);
       c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
       c.fillStyle = col; c.fill();
       c.lineWidth = 1.4; c.strokeStyle = 'rgba(10,13,19,.85)'; c.stroke();
       c.restore();
     }
+
+    /* Living things, which is most of what you actually want from a dial
+       at this range: who is hostile, who is just on the road. */
+    const blip = (wx, wz, r, fill, ring) => {
+      const dx = wx - game.p.x, dz = wz - game.p.z;
+      if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) return;
+      c.save();
+      c.translate(dx * scale, dz * scale);
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+      c.fillStyle = fill; c.fill();
+      if (ring) { c.lineWidth = 1.2; c.strokeStyle = ring; c.stroke(); }
+      c.restore();
+    };
+    for (const e of game.enemies) {
+      if (!e.alive || e.scene !== game.scene) continue;
+      blip(e.x, e.z, e.alert ? 4.2 : 3.2,
+        e.alert ? '#ff5a4a' : 'rgba(216,84,70,.7)', 'rgba(10,13,19,.8)');
+    }
+    for (const tr of game.travellers || []) {
+      for (const part of tr.parts) {
+        if (part.rides || part.wheels) continue;
+        const pos = part.obj.position;
+        blip(pos.x, pos.z, 2.6, 'rgba(206,196,170,.85)');
+      }
+    }
+    for (const f of game.townsfolk || []) blip(f.x, f.z, 2.4, 'rgba(206,196,170,.7)');
+
+    c.restore();
+
+    // a ring at half range, so the dial has a sense of scale
+    c.save();
+    c.translate(S / 2, S / 2);
+    c.beginPath(); c.arc(0, 0, S * 0.25, 0, Math.PI * 2);
+    c.lineWidth = 1; c.strokeStyle = 'rgba(216,199,160,.14)'; c.stroke();
     c.restore();
   }
 
@@ -751,8 +882,12 @@ export class UI {
           : 'Wake any waystone and the trick is yours' },
       { icon: 'heart', name: 'CONSTITUTION', val: f.maxHearts,
         desc: 'Each one is four quarters of life' },
-      { icon: 'alar', name: 'ALAR', val: f.maxAlar.toFixed(1) + '×',
+      { icon: 'alar', name: f.nameLost ? 'ALAR  ·  NAME LOST' : 'ALAR',
+        val: game.alarCap.toFixed(1) + '×', dim: !!f.nameLost,
         desc: 'The will you spend climbing, running and calling the wind; it returns when you stand still' },
+      { icon: 'rune', name: 'THE LACKLESS BOX', val: f.box ? '1' : '—', dim: !f.box,
+        desc: f.box ? 'Roah wood, no hinge and no lid. It will not open for you'
+                    : 'Somebody is keeping it, and it is not you' },
       { icon: 'talent', name: 'TALENTS', val: f.talents,
         desc: 'Ten jots to a talent, twelve drabs to a jot — and chests out here are commoner than shops' },
     ]);
@@ -776,6 +911,9 @@ export class UI {
         desc: `It is ${game.sky.clockText()} out here, and ${game.sky.rain > 0.3 ? 'raining' : game.sky.isNight ? 'dark' : 'clear'}` },
       { icon: 'grave', name: 'DEATHS', val: f.deaths,
         desc: f.deaths ? 'The road endures' : 'Not once' },
+      { icon: 'rune', name: 'SIGNS SEEN', val: f.signsSeen || 0, dim: !f.signsSeen,
+        desc: f.signsSeen ? 'Nobody who was there will discuss it'
+                          : 'The world has not gone wrong near you yet' },
       { icon: 'map', name: 'LAND WALKED', val: Object.keys(f.seen).length,
         desc: 'Map squares you have seen with your own eyes' },
     ]);
@@ -792,6 +930,7 @@ export class UI {
       ['waystone', 'waystone'], ['delve', 'delve'], ['camp', 'camp'],
       ['inn', 'inn'], ['university', 'the University'], ['you', 'you'],
     ].map(([k, label]) => `<span>${icon(k, 17)}${label}</span>`).join('')
+      + '<span><svg width="17" height="17"><path d="M2 13 Q7 4 15 6" stroke="#d8bd72" stroke-width="2.2" fill="none"/></svg>your route</span>'
       + '<span class="note">Land stays dark until you walk it or wake its waystone</span>';
     this.drawBigMap(game);
   }
@@ -831,6 +970,29 @@ export class UI {
     }
     c.putImageData(img, 0, 0);
 
+    /* the route you actually walked, laid over the fog so the map reads
+       as a record of the journey rather than just a list of places */
+    const toX = x => ((x + hm.half) / (hm.half * 2)) * S;
+    if (game.roadPoints) {
+      c.lineWidth = 3; c.strokeStyle = 'rgba(150,142,126,.5)';
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath();
+      game.roadPoints.forEach(([rx, rz], i) =>
+        i ? c.lineTo(toX(rx), toX(rz)) : c.moveTo(toX(rx), toX(rz)));
+      c.stroke();
+    }
+    const tr = game.f.trail;
+    if (tr && tr.length > 3) {
+      c.lineWidth = 2.2; c.strokeStyle = 'rgba(216,189,114,.75)';
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath();
+      for (let i = 0; i < tr.length; i += 2) {
+        const x = toX(tr[i]), y = toX(tr[i + 1]);
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+    }
+
     // markers
     const marks = $('mapmarks');
     marks.innerHTML = '';
@@ -857,9 +1019,15 @@ export class UI {
              <text x="${mx + 14}" y="${my + 4}" fill="#efe7d4" font-size="11" font-family="Cinzel" letter-spacing="1.6">THE UNIVERSITY</text></g>`);
       }
     }
+    /* The map is drawn north-up and unrotated, so world +x runs right and
+       world +z runs down the page. The glyph points up at zero rotation,
+       and SVG rotates clockwise, so a heading h wants 180deg - h — not h
+       itself, which is the mirrored version the arrow used to show. */
     const [px, py] = toPx(game.p.x, game.p.z);
-    const a = -(game.cam.yaw + Math.PI) * 180 / Math.PI;
-    add(`<g transform="translate(${px} ${py}) rotate(${-a})">
+    const moving = Math.hypot(game.p.vx, game.p.vz) > 0.6;
+    const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
+    const a = 180 - head * 180 / Math.PI;
+    add(`<g transform="translate(${px} ${py}) rotate(${a})">
       <path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#ffffff" stroke="#0a0d13" stroke-width="1.5"/></g>`);
   }
 

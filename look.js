@@ -14,7 +14,7 @@
    it, and restyle() walks the scenes replacing them in place.
    ============================================================ */
 
-import { triplanar } from './textures.js';
+import { triplanar, setTriCamera } from './textures.js';
 
 const THREE = window.THREE;
 
@@ -41,7 +41,7 @@ const KINDS = {
   wood:    { roughness: 0.80, metalness: 0.0 },
   // leaves and grass are thin: the sky has to reach the shaded side of them
   // or every blade turns into a black spike
-  foliage: { roughness: 0.84, metalness: 0.0, env: 1.15 },
+  foliage: { roughness: 0.86, metalness: 0.0, env: 0.95 },
   metal:   { roughness: 0.34, metalness: 0.92 },
   chitin:  { roughness: 0.42, metalness: 0.15 },
   brass:   { roughness: 0.40, metalness: 0.80 },
@@ -121,9 +121,12 @@ function addGrain(mat, amount) {
    crossing a hillside are one of the strongest cues that a landscape is
    real rather than lit by a lamp in a box. */
 export const SKYCLOCK = { uTime: { value: 0 }, uCloud: { value: 0.42 } };
-export function tickLook(t, cloud) {
+export function tickLook(t, cloud, cam) {
   SKYCLOCK.uTime.value = t;
   if (cloud !== undefined) SKYCLOCK.uCloud.value = cloud;
+  // the triplanar materials fade their detail by range, so they need
+  // to be told where the eye is
+  if (cam) setTriCamera(cam.x, cam.y, cam.z);
 }
 
 function addCloudShadow(mat) {

@@ -49,6 +49,8 @@ let SEED = 20261204;
 let FIELD = null;      // eroded heights
 let FLOW = null;       // how much water passes through each cell
 let FLOW_MAX = 1;
+let ROADW = null;      // 0..255 — how much a cell belongs to the graded road
+let ROAD_PROF = null;  // the surveyed height of the road, station by station
 
 export function hash2(x, y, salt = 0) {
   let h = (x | 0) * 374761393 + (y | 0) * 668265263 + (salt | 0) * 2246822519
@@ -75,7 +77,7 @@ let n1, n2, n3, n4;
     reads the land — heights, biomes, POI placement — goes through these. */
 export function reseed(seed) {
   SEED = (seed >>> 0) || 1;
-  FIELD = null; FLOW = null;
+  FIELD = null; FLOW = null; ROADW = null; ROAD_PROF = null;
   WORLD.seed = SEED;
   n1 = makeNoise(SEED);
   n2 = makeNoise(SEED ^ 0x9e3779b9);
@@ -151,9 +153,9 @@ function rawHeight(x, z) {
 
   // the Archives stand on their own rise
   for (const t of TOWNS) {
-    const td = Math.hypot(x - t.x, z - t.z);
-    if (td < t.r + 70) {
-      const flat = smooth(t.r + 60, t.r * 0.55, td);
+    const td = townEdge(t, x, z);
+    if (td < 70) {
+      const flat = smooth(60, -t.r * 0.35, td);
       if (flat > 0) {
         if (t.base === undefined) t.base = Math.max(6, h);
         h = h * (1 - flat) + t.base * flat;
@@ -190,9 +192,9 @@ function carveLandmarks(x, z, h) {
   }
 
   for (const t of TOWNS) {
-    const td = Math.hypot(x - t.x, z - t.z);
-    if (td < t.r + 70) {
-      const flat = smooth(t.r + 60, t.r * 0.55, td);
+    const td = townEdge(t, x, z);
+    if (td < 70) {
+      const flat = smooth(60, -t.r * 0.35, td);
       if (flat > 0) {
         if (t.base === undefined) t.base = Math.max(6, h);
         h = h * (1 - flat) + t.base * flat;
@@ -212,6 +214,9 @@ function carveLandmarks(x, z, h) {
 export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWater) {
   const tick = onStep || (() => {});
   const f = new Float32Array(GRID * GRID);
+  // a new seed is a new land: the levelled height under each town has to
+  // be measured again rather than carried over from the last world
+  for (const t of TOWNS) delete t.base;
 
   tick('laying down the bedrock');
   for (let j = 0; j < GRID; j++) {
@@ -257,6 +262,10 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
     }
   }
 
+  tick('cutting the road through');
+  gradeRoad(f);
+  await new Promise(r => setTimeout(r, 0));
+
   FIELD = f; FLOW = flow; FLOW_MAX = fmax;
   tick('the land has settled');
 }
@@ -281,6 +290,142 @@ function sampleField(grid, x, z) {
        + grid[k + GRID] * (1 - tx) * tz + grid[k + GRID + 1] * tx * tz;
 }
 
+/* ============================================================
+   Grading the Great Stone Road
+
+   A road is not a stripe painted over whatever the water left. It is
+   surveyed: the engineers pick a line, hold it to a grade a loaded cart
+   can take, and then make the ground agree — cutting a notch through the
+   spur, banking across the hollow. Laying the road over the absolute
+   grade of the mountains, which is what it used to do, gives you a
+   carriageway at forty degrees and a world that reads as painted-on.
+
+   So: sample the eroded land along the centreline, smooth it into a
+   surveyor's line, limit it to a walkable gradient, then blend the grid
+   toward that line over a width that grows with the depth of the cut.
+   Deep cuts therefore open out into a pass with real side slopes.
+   ============================================================ */
+const ROAD_GRADE = 0.085;     // the steepest rise a cart is asked to take
+const ROAD_FILL_MAX = 11;     // metres of embankment before we stop banking
+const STATION = 6;            // metres between survey points
+
+/** Moving average of half-width r, clamped at the ends. */
+function boxBlur(a, r) {
+  const n = a.length;
+  const pre = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + a[i];
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const lo = Math.max(0, i - r), hi = Math.min(n - 1, i + r);
+    out[i] = (pre[hi + 1] - pre[lo]) / (hi - lo + 1);
+  }
+  return out;
+}
+
+function gradeRoad(f) {
+  const n = Math.ceil(ROAD_LENGTH / STATION) + 1;
+  const ds = ROAD_LENGTH / (n - 1);
+  const ground = new Float32Array(n);   // what the water left
+  const prof = new Float32Array(n);     // what the road will sit at
+
+  for (let i = 0; i < n; i++) {
+    const pt = roadPointAt(i * ds);
+    // average across the carriageway: one gully under the verge should
+    // not decide the height of the road
+    let sum = 0, c = 0;
+    for (let k = -1; k <= 1; k++) {
+      const h = sampleField(f, pt.x - pt.dz * k * 5, pt.z + pt.dx * k * 5);
+      if (h !== null) { sum += h; c++; }
+    }
+    ground[i] = c ? sum / c : 20;
+    prof[i] = ground[i];
+  }
+
+  /* The surveyor's line: a wide moving average, run three times, which
+     carries a quarter-kilometre of context instead of the ten metres a
+     neighbour-smoothing pass manages. */
+  let line = prof;
+  for (let pass = 0; pass < 3; pass++) line = boxBlur(line, 11);
+  prof.set(line);
+
+  // an embankment is earth somebody had to carry up there: cap it
+  for (let i = 0; i < n; i++) prof[i] = Math.min(prof[i], ground[i] + ROAD_FILL_MAX);
+
+  /* Hold it to grade — exactly, in two sweeps. Each station may sit no
+     higher than its neighbour plus one step, which is the whole of the
+     rule; lowering only, so the cap above survives it and a spur is cut
+     through rather than climbed. */
+  const step = ROAD_GRADE * ds;
+  for (let i = 1; i < n; i++) if (prof[i] > prof[i - 1] + step) prof[i] = prof[i - 1] + step;
+  for (let i = n - 2; i >= 0; i--) if (prof[i] > prof[i + 1] + step) prof[i] = prof[i + 1] + step;
+
+  /* How far the earthworks reach either side, measured per station so the
+     width changes smoothly along the road instead of per cell. */
+  const reach = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const depth = Math.abs(prof[i] - ground[i]);
+    reach[i] = ROAD_EDGE + Math.min(130, 9 + depth * 1.9);
+  }
+
+  ROAD_PROF = { n, ds, prof, ground, reach };
+
+  // widest the works ever get, so most of the grid can be skipped outright
+  let far = 0;
+  for (let i = 0; i < n; i++) if (reach[i] > far) far = reach[i];
+
+  // a box around the whole route, so most of a 1024 grid is never projected
+  let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+  for (const [rx, rz] of ROAD) {
+    if (rx < bx0) bx0 = rx; if (rx > bx1) bx1 = rx;
+    if (rz < bz0) bz0 = rz; if (rz > bz1) bz1 = rz;
+  }
+  bx0 -= far; bx1 += far; bz0 -= far; bz1 += far;
+
+  const mask = new Uint8Array(GRID * GRID);
+  for (let j = 0; j < GRID; j++) {
+    const z = -GRID_HALF + j * GRID_STEP;
+    if (z < bz0 || z > bz1) continue;
+    for (let i = 0; i < GRID; i++) {
+      const x = -GRID_HALF + i * GRID_STEP;
+      if (x < bx0 || x > bx1) continue;
+      const near = roadProject(x, z);
+      if (near.dist > far) continue;
+      const k = near.s / ds;
+      const a = Math.max(0, Math.min(n - 1, Math.floor(k)));
+      const b = Math.min(n - 1, a + 1);
+      const t = k - a;
+      const target = prof[a] + (prof[b] - prof[a]) * t;
+      const out = reach[a] + (reach[b] - reach[a]) * t;
+      if (near.dist >= out) continue;
+      const w = smooth(out, ROAD_EDGE, near.dist);
+      const q = j * GRID + i;
+      f[q] = f[q] * (1 - w) + target * w;
+      mask[q] = (w * 255) | 0;
+    }
+  }
+  ROADW = mask;
+}
+
+/** How much of a cell is made road, 0..1 — used to keep detail noise off
+    a surface that has been graded flat. */
+function roadWeight(x, z) {
+  if (!ROADW) return 0;
+  const fx = (x + GRID_HALF) / GRID_STEP, fz = (z + GRID_HALF) / GRID_STEP;
+  if (fx < 0 || fz < 0 || fx >= GRID - 1 || fz >= GRID - 1) return 0;
+  const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = j * GRID + i;
+  return (ROADW[k] * (1 - tx) * (1 - tz) + ROADW[k + 1] * tx * (1 - tz)
+    + ROADW[k + GRID] * (1 - tx) * tz + ROADW[k + GRID + 1] * tx * tz) / 255;
+}
+
+/** The surveyed height of the carriageway `s` metres along the road. */
+export function roadHeightAt(s) {
+  if (!ROAD_PROF) return null;
+  const { n, ds, prof } = ROAD_PROF;
+  const k = Math.max(0, Math.min(n - 1, s / ds));
+  const a = Math.floor(k), b = Math.min(n - 1, a + 1);
+  return prof[a] + (prof[b] - prof[a]) * (k - a);
+}
+
 /** The ground the game runs on: eroded rock plus a breath of fine detail. */
 export function heightAt(x, z) {
   if (!FIELD) return rawHeight(x, z);
@@ -292,7 +437,9 @@ export function heightAt(x, z) {
      re-cuts the coast into thousands of puddles after the water has
      already been resolved, which is exactly what it used to look like. */
   const nearSea = Math.min(1, Math.abs(h) / 2.2);
-  return h + fbm(n4, x, z, 2, 0.055) * 0.5 * nearSea * nearSea;
+  // ...and off the road, which was graded flat on purpose
+  const paved = 1 - roadWeight(x, z);
+  return h + fbm(n4, x, z, 2, 0.055) * 0.5 * nearSea * nearSea * paved;
 }
 
 /** 0 at a ridge, 1 in a channel that carries real water. */
@@ -331,6 +478,10 @@ export function biomeAt(x, z, h, steep) {
   if (h < 0.2) return BIOME.OCEAN;
   const { temp, moist } = climateAt(x, z);
   if (h < 2.6) return BIOME.BEACH;
+  /* The Eld is a place, not a roll of the dice. Without this the old
+     forest only existed on seeds whose noise happened to put forest
+     there — on this one its heart came out desert. */
+  if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
   if (h > 168) return BIOME.SNOW;
   if (temp > 0.42 && h > 90) return BIOME.VOLCANO;
   if (h > 112 || (steep !== undefined && steep > 0.62)) return BIOME.HIGHLAND;
@@ -421,20 +572,25 @@ function mixHex(a, b, t) {
 export const POI = {
   WAYSTONE: 'waystone', DELVE: 'delve', CAMP: 'camp', CHEST: 'chest',
   RUNE: 'rune', STATUE: 'statue', INN: 'inn', UNIVERSITY: 'university', TOWN: 'town',
+  FAERING: 'faering',
 };
 
 /* Waystones stand at the old crossroads of the Four Corners. Each one you
    wake draws its own stretch of country onto your map. */
+/* The Four Corners, compressed to four kilometres. Relative position is
+   kept where it can be: Imre across the river from the University, the
+   road running Tarbean in the west to Severen in the east, Ademre and
+   the Stormwal out past the edge of anywhere sensible. */
 const WAYSTONE_SITES = [
   { x: -120, z: 700, name: 'IMRE' },
   { x: 760, z: 300, name: 'THE GREAT STONE ROAD' },
   { x: -820, z: 240, name: 'THE ELD' },
   { x: 320, z: -180, name: 'THE UNIVERSITY' },
-  { x: 1180, z: -520, name: 'VINTAS' },
+  { x: 1180, z: -520, name: 'LEVINSHIR' },
   { x: -1120, z: -600, name: 'THE STORMWAL' },
   { x: -400, z: 1340, name: 'TARBEAN' },
   { x: 980, z: 1060, name: 'SEVEREN' },
-  { x: -1380, z: 820, name: 'ADEMRE' },
+  { x: -1380, z: 820, name: 'HAERT' },
   { x: 540, z: -1240, name: 'TREBON' },
 ];
 
@@ -454,13 +610,27 @@ export const ROAD = [
    of it. Both termini carry a town; the terrain is levelled under them
    and nothing is planted inside the walls. */
 export const TOWNS = [
-  { x: -400, z: 1340, r: 78, name: 'TARBEAN' },
-  { x: 980, z: 1060, r: 72, name: 'SEVEREN' },
+  { x: -400, z: 1340, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9 },
+  { x: 980, z: 1060, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
+  // a nowhere village off the road: an inn, a few houses, and no reason
+  // for anyone to come. Nothing hunts you here.
+  { x: -1010, z: 560, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },
 ];
+
+/* Distance to the edge of a town, measured against the shape of the town
+   rather than a circle: a port laid out in blocks sits on a rectangular
+   pad, a village strung along a road sits on a long thin one, and
+   neither of them should flatten a disc of hillside. */
+export function townEdge(t, x, z) {
+  const dx = Math.abs(x - t.x) - t.r * (t.hw || 1);
+  const dz = Math.abs(z - t.z) - t.r * (t.hd || 1);
+  const ox = Math.max(dx, 0), oz = Math.max(dz, 0);
+  return Math.hypot(ox, oz) + Math.min(Math.max(dx, dz), 0);
+}
 
 export function townDist(x, z) {
   let best = Infinity;
-  for (const t of TOWNS) best = Math.min(best, Math.hypot(x - t.x, z - t.z) - t.r);
+  for (const t of TOWNS) best = Math.min(best, townEdge(t, x, z));
   return best;
 }
 
@@ -530,23 +700,55 @@ export function buildPOIs() {
     list.push({ kind, x, z, y: h, id: kind + ':' + Math.round(x) + ':' + Math.round(z), ...extra });
   };
 
-  // waystones: nudge each onto the highest nearby spot so they read as landmarks
+  /* Waystones: nudge each onto the highest nearby spot so it reads as a
+     landmark. The search widens in rings until it finds real ground —
+     a fixed three-ring sweep dropped any region whose coast the erosion
+     happened to put under water that seed, and a missing greystone is a
+     door that can never be opened. */
   WAYSTONE_SITES.forEach((t, i) => {
     let bx = t.x, bz = t.z, bh = heightAt(t.x, t.z);
-    for (let a = 0; a < 24; a++) {
-      const th = a / 24 * Math.PI * 2, r = 60 + (a % 3) * 45;
-      const x = t.x + Math.cos(th) * r, z = t.z + Math.sin(th) * r;
-      const h = heightAt(x, z);
-      if (h > bh && h < 200) { bh = h; bx = x; bz = z; }
+    for (let ring = 1; ring <= 12; ring++) {
+      const r = ring * 60;
+      for (let a = 0; a < 32; a++) {
+        const th = (a / 32 + ring * 0.11) * Math.PI * 2;
+        const x = t.x + Math.cos(th) * r, z = t.z + Math.sin(th) * r;
+        if (Math.hypot(x, z) > WORLD.radius * 0.97) continue;
+        const h = heightAt(x, z);
+        if (h > bh && h < 200) { bh = h; bx = x; bz = z; }
+      }
+      // high enough to stand over the country around it: stop looking
+      if (bh >= 14) break;
     }
-    if (bh < 4) return;
+    if (bh < 4) {
+      console.warn('no ground for the waystone at', t.name);
+      return;
+    }
     push(POI.WAYSTONE, bx, bz, { name: t.name, region: i });
   });
 
   push(POI.UNIVERSITY, UNIVERSITY.x, UNIVERSITY.z, { name: 'THE FOUR CORNERS UNIVERSITY' });
+  // unmarked on any map: you find it by walking into it
+  push(POI.FAERING, FAE_RING.x, FAE_RING.z, { name: 'A RING OF GREYSTONES' });
 
   // the road has to run between somewhere and somewhere else
-  TOWNS.forEach((t, i) => push(POI.TOWN, t.x, t.z, { name: t.name, radius: t.r, seed: 101 + i * 37 }));
+  /* A town is built with its gate on the plan's +z side, so the whole
+     plan is turned to put that gate where the road actually leaves —
+     otherwise the traffic walks in through the wall. */
+  TOWNS.forEach((t, i) => {
+    let gateYaw = 0, best = Infinity, k = -1;
+    for (let j = 0; j < ROAD.length; j++) {
+      const d = Math.hypot(ROAD[j][0] - t.x, ROAD[j][1] - t.z);
+      if (d < best) { best = d; k = j; }
+    }
+    if (best < t.r * 2.2) {
+      const nxt = ROAD[k === ROAD.length - 1 ? k - 1 : k + 1];
+      gateYaw = Math.atan2(nxt[0] - t.x, nxt[1] - t.z);
+    }
+    push(POI.TOWN, t.x, t.z, {
+      name: t.name, radius: t.r, seed: 101 + i * 37,
+      plan: t.plan, safe: !!t.safe, gateYaw,
+    });
+  });
 
   const n = Math.ceil(WORLD.radius * 2 / CELL);
   for (let cz = -n; cz <= n; cz++) {
@@ -557,6 +759,9 @@ export function buildPOIs() {
       if (Math.hypot(px, pz) > WORLD.radius * 0.97) continue;
       const h = heightAt(px, pz);
       if (h < 3) continue;
+      // a village that nothing hunts in cannot have a bandit camp in it
+      if (TOWNS.some(t => t.safe && townEdge(t, px, pz) < 80)) continue;
+      if (Math.hypot(px - FAE_RING.x, pz - FAE_RING.z) < FAE_RING.r * 3) continue;
       const st = slopeAt(px, pz).steep;
 
       if (r0 < 0.26 && st < 0.44) push(POI.DELVE, px, pz, { variant: Math.floor(hash2(cx, cz, 23) * 4) });
@@ -611,17 +816,43 @@ export function sampleHeightmap(hm, x, z) {
 /* ============================================================
    Flora density — what grows where, used by the scatterers
    ============================================================ */
+/* The Eld is old forest — the one place in the Four Corners where the
+   trees close over your head and nobody goes in without a reason. */
+export const ELD = { x: -820, z: 240, r: 520 };
+
+/** 0 outside the Eld, 1 at its heart. */
+export function eldDepth(x, z) {
+  const d = Math.hypot(x - ELD.x, z - ELD.z);
+  if (d >= ELD.r) return 0;
+  const t = 1 - d / ELD.r;
+  return t * t * (3 - 2 * t);
+}
+
+/* Where the old forest is oldest there is a ring of greystones with
+   nothing growing inside it, and the air is wrong. */
+export const FAE_RING = { x: ELD.x - 86, z: ELD.z + 112, r: 11 };
+
 export function treeDensity(x, z, h, b) {
   if (h < 2.5 || h > 150) return 0;
+  let d;
   switch (b) {
-    case BIOME.FOREST: return 0.85;
-    case BIOME.MARSH: return 0.45;
-    case BIOME.FIELD: return 0.16;
-    case BIOME.HIGHLAND: return 0.10;
-    case BIOME.DESERT: return 0.02;
-    case BIOME.SNOW: return 0.12;
-    default: return 0.04;
+    case BIOME.FOREST: d = 1.0; break;
+    case BIOME.MARSH: d = 0.58; break;
+    case BIOME.FIELD: d = 0.22; break;
+    case BIOME.HIGHLAND: d = 0.20; break;
+    case BIOME.BEACH: d = 0.035; break;    // a few palms above the tideline
+    case BIOME.DESERT: d = 0.015; break;   // and almost nothing out here
+    case BIOME.SNOW: d = 0.14; break;
+    case BIOME.VOLCANO: d = 0.05; break;
+    default: d = 0.05;
   }
+  // nothing holds above the treeline, wherever the biome says otherwise
+  if (h > 120) d *= Math.max(0, 1 - (h - 120) / 40);
+  /* The Eld closes over your head. Deep in it every candidate takes,
+     and the crowns run together into one roof. */
+  const eld = eldDepth(x, z);
+  if (eld > 0) d = Math.min(1, d + eld * 1.1);
+  return d;
 }
 
 export function grassDensity(x, z, h, b) {
@@ -630,10 +861,11 @@ export function grassDensity(x, z, h, b) {
     case BIOME.FIELD: return 1.0;
     case BIOME.FOREST: return 0.72;
     case BIOME.MARSH: return 0.85;
-    case BIOME.HIGHLAND: return 0.3;
-    case BIOME.BEACH: return 0.12;
-    case BIOME.SNOW: return 0.05;
-    case BIOME.DESERT: return 0.08;
+    case BIOME.HIGHLAND: return 0.34;
+    case BIOME.BEACH: return 0.05;     // marram in the dunes, not a lawn
+    case BIOME.SNOW: return 0.04;
+    case BIOME.DESERT: return 0.03;
+    case BIOME.VOLCANO: return 0.04;
     default: return 0.2;
   }
 }
