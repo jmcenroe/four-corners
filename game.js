@@ -1557,7 +1557,12 @@ export class Game {
   update(dt) {
     const inp = this.input;
 
-    if (inp.hit('KeyM')) { this.audio.setMuted(!this.audio.muted); this.ui.toast(this.audio.muted ? 'SOUND OFF' : 'SOUND ON'); }
+    if (inp.hit('KeyM')) {
+      this.audio.setMuted(!this.audio.muted);
+      this.ui.toast(this.audio.muted ? 'SOUND OFF' : 'SOUND ON');
+      const box = document.getElementById('optMute');
+      if (box) box.checked = !this.audio.muted;   // the options pane must agree
+    }
 
     if (this.state === 'title' || this.state === 'loading') {
       this.sky.update(dt, this.camera.position, this.time);

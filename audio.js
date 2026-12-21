@@ -141,6 +141,29 @@ const MOODS = {
 };
 
 
+/* A second of silence as a data URI, built rather than pasted — a
+   literal long enough not to retrigger hundreds of times a second is
+   ten kilobytes of base64, and a two-sample one loops pathologically.
+   8-bit unsigned mono at 8 kHz; silence is 0x80, not zero. */
+function silentWav(seconds) {
+  const rate = 8000, n = rate * seconds, len = 44 + n;
+  const b = new Uint8Array(len), v = new DataView(b.buffer);
+  const tag = (off, str) => { for (let i = 0; i < str.length; i++) b[off + i] = str.charCodeAt(i); };
+  tag(0, 'RIFF'); v.setUint32(4, len - 8, true); tag(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);        // fmt chunk size
+  v.setUint16(20, 1, true);         // PCM
+  v.setUint16(22, 1, true);         // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate, true);      // byte rate: 1 byte per sample
+  v.setUint16(32, 1, true);         // block align
+  v.setUint16(34, 8, true);         // bits
+  tag(36, 'data'); v.setUint32(40, n, true);
+  b.fill(0x80, 44);
+  let s = '';
+  for (let i = 0; i < len; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return 'data:audio/wav;base64,' + btoa(s);
+}
+
 export class Score {
   constructor() {
     this.ctx = null;
@@ -157,6 +180,7 @@ export class Score {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    this._unlockForPhone();
     const ctx = this.ctx = new AC();
 
     this.master = ctx.createGain();
@@ -205,6 +229,55 @@ export class Score {
   }
 
   resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+
+  /* ----------------------------------------------------------
+     Getting a phone to make a sound at all.
+
+     Two separate problems, neither of which exists on a desktop:
+
+     1. iOS silences Web Audio outright when the ring/silent switch is
+        on — unless the page has declared itself to be media playback
+        rather than incidental UI noise. `navigator.audioSession` says
+        so directly on iOS 16.4 and later. Before that the only way to
+        say it is to actually be playing an <audio> element, so a
+        looping silent clip stands in; it costs nothing and the data
+        URI keeps it inside the artifact's CSP.
+     2. The context is suspended whenever the tab goes to the
+        background, which on a phone is every time a call, a
+        notification or the lock button happens — and nothing was ever
+        waking it back up. `armWake` below does.
+     ---------------------------------------------------------- */
+  _unlockForPhone() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch (e) { /* not supported; the silent clip below is the fallback */ }
+    try {
+      if (!this._silent) {
+        const a = this._silent = new Audio(silentWav(1));
+        a.loop = true;
+        a.volume = 0.0001;
+        a.setAttribute('playsinline', '');
+      }
+      const p = this._silent.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* no media element, or the CSP refused it */ }
+  }
+
+  /** Wake the context on any touch, and whenever the tab comes back. */
+  armWake(canvas) {
+    if (this._armed) return;
+    this._armed = true;
+    const wake = () => {
+      this.resume();
+      if (this._silent && this._silent.paused) {
+        const p = this._silent.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    };
+    addEventListener('pointerdown', wake, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+    if (canvas) canvas.addEventListener('pointerdown', wake, { passive: true });
+  }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.9; }
   setMusicVolume(v) { this.musicVol = v; if (this.musicBus) this.musicBus.gain.value = v; }
 

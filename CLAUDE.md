@@ -375,6 +375,22 @@ it playable on a phone.
 
 ## Audio notes
 
+- **A phone needs two separate unlocks and neither exists on a desktop.**
+  `Score._unlockForPhone` does both, from the BEGIN click — the one
+  guaranteed user gesture. (1) iOS silences Web Audio outright when the
+  ring/silent switch is on unless the page has declared itself media
+  playback: `navigator.audioSession.type = 'playback'` on 16.4+, and a
+  looping silent `<audio>` (built by `silentWav`, a data URI so the CSP
+  allows it) as the fallback. Do not shorten that clip — a two-sample
+  loop retriggers thousands of times a second. (2) The context is
+  suspended every time the tab backgrounds, which on a phone is every
+  call and every lock; `Score.armWake` resumes it on any pointerdown
+  and on `visibilitychange`.
+- **`M` mutes, and a phone has no `M`.** The Options pane carries an
+  `optMute` checkbox; the key handler writes back to it so the two
+  never disagree.
+
+
 The score is written themes per mood (`THEMES` in `audio.js`), played on a
 plucked-string voice (`_pluck`) built from stretched partials with per-note
 variation and three body resonances. A −7 dB shelf and a 3.4 kHz lowpass sit

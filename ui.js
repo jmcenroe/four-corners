@@ -220,6 +220,11 @@ export class UI {
     bind('optDay', 'optDayOut', v => { game.sky.dayLength = v * 60; }, v => String(v));
 
     $('optInvert').onchange = e => { game.input.invertY = e.target.checked; };
+    $('optMute').onchange = e => {
+      // a phone has no M key, and this is the only other way to say it
+      game.audio.init(); game.audio.resume();
+      game.audio.setMuted(!e.target.checked);
+    };
 
     this.autoCam = 2;
     this.fx = 'high';
@@ -411,7 +416,9 @@ export class UI {
   begin() {
     const g = this.game;
     if (!g || g.state !== 'title') return;
-    g.audio.init(); g.audio.resume();
+    // this is the one guaranteed user gesture, so it is where a phone's
+    // audio has to be unlocked; armWake keeps it awake afterwards
+    g.audio.init(); g.audio.resume(); g.audio.armWake(g.canvas);
     const nm = ($('nameInput').value || 'KESTREL').trim() || 'KESTREL';
     Promise.resolve(g.startFile(this.selFile, nm)).then(() => {
       g.lockPointer();
