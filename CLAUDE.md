@@ -308,13 +308,18 @@ that the waystones, the signs and the four-plate door are built on.
 
 - Verify in the browser preview before publishing; drive frames manually
   with `g.update(1/60)` when rAF is throttled.
-- **Measure frames with rAF, and only while the pane is visible.** A
-  tight synchronous `g.update()` loop starves rAF and the renderer
-  queues work until it stalls — successive batches measured 15, 191,
-  237, 244 ms at a fixed viewpoint with nothing changing. Sample
-  `requestAnimationFrame` deltas instead (drop the first few, take the
-  median); take a screenshot first so the pane is compositing, or rAF
-  is throttled to nothing and never returns.
+- **You cannot measure frame rate in this preview. At all.** An empty
+  rAF loop that renders nothing measures 29 ms here — the pane paces
+  itself at about 34 fps, so every ms figure it gives back is the
+  harness, not the game. A synchronous `g.update()` loop is worse
+  (batches of 15, 191, 237, 244 ms at a fixed viewpoint with nothing
+  changing). Resolution changes nothing either, which is the tell.
+
+  Measure **work** instead, which is honest and stable:
+  `renderer.info.render.triangles` and `.calls` after an explicit
+  `renderer.render()`, instance counts per Scatter, and CPU time with
+  `draw` stubbed out. Budget: a busy view wants to stay near 400k
+  triangles; the Eld, the worst case in the world, is the one to watch.
 - A temporary `window.__g = game;` appended to `main.js` makes the game
   reachable from `preview_eval`. **Always remove it before publishing.**
 - Module caching in the preview is sticky, and a query string on the

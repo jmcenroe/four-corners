@@ -442,7 +442,7 @@ export function makeGrass(scene, gradient) {
      so a fade that starts at 30 m leaves it alone anyway. */
   const mat = surfaceRaw(
     { vertexColors: true, kind: 'foliage', side: THREE.DoubleSide, grain: 0 },
-    m => addWind(m, { amount: 0.3, height: 0.5, sharpness: 1.7, fade: [50, 66] }));
+    m => addWind(m, { amount: 0.3, height: 0.5, sharpness: 1.7, fade: [46, 60] }));
 
   const tint = new THREE.Color();
   /* Two bands of the same grass. Close in you get the full seven-blade
@@ -527,9 +527,9 @@ export function makeGrass(scene, gradient) {
      bound, so coverage comes from spread instead: fewer blades, each
      clump reaching further, same closed mat for forty per cent of the
      geometry. */
-  const near = band(tuftGeometry(12, 2, 0.40), 0, 22, 150, 10000, 6.0);
-  const mid = band(tuftGeometry(8, 2, 0.46), 20, 46, 112, 14000, 7.0);
-  const far = band(tuftGeometry(5, 2, 0.56), 44, 66, 56, 10000, 9.0);
+  const near = band(tuftGeometry(8, 2, 0.46), 0, 20, 130, 9000, 6.0);
+  const mid = band(tuftGeometry(5, 2, 0.54), 18, 42, 90, 12000, 7.0);
+  const far = band(tuftGeometry(3, 2, 0.66), 40, 60, 45, 8000, 9.0);
   // the tall stuff, thin on the ground and only where you can see it
   const stems = band(stemGeometry(3), 0, 26, 18, 2000, 8.0);
   const all = [near, mid, far, stems];
@@ -604,7 +604,7 @@ function limbGeo(len, r0, r1, sides, bend, segs = 4) {
 /** Hang a limb and everything that grows out of it into `parts`. */
 function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
   const bend = { x: lean.x + (rnd() - 0.5) * cfg.wander, z: lean.z + (rnd() - 0.5) * cfg.wander };
-  const sides = depth === 0 ? 6 : depth === 1 ? 5 : 4;
+  const sides = depth === 0 ? 5 : depth === 1 ? 4 : 3;
   const g = limbGeo(len, rad, rad * cfg.taper, sides, bend, depth === 0 ? 4 : 2);
   g.translate(origin[0], origin[1], origin[2]);
   parts.push(paint(g, depth === 0 ? cfg.bark : cfg.barkThin));
@@ -642,7 +642,7 @@ function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
   /* Foliage belongs on the outer third of the crown. Hanging it off
      every limb buries the branching that makes a tree read as grown,
      and scatters lobes down the trunk where no leaves grow. */
-  if (cfg.leaf && depth === cfg.depth - 1 && rnd() < 0.6) cfg.leaf(parts, tip, rnd, len * 0.8);
+  if (cfg.leaf && depth === cfg.depth - 1 && rnd() < 0.3) cfg.leaf(parts, tip, rnd, len * 0.85);
 
   const n = 2 + (rnd() < cfg.trident ? 1 : 0);
   const spin = rnd() * Math.PI * 2;
@@ -668,7 +668,9 @@ const SPRAY_C = new THREE.Color();
 function leafClump(colors) {
   const c0 = new THREE.Color();
   return (parts, at, rnd, scale) => {
-    const n = 4 + ((rnd() * 3) | 0);
+    // two or three big lobes, not five small ones: the crown reads the
+    // same and costs a third as much
+    const n = 2 + ((rnd() * 2) | 0);
     for (let i = 0; i < n; i++) {
       // bigger and rounder: twenty flat faces at arm's length is a
       // crystal, not a canopy
@@ -676,7 +678,7 @@ function leafClump(colors) {
          a hundred thousand. Detail 0 with the vertices pushed about
          and enough overlap reads the same at any distance you ever see
          a whole tree from. */
-      const r = scale * (0.72 + rnd() * 0.52);
+      const r = scale * (0.92 + rnd() * 0.58);
       const b = new THREE.IcosahedronGeometry(r, 0);
       b.scale(1.1 + rnd() * 0.5, 0.64 + rnd() * 0.34, 1.05 + rnd() * 0.5);
 
@@ -813,13 +815,22 @@ function deadTree() {
   return mergeGeos(parts);
 }
 
+/* The far LOD exists to be cheap. It was running the same leaf builder
+   as the near one, so a distant tree cost nearly as much as a close
+   one — which is how the Eld came to push 1.8 million triangles. */
 function broadleafFar() {
   const parts = [];
   const rnd = rng(0x51a7);
   grow(parts, {
-    depth: 2, spread: 0.72, wander: 0.46, shorten: 0.74, thin: 0.62, taper: 0.76,
-    trident: 0.5, bark: 0x6b4a2e, barkThin: 0x7a5736,
-    leaf: leafClump([0x3f7a35, 0x4a8a3c, 0x35682c, 0x56954a]),
+    depth: 1, spread: 0.72, wander: 0.46, shorten: 0.74, thin: 0.62, taper: 0.76,
+    trident: 0.2, bark: 0x6b4a2e, barkThin: 0x7a5736,
+    leaf: (ps, at, r, scale) => {
+      // one squat lobe for the whole crown
+      const g2 = new THREE.IcosahedronGeometry(scale * 0.95, 0);
+      g2.scale(1.25, 0.8, 1.25);
+      g2.translate(at[0], at[1] - scale * 0.1, at[2]);
+      ps.push(paint(g2, 0x44833c));
+    },
   }, rnd, 0, [0, 0, 0], { x: 0.05, z: -0.04 }, 3.2, 0.3);
   return mergeGeos(parts);
 }
@@ -829,10 +840,10 @@ function pineFar() {
   const trunk = limbGeo(7.4, 0.3, 0.07, 5, { x: 0.03, z: 0.02 }, 3);
   parts.push(paint(trunk, 0x5a3f28));
   const greens = [0x2f5f33, 0x37713a, 0x27512c];
-  for (let w = 0; w < 5; w++) {
-    const t = w / 5;
-    const reach = (2.0 - t * 1.4) * (0.9 + rnd() * 0.3);
-    const cone = new THREE.ConeGeometry(reach, 2.4 - t * 0.9, 6);
+  for (let w = 0; w < 3; w++) {
+    const t = w / 3;
+    const reach = (2.0 - t * 1.3) * (0.9 + rnd() * 0.3);
+    const cone = new THREE.ConeGeometry(reach, 3.0 - t * 1.0, 5);
     cone.translate(0, 1.5 + t * 5.2, 0);
     parts.push(paint(cone, greens[w % 3]));
   }
@@ -924,8 +935,8 @@ export function makeTrees(scene, gradient) {
         m.setPosition(it.x, it.y, it.z);
       },
     });
-    const near = build(sp.make(), 0, 62, 340);
-    const far = build(reduce(sp), 62, 300, 1300);
+    const near = build(sp.make(), 0, 44, 220);
+    const far = build(reduce(sp), 44, 280, 1400);
     near.setShadows(true, true);
     far.setShadows(false, true);          // distant trees cost nothing in shadow
     scatters.push(near, far);
@@ -1166,9 +1177,11 @@ function cane(parts, rnd, hex, len, rad, lean, origin) {
 }
 
 /** Small round fruit or flower heads. */
+/* A berry is four triangles. It used to be twenty, and a holly bush
+   carried fifteen of them. */
 function beads(parts, rnd, hex, n, at, spread, r) {
   for (let i = 0; i < n; i++) {
-    const g = new THREE.IcosahedronGeometry(r * (0.7 + rnd() * 0.6), 0);
+    const g = new THREE.TetrahedronGeometry(r * (1.1 + rnd() * 0.8), 0);
     g.translate(at[0] + (rnd() - 0.5) * spread,
       at[1] + (rnd() - 0.5) * spread * 0.6,
       at[2] + (rnd() - 0.5) * spread);
@@ -1209,8 +1222,8 @@ function selas() {
 function holly() {
   const parts = [], rnd = rng(0x4077);
   mound(parts, rnd, 0x1d4524, 6, 0.26, 0.44, 0.9, 0.62);
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2 + rnd() * 0.5, d = 0.3 + rnd() * 0.3;
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2 + rnd() * 0.5, d = 0.3 + rnd() * 0.3;
     spike(parts, rnd, 0x235029, 0.16 + rnd() * 0.1, 0.07,
       [Math.cos(a) * d, 0.2 + rnd() * 0.6, Math.sin(a) * d]);
   }
@@ -1258,12 +1271,12 @@ function raspberry() {
 function gorse() {
   const parts = [], rnd = rng(0x9f14);
   mound(parts, rnd, 0x3c5230, 4, 0.22, 0.36, 0.8, 0.34);
-  for (let i = 0; i < 26; i++) {
-    const a = i / 26 * Math.PI * 2 + rnd() * 0.5, d = rnd() * 0.42;
+  for (let i = 0; i < 13; i++) {
+    const a = i / 13 * Math.PI * 2 + rnd() * 0.5, d = rnd() * 0.42;
     spike(parts, rnd, 0x44602f, 0.2 + rnd() * 0.14, 0.035,
       [Math.cos(a) * d, 0.1 + rnd() * 0.5, Math.sin(a) * d]);
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 5; i++) {
     const a = rnd() * Math.PI * 2, d = rnd() * 0.4;
     beads(parts, rnd, 0xdcae1e, 2, [Math.cos(a) * d, 0.25 + rnd() * 0.4, Math.sin(a) * d], 0.1, 0.045);
   }
@@ -1274,7 +1287,7 @@ function gorse() {
 function heather() {
   const parts = [], rnd = rng(0x6d55);
   mound(parts, rnd, 0x4a5340, 5, 0.2, 0.34, 1.0, 0.1);
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 9; i++) {
     const a = rnd() * Math.PI * 2, d = rnd() * 0.55;
     const g = new THREE.ConeGeometry(0.035, 0.17, 4);
     g.translate(Math.cos(a) * d, 0.14 + rnd() * 0.1, Math.sin(a) * d);
@@ -1325,7 +1338,7 @@ export function makeBushes(scene, gradient) {
   const newarre = TOWNS.find(t => t.name === 'NEWARRE');
   const scatters = SHRUBS.map((sp, si) => {
     const s = new Scatter(scene, sp.make(), mat, {
-      cell: 16, radius: 120, max: 900, sector: 56, perSector: 150, tall: 1.6,
+      cell: 16, radius: 86, max: 520, sector: 56, perSector: 150, tall: 1.6,
       perCell(cx, cz, c) {
         const out = [];
         for (let i = 0; i < 3; i++) {

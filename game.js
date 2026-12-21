@@ -1297,7 +1297,7 @@ export class Game {
        is the heaviest thing in the world, and a forest at a lower tier
        still reads as a forest because the reduced LOD takes over. */
     if (this.trees && this.trees.scatters) {
-      const tr = [44, 52, 62, 62][t];
+      const tr = [30, 36, 44, 44][t];
       for (const sc of this.trees.scatters) {
         if (sc.minRadius === 0) { sc.radius = tr; sc.lastKey = null; }
         else if (sc.minRadius > 0 && sc.minRadius < 100) { sc.minRadius = tr; sc.lastKey = null; }

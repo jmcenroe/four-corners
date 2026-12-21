@@ -171,8 +171,30 @@ function addCloudShadow(mat) {
    ============================================================ */
 const live = new Set();          // every material we have handed out
 
+/* Every call used to mint a new material, so the world ended up with
+   five hundred of them and the renderer spent its frame binding
+   programs and re-uploading uniforms — 288 draw calls were costing
+   17 ms of submit time, none of it resolution-dependent.
+
+   The triplanar ones are the expensive kind: a dozen uniforms and
+   seven textures each. They are also the safe kind to share, because
+   nothing mutates a rock at runtime (the things the game does recolour
+   — eyes, waystone glows, campfire flames, bomb seams — are all glow
+   or default materials). So those get pooled by what was asked for. */
+const TRI_CACHE = new Map();
+
 function build(req) {
   const kind = KINDS[req.kind] || KINDS.default;
+  const poolable = !req._decorate && (req.kind === 'ground' || req.kind === 'rock');
+  let key = null;
+  if (poolable) {
+    key = MODE + '|' + req.kind + '|' + req.color + '|' + !!req.vertexColors
+      + '|' + (req.side ?? '') + '|' + !!req.flatShading + '|' + !!req.transparent
+      + '|' + (req.roughness ?? '') + '|' + (req.metalness ?? '')
+      + '|' + (req.envIntensity ?? '') + '|' + (req.grain ?? '');
+    const hit = TRI_CACHE.get(key);
+    if (hit) return hit;
+  }
   const common = {};
   if (req.color !== undefined) common.color = req.color;
   if (req.vertexColors) common.vertexColors = true;
@@ -204,6 +226,7 @@ function build(req) {
   m.userData.look = req;
   if (req._decorate) req._decorate(m);
   live.add(m);
+  if (key) TRI_CACHE.set(key, m);
   return m;
 }
 
@@ -259,6 +282,7 @@ export function setStyle(mode, roots = []) {
     swap.set(old, null);
   }
   live.clear();
+  TRI_CACHE.clear();          // the pool is keyed on MODE, which just changed
   for (const [old] of swap) swap.set(old, build(old.userData.look));
 
   for (const root of roots) {
