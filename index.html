@@ -1,3 +1,9 @@
+<meta charset="utf-8">
+<!-- Without this a phone lays the page out at 980 px and then scales it down,
+     which is why the HUD looked like a desktop HUD seen from across a room.
+     viewport-fit=cover lets the canvas run under the notch; the controls are
+     held off it with env(safe-area-inset-*) below. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>The Four Corners</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
 <style>
@@ -392,6 +398,111 @@
   }
   #lockHint.on { display: block; }
 
+  /* ------------------------- touch controls -------------------------
+     Only ever shown on a coarse pointer. The stick sits where a left
+     thumb rests; the buttons where a right one does — and both clear
+     of the minimap and gear row, which already own the bottom corners
+     on a desktop and have to move out of the way here. */
+  #touch { position: fixed; inset: 0; z-index: 8; display: none; pointer-events: none; }
+  body.touch #touch.on { display: block; }
+
+  #stickPad {
+    position: absolute;
+    left: calc(16px + env(safe-area-inset-left));
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    width: 136px; height: 136px; border-radius: 50%;
+    background: rgba(13,17,24,.34); border: 1px solid var(--edge);
+    pointer-events: auto; touch-action: none;
+  }
+  #stickNub {
+    position: absolute; left: 50%; top: 50%; width: 58px; height: 58px;
+    margin: -29px 0 0 -29px; border-radius: 50%;
+    background: rgba(216,199,160,.30); border: 1px solid var(--edge-strong);
+    transition: background .12s;
+  }
+  #stickPad.live #stickNub { background: rgba(216,189,114,.5); }
+
+  #touchBtns {
+    position: absolute;
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(3, 58px);
+    grid-template-rows: repeat(3, 58px); gap: 8px; pointer-events: none;
+  }
+  .tbtn {
+    pointer-events: auto; touch-action: none;
+    border-radius: 50%; border: 1px solid var(--edge-strong);
+    background: rgba(13,17,24,.52); color: var(--ink);
+    font-family: var(--ui); font-size: 11px; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase;
+    display: grid; place-items: center; padding: 0; line-height: 1.1;
+  }
+  .tbtn:active, .tbtn.on { background: rgba(216,189,114,.34); color: var(--gold); }
+  .tbtn.big { font-size: 13px; background: rgba(216,189,114,.16); }
+  .tbtn.ghost { background: rgba(13,17,24,.3); border-color: var(--edge); }
+  .tbtn[hidden] { display: none; }
+  /* every button keeps its cell, so hiding one you cannot use never
+     shuffles the others out from under a thumb mid-fight */
+  #tbLock  { grid-area: 1 / 3; }
+  #tbDrink { grid-area: 2 / 1; }
+  #tbBomb  { grid-area: 2 / 2; }
+  #tbUse   { grid-area: 2 / 3; }
+  #tbBow   { grid-area: 3 / 1; }
+  #tbJump  { grid-area: 3 / 2; }
+  #tbHit   { grid-area: 3 / 3; }
+
+  #touchTop {
+    position: absolute;
+    right: calc(16px + env(safe-area-inset-right));
+    top: calc(14px + env(safe-area-inset-top)); display: flex; gap: 8px;
+    pointer-events: none;
+  }
+  #touchTop .tbtn { width: 46px; height: 46px; font-size: 10px; }
+
+  /* ----------------------- the HUD on a phone -----------------------
+     Both bottom corners belong to thumbs now, so everything the HUD
+     used to put there moves to the top and shrinks. The band is laid
+     out left to right: hearts, then the readouts, then the minimap and
+     the two chrome buttons hard against the right edge — nothing
+     overlaps and nothing lands under a hand. */
+  body.touch #hearts {
+    top: calc(8px + env(safe-area-inset-top));
+    left: calc(10px + env(safe-area-inset-left));
+    transform: scale(.5); transform-origin: top left;
+  }
+  body.touch #gear {
+    right: auto; bottom: auto;
+    left: calc(10px + env(safe-area-inset-left));
+    top: calc(30px + env(safe-area-inset-top));
+    gap: 7px; transform: scale(.72); transform-origin: top left;
+  }
+  body.touch #gear .slot { width: 46px; padding: 4px 3px 3px; }
+  body.touch #gear .slot .n { display: none; }   /* a key hint for no keyboard */
+  body.touch #gear .slot.wide { display: none; } /* the weapon lives in the menu */
+  body.touch #topright {
+    top: calc(8px + env(safe-area-inset-top));
+    right: calc(126px + env(safe-area-inset-right));
+    align-items: flex-end; gap: 3px;
+  }
+  body.touch #topright .region { font-size: 11px; letter-spacing: .14em; }
+  body.touch #topright .clockrow { font-size: 11px; gap: 8px; }
+  body.touch #minimapBox {
+    left: auto; bottom: auto;
+    right: calc(10px + env(safe-area-inset-right));
+    top: calc(78px + env(safe-area-inset-top));
+    width: 84px; height: 84px;
+  }
+  body.touch #compassN {
+    left: auto; bottom: auto;
+    right: calc(10px + env(safe-area-inset-right));
+    top: calc(64px + env(safe-area-inset-top));
+    width: 84px; font-size: 10px;
+  }
+  /* clear of the button cluster, which is 150 px of the bottom right */
+  body.touch #prompt { bottom: 34%; font-size: 13px; }
+  body.touch #toast { bottom: 28%; font-size: 13px; }
+  body.touch #sync { display: none; }
+
   @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; } }
   @media (max-width: 760px) {
     #hearts { grid-template-columns: repeat(10, 19px); }
@@ -474,6 +585,23 @@
 
   <div id="toast"></div>
   <div id="bigtitle"><div class="t"></div><hr><div class="s"></div></div>
+</div>
+
+<div id="touch">
+  <div id="stickPad"><div id="stickNub"></div></div>
+  <div id="touchTop">
+    <button class="tbtn ghost" id="tbMap">MAP</button>
+    <button class="tbtn ghost" id="tbMenu">MENU</button>
+  </div>
+  <div id="touchBtns">
+    <button class="tbtn ghost" id="tbLock">LOCK</button>
+    <button class="tbtn ghost" id="tbDrink">DRINK</button>
+    <button class="tbtn ghost" id="tbBow">BOW</button>
+    <button class="tbtn ghost" id="tbBomb">BOMB</button>
+    <button class="tbtn" id="tbUse">USE</button>
+    <button class="tbtn" id="tbJump">JUMP</button>
+    <button class="tbtn big" id="tbHit">HIT</button>
+  </div>
 </div>
 
 <div id="sync" class="local"><span class="dot"></span><span id="synctext">saved on this device</span></div>

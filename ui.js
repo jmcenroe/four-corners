@@ -92,32 +92,32 @@ const ICON = {
 const CONTROLS = [
   {
     group: 'On foot', icon: 'boot', rows: [
-      { act: 'Move', keys: ['W', 'A', 'S', 'D'], pad: 'Left stick', note: 'Always relative to where the camera looks' },
-      { act: 'Sprint', keys: ['Shift'], pad: 'L3', note: 'Spends your Alar while you hold it' },
-      { act: 'Jump', keys: ['Space'], pad: 'A' },
-      { act: 'Call the wind', keys: ['Space'], pad: 'A', note: 'Press again in the air — you need a woken waystone first' },
+      { act: 'Move', keys: ['W', 'A', 'S', 'D'], pad: 'Left stick', touch: 'The thumbstick', note: 'Always relative to where the camera looks' },
+      { act: 'Sprint', keys: ['Shift'], pad: 'L3', touch: 'Push the stick to the rim', note: 'Spends your Alar while you hold it' },
+      { act: 'Jump', keys: ['Space'], pad: 'A', touch: 'JUMP' },
+      { act: 'Call the wind', keys: ['Space'], pad: 'A', touch: 'JUMP again', note: 'Press again in the air — you need a woken waystone first' },
       { act: 'Climb', gesture: 'Walk into a cliff', note: 'Keep pushing forward; your Alar drains as you go' },
-      { act: 'Let go of a wall', keys: ['C'] },
+      { act: 'Let go of a wall', keys: ['C'], touch: 'JUMP' },
       { act: 'Swim', gesture: 'Wade in', note: 'Run the bar dry out there and you wash ashore' },
     ],
   },
   {
     group: 'Fighting', icon: 'sword', rows: [
-      { act: 'Attack', mouse: ['LMB'], trackpad: ['Tap'], alt: ['J', 'Z'], pad: 'Y', note: 'Three swings in a row if you keep going' },
-      { act: 'Spin attack', mouseGesture: 'Hold, then release', trackpadGesture: 'Hold, then release', note: 'Costs Alar; hits everything around you' },
-      { act: 'Lock on', keys: ['Q'], mouse: ['RMB'], trackpadGesture: 'Two-finger tap', pad: 'LB', note: 'The camera frames the target and you strafe' },
-      { act: 'Dodge', keys: ['Space'], pad: 'A', note: 'While locked on, with a direction. Time it and the world slows' },
-      { act: 'Bow', keys: ['R'], pad: 'RT', note: 'Hold to aim, let go to loose. Headshots hit for 2.4×' },
-      { act: 'Bomb', keys: ['G'], pad: 'B', note: 'The only thing that opens a cracked wall' },
+      { act: 'Attack', mouse: ['LMB'], trackpad: ['Tap'], alt: ['J', 'Z'], pad: 'Y', touch: 'HIT', note: 'Three swings in a row if you keep going' },
+      { act: 'Spin attack', mouseGesture: 'Hold, then release', trackpadGesture: 'Hold, then release', touch: 'Hold HIT, then let go', note: 'Costs Alar; hits everything around you' },
+      { act: 'Lock on', keys: ['Q'], mouse: ['RMB'], trackpadGesture: 'Two-finger tap', pad: 'LB', touch: 'LOCK', note: 'The camera frames the target and you strafe' },
+      { act: 'Dodge', keys: ['Space'], pad: 'A', touch: 'JUMP', note: 'While locked on, with a direction. Time it and the world slows' },
+      { act: 'Bow', keys: ['R'], pad: 'RT', touch: 'Hold BOW', note: 'Hold to aim, let go to loose. Headshots hit for 2.4×' },
+      { act: 'Bomb', keys: ['G'], pad: 'B', touch: 'BOMB', note: 'The only thing that opens a cracked wall' },
       { act: 'Sheathe or draw', keys: ['X'] },
     ],
   },
   {
     group: 'The world', icon: 'hand', rows: [
-      { act: 'Interact', keys: ['E'], pad: 'A', note: 'Waystones, delves, chests, rune stones, iron wheels, inns' },
-      { act: 'Drink', keys: ['F'], note: 'A Medica tonic if you are hurt, a draught of Alar if you are not' },
-      { act: 'Open the map', keys: ['Tab'], pad: 'Select' },
-      { act: 'Status and controls', keys: ['Esc'], pad: 'Start' },
+      { act: 'Interact', keys: ['E'], pad: 'A', touch: 'USE', note: 'Waystones, delves, chests, rune stones, iron wheels, inns' },
+      { act: 'Drink', keys: ['F'], touch: 'DRINK', note: 'A Medica tonic if you are hurt, a draught of Alar if you are not' },
+      { act: 'Open the map', keys: ['Tab'], pad: 'Select', touch: 'MAP' },
+      { act: 'Status and controls', keys: ['Esc'], pad: 'Start', touch: 'MENU' },
       { act: 'Jump straight to this page', keys: ['H'] },
       { act: 'Save', gesture: 'In the menu', note: 'Taking a room at an inn saves too, and mends you' },
       { act: 'Mute', keys: ['M'] },
@@ -125,10 +125,10 @@ const CONTROLS = [
   },
   {
     group: 'Camera', icon: 'eye', rows: [
-      { act: 'Look', mouseGesture: 'Click once, then move the mouse', trackpadGesture: 'Two-finger swipe', pad: 'Right stick' },
+      { act: 'Look', mouseGesture: 'Click once, then move the mouse', trackpadGesture: 'Two-finger swipe', pad: 'Right stick', touch: 'Drag anywhere off the controls' },
       { act: 'Look (alternative)', trackpadGesture: 'Drag one finger', mouseGesture: 'Drag with the button down' },
       { act: 'Look with keys', keys: ['↑', '↓', '←', '→'], note: 'Works with no pointer at all' },
-      { act: 'Zoom', mouse: ['Wheel'], trackpadGesture: 'Pinch', alt: ['−', '='] },
+      { act: 'Zoom', mouse: ['Wheel'], trackpadGesture: 'Pinch', alt: ['−', '='], touch: 'Pinch' },
       { act: 'Auto camera', gesture: 'Options tab', note: 'It swings in behind you and frames a fight on its own; take over any time' },
       { act: 'Sensitivity, invert Y, pointer type', gesture: 'Options tab' },
     ],
@@ -137,8 +137,18 @@ const CONTROLS = [
 
 const keyChips = arr => arr.map(k => `<kbd>${esc(k)}</kbd>`).join('');
 
-function controlRow(r, trackpad) {
+function controlRow(r, trackpad, touch) {
   const bits = [];
+  /* On a phone the only honest answer is the name on the button; a chip
+     reading "Shift" is advice you cannot take. Rows with no touch answer
+     fall through and show the gesture, which is still true. */
+  if (touch) {
+    if (r.touch) return `<div class="ctrl-row">
+      <span><span class="ctrl-act">${esc(r.act)}</span>${r.note ? `<span class="ctrl-note">${esc(r.note)}</span>` : ''}</span>
+      <span class="ctrl-keys"><span class="gesture">${esc(r.touch)}</span></span>
+    </div>`;
+    if (!r.gesture && !r.trackpadGesture) return '';
+  }
   const pointer = trackpad
     ? (r.trackpad || r.mouse && null)
     : (r.mouse || null);
@@ -156,10 +166,10 @@ function controlRow(r, trackpad) {
   </div>`;
 }
 
-function renderControls(el, trackpad) {
+function renderControls(el, trackpad, touch) {
   el.innerHTML = CONTROLS.map(g => `<div class="ctrl-group">
     <div class="ctrl-head">${icon(g.icon, 17)}${esc(g.group)}</div>
-    ${g.rows.map(r => controlRow(r, trackpad)).join('')}
+    ${g.rows.map(r => controlRow(r, trackpad, touch)).join('')}
   </div>`).join('');
 }
 
@@ -285,13 +295,17 @@ export class UI {
   /** Both control sheets read the same map, resolved for the active scheme. */
   renderAllControls() {
     const trackpad = this.game ? this.game.input.usingTrackpad : false;
-    renderControls($('titleControls'), trackpad);
-    renderControls($('pauseControls'), trackpad);
+    const touch = this.game ? this.game.input.touch : false;
+    renderControls($('titleControls'), trackpad, touch);
+    renderControls($('pauseControls'), trackpad, touch);
   }
 
   /** Macs and most laptops are trackpad-first; start them there rather than
       asking for a pointer capture the first click will not deliver. */
   detectScheme() {
+    // a touchscreen has no pointer lock to take, so it is trackpad whatever
+    // a stored preference from some other device says
+    if (this.game && this.game.input.touch) return 'trackpad';
     try {
       const saved = localStorage.getItem('fourcorners.open.scheme');
       if (saved === 'mouse' || saved === 'trackpad' || saved === 'auto') return saved;
@@ -336,7 +350,8 @@ export class UI {
     if (!g) return;
     const el = $('lockHint');
     const trackpad = g.input.usingTrackpad;
-    el.textContent = trackpad ? 'TWO-FINGER SWIPE OR DRAG TO LOOK' : 'CLICK TO LOOK AROUND';
+    el.textContent = g.input.touch ? 'STICK TO MOVE · DRAG THE RIGHT SIDE TO LOOK'
+      : trackpad ? 'TWO-FINGER SWIPE OR DRAG TO LOOK' : 'CLICK TO LOOK AROUND';
     const show = g.state === 'play' && !g.input.locked && (!trackpad ? true : !this.hintSeen);
     el.classList.toggle('on', show);
     if (trackpad && show) {
@@ -421,7 +436,12 @@ export class UI {
   hideMenus() {
     for (const id of ['title', 'pause', 'map', 'dialog', 'gameover']) $(id).classList.remove('on');
   }
-  setHudVisible(v) { $('hud').classList.toggle('on', v); }
+  setHudVisible(v) {
+    $('hud').classList.toggle('on', v);
+    // the touch controls follow the HUD — a thumbstick over the title
+    // screen is both useless and in the way of the file buttons
+    $('touch').classList.toggle('on', v);
+  }
 
   /** Grey the graphics control out if the post pipeline could not load. */
   setPostAvailable(ok) {
@@ -623,6 +643,12 @@ export class UI {
       slot.parentElement.title = (f.tonics || 0) + ' tonic, ' + (f.draughts || 0) + ' draught';
     }
     $('g-arrow').textContent = f.arrows;
+    if (game.input.touch) {
+      // a button for something you cannot do is a button in the way
+      $('tbBow').hidden = !(f.hasBow && f.arrows > 0);
+      $('tbBomb').hidden = !f.bombs;
+      $('tbDrink').hidden = !drinks;
+    }
     $('g-talent').textContent = f.talents;
     $('g-weapon').textContent = game.weaponName.replace(/'S.*/, "'S").slice(0, 14);
     $('g-orb').textContent = `${f.orbs} ALAR · ${f.rune} RUNES`;
@@ -635,7 +661,11 @@ export class UI {
     if (this._prompt) {
       pr.classList.add('on');
       $('promptText').textContent = this._prompt.text;
-      $('promptKey').textContent = (this._prompt.key || 'KeyE').replace('Key', '');
+      const key = this._prompt.key || 'KeyE';
+      // on a phone the prompt names the button under your thumb, not a key
+      $('promptKey').textContent = game.input.touch
+        ? ({ KeyE: 'USE', KeyF: 'DRINK', KeyG: 'BOMB', Space: 'JUMP' }[key] || 'USE')
+        : key.replace('Key', '');
     } else pr.classList.remove('on');
 
     if (this._hintState !== game.state) { this._hintState = game.state; this.renderHint(); }

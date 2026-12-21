@@ -334,6 +334,16 @@ class Input {
     this.gestureScale = 1;
     this.onSchemeChange = null;
 
+    /* ---- touch ----
+       A phone has no keyboard and no pointer lock (iOS Safari has never
+       had it), so the trackpad scheme is the one to extend rather than
+       adding a third path. The stick feeds `moveDir` directly as an
+       axis pair; buttons set `this.buttons`, which `down`/`hit` already
+       read, so no action needs to know touch exists. */
+    this.touch = (navigator.maxTouchPoints || 0) > 0
+      && matchMedia('(pointer: coarse)').matches;
+    this.stick = { x: 0, z: 0 };        // -1..1, already dead-zoned
+
     canvas.style.touchAction = 'none';
     // the canvas has to be focusable, or a click on the world can leave the
     // keyboard talking to the page around us and keys appear to do nothing
@@ -525,6 +535,98 @@ class Input {
 
   press(code) { this.pressed[code] = true; this.pressAt[code] = performance.now(); }
 
+  /* ---------------------------------------------------------
+     Bind the on-screen controls. Everything here ends up in the
+     same two places the keyboard does — `press()` for an edge and
+     `buttons` for a held key — so no action in the game needs to
+     know whether a finger or a key sent it.
+
+     The stick pad swallows its own pointer events (the overlay sits
+     above the canvas), which is why the right half of the screen is
+     still free to drive the existing drag-to-look path.
+     --------------------------------------------------------- */
+  bindTouch(root) {
+    if (!this.touch || !root) return;
+    document.body.classList.add('touch');
+
+    /* ---- left thumbstick ---- */
+    const pad = root.querySelector('#stickPad');
+    const nub = root.querySelector('#stickNub');
+    const R = 52;                       // travel in px before the nub pins
+    let id = null;
+    const set = (dx, dy) => {
+      const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      nub.style.transform = `translate(${dx}px, ${dy}px)`;
+      // dead zone first, then renormalise so the usable range is the full 0..1
+      const m = Math.min(1, Math.hypot(dx, dy) / R);
+      const live = m < 0.18 ? 0 : (m - 0.18) / 0.82;
+      const k = m > 0 ? live / m : 0;
+      this.stick.x = (dx / R) * k;
+      this.stick.z = (dy / R) * k;
+      // pinning the stick to the rim is the sprint — there is no room for
+      // a separate sprint button and the gesture reads naturally
+      this.buttons['ShiftLeft'] = live > 0.92;
+    };
+    const clear = () => {
+      id = null; this.stick.x = 0; this.stick.z = 0;
+      this.buttons['ShiftLeft'] = false;
+      nub.style.transform = '';
+      pad.classList.remove('live');
+    };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      id = e.pointerId;
+      pad.classList.add('live');
+      // capture is a nicety — a finger that slides off the pad keeps
+      // steering — but never let it swallow the press itself
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      const r = pad.getBoundingClientRect();
+      set(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    });
+    pad.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      e.preventDefault();
+      const r = pad.getBoundingClientRect();
+      set(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+      pad.addEventListener(ev, e => { if (e.pointerId === id) clear(); });
+    }
+    addEventListener('blur', clear);
+
+    /* ---- action buttons ----
+       `hold` buttons mirror a key being held (attack charges, the bow
+       draws); the rest fire a single edge the way a keypress does. */
+    const BTN = {
+      tbHit:   { code: 'Mouse0', hold: true },
+      tbJump:  { code: 'Space' },
+      tbUse:   { code: 'KeyE' },
+      tbDrink: { code: 'KeyF' },
+      tbBomb:  { code: 'KeyG' },
+      tbBow:   { code: 'KeyR', hold: true },
+      tbLock:  { code: 'KeyQ' },
+      tbMap:   { code: 'Tab' },
+      tbMenu:  { code: 'Escape' },
+    };
+    for (const id2 in BTN) {
+      const el = root.querySelector('#' + id2);
+      if (!el) continue;
+      const { code, hold } = BTN[id2];
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        this.focusCanvas();
+        this.press(code);
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        if (hold) { this.buttons[code] = true; el.classList.add('on'); }
+      });
+      const off = () => { if (hold) { this.buttons[code] = false; el.classList.remove('on'); } };
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, off);
+      addEventListener('blur', off);
+      el.addEventListener('contextmenu', e => e.preventDefault());
+    }
+  }
+
   focusCanvas() {
     try { if (document.activeElement !== this.canvas) this.canvas.focus({ preventScroll: true }); } catch (e) {}
   }
@@ -554,6 +656,7 @@ export class Game {
     this.canvas = canvas;
     this.ui = ui;
     this.input = new Input(canvas);
+    this.input.bindTouch(document.getElementById('touch'));
     this.audio = new Score();
     this.store = new SaveStore();
     this.f = BLANK();
@@ -564,8 +667,14 @@ export class Game {
     this.slowmoT = 0;
 
     /* Quality governs itself: the frame time decides how much the renderer
-       is allowed to do, so a slow machine loses effects instead of frames. */
-    this.perfTier = 3;
+       is allowed to do, so a slow machine loses effects instead of frames.
+
+       Tiers run 0-4, and 0 exists only for phones: half resolution, no
+       shadow map, grass and full-detail trees pulled in close. A touch
+       device starts at 1 rather than the desktop 4, because by the time
+       the governor has measured 45 frames the first impression is spent
+       and the governor only ever steps one tier at a time. */
+    this.perfTier = this.input.touch ? 1 : 4;
     this._frameLog = [];
     this._tierT = 0;
 
@@ -573,7 +682,7 @@ export class Game {
     // the post stack already caps itself at 1.5; matching the base render
     // costs about 45% of the fragment work and nothing visible on a
     // high-density display
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.input.touch ? 0.7 : 1.25));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // keep r150-era light units and output, so the art does not shift under us
@@ -1063,6 +1172,9 @@ export class Game {
         this.kerbs.live.clear();
       }
       this.kerbs = makeKerbs(this.scene);
+      // the starting tier was chosen before any of this existed; push it
+      // through now so a phone never renders one frame at desktop reach
+      this.applyTier();
     });
   }
 
@@ -1274,7 +1386,7 @@ export class Game {
     if (this._tierT > 0) return;
     let tier = this.perfTier;
     if (med > 24 && tier > 0) tier--;
-    else if (med < 13 && tier < 3) tier++;
+    else if (med < 13 && tier < 4) tier++;
     if (tier === this.perfTier) return;
     this.perfTier = tier;
     this._tierT = 2.0;
@@ -1283,13 +1395,20 @@ export class Game {
 
   applyTier() {
     const t = this.perfTier;
-    const pr = [0.7, 0.85, 1.0, 1.25][t];
+    const pr = [0.5, 0.7, 0.85, 1.0, 1.25][t];
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
+    // shadows cost a second pass over every caster in the world; on the
+    // phone tier that pass buys less than the pixels it costs
+    const wantShadow = t > 0;
+    if (this.renderer.shadowMap.enabled !== wantShadow) {
+      this.renderer.shadowMap.enabled = wantShadow;
+      this.scene.traverse(o => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
+    }
     this.resize();
     if (this.post) this.applyPostForStyle();
     if (this.grass && this.grass.bands) {
       // the near band is the expensive one; shorten it before anything visible
-      const reach = [17, 20, 22, 22][t];
+      const reach = [11, 17, 20, 22, 22][t];
       for (const b of this.grass.bands) {
         if (b.minRadius === 0 && b.radius < 30) { b.radius = reach; b.lastKey = null; }
       }
@@ -1298,7 +1417,7 @@ export class Game {
        is the heaviest thing in the world, and a forest at a lower tier
        still reads as a forest because the reduced LOD takes over. */
     if (this.trees && this.trees.scatters) {
-      const tr = [30, 36, 44, 44][t];
+      const tr = [21, 30, 36, 44, 44][t];
       for (const sc of this.trees.scatters) {
         if (sc.minRadius === 0) { sc.radius = tr; sc.lastKey = null; }
         else if (sc.minRadius > 0 && sc.minRadius < 100) { sc.minRadius = tr; sc.lastKey = null; }
@@ -1439,9 +1558,9 @@ export class Game {
   applyPostForStyle() {
     const nat = lookStyle() === 'natural';
     this.post.setQuality({
-      ssao: nat && this.ui.fx === 'full' && this.perfTier >= 3,
-      bloom: (nat || !!this.ui.fxBloom) && this.perfTier >= 2,
-      smaa: this.ui.fx !== 'fast' && this.perfTier >= 2,
+      ssao: nat && this.ui.fx === 'full' && this.perfTier >= 4,
+      bloom: (nat || !!this.ui.fxBloom) && this.perfTier >= 3,
+      smaa: this.ui.fx !== 'fast' && this.perfTier >= 3,
       grade: nat ? 1 : 0,
     });
     if (this.post.bloom) {
@@ -1729,6 +1848,8 @@ export class Game {
     if (inp.down('KeyA')) ix -= 1;
     if (inp.down('KeyD')) ix += 1;
     if (inp.pad) { ix += inp.pad.lx; iz += inp.pad.ly; }
+    // the thumbstick is an axis pair like the gamepad's, not fake keys
+    if (inp.stick) { ix += inp.stick.x; iz += inp.stick.z; }
     const m = Math.hypot(ix, iz);
     if (m < 0.02) return null;
     const nx = ix / Math.max(1, m), nz = iz / Math.max(1, m);
@@ -1818,7 +1939,8 @@ export class Game {
           // reached the lip: step over
           p.state = 'idle';
         }
-        if (inp.hit('KeyC')) p.state = 'air';
+        // jump lets go of a wall too, because a phone has no C key
+        if (inp.hit('KeyC') || jumpPressed) p.state = 'air';
         this.finishPlayerFrame(dt, gy, inWater);
         return;
       }

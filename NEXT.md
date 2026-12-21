@@ -4,7 +4,8 @@ Seven things, in the user's words, with what exists today and where
 each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
-Nothing here is started. Everything described as "today" is in
+Items 1-6 are not started. Item 7 has had a first pass; what is
+left is listed there. Everything else described as "today" is in
 `47524c7`.
 
 ---
@@ -166,49 +167,54 @@ shader tint).
 
 ---
 
-## 7. Playable on a phone
+## 7. Playable on a phone — first pass done
 
-**Today:** it runs on a phone and is unplayable on one. The pointer
-path is already unified — `pointerdown`/`move`/`up` on the canvas, with
-a trackpad scheme that never takes pointer lock — so touch *looks*
-after the camera and a tap swings. Everything else assumes a keyboard:
-**22 distinct `KeyX` actions**, including move (WASD), sprint (Shift),
-jump (Space), interact (E), bombs (G), bow (R), drink (F), sheathe (X),
-map (Tab) and pause (Escape). There is no on-screen control of any
-kind. A `@media (max-width: 760px)` block shrinks the HUD and that is
-the whole of the mobile support.
+**Done:**
 
-**Wanted:** actually playable on a phone.
+- A `width=device-width` viewport meta. Without it a phone laid the page
+  out at 980 px and scaled it down, which was most of why the HUD looked
+  like a desktop HUD seen from across a room. `viewport-fit=cover` plus
+  `env(safe-area-inset-*)` on the controls keeps them clear of the notch
+  and the home indicator.
+- `Input.touch`, set once from `maxTouchPoints` + `(pointer: coarse)`.
+  It forces the trackpad scheme whatever a stored preference says,
+  because there is no pointer lock to take.
+- A virtual thumbstick feeding `input.stick`, summed into `moveDir()`
+  alongside the keyboard and the gamepad. Dead zone 0.18, renormalised
+  so the usable travel is the full range. Pinning it to the rim is
+  sprint — there was no room for a sprint button and the gesture reads.
+- A nine-cell button grid bottom right: LOCK, DRINK, BOMB, USE, BOW,
+  JUMP, HIT; MAP and MENU top right. Held buttons (HIT, BOW) set
+  `input.buttons`; the rest call `press()`. Every button keeps its grid
+  cell so hiding one you cannot use never shuffles the others. DRINK,
+  BOW and BOMB hide when the count is zero.
+- JUMP now also lets go of a wall, because there is no C key.
+- The HUD moves off both bottom corners on touch: hearts and a shrunk
+  gear strip top left, region and clock centre, minimap top right.
+  Prompts name the button (USE, DRINK) instead of a key.
+- Both control sheets take a `touch` column and show the on-screen
+  button name rather than a key chip that means nothing.
+- The quality governor gained tier 0 — half resolution, no shadow map,
+  grass reach 11 m, full-detail trees 21 m. Tiers now run 0-4. A touch
+  device *starts* at 1 rather than the desktop 4 and `applyTier()` is
+  called once the world exists, so the first frame is already cheap
+  instead of waiting 45 frames to measure.
 
-**Where it lands:** `game.js` (the `Input` class and `moveDir`),
-`index.html` + `ui.js` (on-screen controls), and the quality governor.
+**Still open:**
 
-**Worth knowing:**
-
-- **Controls.** A left thumbstick for `moveDir` and right-side drag for
-  the camera is the shape. `moveDir()` is the single place movement is
-  read, so a virtual stick only has to feed that one function — do not
-  synthesise fake key events. Actions need a small button cluster;
-  there are too many to show at once, so decide which are first-class
-  (swing, jump, interact, drink) and which hide behind a pull-out.
-- **Pointer lock does not exist on iOS Safari.** The `trackpad` scheme
-  already handles a no-lock world and is the right model to extend —
-  do not add a third path.
-- **Performance is the real question, and this preview cannot answer
-  it.** A busy view is ~400k triangles and the Eld ~780k; a phone GPU
-  will not hold that. The quality governor already moves grass reach,
-  tree LOD radius, pixel ratio, bloom and AA — it needs a mobile tier
-  below its current floor, and it needs to detect the device rather
-  than wait to measure, because by the time it has measured the first
-  impression is spent.
-- **Test on a real phone.** Everything in this file can be verified in
-  the preview except this. Chrome device emulation will tell you the
-  layout works and nothing at all about whether it is playable.
-- **The HUD is sized for a mouse.** Prompts say "E" and "F"; the gear
-  slots are 62 px of non-interactive text. On a phone those should be
-  the buttons, not labels for keys that do not exist.
-- **Holding a phone covers the corners.** The minimap is bottom-left
-  and the gear row bottom-right, which is exactly where thumbs go.
+- **Nobody has run this on a real phone.** Everything above was verified
+  under device emulation, which proves the layout and the input wiring
+  and says nothing about whether it holds a frame rate. Tier 0's numbers
+  are a guess; measure them on hardware and move them.
+- No way to sheathe (X), no mute (M), no spin-attack hint. The spin does
+  work — hold HIT — but nothing says so in play.
+- Two-finger tap for lock-on is listed for trackpads and does not reach
+  a touchscreen; the LOCK button covers it, but the trackpad row is now
+  slightly wrong on a phone.
+- Landscape is untested. The button grid is 190 px square and the stick
+  136 px; at 375 px wide in portrait they just clear each other.
+- The pause and map panels are desktop panels. They open and they are
+  usable, but nothing about them was designed for a thumb.
 
 ---
 
