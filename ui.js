@@ -115,6 +115,7 @@ const CONTROLS = [
   {
     group: 'The world', icon: 'hand', rows: [
       { act: 'Interact', keys: ['E'], pad: 'A', note: 'Waystones, delves, chests, rune stones, iron wheels, inns' },
+      { act: 'Drink', keys: ['F'], note: 'A Medica tonic if you are hurt, a draught of Alar if you are not' },
       { act: 'Open the map', keys: ['Tab'], pad: 'Select' },
       { act: 'Status and controls', keys: ['Esc'], pad: 'Start' },
       { act: 'Jump straight to this page', keys: ['H'] },
@@ -614,6 +615,13 @@ export class UI {
 
     // counters
     $('g-bomb').textContent = f.bombs;
+    const drinks = (f.tonics || 0) + (f.draughts || 0);
+    const slot = $('g-drink');
+    if (slot) {
+      slot.textContent = drinks;
+      slot.style.color = drinks ? '' : 'var(--ink-dim)';
+      slot.parentElement.title = (f.tonics || 0) + ' tonic, ' + (f.draughts || 0) + ' draught';
+    }
     $('g-arrow').textContent = f.arrows;
     $('g-talent').textContent = f.talents;
     $('g-weapon').textContent = game.weaponName.replace(/'S.*/, "'S").slice(0, 14);

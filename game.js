@@ -23,6 +23,7 @@ import {
   setPropGradient, groundSkirt, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
+  makeDraught, makeBladeDrop,
 } from './props.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
@@ -2007,6 +2008,7 @@ export class Game {
       }
 
       if (inp.hit('KeyG', 'Pad_b') && this.f.bombs > 0) this.throwBomb();
+      if (inp.hit('KeyF')) this.drink();
     }
     if (!p.drawn && (p.state === 'attack' || p.state === 'charge')) p.drawn = true;
     if (inp.hit('KeyX')) { p.drawn = !p.drawn; this.audio.sfx('menu'); }
@@ -2306,6 +2308,47 @@ export class Game {
     if (e.hp <= 0) this.killEnemy(e);
   }
 
+  /* What comes off a body. Men carry coin and steel and whatever the
+     Medica sold them; the things out of the Fae carry nothing you could
+     spend, but a sympathist's binding stone is worth having. Tier
+     scales it, so a third-tier mercenary is worth the fight. */
+  dropLoot(e) {
+    const s = e.stats, tier = e.tier || 0;
+    const at = (k, o) => this.dropPickup(k, e.x + rnd(-0.9, 0.9), e.y + 1,
+      e.z + rnd(-0.9, 0.9), o);
+    const human = e.type === 'bandit' || e.type === 'mercenary' || e.type === 'sympathist';
+    const roll = Math.random();
+
+    // coin: everything drops some, men drop more
+    const purse = (human ? 2 : 1) * (1 + tier) * (s.talent || 0.4);
+    const coins = Math.round(purse * (0.6 + Math.random() * 0.9));
+    for (let i = 0; i < Math.min(4, coins); i++) {
+      at('talent', { kind: Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2 });
+    }
+
+    if (human) {
+      // the blade he was swinging at you
+      const bladeTier = e.type === 'mercenary' ? 2 + (tier > 1 ? 1 : 0)
+        : e.type === 'sympathist' ? 1 : 1 + (tier > 1 ? 1 : 0);
+      if (roll < 0.14 + tier * 0.07) at('blade', { tier: Math.min(3, bladeTier) });
+      // and what he was carrying for his own wounds
+      if (Math.random() < 0.2) at('draught', { strong: false });
+      if (Math.random() < 0.07 + tier * 0.03) at('draught', { strong: true });
+      if (Math.random() < 0.22) at('chestLoot');          // arrows, bombs, coin
+    } else {
+      // things out of the Fae leave stranger salvage
+      if (Math.random() < 0.12) at('draught', { strong: Math.random() < 0.4 });
+    }
+    if (e.type === 'sympathist' && Math.random() < 0.45) at('seed');
+    if (s.boss) {
+      at('orb');
+      for (let i = 0; i < 3; i++) at('talent', { kind: 3 });
+      at('blade', { tier: 3 });
+      at('draught', { strong: true });
+    }
+    if (Math.random() < 0.3) at('heart');
+  }
+
   killEnemy(e) {
     e.alive = false;
     /* A patch that has been fought clear stays clear for a while. Without
@@ -2324,12 +2367,7 @@ export class Game {
     this.effects.push({ kind: 'smoke', obj: smoke, t: 0, life: 0.9 });
     if (this.lockTarget === e) this.lockTarget = null;
 
-    const n = Math.random() < e.stats.talent ? 1 + Math.floor(Math.random() * 2) : 0;
-    for (let i = 0; i < n; i++) {
-      this.dropPickup('talent', e.x + rnd(-0.8, 0.8), e.y + 1, e.z + rnd(-0.8, 0.8),
-        { kind: Math.random() < 0.7 ? 0 : Math.random() < 0.7 ? 1 : 2 });
-    }
-    if (Math.random() < 0.3) this.dropPickup('heart', e.x + rnd(-0.6, 0.6), e.y + 1, e.z + rnd(-0.6, 0.6));
+    this.dropLoot(e);
     if (e.campId) {
       const camp = this.enemies.filter(x => x.campId === e.campId && x.alive);
       if (!camp.length) {
@@ -2842,9 +2880,37 @@ export class Game {
   }
 
   /* ---------------- pickups ---------------- */
+  /* Drink: the tonic first while you are hurt, the draught of Alar
+     otherwise. One key, because fumbling through a menu mid-fight is
+     not a mechanic. */
+  drink() {
+    const f = this.f;
+    const hurt = f.hearts < f.maxHearts;
+    if (hurt && (f.tonics || 0) > 0) {
+      f.tonics--;
+      f.hearts = Math.min(f.maxHearts, f.hearts + 3);
+      this.audio.sfx('heart');
+      this.ui.toast('A MEDICA TONIC  ·  ' + f.tonics + ' LEFT');
+      this.ui.flash('#ff8a9c', 0.22);
+      return;
+    }
+    if ((f.draughts || 0) > 0 && f.alar < this.alarCap - 0.05) {
+      f.draughts--;
+      f.alar = this.alarCap;
+      this.audio.sfx('upgrade');
+      this.ui.toast('A DRAUGHT OF ALAR  ·  ' + f.draughts + ' LEFT');
+      this.ui.flash('#9fd0ff', 0.22);
+      return;
+    }
+    if ((f.tonics || 0) + (f.draughts || 0) === 0) this.ui.toast('NOTHING TO DRINK');
+    else this.audio.sfx('error');
+  }
+
   dropPickup(kind, x, y, z, opts = {}) {
     let obj;
     if (kind === 'talent') obj = makeTalent(opts.kind || 0);
+    else if (kind === 'draught') obj = makeDraught(!!opts.strong);
+    else if (kind === 'blade') obj = makeBladeDrop();
     else if (kind === 'heart') obj = makeHeartPickup();
     else if (kind === 'orb') obj = makeSpiritOrb();
     else if (kind === 'seed') obj = makeRuneSeed();
@@ -2863,7 +2929,11 @@ export class Game {
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const it = this.pickups[i];
       it.t += dt;
-      const gy = it.scene === this.delveScene ? 0.3 : heightAt(it.x, it.z) + 0.4;
+      /* Grass stands near a metre here, so loot resting on the ground is
+         loot you never find. Float it clear of the blade line and let
+         it turn — the convention costs nothing and reads instantly. */
+      const lift = it.kind === 'chestLoot' ? 0.4 : 1.05;
+      const gy = it.scene === this.delveScene ? 0.3 : heightAt(it.x, it.z) + lift;
       if (it.magnet) {
         it.vy -= GRAVITY * dt;
         it.y += it.vy * dt;
@@ -2878,8 +2948,9 @@ export class Game {
         it.obj.position.set(it.x, it.y + Math.sin(it.t * 3) * 0.08, it.z);
         if (d < 1.0 && Math.abs(p.y + 0.9 - it.y) < 1.6) { this.collect(it); this.pickups.splice(i, 1); }
       } else {
-        it.obj.position.set(it.x, gy - 0.4, it.z);
-        if (Math.hypot(p.x - it.x, p.z - it.z) < 2.0) {
+        it.obj.rotation.y += dt * 1.5;
+        it.obj.position.set(it.x, gy + Math.sin(it.t * 2.2) * 0.1, it.z);
+        if (Math.hypot(p.x - it.x, p.z - it.z) < 2.4) {
           this.ui.setPrompt('OPEN', 'KeyE');
           if (this.input.hit('KeyE', 'Pad_a')) { this.collect(it); this.pickups.splice(i, 1); }
         }
@@ -2913,6 +2984,33 @@ export class Game {
         this.audio.sfx('orb');
         this.ui.toast('ALAR  ×' + this.f.orbs);
         break;
+      case 'draught': {
+        if (it.opts.strong) {
+          this.f.draughts = Math.min(9, (this.f.draughts || 0) + 1);
+          this.ui.toast('A DRAUGHT OF ALAR  ×' + this.f.draughts);
+        } else {
+          this.f.tonics = Math.min(9, (this.f.tonics || 0) + 1);
+          this.ui.toast('A MEDICA TONIC  ×' + this.f.tonics);
+        }
+        this.audio.sfx('orb');
+        break;
+      }
+      case 'blade': {
+        const tier = it.opts.tier || 1;
+        if (tier > this.f.weapon) {
+          this.f.weapon = tier;
+          this.audio.sfx('upgrade');
+          this.ui.bigTitle(WEAPONS[tier].name, 'YOU TAKE IT OFF THE BODY');
+          this.save();
+        } else {
+          // no use to you, but the steel is worth something
+          const v = 15 + tier * 20;
+          this.f.talents += v;
+          this.audio.sfx('talent');
+          this.ui.toast('SCRAP STEEL  +' + v + ' TALENTS');
+        }
+        break;
+      }
       case 'chestLoot': {
         const roll = Math.random();
         if (roll < 0.3) { this.f.arrows += 10; this.ui.toast('ARROW ×10'); }

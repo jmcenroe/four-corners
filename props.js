@@ -905,6 +905,34 @@ export function makeSpiritOrb() {
 
 /* Coin of the realm: iron drabs, copper jots, silver talents. A struck disc
    with a raised rim and a stamped face, lying flat so it catches the light. */
+/* A stoppered glass from the Medica — squat, green, and the only thing
+   in your pack that argues with a sword. */
+export function makeDraught(strong) {
+  const g = new THREE.Group();
+  const glass = toon(strong ? 0x4a86c8 : 0x8a4a5e, { kind: 'glow' });
+  mesh(g, new THREE.CylinderGeometry(0.11, 0.13, 0.22, 7), glass, 0, 0.11);
+  mesh(g, new THREE.CylinderGeometry(0.05, 0.05, 0.1, 6), glass, 0, 0.26);
+  mesh(g, new THREE.CylinderGeometry(0.055, 0.055, 0.04, 6), toon(0x6b4a2e), 0, 0.32);
+  const l = new THREE.PointLight(strong ? 0x6fb4ff : 0xff7a8c, 0.8, 3.4, 1.8);
+  l.position.set(0, 0.18, 0);
+  g.add(l);
+  return g;
+}
+
+/* A blade off a body, stuck point-first in the ground. */
+export function makeBladeDrop() {
+  const g = new THREE.Group();
+  const steel = toon(0xb9c0c8, { kind: 'metal' });
+  mesh(g, new THREE.BoxGeometry(0.07, 0.95, 0.015), steel, 0, 0.48, 0);
+  mesh(g, new THREE.BoxGeometry(0.26, 0.05, 0.05), toon(0x5a4a38), 0, 0.96, 0);
+  mesh(g, new THREE.CylinderGeometry(0.035, 0.03, 0.22, 6), toon(0x3b2b1c), 0, 1.08, 0);
+  g.rotation.z = 0.22;
+  const l = new THREE.PointLight(0xdfe6ee, 0.55, 3.0, 2.0);
+  l.position.set(0, 0.6, 0);
+  g.add(l);
+  return g;
+}
+
 export function makeTalent(kind = 0) {
   const METAL = [0x6e665c, 0x6e665c, 0xb0773c, 0xb0773c, 0xd8d8e2, 0xe6c35a];
   const col = METAL[kind % 6];

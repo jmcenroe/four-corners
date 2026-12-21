@@ -41,6 +41,8 @@ export const BLANK = () => ({
   nameLost: 0,          // dying costs your name; a greystone gives it back
   box: 0,               // the Lackless box — carried, never opened
   doorOpened: 0,        // the four-plate door, and what it was holding
+  tonics: 0,            // Medica glass: mends you
+  draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld
   faeOpen: 0,
   seed: 0,              // filled on the first start; the land is this number

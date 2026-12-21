@@ -301,6 +301,16 @@ that the waystones, the signs and the four-plate door are built on.
   bands — giving the outer band its own material to carry a different
   range breaks batching; a fade starting past the inner band's radius
   leaves that band alone anyway.
+- **Loot comes off the body, not out of a table.** `dropLoot` branches
+  on what the thing was: men carry coin, the blade they were swinging,
+  and whatever the Medica sold them; things out of the Fae leave
+  stranger salvage; a sympathist leaves a rune. Tier scales it. A blade
+  you already beat is scrapped for talents rather than wasted.
+- **Loot floats.** Grass stands near a metre, so a pickup resting on
+  the ground is a pickup nobody finds. They hover ~1 m, turn, and bob.
+- **One key drinks.** `F` takes the tonic while you are hurt and the
+  draught of Alar otherwise; fumbling a menu mid-fight is not a
+  mechanic. Counts live in `f.tonics` / `f.draughts`.
 - **Quality governs itself.** `governQuality` watches frame time and moves
   a tier that drives pixel ratio, bloom, AA and grass reach.
 
