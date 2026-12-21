@@ -93,7 +93,7 @@ const CONTROLS = [
   {
     group: 'On foot', icon: 'boot', rows: [
       { act: 'Move', keys: ['W', 'A', 'S', 'D'], pad: 'Left stick', touch: 'The thumbstick', note: 'Always relative to where the camera looks' },
-      { act: 'Sprint', keys: ['Shift'], pad: 'L3', touch: 'Push the stick to the rim', note: 'Spends your Alar while you hold it' },
+      { act: 'Sprint', keys: ['Shift'], pad: 'L3', touch: 'Double-tap the stick and hold', note: 'Spends your Alar while you hold it' },
       { act: 'Jump', keys: ['Space'], pad: 'A', touch: 'JUMP' },
       { act: 'Call the wind', keys: ['Space'], pad: 'A', touch: 'JUMP again', note: 'Press again in the air — you need a woken waystone first' },
       { act: 'Climb', gesture: 'Walk into a cliff', note: 'Keep pushing forward; your Alar drains as you go' },
@@ -350,7 +350,7 @@ export class UI {
     if (!g) return;
     const el = $('lockHint');
     const trackpad = g.input.usingTrackpad;
-    el.textContent = g.input.touch ? 'STICK TO MOVE · DRAG THE RIGHT SIDE TO LOOK'
+    el.textContent = g.input.touch ? 'STICK TO MOVE · DOUBLE-TAP IT TO SPRINT · DRAG THE RIGHT TO LOOK'
       : trackpad ? 'TWO-FINGER SWIPE OR DRAG TO LOOK' : 'CLICK TO LOOK AROUND';
     const show = g.state === 'play' && !g.input.locked && (!trackpad ? true : !this.hintSeen);
     el.classList.toggle('on', show);

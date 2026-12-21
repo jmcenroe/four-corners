@@ -576,7 +576,20 @@ class Input {
     const pad = root.querySelector('#stickPad');
     const nub = root.querySelector('#stickNub');
     const R = 52;                       // travel in px before the nub pins
-    let id = null;
+
+    /* Sprint: double-tap the stick and hold.
+
+       It used to be full deflection, which is wrong — running hard in a
+       straight line is the single most ordinary thing you do with a
+       thumbstick, so Alar drained whenever you were simply going
+       somewhere. A dedicated button is the obvious alternative and is
+       also wrong: sprint is *sustained*, so a button on the right side
+       pins the thumb that HIT and the camera need. Double-tap keeps it
+       on the thumb already committed to the stick, and nobody taps
+       twice inside 300 ms by accident. */
+    const DOUBLE_TAP = 300;
+    let id = null, lastUp = -1e9, latched = false;
+
     const set = (dx, dy) => {
       const d = Math.hypot(dx, dy);
       if (d > R) { dx *= R / d; dy *= R / d; }
@@ -587,21 +600,26 @@ class Input {
       const k = m > 0 ? live / m : 0;
       this.stick.x = (dx / R) * k;
       this.stick.z = (dy / R) * k;
-      // pinning the stick to the rim is the sprint — there is no room for
-      // a separate sprint button and the gesture reads naturally
-      this.buttons['ShiftLeft'] = live > 0.92;
+      // the latch still needs you to actually be moving, so a double-tap
+      // that comes to rest in the dead zone does not quietly burn Alar
+      const sprint = latched && live > 0.5;
+      this.buttons['ShiftLeft'] = sprint;
+      pad.classList.toggle('sprint', sprint);
     };
     const clear = () => {
-      id = null; this.stick.x = 0; this.stick.z = 0;
+      if (id !== null) lastUp = performance.now();
+      id = null; latched = false;
+      this.stick.x = 0; this.stick.z = 0;
       this.buttons['ShiftLeft'] = false;
       nub.style.transform = '';
-      pad.classList.remove('live');
+      pad.classList.remove('live', 'sprint');
     };
     pad.addEventListener('pointerdown', e => {
       e.preventDefault();
       id = e.pointerId;
+      latched = performance.now() - lastUp < DOUBLE_TAP;
       pad.classList.add('live');
-      buzz(8);
+      buzz(latched ? 16 : 8);
       // capture is a nicety — a finger that slides off the pad keeps
       // steering — but never let it swallow the press itself
       try { pad.setPointerCapture(e.pointerId); } catch (err) {}

@@ -421,6 +421,14 @@
     transition: background .12s;
   }
   #stickPad.live #stickNub { background: rgba(216,189,114,.5); }
+  /* sprinting is latched, so it has to be visible without looking down */
+  #stickPad.sprint {
+    border-color: var(--rune);
+    box-shadow: 0 0 0 1px rgba(255,180,74,.5), 0 0 18px rgba(255,180,74,.3);
+  }
+  #stickPad.sprint #stickNub {
+    background: rgba(255,180,74,.6); border-color: var(--rune);
+  }
 
   /* ---- the action cluster ----
      Seven buttons at once is a wall. Only the three you press constantly

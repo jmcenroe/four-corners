@@ -181,8 +181,12 @@ shader tint).
   because there is no pointer lock to take.
 - A virtual thumbstick feeding `input.stick`, summed into `moveDir()`
   alongside the keyboard and the gamepad. Dead zone 0.18, renormalised
-  so the usable travel is the full range. Pinning it to the rim is
-  sprint — there was no room for a sprint button and the gesture reads.
+  so the usable travel is the full range. Sprint is a double-tap of the
+  stick, held — running hard in a straight line is the most ordinary
+  thing you do with a thumbstick, so full deflection drained Alar
+  whenever you were simply going somewhere; and a sprint *button* is
+  worse, because sprint is sustained and a held button on the right
+  pins the thumb HIT and the camera need.
 - A nine-cell button grid bottom right: LOCK, DRINK, BOMB, USE, BOW,
   JUMP, HIT; MAP and MENU top right. Held buttons (HIT, BOW) set
   `input.buttons`; the rest call `press()`. Every button keeps its grid
