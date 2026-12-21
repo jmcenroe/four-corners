@@ -1,7 +1,7 @@
 # What's next
 
-Six things, in the user's words, with what exists today and where each
-one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
+Seven things, in the user's words, with what exists today and where
+each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
 Nothing here is started. Everything described as "today" is in
@@ -163,6 +163,52 @@ shader tint).
   already thin everything out.
 - Selas flowers, bramble fruit and gorse bloom are all already modelled
   as separate geometry — the hooks for "what time of year is it" exist.
+
+---
+
+## 7. Playable on a phone
+
+**Today:** it runs on a phone and is unplayable on one. The pointer
+path is already unified — `pointerdown`/`move`/`up` on the canvas, with
+a trackpad scheme that never takes pointer lock — so touch *looks*
+after the camera and a tap swings. Everything else assumes a keyboard:
+**22 distinct `KeyX` actions**, including move (WASD), sprint (Shift),
+jump (Space), interact (E), bombs (G), bow (R), drink (F), sheathe (X),
+map (Tab) and pause (Escape). There is no on-screen control of any
+kind. A `@media (max-width: 760px)` block shrinks the HUD and that is
+the whole of the mobile support.
+
+**Wanted:** actually playable on a phone.
+
+**Where it lands:** `game.js` (the `Input` class and `moveDir`),
+`index.html` + `ui.js` (on-screen controls), and the quality governor.
+
+**Worth knowing:**
+
+- **Controls.** A left thumbstick for `moveDir` and right-side drag for
+  the camera is the shape. `moveDir()` is the single place movement is
+  read, so a virtual stick only has to feed that one function — do not
+  synthesise fake key events. Actions need a small button cluster;
+  there are too many to show at once, so decide which are first-class
+  (swing, jump, interact, drink) and which hide behind a pull-out.
+- **Pointer lock does not exist on iOS Safari.** The `trackpad` scheme
+  already handles a no-lock world and is the right model to extend —
+  do not add a third path.
+- **Performance is the real question, and this preview cannot answer
+  it.** A busy view is ~400k triangles and the Eld ~780k; a phone GPU
+  will not hold that. The quality governor already moves grass reach,
+  tree LOD radius, pixel ratio, bloom and AA — it needs a mobile tier
+  below its current floor, and it needs to detect the device rather
+  than wait to measure, because by the time it has measured the first
+  impression is spent.
+- **Test on a real phone.** Everything in this file can be verified in
+  the preview except this. Chrome device emulation will tell you the
+  layout works and nothing at all about whether it is playable.
+- **The HUD is sized for a mouse.** Prompts say "E" and "F"; the gear
+  slots are 62 px of non-interactive text. On a phone those should be
+  the buttons, not labels for keys that do not exist.
+- **Holding a phone covers the corners.** The minimap is bottom-left
+  and the gear row bottom-right, which is exactly where thumbs go.
 
 ---
 

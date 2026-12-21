@@ -70,7 +70,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 Plus `LORE.md` — the setting, and the reading of *The Doors of Stone*
 that the waystones, the signs and the four-plate door are built on —
 and `NEXT.md`, the roadmap: the economy, the book's map, a connected
-Underthing, Stonebridge, towns worth stopping in, and seasons.
+Underthing, Stonebridge, towns worth stopping in, seasons, and making
+it playable on a phone.
 
 ## Decisions worth knowing
 
