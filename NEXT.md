@@ -200,6 +200,30 @@ shader tint).
   called once the world exists, so the first frame is already cheap
   instead of waiting 45 frames to measure.
 
+**Second pass — the graphics:** the first pass set a flat pixel ratio of
+0.5-0.7 on touch, which on a 375-pt phone is a 187x406 drawing buffer.
+That, not the frame rate, was why it looked terrible. Measuring found 130
+draw calls and 445k triangles — nowhere near geometry-bound.
+
+- Resolution is now a megapixel budget per tier resolved against the
+  actual viewport (`tierPixelRatio`), so a phone renders at or near
+  native and a desktop lands where it always did.
+- The shadow camera's extent is tier-driven. 86 m to 46 m cut tier 1
+  from 517 draw calls to 232 and made the shadows sharper.
+- `OutputPass` is skipped below tier 3 — under this renderer's settings
+  it is a fullscreen copy that changes nothing.
+- The composer's fx ratio was captured once at boot and never followed
+  the governor. Fixed.
+- `backdrop-filter` is off under `body.touch`; six blurs over a WebGL
+  canvas make the compositor copy it every frame.
+- Anisotropy drops 16x to 4x on touch, depth range is 0.25-1800 instead
+  of 0.1-4000 (fog is opaque by 1600 anyway, and a 40,000:1 range
+  z-fights on a 16-bit depth buffer), and the MSAA context flag is off
+  on touch, where it is paid for and never used.
+- Buttons: haptics on press, bigger HIT in the corner, hit areas 7 px
+  wider than the circles, no iOS callout or tap highlight, and the whole
+  cluster fades back after four seconds of no input.
+
 **Still open:**
 
 - **Nobody has run this on a real phone.** Everything above was verified

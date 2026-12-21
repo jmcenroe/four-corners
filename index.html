@@ -436,11 +436,29 @@
     font-family: var(--ui); font-size: 11px; font-weight: 600;
     letter-spacing: .1em; text-transform: uppercase;
     display: grid; place-items: center; padding: 0; line-height: 1.1;
+    /* iOS pops a selection callout and a grey flash on a held button,
+       both of which read as the game having glitched */
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+    transition: background .09s, transform .09s, opacity .25s;
   }
-  .tbtn:active, .tbtn.on { background: rgba(216,189,114,.34); color: var(--gold); }
-  .tbtn.big { font-size: 13px; background: rgba(216,189,114,.16); }
+  /* the tappable area is bigger than the circle, so a near miss still
+     counts — thumbs do not aim, they land */
+  .tbtn::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+  .tbtn { position: relative; }
+  .tbtn:active, .tbtn.on {
+    background: rgba(216,189,114,.42); color: var(--gold);
+    border-color: var(--gold); transform: scale(.93);
+  }
+  .tbtn.big { font-size: 14px; background: rgba(216,189,114,.2); }
   .tbtn.ghost { background: rgba(13,17,24,.3); border-color: var(--edge); }
   .tbtn[hidden] { display: none; }
+
+  /* Idle, the controls sink back so you can see the world you are in;
+     the first touch anywhere brings them up and they stay up while you
+     are playing. `.rest` is set from JS after a few seconds of nothing. */
+  #touchBtns.rest .tbtn, #stickPad.rest { opacity: .38; }
+  #touchTop.rest .tbtn { opacity: .3; }
   /* every button keeps its cell, so hiding one you cannot use never
      shuffles the others out from under a thumb mid-fight */
   #tbLock  { grid-area: 1 / 3; }
@@ -449,7 +467,10 @@
   #tbUse   { grid-area: 2 / 3; }
   #tbBow   { grid-area: 3 / 1; }
   #tbJump  { grid-area: 3 / 2; }
-  #tbHit   { grid-area: 3 / 3; }
+  /* HIT is pressed more than everything else combined, so it gets the
+     corner the thumb rests on and a bigger circle to land in */
+  #tbHit   { grid-area: 3 / 3; width: 70px; height: 70px;
+             justify-self: end; align-self: end; margin: -6px -6px 0 0; }
 
   #touchTop {
     position: absolute;
@@ -458,6 +479,18 @@
     pointer-events: none;
   }
   #touchTop .tbtn { width: 46px; height: 46px; font-size: 10px; }
+
+  /* A blur that samples what is behind it forces the compositor to copy
+     the WebGL canvas every frame it is on screen. There are six of these
+     and on a phone they are a frame-rate tax paid for an effect nobody
+     can see at that size — so the glass goes opaque instead. */
+  body.touch #minimapBox, body.touch .slot, body.touch #prompt,
+  body.touch #toast, body.touch .overlay, body.touch #lockHint {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  body.touch #minimapBox, body.touch .slot, body.touch #prompt,
+  body.touch #toast, body.touch #lockHint { background: rgba(13, 17, 24, .88); }
+  body.touch .overlay { background: rgba(5, 8, 12, .95); }
 
   /* ----------------------- the HUD on a phone -----------------------
      Both bottom corners belong to thumbs now, so everything the HUD

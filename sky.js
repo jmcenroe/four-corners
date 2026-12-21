@@ -163,6 +163,7 @@ export class Sky {
     Object.assign(this.sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S });
     this.sun.shadow.bias = -0.0009;
     this.sun.shadow.normalBias = 0.45;
+    this.shadowExtent = S;
     scene.add(this.sun, this.sun.target);
 
     this.hemi = new THREE.HemisphereLight(0xbcd9f2, 0x62704a, 0.95);
@@ -176,6 +177,22 @@ export class Sky {
     this._c1 = new THREE.Color(); this._c2 = new THREE.Color();
     this._c3 = new THREE.Color(); this._c4 = new THREE.Color();
     this._key = DAY[4];
+  }
+
+  /* How far from the player the sun actually casts.
+
+     The box is centred on the player and faces the sun, so it covers
+     everything behind the camera as well — which is why the shadow pass
+     draws roughly three times as many objects as the visible frame does.
+     Pulling it in cuts those casters and, because the same map now
+     covers less ground, makes the shadows that remain sharper. */
+  setShadowExtent(S) {
+    if (this.shadowExtent === S) return;
+    this.shadowExtent = S;
+    const c = this.sun.shadow.camera;
+    c.left = -S; c.right = S; c.top = S; c.bottom = -S;
+    c.far = Math.max(200, S * 3.8);
+    c.updateProjectionMatrix();
   }
 
   get isNight() { return this.time < 0.27 || this.time > 0.80; }

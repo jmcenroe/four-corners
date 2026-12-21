@@ -109,13 +109,21 @@ function normalFromHeight(h, size, strength) {
   return data;
 }
 
+/* Set once at boot from the device; every texture built here reads it. */
+let ANISO = 16;
+export function setTextureAniso(n) { ANISO = n; }
+
 function dataTexture(bytes, size, srgb) {
   const t = new THREE.DataTexture(bytes, size, size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 16;   // these are ground planes seen at grazing angles
+  /* Ground planes seen at grazing angles, so anisotropy earns its keep —
+     but 16x taps are 16 texture fetches per pixel and a phone pays that in
+     memory bandwidth, which is the one thing a tile-based GPU has least of.
+     4x covers most of the visible difference at phone resolution. */
+  t.anisotropy = ANISO;
   if (srgb && 'colorSpace' in t) t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   return t;

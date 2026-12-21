@@ -36,3 +36,4 @@ addEventListener('contextmenu', e => {
   if (e.target && e.target.id === 'stage') e.preventDefault();
 });
 
+

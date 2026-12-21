@@ -315,7 +315,34 @@ it playable on a phone.
   draught of Alar otherwise; fumbling a menu mid-fight is not a
   mechanic. Counts live in `f.tonics` / `f.draughts`.
 - **Quality governs itself.** `governQuality` watches frame time and moves
-  a tier that drives pixel ratio, bloom, AA and grass reach.
+  a tier (0-4) that drives resolution, bloom, AA, shadows, grass reach and
+  tree LOD. Tier 0 is the phone floor; a touch device starts at 1 and
+  `applyTier()` is called once the world exists rather than waiting 45
+  frames to measure.
+- **Resolution is a pixel budget, not a device-pixel ratio.**
+  `tierPixelRatio(t)` picks the ratio that lands the tier's megapixel
+  budget on *this* viewport, clamped to `[0.8, devicePixelRatio]`. A
+  ratio is the wrong unit because cost follows the pixel count and that
+  depends on screen *size*, not density. This was learned the hard way:
+  mobile was first shipped at a flat ratio of 0.5-0.7, which on a 375-pt
+  phone is a 187x406 drawing buffer — about an eighth of native, and
+  the whole of why the phone build looked terrible. A phone at full
+  native is 1.2 Mpx, a third of what a desktop window asks for. Phones
+  are dense and *small*; do not treat "mobile" as "weak".
+- **The phone is not geometry-bound.** Measured on the mobile tier: 232
+  draw calls, 790k triangles. The things that actually cost there are
+  fullscreen passes, backdrop blurs over the canvas, and the shadow pass.
+- **The shadow camera is centred on the player, not the frustum**, so it
+  draws what is behind you too. `sky.setShadowExtent(S)` is the lever:
+  86 m to 46 m took tier 1 from 517 draw calls to 232 *and* sharpened
+  the shadows, because the same map now covers a quarter of the ground.
+- **`OutputPass` is a no-op copy here** — this renderer uses
+  `NoToneMapping` and `LinearSRGBColorSpace`, so it changes nothing and
+  costs a whole fullscreen pass. `setQuality({ output })` skips it below
+  tier 3, and refuses to skip it if either of those settings ever change.
+- **`backdrop-filter` over a WebGL canvas is not free.** It makes the
+  compositor copy the canvas every frame. Six of them in the HUD; all
+  are turned off under `body.touch` in favour of opaque panels.
 
 ## Working style
 

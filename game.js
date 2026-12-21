@@ -28,6 +28,7 @@ import {
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook } from './look.js';
+import { setTextureAniso } from './textures.js';
 import { SaveStore, BLANK } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
@@ -549,6 +550,28 @@ class Input {
     if (!this.touch || !root) return;
     document.body.classList.add('touch');
 
+    /* A short buzz on press is the only feedback a glass button can give
+       that your thumb registers without looking. Android honours it;
+       iOS ignores it and nothing breaks. */
+    const buzz = navigator.vibrate ? ms => { try { navigator.vibrate(ms); } catch (e) {} } : () => {};
+
+    /* Idle, the controls sink back out of the way. Any touch wakes them
+       and a few seconds of nothing lets them fade again, so standing
+       still and looking at the world is not done through a grid of
+       buttons. */
+    const groups = [root.querySelector('#touchBtns'), root.querySelector('#touchTop'),
+                    root.querySelector('#stickPad')].filter(Boolean);
+    let restT = 0;
+    const rest = v => { for (const el of groups) el.classList.toggle('rest', v); };
+    const wake = () => {
+      rest(false);
+      clearTimeout(restT);
+      restT = setTimeout(() => rest(true), 4000);
+    };
+    root.addEventListener('pointerdown', wake, true);
+    this.canvas.addEventListener('pointerdown', wake);
+    wake();
+
     /* ---- left thumbstick ---- */
     const pad = root.querySelector('#stickPad');
     const nub = root.querySelector('#stickNub');
@@ -578,6 +601,7 @@ class Input {
       e.preventDefault();
       id = e.pointerId;
       pad.classList.add('live');
+      buzz(8);
       // capture is a nicety — a finger that slides off the pad keeps
       // steering — but never let it swallow the press itself
       try { pad.setPointerCapture(e.pointerId); } catch (err) {}
@@ -617,6 +641,7 @@ class Input {
         e.preventDefault();
         this.focusCanvas();
         this.press(code);
+        buzz(hold ? 12 : 9);
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
         if (hold) { this.buttons[code] = true; el.classList.add('on'); }
       });
@@ -678,24 +703,34 @@ export class Game {
     this._frameLog = [];
     this._tierT = 0;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    // the post stack already caps itself at 1.5; matching the base render
-    // costs about 45% of the fragment work and nothing visible on a
-    // high-density display
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.input.touch ? 0.7 : 1.25));
+    /* MSAA is bought and never used — everything goes through the composer's
+       render target, where the context's antialias flag does not apply — and
+       on a tile-based mobile GPU asking for it still costs memory. SMAA in
+       the post chain is what actually smooths edges here. */
+    this.renderer = new THREE.WebGLRenderer({
+      canvas, antialias: !this.input.touch, powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(this.tierPixelRatio(this.perfTier));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // keep r150-era light units and output, so the art does not shift under us
     if ('useLegacyLights' in this.renderer) this.renderer.useLegacyLights = true;
     if ('outputColorSpace' in this.renderer) this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 4000);
+    /* near 0.1 / far 4000 is a depth range of 40,000:1, and some phones
+       only give you a 16-bit depth buffer to hold it — which reads as
+       z-fighting shimmer across the whole landscape. Fog is opaque by
+       1600 m, so nothing beyond 1800 was ever visible to begin with. */
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 1800);
     this.scene = new THREE.Scene();
     this.gradient = makeToonGradient(5);
     setActorGradient(this.gradient);
     setPropGradient(this.gradient);
     setLookGradient(this.gradient);
-    // the look has to be settled before a single material is built
+    /* Both of these have to be settled before a single material is
+       built — the textures are baked once and cached, and the style
+       decides which materials exist at all. */
+    setTextureAniso(this.input.touch ? 4 : 16);
     let want = 'natural';
     try { want = localStorage.getItem('fourcorners.open.look') || 'natural'; } catch (e) {}
     setStyle(want, []);
@@ -1393,22 +1428,53 @@ export class Game {
     this.applyTier();
   }
 
+  /* ----------------------------------------------------------
+     Resolution is a pixel budget, not a device-pixel ratio.
+
+     A ratio is the wrong unit, because what costs money is the number
+     of pixels shaded and that depends on how big the screen is, not
+     how dense it is. A phone is dense and *tiny*: 375x812 CSS points
+     at devicePixelRatio 2 is 1.2 megapixels, barely a third of what a
+     desktop window at ratio 1.25 asks for. Pick the ratio that hits
+     the tier's budget on this screen, then clamp it to what the
+     display actually has. The floor is 0.8 — below that the image
+     turns to mud, and a blurry 60fps is not worth having.
+     ---------------------------------------------------------- */
+  tierPixelRatio(t) {
+    const MEGAPIXELS = [0.9, 1.4, 2.0, 2.8, 3.6][t];
+    const area = Math.max(1, innerWidth * innerHeight);
+    const want = Math.sqrt((MEGAPIXELS * 1e6) / area);
+    return Math.max(0.8, Math.min(devicePixelRatio, want));
+  }
+
   applyTier() {
     const t = this.perfTier;
-    const pr = [0.5, 0.7, 0.85, 1.0, 1.25][t];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
-    // shadows cost a second pass over every caster in the world; on the
-    // phone tier that pass buys less than the pixels it costs
+    this.renderer.setPixelRatio(this.tierPixelRatio(t));
+    /* Shadows cost a second pass over every caster: measured at +145 draw
+       calls and +396k triangles, easily the largest single item in the
+       frame. They are also most of what grounds anything in the world, so
+       they stay on everywhere except tier 0 — the tier that only exists
+       because a device has already told us it cannot keep up. */
     const wantShadow = t > 0;
     if (this.renderer.shadowMap.enabled !== wantShadow) {
       this.renderer.shadowMap.enabled = wantShadow;
       this.scene.traverse(o => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
     }
+    if (this.sky && this.sky.sun) {
+      this.sky.setShadowExtent([46, 46, 62, 86, 86][t]);
+      const sm = [512, 1024, 1024, 2048, 2048][t];
+      const map = this.sky.sun.shadow;
+      if (map.mapSize.x !== sm) {
+        map.mapSize.set(sm, sm);
+        map.map?.dispose();
+        map.map = null;
+      }
+    }
     this.resize();
     if (this.post) this.applyPostForStyle();
     if (this.grass && this.grass.bands) {
       // the near band is the expensive one; shorten it before anything visible
-      const reach = [11, 17, 20, 22, 22][t];
+      const reach = [16, 19, 21, 22, 22][t];
       for (const b of this.grass.bands) {
         if (b.minRadius === 0 && b.radius < 30) { b.radius = reach; b.lastKey = null; }
       }
@@ -1417,7 +1483,7 @@ export class Game {
        is the heaviest thing in the world, and a forest at a lower tier
        still reads as a forest because the reduced LOD takes over. */
     if (this.trees && this.trees.scatters) {
-      const tr = [21, 30, 36, 44, 44][t];
+      const tr = [28, 33, 38, 44, 44][t];
       for (const sc of this.trees.scatters) {
         if (sc.minRadius === 0) { sc.radius = tr; sc.lastKey = null; }
         else if (sc.minRadius > 0 && sc.minRadius < 100) { sc.minRadius = tr; sc.lastKey = null; }
@@ -1560,7 +1626,10 @@ export class Game {
     this.post.setQuality({
       ssao: nat && this.ui.fx === 'full' && this.perfTier >= 4,
       bloom: (nat || !!this.ui.fxBloom) && this.perfTier >= 3,
-      smaa: this.ui.fx !== 'fast' && this.perfTier >= 3,
+      smaa: this.ui.fx !== 'fast' && this.perfTier >= 2,
+      // it is a no-op copy under this renderer's settings; skip it where
+      // a wasted fullscreen pass actually costs something
+      output: this.perfTier >= 3,
       grade: nat ? 1 : 0,
     });
     if (this.post.bloom) {

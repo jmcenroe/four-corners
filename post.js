@@ -29,9 +29,12 @@ export async function makeComposer(renderer, scene, camera) {
   renderer.getSize(size);
 
   const composer = new EffectComposer(renderer);
-  // the extra passes are the expensive part; cap their resolution
-  const fxRatio = Math.min(renderer.getPixelRatio(), 1.5);
-  composer.setPixelRatio(fxRatio);
+  /* The extra passes are the expensive part, so cap their resolution —
+     but read the cap off the renderer every time, because the quality
+     governor moves the base pixel ratio underneath us and a ratio
+     captured once at boot pins post to whatever the first frame used. */
+  const fxRatio = () => Math.min(renderer.getPixelRatio(), 1.5);
+  composer.setPixelRatio(fxRatio());
   composer.setSize(size.x, size.y);
 
   const renderPass = new RenderPass(scene, camera);
@@ -99,13 +102,19 @@ export async function makeComposer(renderer, scene, camera) {
   const grade = new ShaderPass(GRADE);
   composer.addPass(grade);
 
-  const smaa = new SMAAPass(size.x * fxRatio, size.y * fxRatio);
+  const smaa = new SMAAPass(size.x * fxRatio(), size.y * fxRatio());
   composer.addPass(smaa);
 
-  composer.addPass(new OutputPass());
+  /* OutputPass is tone mapping plus a colour-space conversion. This
+     renderer does neither — NoToneMapping, linear output — so it is a
+     whole-screen copy that changes not one pixel. That is cheap enough
+     to ignore on a desktop and is not on a phone, where every
+     fullscreen pass is another round trip through memory. */
+  const output = new OutputPass();
+  composer.addPass(output);
 
   const api = {
-    composer, outline, bloom, ssao, smaa, grade,
+    composer, outline, bloom, ssao, smaa, grade, output,
     scene, camera,
 
     /** Swap in a different scene (the delve interiors run their own). */
@@ -127,15 +136,21 @@ export async function makeComposer(renderer, scene, camera) {
       if (opts.smaa !== undefined) smaa.enabled = opts.smaa;
       if (opts.edge !== undefined) outline.edgeStrength = opts.edge;
       if (opts.grade !== undefined) grade.uniforms.uAmount.value = opts.grade;
+      if (opts.output !== undefined) {
+        output.enabled = opts.output
+          && (renderer.toneMapping !== THREE.NoToneMapping
+            || renderer.outputColorSpace !== THREE.LinearSRGBColorSpace);
+      }
     },
 
     resize(w, h) {
+      const fx = fxRatio();
       composer.setSize(w, h);
-      composer.setPixelRatio(fxRatio);
+      composer.setPixelRatio(fx);
       outline.setSize(w, h);
       bloom.setSize(w, h);
       ssao.setSize(w, h);
-      if (smaa.setSize) smaa.setSize(w * fxRatio, h * fxRatio);
+      if (smaa.setSize) smaa.setSize(w * fx, h * fx);
     },
 
     render() { composer.render(); },
