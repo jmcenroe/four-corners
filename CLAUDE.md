@@ -25,7 +25,7 @@ and still procedural — see the hard constraint below.
 ## Running it
 
 ```bash
-python3 -c "import http.server,os;os.chdir('hyrule-open');H=type('H',(http.server.SimpleHTTPRequestHandler,),{'end_headers':lambda s:(s.send_header('Cache-Control','no-store'),http.server.SimpleHTTPRequestHandler.end_headers(s))});http.server.ThreadingHTTPServer(('127.0.0.1',8781),H).serve_forever()"
+python3 -c "import http.server,os;os.chdir('four-corners');H=type('H',(http.server.SimpleHTTPRequestHandler,),{'end_headers':lambda s:(s.send_header('Cache-Control','no-store'),http.server.SimpleHTTPRequestHandler.end_headers(s))});http.server.ThreadingHTTPServer(('127.0.0.1',8781),H).serve_forever()"
 ```
 
 A plain `python3 -m http.server 8781` works too, but caches — see

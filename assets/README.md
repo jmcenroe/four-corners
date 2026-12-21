@@ -20,7 +20,7 @@ entirely — one codebase, both looks.
 ## Running with assets
 
 ```bash
-cd hyrule-open && python3 -m http.server 8781
+cd four-corners && python3 -m http.server 8781
 ```
 
 Then open http://localhost:8781 — the loading screen will show
