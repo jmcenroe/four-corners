@@ -860,19 +860,27 @@ export const POI = {
    wake draws its own stretch of country onto your map. */
 /* The Four Corners, compressed to four kilometres. Relative position is
    kept where it can be: Imre across the river from the University, the
-   road running Tarbean in the west to Severen in the east, Ademre and
-   the Stormwal out past the edge of anywhere sensible. */
+   road running from Tarbean on the southern coast to Tinue at the foot
+   of the Stormwal, and Ademre high in that range at the eastern edge
+   of everything. */
 /* Ten greystones, one at each place worth naming. The order is the
-   `region` index a waystone carries, so it is not free to change. */
+   `region` index a waystone carries, so it is NOT free to change — but
+   a site's coordinates are not load-bearing in the same way. Index 7
+   is index 7 whatever x and z say, so a stone may be moved to follow
+   the place it is named for, and two have had to be: when the road was
+   rerouted and Severen moved, index 1 was left 466 m off the road it
+   is named after and index 7 was left 102 m from Newarre and 242 m
+   from its own city. A stone that names a place it is not at is worse
+   than no stone. */
 const WAYSTONE_SITES = [
   { x: -170, z: -470, name: 'IMRE' },
-  { x: 350, z: 120, name: 'THE GREAT STONE ROAD' },
+  { x: 50, z: -390, name: 'THE GREAT STONE ROAD' },   // on the Imre-Anilin leg
   { x: 880, z: 20, name: 'THE ELD' },
   { x: -380, z: -560, name: 'THE UNIVERSITY' },
   { x: 820, z: -600, name: 'LEVINSHIR' },
   { x: 1360, z: -260, name: 'THE STORMWAL' },
   { x: -250, z: 1240, name: 'TARBEAN' },
-  { x: 1150, z: 620, name: 'SEVEREN' },
+  { x: 1120, z: 380, name: 'SEVEREN' },     // with its city, as Tarbean's stone is
   { x: 1440, z: -800, name: 'HAERT' },
   { x: -700, z: -1040, name: 'TREBON' },
 ];
