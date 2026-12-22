@@ -887,8 +887,22 @@ export const TOWNS = [
   // the Maer's city, at the far end of it in Vintas
   { x: 1150, z: 420, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
   /* A nowhere village off the road in the east of Vintas: an inn, a few
-     houses, and no reason for anyone to come. Nothing hunts you here. */
-  { x: 1420, z: 1020, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },
+     houses, and no reason for anyone to come. Nothing hunts you here.
+
+     It stood at 1420, 1020 and was an island. That is 1748 m out, 94.5%
+     of the playable radius, on ground below the 6 m floor that
+     `carveLandmarks` holds a town pad to — so the pad was lifted to
+     exactly 6.00 m while the seabed shelf in the same function pushed
+     everything around it to -8.8 m. The result was a 2.9 ha islet with
+     a 160-180 m strait round it: swimmable, but no road party and none
+     of its own townsfolk could ever walk there. Tarbean and Severen sit
+     high enough to take their real ground and never meet that floor.
+
+     Moved 391 m inland onto the mainland. The ground here is 29.8 m and
+     falls 8.4 m across the footprint, so the pad cuts a terrace rather
+     than sitting flat — which is the flattest honest site that keeps it
+     off the road (301 m) and out of the Eld. */
+  { x: 1170, z: 720, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },
 ];
 
 /* Distance to the edge of a town, measured against the shape of the town
