@@ -386,6 +386,14 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **The cutpurse is a person, not a tax.** They carry `stole` and
+  `thief`, run for the wall using the movement the crowd already has,
+  and `hurtPerson` returns the purse on the *first* hit — before the
+  damage lands, so a swing that kills still pays out. `wasThief` keeps
+  `strikeDown` from counting it against `folkSlain`: a fix you are
+  punished for using is not a fix. Thief 8.3 m/s, player run 7.6,
+  sprint 13.4 — running never catches one, sprinting always does, so
+  the chase costs Alar rather than reflexes.
 - **Shops have no inventory, only prices that remember.** A real stock
   count is a number nobody sees, decremented and refilled by a timer
   nobody sees either. What a finite shop *feels* like is the second one

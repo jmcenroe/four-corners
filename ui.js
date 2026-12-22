@@ -996,7 +996,11 @@ export class UI {
         blip(pos.x, pos.z, 2.6, 'rgba(206,196,170,.85)');
       }
     }
-    for (const f of game.townsfolk || []) blip(f.x, f.z, 2.4, 'rgba(206,196,170,.7)');
+    for (const f of game.townsfolk || []) {
+      // the one with your purse is the one worth seeing
+      if (f.thief) blip(f.x, f.z, 4.2, '#e8465a');
+      else blip(f.x, f.z, 2.4, 'rgba(206,196,170,.7)');
+    }
 
     c.restore();
 

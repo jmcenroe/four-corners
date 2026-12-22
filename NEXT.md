@@ -171,11 +171,15 @@ sound inhabited.
   `hearts -= amount / 4` and a draccus hits for 14, three and a half
   hearts, so a traveller who has not bought a container yet is killed
   outright by the one thing that drops the Alar to buy one.
-- Events are town-wide; none of them are attached to a particular
-  person or place, so the same cutpurse works everywhere. The fix worth
-  doing is to give the cutpurse a body: mark a specific townsfolk, let
-  them run, and give the coin back if you catch them — that turns the
-  one event that only punishes you into the one worth having.
+- ~~Events are town-wide; none of them are attached to a particular
+  person or place.~~ The cutpurse has a body now: a specific townsfolk
+  takes the coin, runs for the wall, shows red on the minimap, and
+  drops the purse on the first hit. Reaching the wall takes about 12
+  seconds. Measured speeds: the thief makes 8.3 m/s, the player runs
+  7.6 and sprints 13.4 — so running never catches one and sprinting
+  always does, which puts the price of the chase in Alar rather than
+  in reflexes. Tune those three numbers together or not at all.
+  The other events are still ambient.
 - ~~No shop has stock that runs out.~~ Done, and deliberately not as
   inventory: every purchase heats that line in that town, the heat
   raises the price 20% a step to a cap of double, and it burns off at

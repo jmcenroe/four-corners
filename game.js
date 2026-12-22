@@ -1197,6 +1197,9 @@ export class Game {
       });
     }
 
+    // anyone who ran off the edge of the map is not in the crowd any more
+    for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
+
     // a town where blood has been spilt does not refill itself
     while (live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
       const kind = (Math.random() * 5) | 0;
@@ -1217,6 +1220,21 @@ export class Game {
 
     for (const f of live) {
       if (f.spook > 0) f.spook -= dt;
+      /* A thief never picks a new errand — they keep heading for the
+         edge, and once they are clear of the wall they are away and so
+         is your purse. This has to run before the branch chain below,
+         or re-targeting would land in the chain's `arrived` case and
+         they would stand still with your money. */
+      if (f.thief && !f.gone) {
+        if (Math.hypot(f.x - town.x, f.z - town.z) > town.r + 36) {
+          this.scene.remove(f.obj);
+          f.gone = true;
+          this.ui.toast('AWAY WITH IT  ·  ' + Money.short(f.stole, f.stoleCoinage));
+          continue;
+        }
+        if (Math.hypot(f.target.x - f.x, f.target.z - f.z) < 2.0) this.fleeTown(f, town);
+      }
+      if (f.gone) continue;
       const pace = f.speed * (f.spook > 0 ? 2.3 : 1);
       const dx = f.target.x - f.x, dz = f.target.z - f.z;
       const d = Math.hypot(dx, dz);
@@ -3770,10 +3788,18 @@ export class Game {
   }
 
   /** Somebody in the square, close enough to be worth looking at. */
-  _anyFolk() {
+  _anyFolk(where) {
     const pool = this.townsfolk.filter(f => f.obj && f.obj.parent && !f.gone
-      && Math.hypot(f.x - this.p.x, f.z - this.p.z) < 26);
+      && Math.hypot(f.x - this.p.x, f.z - this.p.z) < 26
+      && (!where || where(f)));
     return pool.length ? pool[(Math.random() * pool.length) | 0] : null;
+  }
+
+  /** Point someone at the nearest way out and keep them pointed there. */
+  fleeTown(rec, town) {
+    const ax = rec.x - town.x, az = rec.z - town.z;
+    const m = Math.hypot(ax, az) || 1;
+    rec.target = { x: town.x + ax / m * (town.r + 50), z: town.z + az / m * (town.r + 50) };
   }
 
   townEvent(town) {
@@ -3781,15 +3807,27 @@ export class Game {
     const who = this._anyFolk();
     const roll = Math.random();
 
-    /* A cutpurse. The only event that takes something, and it takes it
-       from whichever purse you are actually carrying in, so it stings
-       exactly as much as the coin is worth here. */
+    /* A cutpurse, with a body. The coin does not vanish — it goes into
+       somebody's pocket, and that somebody runs for the edge of town.
+       Hit them and they drop it; let them reach the wall and it is
+       gone. This is the one event that used to only take from you. */
     if (roll < 0.17 && this.localPurse > 20) {
+      const thief = this._anyFolk(f => !f.fixed && !f.thief);
+      // nothing to chase, or no room in your head to chase it
+      if (!thief || this.lockTarget || this.p.state === 'attack') return;
       const took = Math.max(4, Math.round(this.localPurse * (0.04 + Math.random() * 0.08)));
       this.paysFor(took, coinage);
+      thief.thief = 1;
+      thief.stole = took;
+      thief.stoleCoinage = coinage;
+      thief.speed = 3.6;              // faster than a walk, slower than a sprint
+      thief.wait = 0;
+      thief.spook = 1e9;              // the loop doubles pace while this is up
+      this.fleeTown(thief, town);
       this.audio.sfx('error');
       this.ui.toast('A HAND IN YOUR PURSE  ·  −' + Money.short(took, coinage));
-      if (who) this.ui.bark(who, 'Mind your pockets in this square.');
+      this.ui.bark(thief, ['Sorry — coming through!', 'Out of it!',
+        'Not today, friend.'][(Math.random() * 3) | 0]);
       this.save();
       return;
     }
@@ -4198,8 +4236,24 @@ export class Game {
      fight back — they bleed, they run, and the road remembers. */
   hurtPerson(rec, host, dmg, fx, fz) {
     if (!rec || rec.gone || rec.hp <= 0) return;
+    const y0 = heightAt(rec.wx, rec.wz);
+    /* Catching a cutpurse is one hit, not a killing. The purse falls
+       before the damage is even applied, so a swing that happens to
+       finish them still gives the coin back — and `wasThief` keeps
+       `strikeDown` from counting it against you, because a fix you
+       are punished for using is not a fix. */
+    if (rec.stole) {
+      const took = rec.stole, coinage = rec.stoleCoinage || Money.CEALD;
+      rec.stole = 0; rec.thief = 0; rec.wasThief = 1;
+      rec.speed = 1.2;
+      Money.add(this.f.purse, coinage, took);
+      this.audio.sfx('talent');
+      this.ui.toast('YOU HAVE IT BACK  ·  ' + Money.short(took, coinage));
+      this.ui.bark(rec, 'All right! All right, take it.');
+      this.save();
+    }
     rec.hp -= dmg;
-    const y = heightAt(rec.wx, rec.wz);
+    const y = y0;
     this.audio.sfx('hit_flesh');
     this.ui.damageNumber(rec.wx, y + (rec.beast ? 1.4 : 1.6), rec.wz, dmg, this);
     const burst = makeBurst(0xff5a5a, 6);
@@ -4236,7 +4290,7 @@ export class Game {
     this.effects.push({ kind: 'smoke', obj: smoke, t: 0, life: 0.9 });
     if (rec.obj.parent) rec.obj.parent.remove(rec.obj);
     this.audio.sfx('enemy_die');
-    if (rec.person) {
+    if (rec.person && !rec.wasThief) {
       this.f.folkSlain = (this.f.folkSlain || 0) + 1;
       this.ui.toast(this.f.folkSlain === 1 ? 'THAT WAS A PERSON' : 'THE ROAD IS WATCHING');
       this.dropPickup('talent', rec.wx + rnd(-0.6, 0.6), y + 1, rec.wz + rnd(-0.6, 0.6),
