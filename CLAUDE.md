@@ -156,6 +156,8 @@ it playable on a phone.
   a little so skin does not go green. Turn it down if the world fill goes
   up. Bodies take no `grain`: it is fixed in the world and crawls over
   anything that moves.
+- **Things are held at the palm.** The `hand` bone is the wrist; put what a
+  hand holds at `palmOf(armR, side)`, which grows with the hand.
 - **Outline shells show only in the ink look.** They used to draw black
   edges round everyone in the natural one.
 - **`poseEnemy` is given `yaw: 0`.** The object is already turned; the

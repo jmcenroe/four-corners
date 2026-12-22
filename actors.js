@@ -4,7 +4,7 @@
    rather than rendered.
    ============================================================ */
 
-import { buildHumanoid, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
+import { buildHumanoid, palmOf, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
 import { buildBody, skinnedOutline, inked } from './skin.js';
 import { makeCloak, moveCloak } from './cloth.js';
 import { solid, isInk } from './look.js';
@@ -193,11 +193,13 @@ export function makePlayer() {
 
   const sword = new THREE.Group();
   sword.visible = false;
+  sword.position.copy(palmOf(0.062, 1));
   b.handR.add(sword);
   buildSword(sword);
 
   const bow = new THREE.Group();
   bow.visible = false;
+  bow.position.copy(palmOf(0.062, -1));
   b.handL.add(bow);
   buildBow(bow);
 
@@ -485,7 +487,7 @@ export function makeTraveller(kind = 0) {
     u.chest.add(roll);
   } else {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 1.5, 10), toon(0x6b5536, 'wood'));
-    staff.position.y = -0.02;
+    staff.position.copy(palmOf(FOLK_FRAME.armR, 1));
     u.handR.add(staff);
     u.pole = true;
   }
@@ -745,11 +747,12 @@ function enemyBody(skin, o) {
   let weapon = null;
   if (o.weapon) {
     weapon = new THREE.Group();
+    weapon.position.copy(palmOf(o.armR, 1));
     b.handR.add(weapon);
     weapon.add(o.weapon === 'club' ? buildClub() : o.weapon === 'spear' ? buildSpear() : buildEnemyBlade());
     if (o.weapon !== 'club' && o.weapon !== 'spear') {
       weapon.rotation.x = Math.PI;      // it is built point up; hold it by the other end
-      weapon.position.y = -0.62;
+      weapon.position.y -= 0.62;
     }
   }
 
@@ -759,7 +762,7 @@ function enemyBody(skin, o) {
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    crown, weapon, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
+    crown, weapon, palm: palmOf(o.armR, 1), grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
   };
   return root;
 }
@@ -918,7 +921,7 @@ export function makeSympathist(tier = 0) {
   });
   const u = rig.userData;
   const wand = new THREE.Group();
-  wand.position.set(0, -0.07, 0.01);
+  wand.position.copy(palmOf(FOLK_FRAME.armR, 1));
   u.handR.add(wand);
   const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.24, 10), toon(0xe8e0cc));
   taper.position.y = -0.08;

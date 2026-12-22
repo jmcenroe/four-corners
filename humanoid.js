@@ -283,6 +283,11 @@ function humanHead(cfg, C, at) {
      head: 'human' | 'skull' | 'none'
    ------------------------------------------------------------ */
 export { onSkull };
+/* How big a hand is against its arm, and where in it a thing is held:
+   the hollow of the fingers, not the wrist. `side` is -1 for L, 1 for R. */
+const handSize = armR => armR / 0.072 * 1.28;
+export const palmOf = (armR, side) => new THREE.Vector3(-side * 0.024, -0.066, 0.004).multiplyScalar(handSize(armR));
+
 export function buildHumanoid(cfg) {
   const C = cfg.palette, fine = !!cfg.fine;
   const yHips = cfg.hipY;
@@ -400,7 +405,7 @@ export function buildHumanoid(cfg) {
     });
     /* A hand: palm, a half-closed row of fingers, and a thumb across the
        front of whatever is in it. */
-    const w = [['hand' + k, 1]], h = aw / 0.072, H = (px, py, pz, rx, rz) => ({ p: [x + s * px * h, yHand + py * h, pz * h], rx: rx * h, rz: rz * h, c: C.skin, w });
+    const w = [['hand' + k, 1]], h = handSize(aw), H = (px, py, pz, rx, rz) => ({ p: [x + s * px * h, yHand + py * h, pz * h], rx: rx * h, rz: rz * h, c: C.skin, w });
     parts.push({
       path: true, radial: fine ? 10 : 7, smooth: 2, capLift: 0.006 * h,
       rings: [H(0, 0.012, 0, 0.034, 0.036), H(0.004, -0.030, 0.002, 0.026, 0.044), H(0.002, -0.066, 0.004, 0.024, 0.046), H(-0.012, -0.096, 0.004, 0.020, 0.043), H(-0.034, -0.106, 0.002, 0.016, 0.038), H(-0.050, -0.090, 0.002, 0.012, 0.030)],

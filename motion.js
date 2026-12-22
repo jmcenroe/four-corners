@@ -386,12 +386,20 @@ export function strike(u, s, which, t, grip) {
   if (which === 'thrust') onShaft(u);
 }
 
+const inChest = (arm, elbow, hand, v) => v.applyQuaternion(hand.quaternion).applyQuaternion(elbow.quaternion).applyQuaternion(arm.quaternion);
+
 /* The other hand on the shaft of a spear, a forearm ahead of the first. */
 function onShaft(u) {
   const f = frame(u), k = (f.upper + f.fore) / HERO.arm;
-  _at.addScaledVector(_dir.normalize(), 0.40 * k); _at.x -= 0.03 * k;
-  reachHand(u.armL, u.elbowL, u.handL, _at, _pole.set(-0.6, -0.8, 0));
+  _pole.set(-0.6, -0.8, 0);
   u.handL.rotation.set(0, 0, 0);
+  if (u.palm) _at.add(inChest(u.armR, u.elbowR, u.handR, _p.copy(u.palm)));     // where the shaft runs
+  _at.addScaledVector(_dir.normalize(), 0.40 * k);
+  reachHand(u.armL, u.elbowL, u.handL, _at, _pole);
+  if (!u.palm) return;
+  // the arm is solved to the wrist; bring it back until the palm is there instead
+  _at.sub(inChest(u.armL, u.elbowL, u.handL, _p.copy(u.palm).setX(-u.palm.x)));
+  reachHand(u.armL, u.elbowL, u.handL, _at, _pole);
 }
 /** A spear brought level at whoever is in front of it. */
 export function level(u, s, grip) {
