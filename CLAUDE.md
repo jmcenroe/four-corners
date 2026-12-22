@@ -138,6 +138,10 @@ it playable on a phone.
 - **Rig signs.** Facing +z with limbs down -y, positive `rotation.x`
   swings an arm or leg back and folds a chest forward. The "R" side is at
   +x, which makes everyone left-handed. Known, left alone.
+- **A two-finger swipe leads the view.** Fingers right look right, fingers
+  up look up, the same way as a mouse or a drag. Natural scrolling reports
+  the opposite sign to the fingers, so the wheel deltas are negated. The
+  other way is "Reverse touchpad swipe" in Options (`swipeFlip`).
 - **A swimmer's root is at the surface.** `p.y` is `WORLD.seaLevel` while
   swimming; `p.rise` is the sprung offset that carries the picture between
   there and the sea bed. Wade to 1.15 m, swim beyond, stand again at 1.0.
