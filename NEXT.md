@@ -176,11 +176,12 @@ sound inhabited.
   doing is to give the cutpurse a body: mark a specific townsfolk, let
   them run, and give the coin back if you catch them — that turns the
   one event that only punishes you into the one worth having.
-- No shop has stock that runs out. Simulating inventory depth is
-  bookkeeping; make the *price* respond instead — each purchase of a
-  line raises that line in that town until dusk, on the clock market
-  day already uses. Almost no state, and it makes travelling between
-  towns and timing a market worth something.
+- ~~No shop has stock that runs out.~~ Done, and deliberately not as
+  inventory: every purchase heats that line in that town, the heat
+  raises the price 20% a step to a cap of double, and it burns off at
+  dusk on the same clock market day runs on. The line id is shared
+  across counters, so arrows bought from a smith are dearer at the
+  provisioner too. Keepers say so when you come back.
 - `draccus` at 14 damage is tuned against a player with six hearts and
   nothing stops you meeting one with three. Prefer a visible warning at
   the approach over scaling its damage to `maxHearts`, which quietly

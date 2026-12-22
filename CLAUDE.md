@@ -386,6 +386,13 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **Shops have no inventory, only prices that remember.** A real stock
+  count is a number nobody sees, decremented and refilled by a timer
+  nobody sees either. What a finite shop *feels* like is the second one
+  costing more, so `priceHeat` counts purchases per town per line, the
+  price rises 20% a step to a cap of double, and `tickDayClock` burns
+  it off at dusk along with market day. Line ids are shared across
+  counters on purpose — arrows are arrows.
 - **Money is two integers, never a float.** `money.js` holds each
   coinage as a whole number of its smallest coin (`drabs`, `bits`) and
   formats on the way out. The moment a talent is 0.1 of something you

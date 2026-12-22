@@ -59,6 +59,7 @@ export const BLANK = () => ({
   signsSeen: 0,         // how often the world has gone wrong near you
   marketDay: 0,         // a town's counters are cheap until dusk
   wheelCoin: 0,         // times the Iron Wheel was paid in coin; its price climbs
+  priceHeat: {},        // 'TOWN:line' -> times bought today; burns off at dusk
   nameLost: 0,          // dying costs your name; a greystone gives it back
   box: 0,               // the Lackless box — carried, never opened
   doorOpened: 0,        // the four-plate door, and what it was holding

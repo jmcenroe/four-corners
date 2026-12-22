@@ -126,21 +126,25 @@ const SHOPS = {
     who: 'A SMITH',
     greet: 'Steel, and the grinding of steel. I do not haggle and I do not take promises.',
     broke: 'Come back with the coin and the steel will still be here.',
+    again: 'You have had the best of my morning already. What is left is dearer.',
   },
   apothecary: {
     who: 'AN APOTHECARY',
     greet: 'Measured, stoppered and honest. What is wrong with you?',
     broke: 'I have nothing that cures an empty purse.',
+    again: 'I mixed what I had. The rest wants making, and making costs.',
   },
   provisioner: {
     who: 'A PROVISIONER',
     greet: 'Everything a road eats. Arrows, powder, and something hot.',
     broke: 'No coin, no sack. That is the whole of the arrangement.',
+    again: 'The cart comes Thursday. Until then you are buying off my own shelf.',
   },
   changer: {
     who: 'A MONEY-CHANGER',
     greet: 'Cealdish, Vintish. I take a cut and I say so.',
     broke: 'There is nothing in your purse for me to work with.',
+    again: 'Twice in a day is a lot of coin through one pair of hands.',
   },
 };
 
@@ -1780,6 +1784,7 @@ export class Game {
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
     this.updateTownsfolk(sdt);
+    this.tickDayClock();
     this.updateTownEvents(sdt);
     this.updateFolkReactions(sdt);
     this.updateSigns(sdt);
@@ -3758,12 +3763,6 @@ export class Game {
     const inside = Math.hypot(town.x - this.p.x, town.z - this.p.z) < town.r;
     if (!inside) { this._eventT = 0; return; }
 
-    // a market lasts the day it started and not a minute past dusk
-    if (this.f.marketDay && this.sky.isNight) {
-      this.f.marketDay = 0;
-      this.ui.toast('THE MARKET PACKS UP');
-    }
-
     this._eventT = (this._eventT || 0) + dt;
     if (this._eventT < 26 + Math.random() * 34) return;
     this._eventT = 0;
@@ -3856,6 +3855,47 @@ export class Game {
     this.ui.mapDirty = true;
   }
 
+  /* ---------------- what a counter has left ----------------
+     A shop with real inventory is bookkeeping: a number nobody sees,
+     decremented, and refilled by a timer nobody sees either. What a
+     finite shop actually *feels* like is that the second one costs
+     more than the first, so that is what this models. Every purchase
+     heats that line in that town; the heat decides the price and
+     burns off at dusk, on the same clock market day runs on.
+
+     The effect is that buying three tonics in a row costs more than
+     three tonics across three days, and that walking to the next town
+     is sometimes cheaper than staying put — which is the whole point
+     of having more than one town. */
+  priceHeat(id) {
+    const town = this.nearestTown();
+    if (!town) return 0;
+    return (this.f.priceHeat || {})[town.name + ':' + id] || 0;
+  }
+
+  /** Mark a line as bought here today. Caps, or a run on one shop
+      reaches a price nobody would ever pay and the line is dead. */
+  heatPrice(id) {
+    const town = this.nearestTown();
+    if (!town) return;
+    const heat = this.f.priceHeat || (this.f.priceHeat = {});
+    const k = town.name + ':' + id;
+    heat[k] = Math.min(5, (heat[k] || 0) + 1);
+  }
+
+  /** 1.0 fresh, up to 2.0 after five of the same thing in one day. */
+  heatMul(id) { return 1 + this.priceHeat(id) * 0.2; }
+
+  /** Dusk clears the market and cools every counter in the world. */
+  tickDayClock() {
+    const night = !!(this.sky && this.sky.isNight);
+    if (night && !this._wasNight) {
+      if (this.f.marketDay) { this.f.marketDay = 0; this.ui.toast('THE MARKET PACKS UP'); }
+      if (this.f.priceHeat && Object.keys(this.f.priceHeat).length) this.f.priceHeat = {};
+    }
+    this._wasNight = night;
+  }
+
   /* ---------------- shops ----------------
      Each trade sells a short list, priced in the coin of the ground it
      stands on. A village marks everything up because it can; a city
@@ -3866,7 +3906,11 @@ export class Game {
     const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
     const vint = this.coinage === Money.VINT ? 0.75 : 1;
     const market = this.f.marketDay ? 0.78 : 1;
-    const p = n => Math.max(1, Math.round(n * mul * vint * market));
+    /* `id` is what the day's heat is counted against, so it has to be
+       stable across towns and shops — buying arrows from a smith and
+       then from a provisioner is still buying arrows twice. */
+    const p = (id, n) => Math.max(1,
+      Math.round(n * mul * vint * market * this.heatMul(id)));
     const f = this.f;
     switch (trade) {
       case 'smith': {
@@ -3875,34 +3919,38 @@ export class Game {
         const next = f.weapon + 1;
         if (WEAPONS[next]) {
           out.push({
-            label: WEAPONS[next].name, cost: p([0, 90, 240, 520, 900][next] || 900),
+            id: 'blade' + next, label: WEAPONS[next].name,
+            cost: p('blade' + next, [0, 90, 240, 520, 900][next] || 900),
             run: () => {
               f.weapon = next;
               this.ui.bigTitle(WEAPONS[next].name, 'BOUGHT AND PAID FOR');
             },
           });
         }
-        out.push({ label: 'ARROWS  ×20', cost: p(24), run: () => { f.arrows += 20; } });
+        out.push({ id: 'arrow', label: 'ARROWS  ×20', cost: p('arrow', 24),
+          run: () => { f.arrows += 20; } });
         out.push({
-          label: 'HAVE THE BLADE GROUND', cost: p(40),
+          id: 'grind', label: 'HAVE THE BLADE GROUND', cost: p('grind', 40),
           run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); },
         });
         return out;
       }
       case 'apothecary':
         return [
-          { label: 'A MEDICA TONIC', cost: p(20),
+          { id: 'tonic', label: 'A MEDICA TONIC', cost: p('tonic', 20),
             run: () => { f.tonics = Math.min(9, (f.tonics || 0) + 1); } },
-          { label: 'TONICS  ×3', cost: p(54),
+          { id: 'tonic3', label: 'TONICS  ×3', cost: p('tonic3', 54),
             run: () => { f.tonics = Math.min(9, (f.tonics || 0) + 3); } },
-          { label: 'A DRAUGHT OF ALAR', cost: p(50),
+          { id: 'draught', label: 'A DRAUGHT OF ALAR', cost: p('draught', 50),
             run: () => { f.draughts = Math.min(9, (f.draughts || 0) + 1); } },
         ];
       case 'provisioner':
         return [
-          { label: 'ARROWS  ×20', cost: p(26), run: () => { f.arrows += 20; } },
-          { label: 'BOMBS  ×5', cost: p(46), run: () => { f.bombs += 5; } },
-          { label: 'A NIGHT\'S FOOD', cost: p(12),
+          { id: 'arrow', label: 'ARROWS  ×20', cost: p('arrow', 26),
+            run: () => { f.arrows += 20; } },
+          { id: 'bomb', label: 'BOMBS  ×5', cost: p('bomb', 46),
+            run: () => { f.bombs += 5; } },
+          { id: 'food', label: 'A NIGHT\'S FOOD', cost: p('food', 12),
             run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); } },
         ];
       default:
@@ -3926,15 +3974,18 @@ export class Game {
           return;
         }
         it.run();
+        this.heatPrice(it.id);
         this.audio.sfx('talent');
         this.ui.toast(it.label);
         this.save();
       },
     }));
     opts.push({ label: 'NOTHING TODAY', run: () => {} });
+    // if you have already been through this counter today, it says so
+    const picked = stock.some(it => this.priceHeat(it.id) > 0);
     this.ui.choice(SHOPS[trade].who,
-      SHOPS[trade].greet + '\n\nYou are carrying '
-      + Money.long(this.localPurse, coinage) + '.', opts);
+      SHOPS[trade].greet + (picked ? '\n\n' + SHOPS[trade].again : '')
+      + '\n\nYou are carrying ' + Money.long(this.localPurse, coinage) + '.', opts);
   }
 
   /* ---------------- the people who take your money ----------------
@@ -3944,17 +3995,19 @@ export class Game {
   tinkerStock() {
     const town = this.nearestTown();
     const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
-    const p = n => Math.max(1, Math.round(n * mul * (this.f.marketDay ? 0.78 : 1)
-      * (this.coinage === Money.VINT ? 0.75 : 1)));
+    const p = (id, n) => Math.max(1, Math.round(n * mul * (this.f.marketDay ? 0.78 : 1)
+      * (this.coinage === Money.VINT ? 0.75 : 1) * this.heatMul(id)));
     return [
-      { label: 'ARROWS  ×10', cost: p(14), run: () => { this.f.arrows += 10; } },
-      { label: 'BOMBS  ×3', cost: p(30), run: () => { this.f.bombs += 3; } },
+      { id: 'arrow', label: 'ARROWS  ×10', cost: p('arrow', 14),
+        run: () => { this.f.arrows += 10; } },
+      { id: 'bomb', label: 'BOMBS  ×3', cost: p('bomb', 30),
+        run: () => { this.f.bombs += 3; } },
       {
-        label: 'A MEDICA TONIC', cost: p(22),
+        id: 'tonic', label: 'A MEDICA TONIC', cost: p('tonic', 22),
         run: () => { this.f.tonics = Math.min(9, (this.f.tonics || 0) + 1); },
       },
       {
-        label: 'A DRAUGHT OF ALAR', cost: p(55),
+        id: 'draught', label: 'A DRAUGHT OF ALAR', cost: p('draught', 55),
         run: () => { this.f.draughts = Math.min(9, (this.f.draughts || 0) + 1); },
       },
     ];
@@ -3973,15 +4026,18 @@ export class Game {
           return;
         }
         it.run();
+        this.heatPrice(it.id);
         this.audio.sfx('talent');
         this.ui.toast(it.label);
         this.save();
       },
     }));
     opts.push({ label: 'NOTHING TODAY', run: () => {} });
+    const picked = stock.some(it => this.priceHeat(it.id) > 0);
     this.ui.choice('A TINKER',
-      'Everything a man wants on a road, and nothing he needs at home. '
-      + 'You are carrying ' + Money.long(this.localPurse, coinage) + '.', opts);
+      'Everything a man wants on a road, and nothing he needs at home.'
+      + (picked ? '\n\nWhat I have left of that, I am keeping for somebody else.' : '')
+      + '\n\nYou are carrying ' + Money.long(this.localPurse, coinage) + '.', opts);
   }
 
   /* The border is the only place two coinages meet, and the cut is
