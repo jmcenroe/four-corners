@@ -138,6 +138,10 @@ it playable on a phone.
 - **Rig signs.** Facing +z with limbs down -y, positive `rotation.x`
   swings an arm or leg back and folds a chest forward. The "R" side is at
   +x, which makes everyone left-handed. Known, left alone.
+- **The camera may not steer.** Movement keys are relative to the view, so
+  automatic yaw turns the player. It follows by the *sine* of the angle,
+  at most 0.35 rad/s: nothing when you run at it, nothing when you stand.
+  Chasing the full angle spun the view 330 degrees a second with S held.
 - **A two-finger swipe leads the view.** Fingers right look right, fingers
   up look up, the same way as a mouse or a drag. Natural scrolling reports
   the opposite sign to the fingers, so the wheel deltas are negated. The
