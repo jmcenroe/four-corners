@@ -1644,10 +1644,16 @@ export class Game {
       case POI.INN: obj = modelFor('inn') || makeInn(); break;
       case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(); break;
       case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
-      case POI.TOWN:
+      case POI.TOWN: {
+        /* The plan asks for the ground in its own space and is turned to
+           face the road afterwards, so the question is turned here by the
+           same angle. Unturned, a wall is seated on the ground at the
+           place it would have stood, metres clear of where it does. */
+        const c = Math.cos(poi.gateYaw || 0), si = Math.sin(poi.gateYaw || 0);
         obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
-          (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y);
+          (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y);
         break;
+      }
       default: return null;
     }
     if (!obj) return null;

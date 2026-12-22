@@ -140,7 +140,10 @@ it playable on a phone.
 - **The plan turns to face the road.** A town is authored with its gate
   on the plan's +z side; `poi.gateYaw` points that at the road, and
   `makeProp` rotates the blocker boxes to match (they are authored in
-  plan space). Without it the traffic walks in through the wall.
+  plan space). Without it the traffic walks in through the wall. The
+  ground sampler handed to `makeTown` is turned by the same angle: left
+  in world axes it seats every piece on the wrong ground, up to 30 m in
+  the air at Atur.
 - **Nothing in a town floats.** Walls build in ~5 m lengths, each
   sampled against `heightAt` and sunk 4 m; a building seats on its
   *lowest* corner and sinks a plinth past its highest; streets are
