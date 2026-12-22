@@ -83,7 +83,12 @@ export const WORLD = {
      being dug down to meet it, and everything reads this one number:
      the sheet, the biome, the map, and whether you are swimming. */
   seaLevel: 0.9,
-  maxHeight: 260,
+  /* There was a `maxHeight: 260` here. Nothing read it — its only
+     occurrence in the repository was its own definition — and it was
+     untrue on every seed measured: the baked field tops out at 303.5,
+     321.4, 330.8 and 348.8 m on the four tried. A number that varies
+     by fifty metres with the dice cannot be a constant, and one that
+     nothing enforces is a wrong comment with a colon in it. */
 };
 
 let n1, n2, n3, n4;
@@ -917,6 +922,7 @@ export const PLACES = [
   // --- places with names and nothing built on them yet ---
   { x: 230, z: -330, name: 'ANILIN', kind: 'city' },
   { x: 1340, z: 360, name: 'RENERE', kind: 'city' },
+  { x: 1180, z: 40, name: 'TINUË', kind: 'city' },
   { x: 840, z: -1230, name: 'CERSHAEN', kind: 'city' },
   { x: -180, z: -1380, name: 'RALIEN', kind: 'city' },
   { x: -980, z: -600, name: 'HALLOWFELL', kind: 'town' },
@@ -943,7 +949,23 @@ export const ROAD = [
   [230, -330],    // Anilin, where the Commonwealth gives out
   [560, -430],    // Atur, and the Aturan Empire around it
   [880, -60],     // along the southern edge of the Eld
-  [1180, 40],     // Tinue, at the foot of the Stormwal
+  /* The road stops at Severen's gate, not in the middle of Severen.
+
+     gradeRoad runs after the town flatten and cuts the carriageway
+     through whatever it crosses, so a polyline ending at a town
+     centre trenches that town's own floor: ending it at 1120, 380
+     cost Severen its pad outright on two seeds of four — 0x6 and 2x4
+     metres of flat, 38 m and 24 m of fall across the footprint, and
+     a step of 11.6 m and 10.2 m between the street and the floor.
+
+     140 m short of the centre puts the whole cut outside the
+     flattened region, which reaches 132 m out in z. The town keeps
+     its floor and the road arrives at the edge of it, which is what
+     a gate is. Tarbean has the same trench for the same reason and
+     always has — it is a terminus too, measured at 2.8, -2.0, -4.2
+     and 7.8 m of step across the four seeds — but that is older than
+     this change and is left alone here rather than fixed blind. */
+  [1120, 240],    // the gate of Severen, the eastern end of the road
 ];
 /* The road runs between places, so there have to be places at the ends
    of it. Both termini carry a town; the terrain is levelled under them
@@ -955,16 +977,26 @@ export const TOWNS = [
      laid out in blocks, and the only thing between the Commonwealth
      and the Eld. */
   { x: 560, z: -430, r: 74, name: 'ATUR', plan: 'grid', hw: 0.95, hd: 0.95 },
-  /* Tinue at the far end of the road, where it runs into the
-     Stormwal and stops. A free city, so it is terraced up the
-     mountain's foot rather than walled flat. */
-  { x: 1180, z: 40, r: 70, name: 'TINUË', plan: 'terrace', hw: 0.9, hd: 1.0 },
-  // the Maer's city, off the road in southern Vintas
-  /* Moved north off the road's east end when Newarre came inland to
-     1170, 720: at 1150, 620 the two sat 102 m apart with their pads
-     overlapping, which is not a city and a nowhere village, it is one
-     town with two names. 1120, 380 is 340 m from each of Tinue and
-     Newarre and never meets the 6 m pad floor on any seed tried. */
+  /* Tinue was built here and should not have been. Measured across
+     four seeds its footprint fell 120 m on one and 94 m on another —
+     a terrace plan laid on a mountainside, with no flat ground under
+     it at all on half of them: 4 m² of pad, the centre sitting 22 to
+     30 m below its own terrace.
+
+     That is this layout's own doing. Moving the Stormwal to the
+     eastern edge, where the books put it, filled the country east of
+     the Eld with mountain. Every site in the eastern half that clears
+     the pad floor on all four seeds was searched and the flattest
+     still fell 52 m across a footprint, against Severen's 6. There is
+     no fifth town to be had out here, so Tinue is a name on the map
+     in PLACES and the road ends at Severen, the way it used to. */
+  /* Severen, the Maer's city, and the road's eastern terminus. It was
+     moved north when Newarre came inland to 1170, 720: at 1150, 620
+     the two sat 102 m apart with their pads overlapping, which is not
+     a city and a nowhere village, it is one town with two names.
+     1120, 380 is 344 m from Newarre, never meets the 6 m pad floor on
+     any seed tried, and its pad measures 108-128 m by 148-162 m on
+     all four. */
   { x: 1120, z: 380, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
   /* A nowhere village off the road in the east of Vintas: an inn, a few
      houses, and no reason for anyone to come. Nothing hunts you here.

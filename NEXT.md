@@ -96,8 +96,8 @@ the front of the books, and the eastern half of it was back to front.
 
 What moved: `STORMWAL` to x +1420, the Ademre and Haert masks and the
 Haert greystone with it, Modeg to x +860, Severen south off the road,
-and the road extended east through Anilin and Atur to end at Tinue
-instead of Severen. Atur and Tinue are now built towns; the rest are
+and the road extended east through Anilin and Atur. Atur is a built
+town; Tinue was one for a day and is not (see below); the rest are
 entries in `PLACES`, which is names and positions with nothing
 standing on them yet. The greystone list was **not** reordered — a
 waystone's `region` is its index and saves hold it — so the two that
@@ -139,8 +139,43 @@ their own length for clear paper rather than being dropped, because a
 region can be lettered off-centre without lying. Sideways they stay
 put; sliding one far enough to find room wrote ADEMRE across the Eld.
 
+### Tinue, and why the east holds no fifth town
+
+Tinue was built at the Stormwal's foot and taken out again. Measured
+across four seeds, its footprint fell 120 m on one and 94 m on
+another, with 4 m² of pad and the centre 22-30 m below its own
+terrace: a terrace plan on a mountainside.
+
+That is this layout's doing. Putting the Stormwal where the books put
+it filled the country east of the Eld with mountain. Every site in the
+eastern half that clears the 6 m pad floor on all four seeds was
+searched; the flattest still fell 52 m across a footprint, against
+Severen's 6. So Tinue is a name in `PLACES` and the road ends at
+Severen again.
+
+**A road must stop at a town's gate, not in its middle.** `gradeRoad`
+runs after the town flatten and cuts the carriageway through whatever
+it crosses, so a polyline ending at a town centre trenches that town's
+own floor. Ending it at Severen's centre cost Severen its pad on two
+seeds of four — 0x6 and 2x4 m of flat, 38 and 24 m of fall, and steps
+of 11.6 and 10.2 m between street and floor. Ending it 140 m short,
+outside the flattened region, gives steps of -0.4, -0.1, -0.7 and
+-2.5 m and the pad back on three seeds of four.
+
+Tarbean has the same trench and always has, being a terminus too:
+steps of 2.8, -2.0, -4.2 and 7.8 m. It is older than this work and was
+left alone rather than fixed blind.
+
+**`WORLD.maxHeight` is gone.** Nothing read it — its only occurrence
+in the repository was its own definition — and it claimed 260 m where
+the baked field reaches 303.5, 321.4, 330.8 and 348.8 m on the four
+seeds measured. A figure that moves fifty metres with the dice cannot
+be a constant.
+
 **Still open:** nothing is *built* in Ceald, Modeg, the Small
-Kingdoms or Yll — they are climate, a mask and a label. Tarbean's
+Kingdoms or Yll — they are climate, a mask and a label. Atur meets
+the 6 m pad floor on two seeds of four and has no pad to speak of on
+one; it stays walkable, so it is not the island Newarre was. Tarbean's
 coast follows wherever the seed's ocean lands, so on an unlucky seed
 the port could end up short of the water.
 

@@ -466,6 +466,22 @@ it playable on a phone.
   needs moving, move the coordinates and leave `WAYSTONE_SITES` in
   order: a greystone's `region` is its index in that list and saves
   hold it.
+- **A road stops at a town's gate, not in its middle.** `gradeRoad`
+  runs after the town flatten and cuts the carriageway through
+  whatever it crosses, so a road polyline that ends at a town centre
+  trenches that town's own floor. Ending the road at Severen's centre
+  cost it its pad on two seeds of four and left an 11.6 m step
+  between street and floor; ending it 140 m short, outside the
+  flattened region (which reaches ~132 m out), gave steps under 2.5 m
+  and the pad back. Tarbean has the same trench for the same reason
+  and is older than the rule.
+- **The east of the map holds no fifth town.** Putting the Stormwal
+  on the eastern edge filled the country past the Eld with mountain.
+  Every site out there that clears the pad floor on four seeds was
+  searched and the flattest still fell 52 m across a footprint,
+  against Severen's 6. Tinue was built there, measured, and demoted
+  to a name. Measure a new town site on several seeds before building
+  it: one seed cannot tell a plain from a mountainside.
 - **`PLACES` is names, `TOWNS` is buildings.** A place with a name,
   a position and nothing standing on it lives in `PLACES` and is only
   ever a label; when something gets built there it moves to `TOWNS`
