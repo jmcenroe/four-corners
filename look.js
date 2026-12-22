@@ -152,19 +152,86 @@ function addCloudShadow(mat) {
           return mix(mix(ch(i), ch(i + vec2(1,0)), f.x),
                      mix(ch(i + vec2(0,1)), ch(i + vec2(1,1)), f.x), f.y);
         }`)
-      .replace('#include <dithering_fragment>', `
+      .replace('#include <tonemapping_fragment>', `
         {
           vec2 cp = vCloudPos.xz * 0.0021 + vec2(uSkyTime * 0.0065, uSkyTime * 0.0032);
           float c = cn(cp) * 0.6 + cn(cp * 2.3) * 0.3 + cn(cp * 5.1) * 0.1;
           float shade = smoothstep(0.42, 0.72, c) * uCloudAmt * 0.55;
           gl_FragColor.rgb *= (1.0 - shade);
         }
-        #include <dithering_fragment>`);
+        #include <tonemapping_fragment>`);   // before the haze, which no cloud darkens
   };
   const key = mat.customProgramCacheKey;
   mat.customProgramCacheKey = () => 'cloud' + (key ? key.call(mat) : '');
   return mat;
 }
+
+/* A leaf is lit from both sides. The renderer turns the normal round on
+   the back of a card, which made half of every tuft of grass black; and
+   light comes through a leaf held up against the sun, which is most of
+   what a wood looks like in the morning. */
+function addLeafLight(mat) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  mat.onBeforeCompile = shader => {
+    if (prev) prev(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_begin>',
+        'vec3 normal = normalize(vNormal);\n vec3 nonPerturbedNormal = normal;')
+      .replace(OUTPUT_CHUNK, `
+        #if NUM_DIR_LIGHTS > 0
+        {
+          float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), 3.0);
+          outgoingLight += diffuseColor.rgb * directionalLights[0].color * through * 0.30;
+        }
+        #endif
+        ${OUTPUT_CHUNK}`);
+  };
+  mat.customProgramCacheKey = () => 'leaf' + (key ? key.call(mat) : '');
+}
+
+/* The air between you and a hill. Plain fog is one colour at one depth;
+   real haze is thick in the valleys, thin on the tops, and takes the
+   sun's colour when you look toward it. It costs a handful of sums per
+   pixel and no pass of its own, and it is what puts one ridge behind
+   another. */
+export const AIR = {
+  uAirSun: { value: new THREE.Vector3(0, 1, 0) },
+  uAirGlow: { value: new THREE.Color(0, 0, 0) },
+  uAirHaze: { value: new THREE.Vector4(1 / 900, 1 / 90, 0.9, 1) },   // per metre, per metre up, floor, most
+};
+function addAir(mat) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  mat.onBeforeCompile = shader => {
+    if (prev) prev(shader);
+    Object.assign(shader.uniforms, AIR);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <fog_pars_vertex>', 'varying vec3 vAir;')
+      .replace('#include <fog_vertex>', 'vAir = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <fog_pars_fragment>', `
+        #ifdef USE_FOG
+        varying vec3 vAir; uniform vec3 fogColor; uniform float fogNear, fogFar;
+        ${AIR_GLSL}
+        #endif`)
+      .replace('#include <fog_fragment>', `
+        #ifdef USE_FOG
+          gl_FragColor.rgb = throughAir(gl_FragColor.rgb, vAir, cameraPosition.y, fogColor, fogNear, fogFar);
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'air' + (key ? key.call(mat) : '');
+}
+export const AIR_GLSL = `
+  uniform vec3 uAirSun, uAirGlow; uniform vec4 uAirHaze;
+  vec3 throughAir(vec3 c, vec3 ray, float eyeY, vec3 air, float n, float f) {
+    float d = length(ray);
+    // how thick it lies, averaged along the way from the eye to the thing
+    float a = exp(-max(eyeY - uAirHaze.z, 0.0) * uAirHaze.y);
+    float b = exp(-max(eyeY + ray.y - uAirHaze.z, 0.0) * uAirHaze.y);
+    float veil = 1.0 - exp(-d * uAirHaze.x * (0.22 + 0.39 * (a + b)));
+    veil = max(veil * uAirHaze.w, smoothstep(n, f, d));
+    float toward = max(dot(ray, uAirSun) / max(d, 0.001), 0.0);
+    return mix(c, air + uAirGlow * (toward * toward * 0.35 + pow(toward, 8.0) * 0.65), veil);
+  }`;
 
 /* ============================================================
    The factory
@@ -213,7 +280,7 @@ function build(req) {
       roughness: req.roughness ?? kind.roughness,
       metalness: req.metalness ?? kind.metalness,
       envMap: ENV,
-      envMapIntensity: req.envIntensity ?? kind.env ?? (kind.metalness > 0.5 ? 0.85 : 0.40),
+      envMapIntensity: req.envIntensity ?? kind.env ?? (kind.metalness > 0.5 ? 0.85 : 0.48),
     });
     // ground and rock get real generated maps; everything else keeps the
     // analytic grain, which is cheaper than a texture fetch on small objects
@@ -225,6 +292,9 @@ function build(req) {
   }
   m.userData.look = req;
   if (req._decorate) req._decorate(m);
+  // after the decorator, which replaces the compile hook rather than adding to it
+  if (req.kind === 'foliage') addLeafLight(m);
+  if (MODE !== 'ink') addAir(m);
   live.add(m);
   if (key) TRI_CACHE.set(key, m);
   return m;

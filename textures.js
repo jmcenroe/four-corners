@@ -187,6 +187,10 @@ function stone(size) {
 */
 function sward(size) {
   const mask = size - 1;                  // size is a power of two
+  /* One whole turn of the comb per tile. Any other rate leaves the blades
+     pointing two ways where the map meets itself, and that drew a grid of
+     dashed lines two metres square across every field in the world. */
+  const turn = Math.PI * 2 / size;
   const h = new Float32Array(size * size);
   const tone = new Float32Array(size * size);
 
@@ -207,7 +211,7 @@ function sward(size) {
   for (let i = 0; i < strokes; i++) {
     const x0 = rnd() * size, y0 = rnd() * size;
     // the comb: a slow direction field, plus a little scatter per blade
-    const comb = Math.sin(x0 * 0.021) * 1.5 + Math.cos(y0 * 0.016) * 1.5;
+    const comb = Math.sin(x0 * turn) * 1.5 + Math.cos(y0 * turn) * 1.5;
     const ang = comb + (rnd() - 0.5) * 1.3;
     const len = 3.5 + rnd() * 9.0;
     const bright = 0.30 + rnd() * 0.70;
@@ -243,7 +247,7 @@ function sward(size) {
   const swathe = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const ang = Math.sin(x * 0.021) * 1.5 + Math.cos(y * 0.016) * 1.5;
+      const ang = Math.sin(x * turn) * 1.5 + Math.cos(y * turn) * 1.5;
       const dx = Math.cos(ang) * 7, dy = Math.sin(ang) * 7;
       let acc = 0;
       for (let t = -3; t <= 3; t++) {
@@ -310,8 +314,8 @@ function cliffRock(size) {
       const k = y * size + x;
       // the bed line wanders, so the layers are not ruled with a pen
       const yy = y + (warp[k] - 0.5) * 26;
-      const band = Math.sin(yy * 0.19) * 0.5 + 0.5;
-      const hard = Math.sin(yy * 0.051 + 1.7) * 0.5 + 0.5;   // harder courses
+      const band = Math.sin(yy * Math.PI * 2 * 8 / size) * 0.5 + 0.5;    // whole waves, or it does not tile
+      const hard = Math.sin(yy * Math.PI * 2 * 2 / size + 1.7) * 0.5 + 0.5;   // harder courses
       strata[k] = band * 0.55 + hard * 0.45;
     }
   }
@@ -322,7 +326,7 @@ function cliffRock(size) {
   /* Blocks are wider than they are tall, because bedding decides where
      rock breaks: squash the grid vertically and the cells stop reading
      as crazy paving and start reading as courses of stone. */
-  const CELL = 44, SQUASH = 0.28;
+  const COLS = 6, ROWS = 21, CELL = size / COLS, SQUASH = COLS / ROWS;
   const joints = new Float32Array(size * size);
   const jit = (cx, cy, o) => {
     const n = Math.sin((cx * 127.1 + cy * 311.7 + o * 74.7)) * 43758.5453;
@@ -337,8 +341,7 @@ function cliffRock(size) {
         for (let i = -1; i <= 1; i++) {
           const cx = gx + i, cy = gy + j;
           // wrap the grid so the map still tiles
-          const wx = ((cx % (size / CELL)) + size / CELL) % (size / CELL);
-          const wy = ((cy % (size / CELL)) + size / CELL) % (size / CELL);
+          const wx = (cx + COLS) % COLS, wy = (cy + ROWS) % ROWS;
           const px = (cx + jit(wx, wy, 1)) * CELL;
           const py = (cy + jit(wx, wy, 2)) * CELL;
           const dx = px - x, dy = (py - ys) * SQUASH;
@@ -354,7 +357,7 @@ function cliffRock(size) {
   /* A second, coarser set of joints. One grid alone gives an even
      honeycomb; overlaying a bigger one groups the blocks into masses
      the way a real face breaks — a few big slabs, cracked across. */
-  const BIG = 104, BSQ = 0.34;
+  const BCOLS = 3, BROWS = 9, BIG = size / BCOLS, BSQ = BCOLS / BROWS;
   const big = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -364,8 +367,9 @@ function cliffRock(size) {
       for (let j = -1; j <= 1; j++) {
         for (let i = -1; i <= 1; i++) {
           const cx = gx + i, cy = gy + j;
-          const px = (cx + jit(cx, cy, 5)) * BIG;
-          const py = (cy + jit(cx, cy, 6)) * BIG;
+          const wx = (cx + BCOLS) % BCOLS, wy = (cy + BROWS) % BROWS;
+          const px = (cx + jit(wx, wy, 5)) * BIG;
+          const py = (cy + jit(wx, wy, 6)) * BIG;
           const dx = px - x, dy = (py - ys) * BSQ;
           const d = Math.hypot(dx, dy);
           if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
@@ -417,6 +421,129 @@ export function buildTextures(size = 256) {
 }
 
 export function textures() { return CACHE; }
+
+/* ============================================================
+   The leaf atlas
+
+   Four quarters: a spray of broad leaves, a bough of needles, bark, and a
+   palm frond. Everything that grows is cut out of this with an alpha test.
+
+   The mips are made by hand. Averaging alpha shrinks what passes the test
+   a little at every level, so a wood thins out to bare poles as it goes
+   away; each level here is scaled until as much of it is leaf as there was
+   in the first. The chain stops at sixteen, before the quarters run
+   together.
+   ============================================================ */
+let ATLAS = null;
+export function leafAtlas() {
+  if (ATLAS) return ATLAS;
+  const S = 512, Q = S / 2, px = new Float32Array(S * S * 4);
+  let seed = 0x1eaf;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+  /* One leaf: a pointed oval with a rib down it, laid over what is there. */
+  const leaf = (ox, oy, x, y, ang, len, wid, tone) => {
+    const c = Math.cos(ang), s = Math.sin(ang), r = len / 2 + 2;
+    for (let j = Math.floor(y - r); j <= y + r; j++) {
+      for (let i = Math.floor(x - r); i <= x + r; i++) {
+        if (i < 3 || j < 3 || i >= Q - 3 || j >= Q - 3) continue;
+        const u = ((i - x) * c + (j - y) * s) / (len / 2), v = (-(i - x) * s + (j - y) * c) / (wid / 2);
+        if (Math.abs(u) >= 1) continue;
+        const edge = (1 - u * u) * (1 - u * 0.25) - Math.abs(v);
+        if (edge <= 0) continue;
+        const k = ((oy + j) * S + ox + i) * 4;
+        const lit = tone * (0.90 + 0.10 * u) * (Math.abs(v) < 0.12 ? 1.10 : 1) * (v > 0 ? 1 : 0.90);
+        px[k] = lit * 1.10; px[k + 1] = lit; px[k + 2] = lit * 0.74;   // warm: the sky adds the blue
+        px[k + 3] = Math.max(px[k + 3], Math.min(1, edge * wid * 0.5));
+      }
+    }
+  };
+
+  // broad leaves: dark ones first and further in, light ones over the top
+  for (let i = 0; i < 230; i++) {
+    const t = i / 230, a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * Q * 0.41;
+    leaf(0, 0, Q / 2 + Math.cos(a) * d, Q / 2 + Math.sin(a) * d, a + (rnd() - 0.5) * 2.0,
+      24 + rnd() * 14, 12 + rnd() * 6, 0.52 + t * 0.34 + rnd() * 0.12);
+  }
+  // needles: a stem up the middle, twigs off it getting shorter toward the
+  // tip, and every twig a ragged brush
+  for (let i = 0; i < 13; i++) {
+    const t = i / 13, y = 8 + t * (Q - 60), l = Q * (0.47 - t * 0.36) * (0.86 + rnd() * 0.14);
+    for (const d of [-1, 1]) {
+      const ang = 0.62 + t * 0.35 + (rnd() - 0.5) * 0.16, n = Math.round(l / 3.2);
+      for (let k = 0; k < n; k++) {
+        const f = k / n, x = Q / 2 + d * Math.cos(ang) * l * f, yy = y + Math.sin(ang) * l * f;
+        const a = d > 0 ? ang : Math.PI - ang, up = k % 2 ? 1 : -1;
+        const na = a + up * (0.55 + rnd() * 0.3), nl = 24 * (1 - f * 0.45);
+        leaf(Q, 0, x + Math.cos(na) * nl * 0.42, yy + Math.sin(na) * nl * 0.42, na, nl, 5.5,
+          0.50 + f * 0.34 + rnd() * 0.14);
+      }
+    }
+  }
+  for (let k = 0; k < 90; k++) {
+    const y = 6 + k / 90 * (Q - 36), na = Math.PI / 2 + (k % 2 ? 1 : -1) * (0.5 + rnd() * 0.4);
+    leaf(Q, 0, Q / 2 + Math.cos(na) * 9, y + 9, na, 24, 5.5, 0.6 + rnd() * 0.2);
+  }
+  // a frond: leaflets off one rib, longest in the middle
+  for (let i = 0; i < 64; i++) {
+    const t = i / 64, y = 8 + t * (Q - 40), l = Q * 0.44 * Math.sin(Math.PI * (0.12 + t * 0.80));
+    for (const d of [-1, 1]) {
+      leaf(Q, Q, Q / 2 + d * l * 0.46, Q / 2 * 0 + y + l * 0.22, d > 0 ? 0.5 : Math.PI - 0.5, l, 6.5, 0.68 + rnd() * 0.24);
+    }
+  }
+  for (let y = 4; y < Q - 14; y++) for (let x = -2; x <= 2; x++) {
+    const k = ((Q + y) * S + Q + Q / 2 + x) * 4;
+    px[k] = 0.9; px[k + 1] = 0.85; px[k + 2] = 0.7; px[k + 3] = 1;
+  }
+  // bark: long plates with dark between them
+  const wob = heightField(Q, 0x6a21, { octaves: 4, base: 4, gain: 0.5 });
+  const fine = heightField(Q, 0x31c7, { octaves: 3, base: 24, gain: 0.5 });
+  for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
+    const w = wob[y * Q + x], plate = Math.abs(Math.sin(x / Q * Math.PI * 14 + w * 4.5));
+    const v = 0.50 + Math.min(1, plate * 1.7) * 0.34 + (fine[y * Q + x] - 0.5) * 0.24;
+    const k = ((Q + y) * S + x) * 4;
+    px[k] = v; px[k + 1] = v * 0.98; px[k + 2] = v * 0.95; px[k + 3] = 1;
+  }
+  // under the holes, the colour of a leaf, so an edge does not go dark
+  for (let i = 0; i < S * S; i++) if (px[i * 4 + 3] === 0) { px[i * 4] = 0.79; px[i * 4 + 1] = 0.72; px[i * 4 + 2] = 0.53; }
+
+  const covered = (a, n, qx, qy, k) => {
+    let c = 0; const h = n / 2;
+    for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) if (a[((qy * h + j) * n + qx * h + i) * 4 + 3] * k >= 0.5) c++;
+    return c / (h * h);
+  };
+  const want = [];
+  for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) want.push([qx, qy, covered(px, S, qx, qy, 1)]);
+  const mips = [];
+  for (let n = S, a = px; n >= 16; n /= 2) {
+    const out = new Uint8Array(n * n * 4);
+    for (const [qx, qy, goal] of want) {
+      let lo = 0.5, hi = 6;
+      for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (covered(a, n, qx, qy, m) < goal) lo = m; else hi = m; }
+      const k = n === S ? 1 : Math.max(1, hi), h = n / 2;   // never less, or bark goes with it
+      for (let j = qy * h; j < qy * h + h; j++) for (let i = qx * h; i < qx * h + h; i++) {
+        const o = (j * n + i) * 4;
+        for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, a[o + c] * 255);
+        out[o + 3] = Math.min(255, a[o + 3] * k * 255);
+      }
+    }
+    mips.push({ data: out, width: n, height: n });
+    const half = new Float32Array(n * n);
+    for (let j = 0; j < n / 2; j++) for (let i = 0; i < n / 2; i++) for (let c = 0; c < 4; c++) {
+      const p = (x, y) => a[((j * 2 + y) * n + i * 2 + x) * 4 + c];
+      half[(j * n / 2 + i) * 4 + c] = (p(0, 0) + p(1, 0) + p(0, 1) + p(1, 1)) / 4;
+    }
+    a = half;
+  }
+  const t = new THREE.DataTexture(mips[0].data, S, S, THREE.RGBAFormat);
+  t.mipmaps = mips;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = Math.min(4, ANISO);
+  t.needsUpdate = true;
+  return (ATLAS = t);
+}
 
 /* ============================================================
    Triplanar application
@@ -606,10 +733,25 @@ export function triplanar(mat, kind) {
             // turf where it is not all cliff, cliff where it is not all turf
             vec3 surf = vec3(0.0);
             if (rock < 1.0) {
-              surf = mix(triSample(uNearAlb, p, w, dx, dy),
-                         triSample(uSoilAlb, p * 2.6, w, dx * 2.6, dy * 2.6), 0.22) * (1.0 - rock);
+              /* The same tile over and over is a grid once you can see
+                 forty of them. A second reading at a scale of tens of
+                 metres breaks it up, and past the point where a blade is
+                 smaller than a pixel it is the only one worth paying for. */
+              vec3 broad = triSample(uSoilAlb, p * 0.055, w, dx * 0.055, dy * 0.055);
+              float fine = uRoadOn > 0.5 ? 1.0 - smoothstep(90.0, 220.0, camD) : 1.0;
+              vec3 sward = vec3(0.45, 0.52, 0.30);
+              if (fine > 0.0) sward = mix(sward, triSample(uNearAlb, p, w, dx, dy), fine);
+              surf = sward * mix(1.0, 0.34 + broad.g * 1.05, uRoadOn) * (1.0 - rock);
             }
-            if (rock > 0.0) surf += triSample(uCliffAlb, p * 0.7, w, dx * 0.7, dy * 0.7) * rock;
+            if (rock > 0.0) {
+              /* Beds a hand thick are ruled lines on a mountain a quarter of
+                 a mile off. From there the beds are metres thick instead. */
+              float face = uRoadOn > 0.5 ? 1.0 - smoothstep(40.0, 140.0, camD) : 1.0;
+              vec3 stone = vec3(0.0);
+              if (face > 0.0) stone = triSample(uCliffAlb, p * 0.7, w, dx * 0.7, dy * 0.7) * face;
+              if (face < 1.0) stone += triSample(uCliffAlb, p * 0.05, w, dx * 0.05, dy * 0.05) * (1.0 - face);
+              surf += stone * rock;
+            }
             if (paved > 0.01) {
               vec4 pv = paving(vTriPos.xz, wdx.xz, wdy.xz, near1);
               /* The setts are cut from quarried stone, not from the turf
@@ -663,7 +805,9 @@ export function triplanar(mat, kind) {
                range in the map down to 1.3:1, which is why a texture
                that plainly looks like grass on its own arrived as flat
                green on the ground. */
-            vec3 chroma = mix(vec3(1.0), surf / max(lum.r, 0.08), green);
+            /* A third of its hue, not all of it: green laid on green at
+               full strength is no colour grass has ever been. */
+            vec3 chroma = mix(vec3(1.0), surf / max(lum.r, 0.08), green * 0.35);
             diffuseColor.rgb *= mix(vec3(1.0), chroma * (0.22 + lum.r * 1.6), uTexAmt);
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -700,12 +844,12 @@ export function triplanar(mat, kind) {
                 bump = mix(bump, triSample(uPaveNrm, p * 1.9, w, dx * 1.9, dy * 1.9) * 2.0 - 1.0,
                   pav * 0.6 * pfade);
                 /* The joint relief: how the mortar line changes from this
-                   pixel to the next, multiplied by nine. Stepped by hand,
+                   pixel to the next, enlarged. Stepped by hand,
                    since a derivative cannot be taken inside a branch. */
                 vec2 q = vTriPos.xz;
                 float j0 = paving(q, wdx.xz, wdy.xz, 1.0).a;
                 vec2 g2 = vec2(paving(q + wdx.xz, wdx.xz, wdy.xz, 1.0).a - j0,
-                               paving(q + wdy.xz, wdx.xz, wdy.xz, 1.0).a - j0) * 9.0;
+                               paving(q + wdy.xz, wdx.xz, wdy.xz, 1.0).a - j0) * 2.5;
                 bump = mix(bump, vec3(g2, 1.0), pav * 0.55);
               }
               // perturb the shading normal, and keep it unit length

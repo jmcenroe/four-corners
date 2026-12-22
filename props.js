@@ -5,6 +5,7 @@
    ============================================================ */
 
 import { solid } from './look.js';
+import { boulderGeometry } from './flora.js';
 
 const THREE = window.THREE;
 let GRADIENT = null;
@@ -97,6 +98,14 @@ export function basePad(obj, maxY = 1.3) {
 const toon = (color, o = {}) => solid(color, o.kind || 'rock', o);
 const glow = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
 
+/* A loose stone of about radius `r`. These were dodecahedra, which is to say
+   dice; now they are off the same block as the boulders in the fields. */
+const STONES = [0x31, 0x5d, 0x77, 0xa9];
+let CUT = 0;
+export function stoneGeometry(r) {
+  return boulderGeometry(STONES[CUT++ % STONES.length], 2).scale(r * 1.15, r * 1.45, r * 1.15);
+}
+
 const RUNE_COLD = 0x6a6256;   // carved channels, unlit
 const RUNE_LIT = 0xffb44a;    // the warm glow of a worked sygaldry rune
 const STONE = 0x7a756a;       // weathered grey granite
@@ -133,7 +142,7 @@ export function makeWaystone() {
 
   for (let i = 0; i < 5; i++) {
     const a = i / 5 * Math.PI * 2 + 0.4;
-    const kerb = mesh(g, new THREE.DodecahedronGeometry(0.6, 0), toon(STONE_DK),
+    const kerb = mesh(g, stoneGeometry(0.6), toon(STONE_DK),
       Math.cos(a) * 3.0, 0.3, Math.sin(a) * 3.0);
     kerb.scale.set(1, 0.6, 1);
   }
@@ -156,7 +165,7 @@ export function makeWaystone() {
     block.rotation.y = i * 0.3;
     shaft.add(block);
   }
-  const capstone = mesh(shaft, new THREE.DodecahedronGeometry(1.0, 0), toon(STONE), 0, 12.3);
+  const capstone = mesh(shaft, stoneGeometry(1.0), toon(STONE), 0, 12.3);
   capstone.scale.set(1, 0.6, 0.85);
 
   // carved channels, four faces
@@ -308,7 +317,7 @@ export function makeCamp() {
   g.add(ring);
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * Math.PI * 2;
-    const r = mesh(ring, new THREE.DodecahedronGeometry(0.28, 0), toon(0x7d7668),
+    const r = mesh(ring, stoneGeometry(0.28), toon(0x7d7668),
       Math.cos(a) * 1.1, 0.12, Math.sin(a) * 1.1);
     r.scale.setScalar(0.7 + (i % 3) * 0.2);
   }

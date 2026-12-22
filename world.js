@@ -645,6 +645,11 @@ function roadWeight(x, z) {
     + ROADW[k + GRID] * (1 - tx) * tz + ROADW[k + GRID + 1] * tx * tz) / 255;
 }
 
+/** The baked land as it stands, for anything that wants it on the GPU. */
+export function bakedField() {
+  return { size: GRID, step: GRID_STEP, half: GRID_HALF, data: FIELD };
+}
+
 /** The surveyed height of the carriageway `s` metres along the road. */
 export function roadHeightAt(s) {
   if (!ROAD_PROF) return null;
@@ -800,9 +805,9 @@ export function biomeAt(x, z, h, steep) {
    wash distant land toward the sky, the way aerial perspective does. */
 export const BIOME_COLOR = {
   [BIOME.OCEAN]: [0x8d8059, 0x7d7150],   // seabed silt, seen through the water
-  [BIOME.BEACH]: [0xd9cc9a, 0xcbbd8a],
-  [BIOME.FIELD]: [0x6d9a46, 0x7cab52],
-  [BIOME.FOREST]: [0x4f7f3c, 0x5c8c44],
+  [BIOME.BEACH]: [0xc6b88c, 0xbaac80],
+  [BIOME.FIELD]: [0x6b8046, 0x758a4c],
+  [BIOME.FOREST]: [0x566f3e, 0x607944],
   [BIOME.HIGHLAND]: [0x8a8470, 0x968f7c],
   [BIOME.SNOW]: [0xe8eef2, 0xdbe4ea],
   [BIOME.DESERT]: [0xd8c288, 0xcbb479],
@@ -846,7 +851,7 @@ export function colorAt(x, z, h, steep) {
     const rd = roadDist(x, z);
     if (rd < ROAD_EDGE) {
       const cobble = hash2(Math.floor(x / 1.6), Math.floor(z / 1.6), 83) > 0.5 ? 0x8a8378 : 0x767065;
-      const verge = 0x9a8f73;
+      const verge = 0x877b61;
       if (rd < ROAD_W * 0.5) c = cobble;
       else c = mixHex(c, verge, 1 - (rd - ROAD_W * 0.5) / (ROAD_EDGE - ROAD_W * 0.5));
     }

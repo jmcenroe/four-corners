@@ -322,6 +322,32 @@ it playable on a phone.
   either, which is also what a real branch collar looks like. Paint it
   the same bark as the limb it sits on or it reads as a light band
   wrapped round the trunk: a new seam for an old one.
+- **Nothing that grows is a solid.** Crowns, boughs, fronds and bushes are
+  cards cut out of one runtime atlas (`leafAtlas` in `textures.js`) with an
+  alpha test. The edge of a crown is leaf-sized and the edge of a lobe is
+  a metre long, so jittered icosahedra read as cut glass whatever is done
+  to their corners. `roundOff` gives every card the normals and shade of
+  the whole crown. The far tree is the near tree with twigs left out, from
+  the same dice: a slow machine sees full trees only to about 33 m, so the
+  far one *is* the wood.
+- **The atlas mips keep their coverage.** Each level's alpha is scaled until
+  as much passes the test as at full size, and never scaled down, or the
+  bark in the solid quarter fails the test and trunks vanish.
+- **`IcosahedronGeometry` has no shared corners**, so `computeVertexNormals`
+  gives flat facets and per-vertex jitter bursts it open. Use `soften`.
+- **Anything drawn from a tile must repeat whole.** Every sine in a map in
+  `textures.js` takes a whole number of turns across `size`. The sward's
+  did not, and drew a dashed two-metre grid over every field.
+- **Leaves are not lit by facing.** `addLeafLight` keeps the normal on the
+  back of a card; three flips it, and half of every tuft went black.
+- **The air is in `look.js`, not in `scene.fog` alone.** `throughAir` is
+  thick low down and takes the sun's colour toward it; land, sea and sky
+  dome share the `AIR` uniforms, so a ridge has no edge against the sky.
+  Its glow must be zero in a delve. `scene.fog` still sets colour and range.
+- **Surface hooks go on after `_decorate`.** `addWind` replaces
+  `onBeforeCompile`, so anything chained before it is silently lost.
+- **`buildWorld` makes every Scatter `forget`.** Otherwise a second file
+  opened in one sitting has the first one's meadow hanging in the air.
 - **Rock is bedded and jointed, not swirled.** Ridged noise over smooth
   noise — what `cliffRock` used to be — makes concentric rings, and a
   mountain covered in them reads as contour lines. It is now built from

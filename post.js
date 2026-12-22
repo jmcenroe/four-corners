@@ -74,8 +74,8 @@ export async function makeComposer(renderer, scene, camera) {
     uniforms: {
       tDiffuse: { value: null },
       uAmount: { value: 0 },
-      uContrast: { value: 1.18 },
-      uSat: { value: 1.22 },
+      uContrast: { value: 1.22 },
+      uSat: { value: 1.14 },
       uLift: { value: new THREE.Color(0x070a10) },
       uGain: { value: new THREE.Color(0xfdf6ea) },
     },
@@ -92,7 +92,11 @@ export async function makeComposer(renderer, scene, camera) {
         vec3 c = src.rgb;
         // contrast about mid grey, then saturation, then a warm gain and a
         // cool lift in the shadows. Nothing here changes overall exposure.
-        vec3 g = (c - 0.5) * uContrast + 0.5;
+        // a shoulder first: what is over bright rolls off instead of
+        // running into the stop one channel at a time, which is what
+        // turned a sunlit field to neon
+        c = mix(c, 1.0 - exp(-(c - 0.6) / 0.4) * 0.4, step(0.6, c));
+        vec3 g = (c - 0.45) * uContrast + 0.45;
         float l = dot(g, vec3(0.2126, 0.7152, 0.0722));
         g = mix(vec3(l), g, uSat);
         g = mix(uLift, uGain, clamp(g, 0.0, 1.0));

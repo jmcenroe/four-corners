@@ -8,7 +8,7 @@
 import {
   WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, PLATEAU,
   reseed, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROAD, townEdge,
-  eldDepth, FAE_RING, levelSites,
+  eldDepth, FAE_RING, levelSites, bakedField,
 } from './world.js';
 
 const SAFE_TOWNS = TOWNS.filter(t => t.safe);
@@ -42,11 +42,11 @@ import {
   setPropGradient, groundSkirt, baseFootprint, basePad, baseExtent, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
-  makeDraught, makeBladeDrop,
+  makeDraught, makeBladeDrop, stoneGeometry,
 } from './props.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
-import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook } from './look.js';
+import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, AIR } from './look.js';
 import { setTextureAniso } from './textures.js';
 import * as Money from './money.js';
 import { SaveStore, BLANK, resettleWaystones } from './save.js';
@@ -1489,7 +1489,7 @@ export class Game {
       if (this.sea) this.sea.dispose(this.scene);
       if (this.terrain) this.terrain.rebuild();
       else this.terrain = new Terrain(this.scene, this.gradient);
-      this.sea = new Sea(this.scene, this.heightmap);
+      this.sea = new Sea(this.scene, bakedField());
       if (!this.sky) {
         this.sky = new Sky(this.scene);
         this.rain = new Rain(this.scene);
@@ -1502,6 +1502,10 @@ export class Game {
         this.trees = makeTrees(this.scene, this.gradient);
         this.rocks = makeRocks(this.scene, this.gradient);
         this.bushes = makeBushes(this.scene, this.gradient);
+      } else {
+        // a second file in one sitting is a second land, and the meadow kept
+        // from the first one hung in the air over it
+        for (const s of [...this.grass.bands, ...this.trees.scatters, this.rocks, ...this.bushes.scatters]) s.forget();
       }
       // kerbs are laid against the road's actual ground, so they are rebuilt
       // with the land rather than kept from whatever world came before
@@ -1636,7 +1640,7 @@ export class Game {
         obj.add(k);
         extra.rune = k;
         if (poi.style === 0) {
-          const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0),
+          const r = new THREE.Mesh(stoneGeometry(1.0),
             solid(0x8d8676, 'rock'));
           r.position.y = 0.6; r.castShadow = true;
           obj.add(r);
@@ -1645,7 +1649,7 @@ export class Game {
           const ring = new THREE.Group();
           for (let i = 0; i < 7; i++) {
             const a = i / 8 * TAU;
-            const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0),
+            const s = new THREE.Mesh(stoneGeometry(0.4),
               solid(0x8d8676, 'rock'));
             s.position.set(Math.cos(a) * 2.4, heightAt(poi.x + Math.cos(a) * 2.4, poi.z + Math.sin(a) * 2.4) - poi.y + 0.2, Math.sin(a) * 2.4);
             s.castShadow = true;
@@ -1655,7 +1659,7 @@ export class Game {
           extra.ring = ring;
           extra.gapAngle = 7 / 8 * TAU;
         } else {
-          const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0),
+          const r = new THREE.Mesh(stoneGeometry(0.7),
             solid(0x8d8676, 'rock'));
           r.position.y = 0.45; r.castShadow = true;
           obj.add(r);
@@ -2006,6 +2010,7 @@ export class Game {
   renderWorld(dt, sdt) {
     const camPos = this.camera.position;
     if (this.mode === 'delve') {
+      AIR.uAirGlow.value.setScalar(0);     // no sun in the air down here; the sky puts it back
       this.draw(this.delveScene);
       return;
     }

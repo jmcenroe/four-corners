@@ -6,6 +6,7 @@
 
 import { heightAt, slopeAt, biomeAt, BIOME, hash2, treeDensity, grassDensity, roadDist, townDist, ROAD, ELD, TOWNS } from './world.js';
 import { surfaceRaw, surface } from './look.js';
+import { leafAtlas } from './textures.js';
 
 const THREE = window.THREE;
 
@@ -21,7 +22,12 @@ function rng(seed) {
 }
 
 /* ---------- geometry helpers ---------- */
-function toNonIndexed(g) { return g.index ? g.toNonIndexed() : g; }
+function toNonIndexed(g) {
+  if (!g.index) return g;
+  const out = g.toNonIndexed();
+  out.userData = g.userData;
+  return out;
+}
 
 function paint(g, hex) {
   const n = g.attributes.position.count;
@@ -39,6 +45,7 @@ function mergeGeos(list) {
   const pos = new Float32Array(total * 3);
   const nor = new Float32Array(total * 3);
   const col = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
   let o = 0;
   for (const g of geos) {
     const n = g.attributes.position.count;
@@ -46,14 +53,118 @@ function mergeGeos(list) {
     nor.set(g.attributes.normal.array, o * 3);
     if (g.attributes.color) col.set(g.attributes.color.array, o * 3);
     else col.fill(1, o * 3, (o + n) * 3);
+    // anything that brought no place on the atlas of its own is solid stuff
+    if (g.userData.atlas) uv.set(g.attributes.uv.array, o * 2);
+    else for (let i = o; i < o + n; i++) { uv[i * 2] = PLAIN[0]; uv[i * 2 + 1] = PLAIN[1]; }
     o += n;
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   out.computeBoundingSphere();
   return out;
+}
+
+/* Where things are on the leaf atlas: broad leaves, needles, bark, frond.
+   Bark is the solid quarter, so the middle of it does for anything that is
+   not a leaf at all. Kept in from the edges, or the small mips bleed one
+   quarter into the next. */
+const QUARTER = { leaf: [0, 0], needle: [0.5, 0], bark: [0, 0.5], frond: [0.5, 0.5] };
+const PLAIN = [0.25, 0.75];
+const onAtlas = (q, u, v) => [QUARTER[q][0] + 0.03 + u * 0.44, QUARTER[q][1] + 0.03 + v * 0.44];
+
+/* Turn the hard edges off a solid whose corners are duplicated per face:
+   find the corners that are the same corner and give them one normal.
+   `crease` keeps that much of the flat face, for stone. */
+function soften(g, crease = 0) {
+  if (g.index) g = g.toNonIndexed();
+  g.computeVertexNormals();
+  const p = g.attributes.position, n = g.attributes.normal, sum = new Map(), keys = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4);
+    keys.push(k);
+    let a = sum.get(k);
+    if (!a) sum.set(k, a = [0, 0, 0]);
+    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i);
+  }
+  for (let i = 0; i < p.count; i++) {
+    const a = sum.get(keys[i]), l = Math.hypot(a[0], a[1], a[2]) || 1, w = 1 - crease;
+    const x = a[0] / l * w + n.getX(i) * crease, y = a[1] / l * w + n.getY(i) * crease, z = a[2] / l * w + n.getZ(i) * crease;
+    const m = Math.hypot(x, y, z) || 1;
+    n.setXYZ(i, x / m, y / m, z / m);
+  }
+  return g;
+}
+
+/* One card of foliage: a picture of a spray of leaves on a bent sheet. The
+   outline comes from the picture, so it is ragged at the size of a leaf
+   for the price of two triangles. `along` runs from the twig outward. */
+function card(q, w, l, at, along, side, sag = 0, segs = 1) {
+  const pos = [], uv = [], idx = [];
+  for (let s = 0; s <= segs; s++) {
+    const t = s / segs, drop = sag * t * t * l;
+    for (const e of [-0.5, 0.5]) {
+      pos.push(at[0] + along[0] * l * t + side[0] * w * e,
+        at[1] + along[1] * l * t + side[1] * w * e - drop,
+        at[2] + along[2] * l * t + side[2] * w * e);
+      uv.push(...onAtlas(q, e + 0.5, t));
+    }
+    if (s > 0) { const k = s * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.userData.atlas = true;
+  g.userData.leafy = true;
+  return g;
+}
+
+const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** A card facing any way at all, centred on `at`. */
+function looseCard(rnd, q, size, at) {
+  const a = rnd() * Math.PI * 2, y = rnd() * 1.5 - 0.6;
+  const along = unit([Math.cos(a), y, Math.sin(a)]);
+  const side = unit(cross(along, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]));
+  return card(q, size, size,
+    [at[0] - along[0] * size / 2, at[1] - along[1] * size / 2, at[2] - along[2] * size / 2], along, side);
+}
+
+/* Light a crown as one round mass rather than as the hundred flat cards it
+   is made of: every corner faces away from the middle, and the middle and
+   the underside are dark because the rest of the tree is in the way. */
+function roundOff(parts, centre, reach, deep = 0.42) {
+  const c = new THREE.Color();
+  for (const g of parts) {
+    if (!g.userData.leafy) continue;
+    const p = g.attributes.position, nor = [], col = [];
+    c.setHex(g.userData.hex);
+    for (let i = 0; i < p.count; i++) {
+      const v = [(p.getX(i) - centre[0]) / reach[0], (p.getY(i) - centre[1]) / reach[1], (p.getZ(i) - centre[2]) / reach[0]];
+      const out = Math.min(1, Math.hypot(v[0], v[1], v[2]));
+      const n = unit([v[0], v[1] + 0.25, v[2]]);
+      nor.push(n[0], n[1], n[2]);
+      const k = g.userData.tone * (deep + (1 - deep) * out * out) * (0.80 + 0.20 * Math.max(-1, Math.min(1, v[1])));
+      col.push(c.r * k, c.g * k, c.b * k);
+    }
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
+}
+function crownOf(parts) {
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  for (const g of parts) if (g.userData.leafy) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i));
+  }
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  // the middle of the mass is low: a crown is a dome, not a ball
+  return [[c.x, c.y - s.y * 0.14, c.z], [(s.x + s.z) / 4, s.y * 0.60]];
 }
 
 /* ---------- wind, injected into whatever material is passed ---------- */
@@ -161,6 +272,12 @@ class Scatter {
     this.items = [];            // flat list, for collision queries
     this._m = new THREE.Matrix4();
     this._bucket = new Map();
+  }
+
+  /** The land has changed: everything remembered about it is wrong. */
+  forget() {
+    this.cache.clear();
+    this.lastKey = null;
   }
 
   setShadows(cast, receive) {
@@ -387,10 +504,10 @@ function tuftGeometry(blades = 7, segs = 3, spread = 0.17) {
 const TILT = new THREE.Matrix4();
 const SCL = new THREE.Vector3();
 const DRY = new THREE.Color(0xc0ae6a);
-const LUSH = new THREE.Color(0x4e8a33);
+const LUSH = new THREE.Color(0x668c42);
 
 const GRASS_TINT = {
-  [BIOME.FIELD]: 0x9cc45c, [BIOME.FOREST]: 0x7fae4e, [BIOME.MARSH]: 0x87b85a,
+  [BIOME.FIELD]: 0xb4b674, [BIOME.FOREST]: 0x9ca668, [BIOME.MARSH]: 0x96b064,
   [BIOME.HIGHLAND]: 0x9aa062, [BIOME.BEACH]: 0xc2bd7a, [BIOME.SNOW]: 0xcfe0e4,
   [BIOME.DESERT]: 0xcbb878, [BIOME.OCEAN]: 0x8fae5c, [BIOME.VOLCANO]: 0x8a6a4a,
 };
@@ -576,7 +693,7 @@ export function makeGrass(scene, gradient) {
    as they rise — a straight limb is the other thing that gives away a
    generated tree. */
 function limbGeo(len, r0, r1, sides, bend, segs = 4) {
-  const pos = [], idx = [];
+  const pos = [], idx = [], nor = [], uv = [], ring = sides + 1;     // one more, to close the bark
   let px = 0, py = 0, pz = 0;
   let ax = bend.x, ay = 1, az = bend.z;
   for (let s = 0; s <= segs; s++) {
@@ -598,23 +715,28 @@ function limbGeo(len, r0, r1, sides, bend, segs = 4) {
     sx /= sl; sz /= sl;
     const tx = uy * sz - uz * sy, ty = uz * sx - ux * sz, tz = ux * sy - uy * sx;
     const bx = px + cx * len * 0.5, by = py + t * len, bz = pz + cz * len * 0.5;
-    for (let k = 0; k < sides; k++) {
+    for (let k = 0; k < ring; k++) {
       const a = k / sides * Math.PI * 2;
-      const ca = Math.cos(a) * r, sa = Math.sin(a) * r;
-      pos.push(bx + sx * ca + tx * sa, by + sy * ca + ty * sa, bz + sz * ca + tz * sa);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const nx = sx * ca + tx * sa, ny = sy * ca + ty * sa, nz = sz * ca + tz * sa;
+      pos.push(bx + nx * r, by + ny * r, bz + nz * r);
+      nor.push(nx, ny, nz);
+      uv.push(...onAtlas('bark', k / sides, t));
     }
     if (s > 0) {
-      const b0 = (s - 1) * sides, b1 = s * sides;
+      const b0 = (s - 1) * ring, b1 = s * ring;
       for (let k = 0; k < sides; k++) {
-        const n = (k + 1) % sides;
+        const n = k + 1;
         idx.push(b0 + k, b1 + k, b0 + n, b0 + n, b1 + k, b1 + n);
       }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  g.userData.atlas = true;
   // where the limb ends, so the caller can hang the next one off it
   const tipX = ax * len * 0.5, tipZ = az * len * 0.5;
   g.userData.tip = [tipX, len, tipZ];
@@ -625,10 +747,10 @@ function limbGeo(len, r0, r1, sides, bend, segs = 4) {
 /** Hang a limb and everything that grows out of it into `parts`. */
 function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
   const bend = { x: lean.x + (rnd() - 0.5) * cfg.wander, z: lean.z + (rnd() - 0.5) * cfg.wander };
-  const sides = depth === 0 ? 5 : depth === 1 ? 4 : 3;
+  const sides = depth === 0 ? cfg.round || 8 : depth === 1 ? cfg.round ? 4 : 6 : depth === 2 ? 4 : 3;
   const g = limbGeo(len, rad, rad * cfg.taper, sides, bend, depth === 0 ? 4 : 2);
   g.translate(origin[0], origin[1], origin[2]);
-  parts.push(paint(g, depth === 0 ? cfg.bark : cfg.barkThin));
+  if (depth <= (cfg.wood ?? 9)) parts.push(paint(g, depth === 0 ? cfg.bark : cfg.barkThin));
 
   const tip = [
     origin[0] + g.userData.tip[0],
@@ -645,15 +767,18 @@ function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
      seam — different radii, and frames that do not line up — so wrap
      the junction in a lump of wood a shade bigger than either. That is
      also what a real branch collar looks like. */
-  if (depth < 2) {            // only where a seam is big enough to see
-    const kr = rad * cfg.taper * 1.28;
-    const k = new THREE.IcosahedronGeometry(kr, 0);
-    const kp = k.attributes.position;
+  if (depth < 2 && !cfg.round) {            // only where a seam is big enough to see
+    const kr = rad * cfg.taper * 1.02;
+    // whole, not cracked: each corner used to be moved once per face it
+    // belonged to, which burst the collar open into a star
+    const k = soften(new THREE.IcosahedronGeometry(kr, 1));
+    // the bark goes round it too, or it is a smooth pale knob
+    const kp = k.attributes.position, kuv = [];
     for (let v = 0; v < kp.count; v++) {
-      const j = 1 + (rnd() - 0.5) * 0.3;
-      kp.setXYZ(v, kp.getX(v) * j, kp.getY(v) * j * 0.8, kp.getZ(v) * j);
+      kuv.push(...onAtlas('bark', Math.atan2(kp.getZ(v), kp.getX(v)) / (Math.PI * 2) + 0.5, 0.5 + kp.getY(v) / kr * 0.1));
     }
-    k.computeVertexNormals();
+    k.setAttribute('uv', new THREE.Float32BufferAttribute(kuv, 2));
+    k.userData.atlas = true;
     k.translate(tip[0], tip[1], tip[2]);
     // the same wood as the limb it sits on, or the collar reads as a
     // lighter band wrapped round the trunk — a new seam for an old one
@@ -677,151 +802,83 @@ function grow(parts, cfg, rnd, depth, origin, lean, len, rad) {
   }
 }
 
-/** A clump of foliage: several squashed shells, offset from each other. */
-/* Foliage is a mass with a ragged edge, not two faceted balls stuck on
-   a stick. Several overlapping lobes, each with its vertices pushed
-   about so no silhouette is a clean polyhedron, and colour varied per
-   vertex so the inside of the canopy has depth instead of reading as
-   flat-shaded chunks. The clumps are what hide the joints — a limb you
-   can see the whole length of is what makes a tree look assembled. */
-const SPRAY_C = new THREE.Color();
-
-function leafClump(colors) {
-  const c0 = new THREE.Color();
-  return (parts, at, rnd, scale) => {
-    // two or three big lobes, not five small ones: the crown reads the
-    // same and costs a third as much
-    const n = 2 + ((rnd() * 2) | 0);
-    for (let i = 0; i < n; i++) {
-      // bigger and rounder: twenty flat faces at arm's length is a
-      // crystal, not a canopy
-      /* Detail 1 is four times the vertices and the tree came out at
-         a hundred thousand. Detail 0 with the vertices pushed about
-         and enough overlap reads the same at any distance you ever see
-         a whole tree from. */
-      const r = scale * (0.92 + rnd() * 0.58);
-      const b = new THREE.IcosahedronGeometry(r, 0);
-      b.scale(1.1 + rnd() * 0.5, 0.64 + rnd() * 0.34, 1.05 + rnd() * 0.5);
-
-      // rough the surface up: a lobe, not a solid
-      const pos = b.attributes.position;
-      for (let v = 0; v < pos.count; v++) {
-        const k = 1 + (rnd() - 0.5) * 0.44;
-        pos.setXYZ(v, pos.getX(v) * k, pos.getY(v) * k, pos.getZ(v) * k);
-      }
-      b.computeVertexNormals();
-
-      b.rotateY(rnd() * Math.PI * 2);
-      b.rotateX((rnd() - 0.5) * 0.5);
-
-      /* Colour BEFORE the translate. Shading off the vertex's y after
-         it has been moved up the tree reads the trunk height, not the
-         vertex's place on its own lobe — which multiplied the tint by
-         twenty near the crown and is why the tops glowed white. */
-      const base = colors[(rnd() * colors.length) | 0];
-      const col = [];
-      const np = b.attributes.position;
-      for (let v = 0; v < np.count; v++) {
-        c0.setHex(base);
-        const lift = 0.62 + rnd() * 0.38;
-        // undersides sit in their own shade
-        const dy = Math.max(-1, Math.min(1, np.getY(v) / (r || 1)));
-        const shade = 0.78 + Math.max(0, dy) * 0.22;
-        c0.multiplyScalar(Math.min(1, lift * shade));
-        col.push(c0.r, c0.g, c0.b);
-      }
-      b.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-
-      b.translate(
-        at[0] + (rnd() - 0.5) * scale * 0.85,
-        at[1] + (rnd() - 0.40) * scale * 0.50,
-        at[2] + (rnd() - 0.5) * scale * 0.85);
-      parts.push(b);
+/* A clump of foliage: a few cards crossed on the end of a twig. Solid
+   lobes were tried first, and whatever was done to their corners they read
+   as cut glass on a stick, because the edge of a crown is leaf-sized and
+   the edge of a lobe is a metre long. */
+function leafClump(colors, cards, size, every = 1) {
+  let n = 0;
+  return (parts, at, rnd, len) => {
+    const keep = n++ % every === 0;
+    for (let i = 0; i < cards; i++) {
+      const s = size * (0.8 + rnd() * 0.45), j = s * 0.35;
+      const g = looseCard(rnd, 'leaf', s,
+        [at[0] + (rnd() - 0.5) * j, at[1] + (rnd() - 0.35) * j, at[2] + (rnd() - 0.5) * j]);
+      g.userData.hex = colors[(rnd() * colors.length) | 0];
+      g.userData.tone = 0.84 + rnd() * 0.32;
+      if (keep) parts.push(g);
     }
   };
 }
 
+const LEAVES = [0x5f9a48, 0x6ba650, 0x55893f, 0x79b05c];
+const OAK = {
+  depth: 4, spread: 0.48, wander: 0.34, shorten: 0.80, thin: 0.72, taper: 0.80,
+  trident: 0.55, bark: 0x86684a, barkThin: 0x8a6c4c,
+};
+const OAK_LEAN = { x: 0.05, z: -0.04 };
+
 function broadleaf() {
   const parts = [];
-  const rnd = rng(0x51a7);
-  grow(parts, {
-    depth: 4, spread: 0.48, wander: 0.34, shorten: 0.80, thin: 0.80, taper: 0.84,
-    trident: 0.55, bark: 0x6b4a2e, barkThin: 0x7a5736,
-    leaf: leafClump([0x3f7a35, 0x4a8a3c, 0x35682c, 0x56954a]),
-  }, rnd, 0, [0, 0, 0], { x: 0.05, z: -0.04 }, 3.0, 0.46);
+  grow(parts, { ...OAK, leaf: leafClump(LEAVES, 4, 1.75) }, rng(0x51a7), 0, [0, 0, 0], OAK_LEAN, 3.0, 0.42);
+  roundOff(parts, ...crownOf(parts));
   return mergeGeos(parts);
 }
 
-function pine() {
-  const parts = [];
-  const rnd = rng(0x2bf1);
-  // a single leader with short whorls off it, the way a conifer actually
-  // builds: dense low down, thinning to a spire
-  const trunk = limbGeo(7.4, 0.3, 0.07, 6, { x: 0.03, z: 0.02 }, 5);
-  parts.push(paint(trunk, 0x5a3f28));
-  const greens = [0x2f5f33, 0x37713a, 0x27512c];
-  for (let w = 0; w < 9; w++) {
-    const t = w / 9;
-    const y = 1.1 + t * 5.9;
-    const reach = (1.9 - t * 1.45) * (0.8 + rnd() * 0.45);
-    /* More sprays, smaller, each roughed up and shaded per vertex.
-       Four clean cones per whorl is origami; a dozen ragged ones at
-       varied reach and droop is a bough. */
-    const n = 4 + ((rnd() * 3) | 0);
+/* A conifer: one leader and tiers of boughs off it, long and level low
+   down, short and lifted toward the top. */
+const GREENS = [0x4a7d4c, 0x548a52, 0x3f6d42];
+function conifer(tiers, boughs, cross2, sides, wide) {
+  const parts = [], rnd = rng(0x2bf1);
+  parts.push(paint(limbGeo(7.6, 0.26, 0.05, sides, { x: 0.03, z: 0.02 }, 4), 0x75573c));
+  for (let w = 0; w < tiers; w++) {
+    const t = w / (tiers - 1), y = 1.7 + t * 5.9;
+    const reach = 2.25 * (1 - t) + 0.42, n = Math.max(3, Math.round(boughs * (1 - t * 0.4)));
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + rnd() * 0.7;
-      const dx = Math.cos(a), dz = Math.sin(a);
-      const rr = reach * (0.62 + rnd() * 0.62);
-      const spray = new THREE.ConeGeometry(rr * 0.34, rr * 1.45, 5);
-      const pos = spray.attributes.position;
-      for (let v = 0; v < pos.count; v++) {
-        const k = 1 + (rnd() - 0.5) * 0.4;
-        pos.setXYZ(v, pos.getX(v) * k, pos.getY(v), pos.getZ(v) * k);
-      }
-      spray.rotateX(Math.PI / 2);
-      spray.translate(0, 0, rr * 0.55);
-      spray.rotateX(0.42 + rnd() * 0.55);             // needles hang
-      spray.rotateY(Math.atan2(dx, dz));
-      spray.scale(1, 0.40, 1);
-      spray.translate(0, y + (rnd() - 0.5) * 0.5, 0);
-      spray.computeVertexNormals();
-      const base = greens[(rnd() * 3) | 0];
-      const col = [];
-      const np = spray.attributes.position;
-      for (let v = 0; v < np.count; v++) {
-        SPRAY_C.setHex(base).multiplyScalar(0.66 + rnd() * 0.34);
-        col.push(SPRAY_C.r, SPRAY_C.g, SPRAY_C.b);
-      }
-      spray.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      parts.push(spray);
+      const a = (i + (w % 2) * 0.5 + (rnd() - 0.5) * 0.4) / n * Math.PI * 2;
+      const l = reach * (0.82 + rnd() * 0.34), lift = -0.62 + t * 0.95;
+      const along = unit([Math.cos(a), lift, Math.sin(a)]);
+      const flat = [-Math.sin(a), 0, Math.cos(a)], tip = rnd() * 0.5 - 0.25;
+      const side = unit([flat[0], tip, flat[2]]);
+      const hex = GREENS[(rnd() * 3) | 0], tone = 0.84 + rnd() * 0.32;
+      const lay = [card('needle', l * wide, l, [0, y, 0], along, side, 0.22, 2)];
+      // a second sheet on edge, so a bough seen from its own level is not a line
+      if (cross2) lay.push(card('needle', l * 0.62, l, [0, y, 0], along, unit(cross(along, side)), 0.22, 2));
+      for (const g of lay) { g.userData.hex = hex; g.userData.tone = tone; parts.push(g); }
     }
   }
-  const crown = new THREE.ConeGeometry(0.5, 1.5, 6);
-  crown.translate(0, 7.3, 0);
-  parts.push(paint(crown, greens[1]));
+  // lit as a cone: out and a little up, darkest against the trunk
+  roundOff(parts, [0, 2.6, 0], [2.3, 4.6], 0.40);
   return mergeGeos(parts);
 }
+const pine = () => conifer(13, 8, true, 7, 0.86);
+const pineFar = () => conifer(8, 5, false, 4, 1.3);
 
 function palm() {
   const parts = [];
   const rnd = rng(0x7c31);
   // the trunk leans and curves, and the fronds droop from one crown
-  const trunk = limbGeo(6.6, 0.3, 0.17, 6, { x: 0.42, z: 0.2 }, 6);
-  parts.push(paint(trunk, 0x8a6a42));
+  const trunk = limbGeo(6.6, 0.26, 0.15, 8, { x: 0.42, z: 0.2 }, 6);
+  parts.push(paint(trunk, 0x9a7c56));
   const top = trunk.userData.tip;
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * Math.PI * 2 + rnd() * 0.3;
-    const droop = 0.55 + rnd() * 0.5;
-    const len = 2.6 + rnd() * 1.4;
-    const f = new THREE.ConeGeometry(0.46, len, 4);
-    f.rotateX(Math.PI / 2);
-    f.translate(0, 0, len * 0.5);
-    f.rotateX(-droop);
-    f.rotateY(a);
-    f.scale(1, 0.16, 1);
-    f.translate(top[0], top[1], top[2]);
-    parts.push(paint(f, rnd() < 0.5 ? 0x4e8f44 : 0x5fa050));
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2 + rnd() * 0.3, len = 2.7 + rnd() * 1.1;
+    const g = card('frond', 1.25, len, top, unit([Math.cos(a), 0.15 + rnd() * 0.75, Math.sin(a)]),
+      [-Math.sin(a), 0, Math.cos(a)], 0.55 + rnd() * 0.3, 4);
+    g.userData.hex = rnd() < 0.5 ? 0x6fa858 : 0x7db564; g.userData.tone = 0.85 + rnd() * 0.3;
+    parts.push(g);
   }
+  roundOff(parts, [top[0], top[1] - 1, top[2]], [2.6, 2.2], 0.6);
   return mergeGeos(parts);
 }
 
@@ -836,38 +893,14 @@ function deadTree() {
   return mergeGeos(parts);
 }
 
-/* The far LOD exists to be cheap. It was running the same leaf builder
-   as the near one, so a distant tree cost nearly as much as a close
-   one — which is how the Eld came to push 1.8 million triangles. */
+/* The far tree is the near one with most of it left out: the same limbs
+   from the same dice, every third twig dressed, in bigger cards. It used to
+   be a different plant, a single boulder on a post, and since a slow
+   machine sees full trees only to thirty metres that was the wood it saw. */
 function broadleafFar() {
   const parts = [];
-  const rnd = rng(0x51a7);
-  grow(parts, {
-    depth: 1, spread: 0.72, wander: 0.46, shorten: 0.74, thin: 0.62, taper: 0.76,
-    trident: 0.2, bark: 0x6b4a2e, barkThin: 0x7a5736,
-    leaf: (ps, at, r, scale) => {
-      // one squat lobe for the whole crown
-      const g2 = new THREE.IcosahedronGeometry(scale * 0.95, 0);
-      g2.scale(1.25, 0.8, 1.25);
-      g2.translate(at[0], at[1] - scale * 0.1, at[2]);
-      ps.push(paint(g2, 0x44833c));
-    },
-  }, rnd, 0, [0, 0, 0], { x: 0.05, z: -0.04 }, 3.2, 0.3);
-  return mergeGeos(parts);
-}
-function pineFar() {
-  const parts = [];
-  const rnd = rng(0x2bf1);
-  const trunk = limbGeo(7.4, 0.3, 0.07, 5, { x: 0.03, z: 0.02 }, 3);
-  parts.push(paint(trunk, 0x5a3f28));
-  const greens = [0x2f5f33, 0x37713a, 0x27512c];
-  for (let w = 0; w < 3; w++) {
-    const t = w / 3;
-    const reach = (2.0 - t * 1.3) * (0.9 + rnd() * 0.3);
-    const cone = new THREE.ConeGeometry(reach, 3.0 - t * 1.0, 5);
-    cone.translate(0, 1.5 + t * 5.2, 0);
-    parts.push(paint(cone, greens[w % 3]));
-  }
+  grow(parts, { ...OAK, round: 5, wood: 2, leaf: leafClump(LEAVES, 2, 3.0, 3) }, rng(0x51a7), 0, [0, 0, 0], OAK_LEAN, 3.0, 0.42);
+  roundOff(parts, ...crownOf(parts));
   return mergeGeos(parts);
 }
 function deadTreeFar() {
@@ -916,11 +949,19 @@ function reduce(sp) {
   return sp.cheap ? sp.cheap() : sp.make();
 }
 
+/** Wind, and the leaf atlas to cut the cards out with. */
+function dress(m, wind) {
+  m.map = leafAtlas();
+  m.alphaTest = 0.5;
+  m.shadowSide = THREE.DoubleSide;
+  return addWind(m, wind);
+}
+
 export function makeTrees(scene, gradient) {
   const scatters = [];
   SPECIES.forEach((sp, si) => {
-    const mat = surfaceRaw({ vertexColors: true, kind: 'foliage' },
-      m => addWind(m, { pivot: 2.5, amount: 0.30, height: 5.0, sharpness: 1.3 }));
+    const mat = surfaceRaw({ vertexColors: true, kind: 'foliage', side: THREE.DoubleSide },
+      m => dress(m, { pivot: 2.5, amount: 0.30, height: 5.0, sharpness: 1.3 }));
     const build = (geo, minRadius, radius, max) => new Scatter(scene, geo, mat, {
       cell: 26, radius, minRadius, max, sector: 104, perSector: 190, tall: 9,
       perCell(cx, cz, c) {
@@ -987,9 +1028,9 @@ export function makeTrees(scene, gradient) {
    sphere, push the vertices out along noise to give it mass, then cut
    it with a few planes so it has the flat faces and sharp arrises that
    fracture leaves. Bedding lines run level through the colour. */
-function boulderGeometry(seed) {
+export function boulderGeometry(seed, detail = 3) {
   const rnd = rng(seed);
-  const g = new THREE.IcosahedronGeometry(1, 2);
+  let g = new THREE.IcosahedronGeometry(1, detail);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
 
@@ -1016,7 +1057,9 @@ function boulderGeometry(seed) {
     }
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  g.computeVertexNormals();
+  /* Worn, not cut. Every triangle used to carry its own flat face, which
+     is a cut gem; weather takes the edge off stone. */
+  g = soften(g, 0.12);
 
   // strata, painted into the vertex colours: level bands of harder stone
   const col = [];
@@ -1025,7 +1068,7 @@ function boulderGeometry(seed) {
     v.fromBufferAttribute(p, i);
     const band = Math.sin(v.y * 7.0 + Math.sin(v.x * 2.0) * 0.8) * 0.5 + 0.5;
     const wear = 0.82 + band * 0.26;
-    const moss = Math.max(0, v.y * 0.5 + 0.2) * (rnd() < 0.5 ? 0.06 : 0.0);
+    const moss = Math.max(0, v.y * 0.5 + 0.2) * 0.03;
     c.setRGB(0.55 * wear, 0.53 * wear + moss, 0.48 * wear);
     col.push(c.r, c.g, c.b);
   }
@@ -1072,7 +1115,7 @@ export function makeRocks(scene, gradient) {
    a texture; kerbstones give it an edge and a scale, and a milestone
    every few hundred metres says somebody built and measured it. */
 export function makeKerbs(scene) {
-  const geo = boulderGeometry(0x6c0b);
+  const geo = boulderGeometry(0x6c0b, 1);
   const mat = surface({ vertexColors: true, kind: 'rock', grain: 0.5 });
   const items = [];
   const STEP = 3.4, HALF = 4.6;
@@ -1151,19 +1194,21 @@ function shade(g, hex, lift = 0.30) {
 
 /** A clustered mound of lobes — the body most shrubs are built on. */
 function mound(parts, rnd, hex, n, r0, r1, w, hgt) {
+  const made = [];
   for (let i = 0; i < n; i++) {
     const r = r0 + rnd() * (r1 - r0);
-    const g = new THREE.IcosahedronGeometry(r, 0);
-    const p = g.attributes.position;
-    for (let v = 0; v < p.count; v++) {
-      const k = 1 + (rnd() - 0.5) * 0.5;
-      p.setXYZ(v, p.getX(v) * k, p.getY(v) * k, p.getZ(v) * k);
+    const at = [(rnd() - 0.5) * w, hgt * (0.3 + rnd() * 0.7), (rnd() - 0.5) * w];
+    for (let k = 0; k < 4; k++) {
+      const g = looseCard(rnd, 'leaf', r * 2.3, [at[0] + (rnd() - 0.5) * r * 0.6, at[1] + rnd() * r * 0.5, at[2] + (rnd() - 0.5) * r * 0.6]);
+      g.userData.hex = hex; g.userData.tone = 1.2 + rnd() * 0.5;
+      made.push(g);
     }
-    g.scale(1, 0.72 + rnd() * 0.3, 1);
-    g.translate((rnd() - 0.5) * w, hgt * (0.3 + rnd() * 0.7), (rnd() - 0.5) * w);
-    g.computeVertexNormals();
-    parts.push(shade(g, hex));
   }
+  roundOff(made, ...crownOf(made), 0.5);
+  // one piece, so a caller can still carry the whole lobe to the end of a cane
+  const g = mergeGeos(made);
+  g.userData.atlas = true;
+  parts.push(g);
 }
 
 /** An arching cane: thin, bent over by its own weight. */
@@ -1265,7 +1310,6 @@ function bramble() {
       [Math.cos(a) * d, 0, Math.sin(a) * d]);
     mound(parts, rnd, 0x2d4a2a, 2, 0.14, 0.24, 0.3, 0);
     parts[parts.length - 1].translate(tip[0], tip[1] * 0.85, tip[2]);
-    parts[parts.length - 2].translate(tip[0], tip[1] * 0.85, tip[2]);
     if (rnd() < 0.7) beads(parts, rnd, 0x241228, 3, [tip[0], tip[1] * 0.8, tip[2]], 0.17, 0.04);
   }
   return mergeGeos(parts);
@@ -1281,7 +1325,6 @@ function raspberry() {
       [Math.cos(a) * d, 0, Math.sin(a) * d]);
     mound(parts, rnd, 0x4e7a3c, 2, 0.13, 0.2, 0.26, 0);
     parts[parts.length - 1].translate(tip[0], tip[1] * 0.9, tip[2]);
-    parts[parts.length - 2].translate(tip[0], tip[1] * 0.9, tip[2]);
     if (rnd() < 0.6) beads(parts, rnd, 0xb0364c, 2, [tip[0], tip[1] * 0.82, tip[2]], 0.13, 0.038);
   }
   return mergeGeos(parts);
@@ -1354,8 +1397,8 @@ const SHRUBS = [
 ];
 
 export function makeBushes(scene, gradient) {
-  const mat = surfaceRaw({ vertexColors: true, kind: 'foliage' },
-    m => addWind(m, { pivot: 0.15, amount: 0.12, height: 0.9, sharpness: 1.2 }));
+  const mat = surfaceRaw({ vertexColors: true, kind: 'foliage', side: THREE.DoubleSide },
+    m => dress(m, { pivot: 0.15, amount: 0.12, height: 0.9, sharpness: 1.2 }));
   const newarre = TOWNS.find(t => t.name === 'NEWARRE');
   const scatters = SHRUBS.map((sp, si) => {
     const s = new Scatter(scene, sp.make(), mat, {
