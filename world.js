@@ -140,7 +140,7 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
                    TREBON        ·      ·         LEVINSHIR
      -x W   STORMWAL  UNIVERSITY · IMRE            THE ELD    E +x
              HAERT · ADEMRE                   SEVEREN
-                      TARBEAN (coast)              NEWARRE
+                      TARBEAN (coast)         NEWARRE
        +z  S        YLL · the Centhe Sea
    ============================================================ */
 /* The mountain wall down the west of the map. Ademre and Haert are
