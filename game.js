@@ -458,6 +458,7 @@ class Input {
     this.scheme = 'auto';        // 'auto' | 'mouse' | 'trackpad'
     this.trackpadSeen = false;
     this.invertY = false;
+    this.swipeFlip = false;      // false: a two-finger swipe leads the view
     this.lookDX = 0;             // every look source funnels through here
     this.lookDY = 0;
     this.zoom = 0;               // in camera-distance units
@@ -566,8 +567,10 @@ class Input {
       // even under the trackpad scheme, so a mouse on a Mac still behaves
       const notch = e.deltaX === 0 && Math.abs(e.deltaY) >= 60 && Number.isInteger(e.deltaY);
       if (this.usingTrackpad && !notch) {
-        this.lookDX += e.deltaX * 1.25;
-        this.lookDY += e.deltaY * 1.25;
+        // natural scrolling reports the opposite of what the fingers did
+        const way = this.swipeFlip ? 1 : -1;
+        this.lookDX += e.deltaX * 1.25 * way;
+        this.lookDY += e.deltaY * 1.25 * way;
         e.preventDefault();
       } else {
         this.zoom += Math.sign(e.deltaY) * 0.9;
