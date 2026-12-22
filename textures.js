@@ -500,10 +500,27 @@ export function triplanar(mat, kind) {
             return best;
           }
 
-          vec3 triSample(sampler2D t, vec3 p, vec3 w) {
-            return texture2D(t, p.yz).rgb * w.x
-                 + texture2D(t, p.xz).rgb * w.y
-                 + texture2D(t, p.xy).rgb * w.z;
+          /* Only the projections that show. On gentle ground two of the
+             three carry a per cent or two between them, and reading them
+             anyway was two thirds of the texture work in the frame.
+
+             The gradients are passed in because these reads sit inside
+             branches: an implicit derivative there is undefined, and the
+             Direct3D compiler behind Windows browsers answers it by
+             running both sides of the branch, which saves nothing. */
+          vec3 triSample(sampler2D t, vec3 p, vec3 w, vec3 dx, vec3 dy) {
+            vec3 c = vec3(0.0);
+            if (w.x > 0.0) c += texture2DGradEXT(t, p.yz, dx.yz, dy.yz).rgb * w.x;
+            if (w.y > 0.0) c += texture2DGradEXT(t, p.xz, dx.xz, dy.xz).rgb * w.y;
+            if (w.z > 0.0) c += texture2DGradEXT(t, p.xy, dx.xy, dy.xy).rgb * w.z;
+            return c;
+          }
+
+          // weights from the normal, with the invisible tail cut to zero
+          vec3 triWeights(vec3 n) {
+            vec3 w = pow(abs(n), vec3(4.0));
+            w = max(w / (w.x + w.y + w.z) - 0.025, 0.0);
+            return w / (w.x + w.y + w.z);
           }
 
           float phash(vec2 c) {
@@ -516,7 +533,6 @@ export function triplanar(mat, kind) {
              pattern turns into moire. Fade it out and let the stone
              read as stone. */
           float detailFade(float d) { return 1.0 - smoothstep(45.0, 150.0, d); }
-          float farFade(float d) { return 1.0 - smoothstep(180.0, 620.0, d) * 0.62; }
 
           /* How much of one feature of size cell a single pixel
              covers, per axis — the footprint. Past about a feature per
@@ -524,27 +540,27 @@ export function triplanar(mat, kind) {
              drawing it is what produces the rings. Measured per axis
              because at a grazing angle the footprint is many features
              long and barely one wide. */
-          float footprint(vec2 world, vec2 cell) {
-            float fwx = length(vec2(dFdx(world.x), dFdy(world.x))) / cell.x;
-            float fwy = length(vec2(dFdx(world.y), dFdy(world.y))) / cell.y;
+          float footprint(vec2 dx, vec2 dy, vec2 cell) {
+            float fwx = length(vec2(dx.x, dy.x)) / cell.x;
+            float fwy = length(vec2(dx.y, dy.y)) / cell.y;
             return max(fwx, fwy);
           }
           /* Colour tolerates a lot of minification — a mip chain averages
              it into something honest. Relief does not: a normal map needs
              several pixels per feature or the averaged normal tips the
              specular about and draws rings. Hence two thresholds. */
-          float fadeColour(vec2 world, vec2 cell) {
-            return 1.0 - smoothstep(0.30, 0.85, footprint(world, cell));
+          float fadeColour(vec2 dx, vec2 dy, vec2 cell) {
+            return 1.0 - smoothstep(0.30, 0.85, footprint(dx, dy, cell));
           }
-          float fadeRelief(vec2 world, vec2 cell) {
-            return 1.0 - smoothstep(0.05, 0.30, footprint(world, cell));
+          float fadeRelief(vec2 dx, vec2 dy, vec2 cell) {
+            return 1.0 - smoothstep(0.05, 0.30, footprint(dx, dy, cell));
           }
 
           /* Setts: a course of stones, every other course offset, each one
              its own size and shade, with a mortar joint between. Returns
              the stone's tint in rgb and how close this fragment is to a
              joint in a. Without this a road is a flat grey stripe. */
-          vec4 paving(vec2 world, float fade) {
+          vec4 paving(vec2 world, vec2 dx, vec2 dy, float fade) {
             vec2 cell = vec2(0.40, 0.28);
             float row = floor(world.y / cell.y);
             float stagger = mod(row, 2.0) * 0.5;
@@ -564,10 +580,8 @@ export function triplanar(mat, kind) {
                matters: looking along the road the footprint is many
                stones long and barely one wide, and an isotropic
                estimate under-blurs the stretched axis into bands. */
-            float fwx = length(vec2(dFdx(world.x), dFdy(world.x))) / cell.x;
-            float fwy = length(vec2(dFdx(world.y), dFdy(world.y))) / cell.y;
-            float aa = clamp(max(fwx, fwy) * 0.7, 0.0, 0.55);
-            fade *= fadeColour(world, cell);
+            float aa = clamp(footprint(dx, dy, cell) * 0.7, 0.0, 0.55);
+            fade *= fadeColour(dx, dy, cell);
             float joint = smoothstep(0.30 - aa, 0.46 + aa, edge) * fade;
 
             float shade = mix(1.0, 0.80 + phash(id + 3.1) * 0.34, fade);
@@ -578,26 +592,30 @@ export function triplanar(mat, kind) {
         .replace('#include <color_fragment>', `#include <color_fragment>
           {
             vec3 n = normalize(vTriNrm);
-            vec3 w = pow(abs(n), vec3(4.0));
-            w /= (w.x + w.y + w.z);
+            vec3 w = triWeights(n);
             vec3 p = vTriPos * uScale;
+            vec3 wdx = dFdx(vTriPos), wdy = dFdy(vTriPos);
+            vec3 dx = wdx * uScale, dy = wdy * uScale;
             float camD = distance(vTriPos, uCamPos);
-            float near1 = detailFade(camD), far1 = farFade(camD);
-            vec3 flat3 = triSample(uNearAlb, p, w);
-            vec3 steep = triSample(uCliffAlb, p * 0.7, w);
-            vec3 grit = triSample(uSoilAlb, p * 2.6, w);
+            float near1 = detailFade(camD);
             float rock = smoothstep(0.78, 0.42, n.y);
             /* A grey vertex colour means something was built here — the
                road — so it takes the stone map rather than the sward,
                otherwise paving reads as bare earth. */
             float paved = uRoadOn * (1.0 - smoothstep(3.0, 5.2, roadDistance(vTriPos.xz)));
-            vec3 surf = mix(mix(flat3, grit, 0.22), steep, rock);
+            // turf where it is not all cliff, cliff where it is not all turf
+            vec3 surf = vec3(0.0);
+            if (rock < 1.0) {
+              surf = mix(triSample(uNearAlb, p, w, dx, dy),
+                         triSample(uSoilAlb, p * 2.6, w, dx * 2.6, dy * 2.6), 0.22) * (1.0 - rock);
+            }
+            if (rock > 0.0) surf += triSample(uCliffAlb, p * 0.7, w, dx * 0.7, dy * 0.7) * rock;
             if (paved > 0.01) {
-              vec4 pv = paving(vTriPos.xz, near1);
+              vec4 pv = paving(vTriPos.xz, wdx.xz, wdy.xz, near1);
               /* The setts are cut from quarried stone, not from the turf
                  they were laid over — sample the paving map rather than
                  tinting whatever the ground happened to be. */
-              vec3 quarried = triSample(uPaveAlb, p * 1.9, w);
+              vec3 quarried = triSample(uPaveAlb, p * 1.9, w, dx * 1.9, dy * 1.9);
               vec3 sett = quarried * pv.rgb;
               sett = mix(sett, quarried * 0.55, pv.a * 0.75);
               surf = mix(surf, sett, paved);
@@ -651,47 +669,48 @@ export function triplanar(mat, kind) {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
             vec3 gn = normalize(vTriNrm);
-            vec3 w = pow(abs(gn), vec3(4.0));
-            w /= (w.x + w.y + w.z);
-            vec3 p = vTriPos * uScale;
+            vec3 wdx = dFdx(vTriPos), wdy = dFdy(vTriPos);
             float camD = distance(vTriPos, uCamPos);
-            float near1 = detailFade(camD), far1 = farFade(camD);
-            vec3 nf = triSample(uNearNrm, p, w) * 2.0 - 1.0;
-            vec3 nc = triSample(uCliffNrm, p * 0.7, w) * 2.0 - 1.0;
-            float rock = smoothstep(0.78, 0.42, gn.y);
-            vec3 bump = mix(nf, nc, rock);
-            {
-              float pav = uRoadOn * (1.0 - smoothstep(3.0, 5.2, roadDistance(vTriPos.xz)));
-              if (pav > 0.01) {
-                vec4 pv = paving(vTriPos.xz, near1);
-                /* The stone's own grain is a near-field thing. Isolated
-                   by setting the whole bump amplitude to zero: every
-                   ring on the road came from here, so it goes out by
-                   forty metres and the setts are carried by colour. */
-                float pfade = fadeRelief(vTriPos.xz, vec2(1.0 / (uScale * 1.9)))
-                  * (1.0 - smoothstep(10.0, 40.0, camD));
-                bump = mix(bump, triSample(uPaveNrm, p * 1.9, w) * 2.0 - 1.0,
-                  pav * 0.6 * pfade);
-                /* The joint relief is a screen-space derivative of a
-                   pattern that is already at the limit of what a pixel
-                   can hold, multiplied by nine. Up close it reads as
-                   cut stone; at any range it is pure sparkle, so it
-                   goes out with the rest of the near detail. */
-                vec2 g2 = vec2(dFdx(pv.a), dFdy(pv.a)) * 9.0;
-                bump = mix(bump, vec3(g2.x, g2.y, 1.0), pav * 0.55 * near1);
-              }
-            }
-            /* Whiteout blend: perturb the shading normal, keep it unit
-               length — and let the perturbation go as the ground detail
-               stops being resolvable. A normal map a pixel cannot
-               resolve does not read as roughness, it reads as rings. */
             /* Relief is a near-field thing. Tuned against the artifact
                rather than against theory: at full strength the road
                drew heavy arcs across the middle distance, and this is
-               where they stop. */
+               where they stop. A normal map a pixel cannot resolve does
+               not read as roughness, it reads as rings.
+
+               It is settled first because past twenty-six metres it is
+               zero, and nothing below it is worth reading. */
             float nFade = (1.0 - smoothstep(6.0, 26.0, camD))
-              * fadeRelief(vTriPos.xz, vec2(1.0 / uScale));
-            normal = normalize(normal + vec3(bump.x, bump.y, 0.0) * uBumpAmt * far1 * nFade);
+              * fadeRelief(wdx.xz, wdy.xz, vec2(1.0 / uScale));
+            if (nFade > 0.0) {
+              vec3 w = triWeights(gn);
+              vec3 p = vTriPos * uScale;
+              vec3 dx = wdx * uScale, dy = wdy * uScale;
+              float rock = smoothstep(0.78, 0.42, gn.y);
+              vec3 bump = vec3(0.0);
+              if (rock < 1.0) bump = (triSample(uNearNrm, p, w, dx, dy) * 2.0 - 1.0) * (1.0 - rock);
+              if (rock > 0.0) {
+                bump += (triSample(uCliffNrm, p * 0.7, w, dx * 0.7, dy * 0.7) * 2.0 - 1.0) * rock;
+              }
+              float pav = uRoadOn * (1.0 - smoothstep(3.0, 5.2, roadDistance(vTriPos.xz)));
+              if (pav > 0.01) {
+                /* The stone's own grain goes out with range as well, and
+                   the setts are carried by colour. */
+                float pfade = fadeRelief(wdx.xz, wdy.xz, vec2(1.0 / (uScale * 1.9)))
+                  * (1.0 - smoothstep(10.0, 40.0, camD));
+                bump = mix(bump, triSample(uPaveNrm, p * 1.9, w, dx * 1.9, dy * 1.9) * 2.0 - 1.0,
+                  pav * 0.6 * pfade);
+                /* The joint relief: how the mortar line changes from this
+                   pixel to the next, multiplied by nine. Stepped by hand,
+                   since a derivative cannot be taken inside a branch. */
+                vec2 q = vTriPos.xz;
+                float j0 = paving(q, wdx.xz, wdy.xz, 1.0).a;
+                vec2 g2 = vec2(paving(q + wdx.xz, wdx.xz, wdy.xz, 1.0).a - j0,
+                               paving(q + wdy.xz, wdx.xz, wdy.xz, 1.0).a - j0) * 9.0;
+                bump = mix(bump, vec3(g2, 1.0), pav * 0.55);
+              }
+              // perturb the shading normal, and keep it unit length
+              normal = normalize(normal + vec3(bump.xy, 0.0) * uBumpAmt * nFade);
+            }
           }`);
   };
   // three's default implementation reads `this.onBeforeCompile`, so the

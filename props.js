@@ -421,6 +421,57 @@ const SHOP = {
   },
 };
 
+/* Bake a finished town down to one mesh per material.
+
+   Every plank and sill is its own box while the plan is being laid out,
+   which is the right way to write it and the wrong way to draw it: each
+   box was a draw call in the frame and a second one in the shadow pass,
+   and Tarbean alone was two thirds of everything submitted. Nothing in a
+   town moves, and the stone materials are already pooled by colour, so
+   it all collapses. Lights are left where they hang. */
+function bakeStatic(root) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const byMat = new Map(), gone = [], m4 = new THREE.Matrix4();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(o);
+    gone.push(o);
+  });
+  const merged = [];
+  for (const [mat, list] of byMat) {
+    let nv = 0, ni = 0;
+    for (const o of list) {
+      nv += o.geometry.attributes.position.count;
+      ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+    }
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let v = 0, k = 0;
+    for (const o of list) {
+      const src = o.geometry, n = src.attributes.position.count;
+      const g = src.clone().applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+      pos.set(g.attributes.position.array, v * 3);
+      nrm.set(g.attributes.normal.array, v * 3);
+      if (g.attributes.uv) uv.set(g.attributes.uv.array, v * 2);
+      if (g.index) for (let i = 0; i < g.index.count; i++) idx[k++] = g.index.array[i] + v;
+      else for (let i = 0; i < n; i++) idx[k++] = i + v;
+      v += n;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = m.receiveShadow = true;
+    merged.push(m);
+  }
+  for (const o of gone) o.removeFromParent();
+  for (const m of merged) root.add(m);
+}
+
 /* `through` is the bearing, in plan space, that a road comes in from when
    it passes through the town rather than ending there; null otherwise.
    Only the grid plan answers it — no other town has a road through it. */
@@ -858,6 +909,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     }
   }
 
+  bakeStatic(g);
   g.userData = { town: true, lights, blockers, shops, collide: 0, footprint: 0 };
   return g;
 }
