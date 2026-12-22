@@ -386,6 +386,18 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **`WORLD.seaLevel` is the only waterline, and it is 0.9, not 0.**
+  Four systems used to disagree: the map painted ocean below 0.2, the
+  water sheet drew below -0.45, swimming needed -0.75, and the field
+  inside the playable radius never goes below 0.00 at all — so the
+  sea was unreachable and a third of the map was flat dead ground
+  that looked like grass. The coast falloff puts the real ocean past
+  d = 1.12 (2072 m), outside the 1850 m you can walk; what is inside
+  is a shelf, and the waterline was raised to meet it rather than the
+  land dug down. Anything testing for water reads `WORLD.seaLevel`.
+- **The seabed is shelved in `carveLandmarks`, not `rawHeight`**, so
+  the rain does not fill it back in. Without it the floor is a dead
+  slab at exactly 0.00 and the sea reads as a flooded car park.
 - **`steep` is `1 - cos(angle)`, not a gradient.** It is a much
   smaller number than it feels like: 0.22 is a thirty-nine degree
   hillside. Every building placement threshold had been written as if

@@ -2306,8 +2306,12 @@ export class Game {
 
     const gy = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
     const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : slopeAt(p.x, p.z, 1.2);
-    const waterDepth = this.mode === 'delve' ? -1 : -gy;
-    const inWater = this.mode !== 'delve' && p.y < 0.45 && waterDepth > 0.75;
+    /* Depth below the waterline, which is WORLD.seaLevel and not zero.
+       Measuring from zero meant the swim test could never fire: inside
+       the playable radius the ground never goes below it. */
+    const SEA = WORLD.seaLevel;
+    const waterDepth = this.mode === 'delve' ? -1 : SEA - gy;
+    const inWater = this.mode !== 'delve' && p.y < SEA + 0.45 && waterDepth > 0.4;
 
     const dir = this.moveDir();
     const wantSprint = inp.down('ShiftLeft', 'ShiftRight') || (inp.pad && inp.pad.l3);
@@ -2389,7 +2393,9 @@ export class Game {
     /* ----- swimming ----- */
     if (inWater && p.state !== 'climb') {
       p.state = 'swim';
-      p.y = damp(p.y, -0.25, 8, dt);
+      // float at the waterline, wherever that is — this was -0.25, which
+      // was only ever right while the sea was at zero
+      p.y = damp(p.y, SEA - 0.25, 8, dt);
       p.vy = 0;
       const sp = SWIM_SPEED * (this.f.alar > 0 ? 1 : 0.4);
       if (dir) {

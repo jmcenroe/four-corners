@@ -67,7 +67,22 @@ export const WORLD = {
   seed: SEED,
   radius: 1850,          // playable land radius, metres
   extent: 4200,          // total square the map covers
-  seaLevel: 0,
+  /* Where the water is.
+
+     It was 0, and nothing honoured it. The coast falloff puts the
+     open ocean out past d = 1.12, which is 2072 m — beyond the 1850 m
+     you can walk — so inside the playable world the field never went
+     below zero at all: measured, exactly 0.00 minimum over 97,000
+     samples. What the land does have is a continental shelf of flat
+     ground between 0 and about a metre, 93% of it around the rim and
+     99% of it one connected body. That shelf is the sea. It was
+     simply never drawn as one, because the water sheet discards
+     anything shallower than 0.45 m *below* zero.
+
+     So the waterline moves up to meet the land instead of the land
+     being dug down to meet it, and everything reads this one number:
+     the sheet, the biome, the map, and whether you are swimming. */
+  seaLevel: 0.9,
   maxHeight: 260,
 };
 
@@ -248,6 +263,25 @@ function carveLandmarks(x, z, h) {
   if (cd < 240) {
     const spire = smooth(235, 70, cd);
     h = h * (1 - spire) + (150 + 46 * smooth(150, 0, cd)) * spire;
+  }
+
+  /* Give the sea a floor that goes somewhere.
+
+     Measured over 20,000 water cells, 99% sat at exactly 0.00 — the
+     shelf inside the playable radius is a dead-flat slab, because the
+     coast falloff puts the real ocean out past 2072 m and everything
+     inside it was filled level. Water of one depth everywhere reads
+     as a flooded floor however well it is shaded.
+
+     So the seabed shelves away: a hand's depth at the tideline,
+     deepening with distance out. That is also what makes the shallows
+     legible as shallows and gives the water colour something to work
+     with. Only ground already under the waterline is touched, and it
+     goes here rather than in rawHeight so the rain does not fill it
+     straight back in. */
+  if (h < WORLD.seaLevel) {
+    const out = smooth(0.70, 1.12, Math.hypot(x, z) / WORLD.radius);
+    h = Math.min(h, WORLD.seaLevel - 0.35 - out * out * 24);
   }
   return h;
 }
@@ -702,9 +736,10 @@ export function climateAt(x, z) {
 
 export function biomeAt(x, z, h, steep) {
   if (h === undefined) h = heightAt(x, z);
-  if (h < 0.2) return BIOME.OCEAN;
+  // one waterline, the same one the water sheet and the swim test use
+  if (h < WORLD.seaLevel) return BIOME.OCEAN;
   const { temp, moist } = climateAt(x, z);
-  if (h < 2.6) return BIOME.BEACH;
+  if (h < WORLD.seaLevel + 2.0) return BIOME.BEACH;
   /* The Eld is a place, not a roll of the dice. Without this the old
      forest only existed on seeds whose noise happened to put forest
      there — on this one its heart came out desert. */
@@ -1094,7 +1129,7 @@ export function eldDepth(x, z) {
 export const FAE_RING = { x: ELD.x - 86, z: ELD.z + 112, r: 11 };
 
 export function treeDensity(x, z, h, b) {
-  if (h < 2.5 || h > 150) return 0;
+  if (h < WORLD.seaLevel + 1.6 || h > 150) return 0;
   let d;
   switch (b) {
     case BIOME.FOREST: d = 1.0; break;
@@ -1117,7 +1152,7 @@ export function treeDensity(x, z, h, b) {
 }
 
 export function grassDensity(x, z, h, b) {
-  if (h < 1.0) return 0;
+  if (h < WORLD.seaLevel + 0.15) return 0;
   switch (b) {
     case BIOME.FIELD: return 1.0;
     case BIOME.FOREST: return 0.72;

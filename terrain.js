@@ -207,7 +207,7 @@ precision highp float;
 varying vec3 vWorld;
 varying vec2 vUv2;
 uniform sampler2D uHeight;
-uniform float uTime, uHalf, uRange, uMinH, uMaxH, uRain;
+uniform float uTime, uHalf, uRange, uMinH, uMaxH, uRain, uSea;
 uniform vec3 uShallow, uDeep, uFoam, uSunDir, uSunCol, uFogColor, uZenith;
 uniform float uFogNear, uFogFar;
 uniform vec3 uCam;
@@ -250,10 +250,15 @@ float waveCrest(vec2 p, float t) {
 void main() {
   vec2 uv = (vUv2 + uHalf) / uRange;
   float terrain = mix(uMinH, uMaxH, texture2D(uHeight, uv).r);
-  float depth = max(0.0, -terrain);
+  float depth = max(0.0, uSea - terrain);
 
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) depth = 60.0;
-  if (depth <= 0.45) discard;                       // no film of water over near-dry ground
+  /* A hand's breadth, not half a metre. The old threshold was there to
+     keep a film of water off damp ground, but it also erased the whole
+     shelf this world's sea actually sits on — everything between the
+     waterline and half a metre under it rendered as dry land you could
+     walk across. The shoreline is crisp enough at this depth. */
+  if (depth <= 0.06) discard;
 
   float t = uTime;
   /* Fine ripples have to fade with distance. Past a few hundred metres
@@ -281,7 +286,7 @@ void main() {
      blue rather than one colour lerped to another. */
   vec3 extinction = vec3(0.46, 0.14, 0.085);
   vec3 through = uShallow * exp(-extinction * depth * 1.5);
-  through = mix(through, uDeep * 0.35, clamp(depth / 26.0, 0.0, 1.0));
+  through = mix(through, uDeep * 0.35, clamp(depth / 14.0, 0.0, 1.0));
 
   vec3 col = mix(through, sky, fres);
 
@@ -294,7 +299,10 @@ void main() {
 
   /* Foam: where the water is shallow enough to drag, and on the crests
      that are steep enough to break. Soft, so there is no hard band. */
-  float shore = 1.0 - smoothstep(0.0, 2.6, depth);
+  /* Foam belongs at the tideline, not across the whole shelf. At 2.6 m
+     it covered every bit of water this world has and the sea came out
+     milk-white. */
+  float shore = 1.0 - smoothstep(0.0, 0.9, depth);
   float crest = smoothstep(0.42, 0.78, waveCrest(vUv2, t) * 0.5 + 0.5);
   float lace = smoothstep(0.35, 0.95,
     sin(depth * 2.1 - t * 1.6 + waveCrest(vUv2 * 1.7, t) * 2.0) * 0.5 + 0.5);
@@ -345,6 +353,7 @@ export class Sea {
       uRange: { value: heightmap.half * 2 },
       uMinH: { value: minH },
       uMaxH: { value: maxH },
+      uSea: { value: WORLD.seaLevel },
       uRain: { value: 0 },
       uShallow: { value: new THREE.Color(0x2f7f93) },
       uDeep: { value: new THREE.Color(0x0a2440) },
@@ -383,7 +392,8 @@ export class Sea {
     this.uniforms.uFogFar.value = sky.fog.far;
     this.uniforms.uRain.value = sky.rain;
     // keep the sheet under the camera, snapped so the waves do not swim
-    this.mesh.position.set(Math.round(camPos.x / 8) * 8, 0, Math.round(camPos.z / 8) * 8);
+    this.mesh.position.set(Math.round(camPos.x / 8) * 8, WORLD.seaLevel,
+      Math.round(camPos.z / 8) * 8);
   }
 }
 
