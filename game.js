@@ -1651,7 +1651,8 @@ export class Game {
            place it would have stood, metres clear of where it does. */
         const c = Math.cos(poi.gateYaw || 0), si = Math.sin(poi.gateYaw || 0);
         obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
-          (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y);
+          (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y,
+          poi.through);
         break;
       }
       default: return null;
@@ -2738,7 +2739,8 @@ export class Game {
         if (Math.abs(x - px) < reach && Math.abs(z - pz) < reach) {
           for (const b of boxes) {
             const bx = px + b.x, bz = pz + b.z;
-            const c = Math.cos(-b.rot), si = Math.sin(-b.rot);
+            // into the box's own frame: the inverse of rotation.y = rot
+            const c = Math.cos(b.rot), si = Math.sin(b.rot);
             const dx = x - bx, dz = z - bz;
             const lx = dx * c - dz * si, lz = dx * si + dz * c;
             const ex = b.hw + r, ez = b.hd + r;
@@ -2746,9 +2748,8 @@ export class Game {
             let ox = lx, oz = lz;
             if (ex - Math.abs(lx) < ez - Math.abs(lz)) ox = (lx < 0 ? -1 : 1) * ex;
             else oz = (lz < 0 ? -1 : 1) * ez;
-            const cc = Math.cos(b.rot), ss = Math.sin(b.rot);
-            x = bx + (ox * cc - oz * ss);
-            z = bz + (ox * ss + oz * cc);
+            x = bx + (ox * c + oz * si);
+            z = bz + (oz * c - ox * si);
           }
         }
       }

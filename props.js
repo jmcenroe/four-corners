@@ -421,7 +421,10 @@ const SHOP = {
   },
 };
 
-export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
+/* `through` is the bearing, in plan space, that a road comes in from when
+   it passes through the town rather than ending there; null otherwise.
+   Only the grid plan answers it — no other town has a road through it. */
+export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, through = null) {
   const rnd = (() => {
     let s = seed >>> 0 || 7;
     return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -778,6 +781,22 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
     const W = radius * 1.35, D = radius * 1.15;
     paving(0, 0, W * 0.9, 7);
     paving(0, 0, 7, D * 1.0);
+    const w2 = W * 0.62, d2 = D * 0.66;
+
+    /* The second way in: where the road from `through` meets the wall. A
+       bearing that lands on the front wall is left to the main gate. */
+    let way = null;
+    if (through !== null) {
+      const dx = Math.sin(through), dz = Math.cos(through);
+      const tx = w2 / Math.max(1e-6, Math.abs(dx)), tz = d2 / Math.max(1e-6, Math.abs(dz));
+      const side = tx < tz ? (dx < 0 ? 'left' : 'right') : (dz < 0 ? 'back' : null);
+      const run = Math.min(tx, tz);
+      if (side) way = { dx, dz, side, x: dx * run, z: dz * run };
+    }
+    // is a house here standing in that road?
+    const inTheWay = (x, z) => way && x * way.dx + z * way.dz > 0
+      && Math.abs(x * way.dz - z * way.dx) < 6.5;
+
     const cols = 4, rows = 3;
     for (let cx = 0; cx < cols; cx++) {
       for (let cz = 0; cz < rows; cz++) {
@@ -789,9 +808,12 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
         // a block: four narrow houses back to back
         for (let k = 0; k < 4; k++) {
           const ox = (k % 2 ? 1 : -1) * 4.2, oz = (k < 2 ? -1 : 1) * 4.6;
-          house(bx + ox, bz + oz, k < 2 ? Math.PI : 0,
-            3.6 + rnd() * 1.2, 4.4 + rnd() * 1.2, 5.5 + rnd() * 4.0,
-            { plaster: rnd() < 0.5 });
+          const w = 3.6 + rnd() * 1.2, d = 4.4 + rnd() * 1.2, h = 5.5 + rnd() * 4.0;
+          const plaster = rnd() < 0.5;
+          // spend the chimney's roll too, so the rest of the town is the
+          // same town with or without the house
+          if (inTheWay(bx + ox, bz + oz)) { rnd(); continue; }
+          house(bx + ox, bz + oz, k < 2 ? Math.PI : 0, w, d, h, { plaster });
         }
       }
     }
@@ -808,10 +830,19 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
     for (let i = 0; i < 5; i++) stall(-W * 0.2 + i * (W * 0.1), 4.6, 0.2, i);
     lamp(-W * 0.3, 0); lamp(W * 0.3, 0); lamp(0, -D * 0.34);
 
-    const w2 = W * 0.62, d2 = D * 0.66;
-    wallRun(-w2, -d2, w2, -d2, 5.0, 1.1);
-    wallRun(-w2, -d2, -w2, d2, 5.0, 1.1);
-    wallRun(w2, -d2, w2, d2, 5.0, 1.1);
+    /* The road meets this wall at a slant, so its gate is wider than the
+       main one to pass the same traffic. */
+    const SPAN = 9, HALF = SPAN / 2 + 1.5;
+    const side = (name, ax, az, bx, bz, face) => {
+      if (!way || way.side !== name) { wallRun(ax, az, bx, bz, 5.0, 1.1); return; }
+      const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+      wallRun(ax, az, way.x - ux * HALF, way.z - uz * HALF, 5.0, 1.1);
+      wallRun(way.x + ux * HALF, way.z + uz * HALF, bx, bz, 5.0, 1.1);
+      gate(way.x, way.z, face, SPAN);
+    };
+    side('back', -w2, -d2, w2, -d2, Math.PI);
+    side('left', -w2, -d2, -w2, d2, -Math.PI / 2);
+    side('right', w2, -d2, w2, d2, Math.PI / 2);
     wallRun(-w2, d2, -5, d2, 5.0, 1.1);
     wallRun(5, d2, w2, d2, 5.0, 1.1);
     gate(0, d2, 0, 7);

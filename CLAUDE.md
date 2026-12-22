@@ -144,6 +144,15 @@ it playable on a phone.
   ground sampler handed to `makeTown` is turned by the same angle: left
   in world axes it seats every piece on the wrong ground, up to 30 m in
   the air at Atur.
+- **A town the road runs through has two gates.** The main gate faces
+  the road's next leg; `poi.through` is the plan-space bearing of the
+  leg behind it, and the `grid` plan opens the wall there and leaves
+  out any house standing in the carriageway. Only Atur has one.
+- **Test collision at an angle that is not 0 or 90.** `pushOutOfSolids`
+  turned blocker boxes the wrong way for a long time, and it could not
+  be seen at Newarre (0) or Tarbean (177). At Atur (41) over half the
+  points inside walls and houses were not solid, at Severen (-151)
+  three quarters.
 - **Nothing in a town floats.** Walls build in ~5 m lengths, each
   sampled against `heightAt` and sunk 4 m; a building seats on its
   *lowest* corner and sinks a plinth past its highest; streets are

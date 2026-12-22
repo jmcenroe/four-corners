@@ -1158,7 +1158,7 @@ export function buildPOIs() {
      plan is turned to put that gate where the road actually leaves —
      otherwise the traffic walks in through the wall. */
   TOWNS.forEach((t, i) => {
-    let gateYaw = 0, best = Infinity, k = -1;
+    let gateYaw = 0, through = null, best = Infinity, k = -1;
     for (let j = 0; j < ROAD.length; j++) {
       const d = Math.hypot(ROAD[j][0] - t.x, ROAD[j][1] - t.z);
       if (d < best) { best = d; k = j; }
@@ -1166,10 +1166,16 @@ export function buildPOIs() {
     if (best < t.r * 2.2) {
       const nxt = ROAD[k === ROAD.length - 1 ? k - 1 : k + 1];
       gateYaw = Math.atan2(nxt[0] - t.x, nxt[1] - t.z);
+      /* A town the road runs through is entered from the other side as
+         well, and the main gate can only face one of them. This is the
+         bearing of the way in, in the plan's own space. */
+      if (k > 0 && k < ROAD.length - 1) {
+        through = Math.atan2(ROAD[k - 1][0] - t.x, ROAD[k - 1][1] - t.z) - gateYaw;
+      }
     }
     push(POI.TOWN, t.x, t.z, {
       name: t.name, radius: t.r, seed: 101 + i * 37,
-      plan: t.plan, safe: !!t.safe, gateYaw,
+      plan: t.plan, safe: !!t.safe, gateYaw, through,
     });
   });
 
