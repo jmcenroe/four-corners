@@ -50,6 +50,31 @@ export function groundSkirt(radius, sample, color = 0x3b372f, sides = 0, drop = 
   return m;
 }
 
+/* How wide a prop actually meets the ground, measured rather than
+   declared. The two numbers a prop carries are not interchangeable:
+   `collide` is how far you are pushed back from it, `footprint` is how
+   much hillside has to be covered underneath it — a delve has a small
+   collision radius because you walk onto its slab, and a five-metre
+   slab to hold up. Using one for the other is what left buildings
+   standing in the air with daylight under one corner.
+
+   Only geometry that starts low counts. An inn's roof cone is wider
+   than its floor and sits four metres up; skirting to the roof would
+   spread an apron of earth out past the eaves. */
+export function baseFootprint(obj, maxY = 1.3) {
+  const box = new THREE.Box3();
+  let ex = 0, ez = 0, found = false;
+  obj.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    box.setFromObject(o);
+    if (box.min.y > maxY) return;            // up in the air; not a foot
+    found = true;
+    ex = Math.max(ex, Math.abs(box.min.x), Math.abs(box.max.x));
+    ez = Math.max(ez, Math.abs(box.min.z), Math.abs(box.max.z));
+  });
+  return found ? Math.hypot(ex, ez) : 0;
+}
+
 // most of what stands out here is cut stone; the rest says so when it asks
 const toon = (color, o = {}) => solid(color, o.kind || 'rock', o);
 const glow = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });

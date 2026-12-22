@@ -386,6 +386,17 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **`collide` and `footprint` are not the same number.** `collide` is
+  how far you are pushed back; `footprint` is how much hillside the
+  ground apron has to cover. A delve has a small collision radius
+  because you walk onto its slab, and a five-metre slab to hold up.
+  Reading one for the other left buildings in the air — the inn
+  (`collide: 0`) got no apron at all. `buildProp` now measures the
+  base off the geometry with `baseFootprint()` and treats a declared
+  `footprint` as a *floor*, not a ceiling; a declared **0** still
+  means "I ground myself" and is honoured exactly (towns, fae ring).
+  The buried depth scales with the relief across the footprint, since
+  a fixed 2.6 m is plenty on a meadow and nothing on a hillside.
 - **One km of map is two hundred km of world.** The compression is
   deliberate and stated once at the top of `world.js`. Places are
   positioned for the relationships between them, never for distance.

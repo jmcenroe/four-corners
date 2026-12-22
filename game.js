@@ -20,7 +20,7 @@ import {
   makePlayer, posePlayer, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
-  setPropGradient, groundSkirt, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
+  setPropGradient, groundSkirt, baseFootprint, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop,
@@ -1595,12 +1595,37 @@ export class Game {
       default: return null;
     }
     if (!obj) return null;
-    // sit it into the hillside rather than on top of a bump
-    const foot = obj.userData && (obj.userData.footprint || obj.userData.collide);
-    if (foot && foot > 0.6 && foot < 60) {
-      const ud = obj.userData;
-      obj.add(groundSkirt(foot, (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y,
-        ud.terraceColor || 0x3b372f, 0, ud.footprint > 20 ? 10 : 2.6, 0.12));
+    /* Sit it into the hillside rather than on top of a bump.
+
+       The footprint is measured off the geometry unless the prop names
+       one, because the alternative — reading `collide` when `footprint`
+       is missing — silently skirted a nine-metre inn with nothing at
+       all (its `collide` is 0, since you can walk under it) and a
+       five-metre delve slab with a two-metre apron. A declared
+       `footprint`, 0 included, still wins: the towns and the fae ring
+       ground themselves and must not get one. */
+    const ud = obj.userData || {};
+    /* A declared 0 means "I ground myself" — the towns and the fae ring
+       do — and is honoured exactly. Any other declared value is a floor
+       rather than a ceiling: the waystone asked for 3.1 against a base
+       that measures 4.97, and the difference was the daylight under its
+       corners. */
+    const foot = ud.footprint === 0 ? 0
+      : Math.max(ud.footprint || 0, baseFootprint(obj));
+    if (foot > 0.6 && foot < 60) {
+      const ground = (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y;
+      /* How far the land moves under the thing. A fixed 2.6 m of
+         buried apron is plenty on a meadow and nowhere near enough on
+         a hillside, which is the other half of why these floated. */
+      let lo = 0, hi = 0;
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * TAU;
+        const g2 = ground(Math.cos(a) * foot, Math.sin(a) * foot);
+        if (g2 < lo) lo = g2;
+        if (g2 > hi) hi = g2;
+      }
+      const drop = (foot > 20 ? 10 : 2.6) + (hi - lo);
+      obj.add(groundSkirt(foot, ground, ud.terraceColor || 0x3b372f, 0, drop, 0.12));
     }
     obj.position.set(poi.x, poi.y, poi.z);
     obj.rotation.y = obj.userData.town ? (poi.gateYaw || 0)
