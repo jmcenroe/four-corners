@@ -250,11 +250,9 @@ export class UI {
       for (const x of $('fxSeg').querySelectorAll('button')) x.classList.toggle('on', x === btn);
       this.fxBloom = this.fx === 'full';
       this.fxAO = this.fx === 'full';
-      game.post.setQuality({
-        bloom: this.fxBloom || this.look === 'natural',
-        ssao: this.fxAO,
-        smaa: this.fx !== 'fast',
-      });
+      // through the one place that also knows the tier; set directly, this
+      // switched bloom on for machines the governor had taken it from
+      game.applyPostForStyle();
       game.audio.sfx('select');
       this.toast('GRAPHICS: ' + btn.textContent);
     });

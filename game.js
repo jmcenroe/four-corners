@@ -391,6 +391,7 @@ function gradeMul(sl, ax, az, load = 1) {
   if (g > 0) return gradeSpeed(g * load);
   return 1 + (gradeSpeed(g) - 1) / load;
 }
+const LAMP_LAYER = 30;     // lamps waiting to be lent a light; no camera draws it
 const GRAVITY = 26, JUMP_V = 8.4, GLIDE_FALL = 2.3, GLIDE_SPEED = 11.5;
 const CLIMB_SPEED = 2.6, SWIM_SPEED = 4.2;
 const STAM_SPRINT = 0.26, STAM_CLIMB = 0.13, STAM_GLIDE = 0.055, STAM_SWIM = 0.08;
@@ -869,8 +870,17 @@ export class Game {
        the governor has measured 45 frames the first impression is spent
        and the governor only ever steps one tier at a time. */
     this.perfTier = this.input.touch ? 1 : 4;
+    /* A machine that settled somewhere last time starts there, rather
+       than opening every visit at the heaviest setting it already failed. */
+    try {
+      const was = parseInt(localStorage.getItem('fourcorners.open.tier'), 10);
+      if (was >= 0 && was <= 4) this.perfTier = was;
+    } catch (e) {}
     this._frameLog = [];
-    this._tierT = 0;
+    this._tierT = 0;        // seconds before the tier may move again
+    this._calmT = 0;        // seconds spent holding the display's own rate
+    this._tryT = 99;        // seconds since the last step up
+    this._tryFails = [0, 0, 0, 0, 0];
 
     /* MSAA is bought and never used — everything goes through the composer's
        render target, where the context's antialias flag does not apply — and
@@ -1781,22 +1791,44 @@ export class Game {
   /* ============================================================
      Main loop
      ============================================================ */
-  /** Step the quality tier from measured frame time. */
+  /** Step the quality tier from measured frame time.
+
+      Every clock here runs in seconds and is advanced every frame. The
+      cooldown used to lose one frame's worth per forty-five-frame window,
+      so its two seconds lasted eighteen hundred frames and a slow machine
+      spent four and a half minutes at settings it could not run. */
   governQuality(dt) {
     const log = this._frameLog;
+    this._tierT -= dt;
+    this._tryT += dt;
     log.push(dt * 1000);
     if (log.length < 45) return;
-    this._tierT -= dt;
     const sorted = log.slice().sort((a, b) => a - b);
     const med = sorted[sorted.length >> 1];
+    const span = log.reduce((a, b) => a + b, 0) / 1000;
     log.length = 0;
+    this._calmT = med < 18 ? this._calmT + span : 0;
     if (this._tierT > 0) return;
+
     let tier = this.perfTier;
-    if (med > 24 && tier > 0) tier--;
-    else if (med < 13 && tier < 4) tier++;
+    if (med > 24 && tier > 0) {
+      // under 25 fps, one step at a time is just more bad seconds
+      const next = Math.max(0, tier - (med > 40 ? 2 : 1));
+      if (this._tryT < 15) this._tryFails[tier]++;   // the last step up was a mistake
+      tier = next;
+    } else if (tier < 4 && this._tryFails[tier + 1] < 2) {
+      /* Going up. A display that waits for vsync never reports faster than
+         its own refresh, so spare capacity cannot be read off the clock at
+         60 Hz: the only way to know is to try. Hold the rate for a while
+         first, wait longer after a failure, and stop after the second. */
+      const patience = med < 13 ? 4 : 25 * (1 + this._tryFails[tier + 1] * 2);
+      if (this._calmT >= patience) { tier++; this._tryT = 0; }
+    }
     if (tier === this.perfTier) return;
     this.perfTier = tier;
     this._tierT = 2.0;
+    this._calmT = 0;
+    try { localStorage.setItem('fourcorners.open.tier', String(tier)); } catch (e) {}
     this.applyTier();
   }
 
@@ -2004,7 +2036,7 @@ export class Game {
     const nat = lookStyle() === 'natural';
     this.post.setQuality({
       ssao: nat && this.ui.fx === 'full' && this.perfTier >= 4,
-      bloom: (nat || !!this.ui.fxBloom) && this.perfTier >= 3,
+      bloom: this.ui.fx !== 'fast' && (nat || !!this.ui.fxBloom) && this.perfTier >= 3,
       smaa: this.ui.fx !== 'fast' && this.perfTier >= 2,
       // it is a no-op copy under this renderer's settings; skip it where
       // a wasted fullscreen pass actually costs something
@@ -2017,7 +2049,58 @@ export class Game {
     }
   }
 
+  /* A fixed handful of lights, lent to whichever lamps are nearest.
+
+     Every point light in a forward renderer is worked out for every lit
+     pixel on the screen, in range or not, and the world hangs one on
+     each lamp, gate, campfire and woken stone: eight on the open road,
+     twenty by Severen. The count is also compiled into every shader, so
+     merely walking toward a town rebuilt them all.
+
+     So the lamps in the world are only descriptions. They sit on a layer
+     no camera looks at, and each frame the nearest few are copied into
+     real lights whose number never changes within a tier. The last in
+     line dims as it comes to be replaced, so nothing snaps off. */
+  lendLights() {
+    const N = [3, 4, 5, 6, 8][this.perfTier];
+    let pool = this._lightPool;
+    if (!pool) {
+      pool = this._lightPool = [];
+      for (let i = 0; i < 8; i++) {
+        const l = new THREE.PointLight(0xffffff, 0, 1, 1.6);
+        l.userData.lent = true;
+        this.scene.add(l);
+        pool.push(l);
+      }
+    }
+    const lamps = this._lamps || (this._lamps = []);
+    lamps.length = 0;
+    this.scene.traverseVisible(o => {
+      if (!o.isPointLight || o.userData.lent) return;
+      o.layers.set(LAMP_LAYER);
+      const at = o.userData.at || (o.userData.at = new THREE.Vector3());
+      o.getWorldPosition(at);
+      // near counts, and so does reach: a big light far off can still matter
+      o.userData.rank = Math.hypot(at.x - this.p.x, at.y - this.p.y, at.z - this.p.z)
+        - o.distance - o.intensity * 2;
+      lamps.push(o);
+    });
+    lamps.sort((a, b) => a.userData.rank - b.userData.rank);
+    const edge = lamps.length > N ? lamps[N].userData.rank : Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const l = pool[i], src = i < N ? lamps[i] : null;
+      l.visible = i < N;
+      if (!src) { l.intensity = 0; continue; }
+      l.position.copy(src.userData.at);
+      l.color.copy(src.color);
+      l.distance = src.distance;
+      l.decay = src.decay;
+      l.intensity = src.intensity * Math.min(1, (edge - src.userData.rank) / 8);
+    }
+  }
+
   draw(scene) {
+    if (scene === this.scene) this.lendLights();
     if (!this.post) { this.renderer.render(scene, this.camera); return; }
     this.post.use(scene, this.camera);
     this._outlined = this._outlined || [];

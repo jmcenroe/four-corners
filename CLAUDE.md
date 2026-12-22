@@ -331,6 +331,27 @@ it playable on a phone.
   tree LOD. Tier 0 is the phone floor; a touch device starts at 1 and
   `applyTier()` is called once the world exists rather than waiting 45
   frames to measure.
+  All of its clocks are seconds, advanced every frame: the cooldown once
+  lost one frame per 45-frame window, so a 20 fps machine took 272 s to
+  get from tier 4 to 0 (now 4 s). A vsynced 60 Hz display never reports
+  spare capacity, so stepping up is a trial — hold the rate for 25 s, try,
+  and give up on a tier after two failures. The tier is remembered in
+  `fourcorners.open.tier`.
+- **Lamps are descriptions; `lendLights` owns the real lights.** Every
+  `PointLight` costs every lit pixel, in range or not, and the count is
+  compiled into every shader, so approaching a town recompiled the
+  world. Put a `PointLight` anywhere in the main scene as usual: it is
+  moved to `LAMP_LAYER` and the nearest 3-8 (by tier) are copied into a
+  fixed pool. Never add a light to the main scene that bypasses it.
+- **A town is baked to one mesh per material** by `bakeStatic` at the end
+  of `makeTown`. Tarbean went from about 1470 draw calls to 215-235 with
+  its people taken out. So nothing in a town can be moved or found as its
+  own object afterwards; per-mesh checks have to run before the bake.
+- **No implicit derivatives inside a branch in the ground shader.**
+  `triSample` takes explicit gradients and skips projections, turf, cliff
+  and relief that contribute nothing. An implicit `texture2D` or `dFdx`
+  in there is undefined, and is believed to make Direct3D run both sides
+  of the branch, which would cost the whole saving back.
 - **Resolution is a pixel budget, not a device-pixel ratio.**
   `tierPixelRatio(t)` picks the ratio that lands the tier's megapixel
   budget on *this* viewport, clamped to `[0.8, devicePixelRatio]`. A
