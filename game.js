@@ -1350,9 +1350,9 @@ export class Game {
     // forward to the footboard
     const thigh = part.astride ? -0.22 : -1.4;
     const knee = part.astride ? 0.95 : 1.5;
-    const splay = part.astride ? 0.62 : 0.06;   // legs out around the barrel
-    if (u.legL) { u.legL.rotation.x = thigh + sway; u.legL.rotation.z = splay; }
-    if (u.legR) { u.legR.rotation.x = thigh - sway; u.legR.rotation.z = -splay; }
+    const splay = part.astride ? 0.72 : 0.06;   // legs out around the barrel, not into it
+    if (u.legL) { u.legL.rotation.x = thigh + sway; u.legL.rotation.z = -splay; }
+    if (u.legR) { u.legR.rotation.x = thigh - sway; u.legR.rotation.z = splay; }
     if (u.kneeL) u.kneeL.rotation.x = knee;
     if (u.kneeR) u.kneeR.rotation.x = knee;
     if (u.chest) u.chest.rotation.x = 0.12;
@@ -3536,7 +3536,7 @@ export class Game {
         // which way he is going against the way he faces: circling is not walking
         fwd: sp > 0.2 ? (e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw)) / sp : 1,
         side: sp > 0.2 ? (e.vx * Math.cos(e.yaw) - e.vz * Math.sin(e.yaw)) / sp : 0,
-        attack: e.attackT, squash: e.squash, hop: 0, yaw: e.yaw,
+        attack: e.attackT, squash: e.squash, hop: 0, yaw: 0, hurt: e.hurtT,
       });
 
       // hit flash

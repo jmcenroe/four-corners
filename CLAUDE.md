@@ -61,6 +61,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `actors.js` | player, enemies, travellers, horses, carts, coaches, gear |
 | `motion.js` | gaits, sword strokes, bow, swimming, horses, blending between poses |
 | `humanoid.js` | the parametric body every biped is built from |
+| `cloth.js` | the hero's cloak, simulated |
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
 | `props.js` | waystones, delves, towns, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
@@ -131,6 +132,36 @@ it playable on a phone.
   a hand position, a blade direction, a turn and a lunge, and the arm is
   solved to it. Enemies land at 0.62 on the game's clock, so `poseEnemy`
   warps their time onto the same table.
+- **A runner lands under himself and leaves from far behind.** `trail` in
+  `gaitOf` shifts the foot path back, and the hips ride as high as the
+  landing leg allows. Centred on the hip, both legs stay folded and he
+  runs on his haunches. Check a gait from the side, not from behind.
+- **Nobody moves on one beat.** The turn starts in the hips and reaches
+  chest, arms, elbows and hands late; `mannerOf` gives each figure its own
+  version, and `limber` lets the hero's spine lag behind changes of speed
+  and direction.
+- **The cloak is cloth, in world space.** A 13x10 net at 120 steps a
+  second, pushed by air along its normals and off ten capsules, drawn
+  through a spline. About 0.3 ms a frame with the pose, in one draw call.
+  Hero only. It starts again from rest if he is carried more than a few
+  metres in a frame.
+- **Every figure is one skinned mesh**, hats and held things apart: people
+  2-5 draw calls, horse and draccus 1. New parts go in as `parts`, not as
+  child meshes. Culling uses `mesh.boundingSphere`, set by hand: three
+  measures it from the first pose and never again.
+- **The face is sculpted, not drawn on.** `SKULL` and `onSkull` give the
+  surface; everything on a head sits on it. His hood lies on his shoulders
+  so hair and face show.
+- **`BODY_SKY` sets how much sky fills the shadow side of a figure**, warmed
+  a little so skin does not go green. Turn it down if the world fill goes
+  up. Bodies take no `grain`: it is fixed in the world and crawls over
+  anything that moves.
+- **Things are held at the palm.** The `hand` bone is the wrist; put what a
+  hand holds at `palmOf(armR, side)`, which grows with the hand.
+- **Outline shells show only in the ink look.** They used to draw black
+  edges round everyone in the natural one.
+- **`poseEnemy` is given `yaw: 0`.** The object is already turned; the
+  crawlers used to turn a second time and face the wrong way.
 - **`settle` blends by letting the gap close.** At a change of pose it
   notes how far the body is from the new one and shrinks that, so the new
   pose runs at full speed with no lag. It reads whatever it finds as the
