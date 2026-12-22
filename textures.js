@@ -627,9 +627,19 @@ export function triplanar(mat, kind) {
                green-dominant is vegetation and takes the sward's
                colour; anything else keeps its own and takes only the
                light and shade. */
-            vec3 vc = max(vColor.rgb, vec3(1e-4));
-            float vmax = max(vc.r, max(vc.g, vc.b));
-            float green = clamp((vc.g - max(vc.r, vc.b)) / vmax * 6.0, 0.0, 1.0);
+            /* Only the terrain carries a biome colour. Boulders and
+               built props share this same triplanar injection and are
+               compiled without USE_COLOR, so vColor does not exist
+               for them — reading it there failed the whole shader and
+               took every rock in the world with it. They are stone
+               and want the texture's hue in full. */
+            #ifdef USE_COLOR
+              vec3 vc = max(vColor.rgb, vec3(1e-4));
+              float vmax = max(vc.r, max(vc.g, vc.b));
+              float green = clamp((vc.g - max(vc.r, vc.b)) / vmax * 6.0, 0.0, 1.0);
+            #else
+              float green = 1.0;
+            #endif
 
             /* The re-application of luminance was compressing a 2:1
                range in the map down to 1.3:1, which is why a texture
