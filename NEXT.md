@@ -4,7 +4,7 @@ Seven things, in the user's words, with what exists today and where
 each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
-Items 2-4 and 6 are not started. Item 7 has had a first pass; what is
+Items 3, 4 and 6 are not started. Item 7 has had a first pass; what is
 left is listed there. Everything else described as "today" is in
 `47524c7`.
 
@@ -45,30 +45,54 @@ still deals only in Alar. Both want item 5's shops.
 
 ---
 
-## 2. The world map as the books draw it
+## 2. The world map as the books draw it — done
 
-**Today:** ten waystone sites at arbitrary coordinates in
-`WAYSTONE_SITES`, a five-point `ROAD` polyline, two road-end towns plus
-Newarre. Relative position is roughly right for the handful of places
-that exist; the shape of the world is not.
+**The compression, decided once:** the real Four Corners is
+continental and this is a 4.2 km square with an 1850 m playable
+radius, so **one kilometre of map stands for roughly two hundred of
+world**. Everything is placed to keep the *relationships* true — what
+is near what, what is on which side of what, what you must cross to
+get there — and nothing is placed to keep a distance true, because at
+this scale no distance can be.
 
-**Wanted:** the Four Corners as drawn — the Commonwealth west with the
-University and Imre, Tarbean on its coast, Vintas east with Severen,
-Ceald between, Ademre and the Stormwal out past the edge, Modeg and Yll
-where they belong.
+North is -z, east is +x, the handedness the compass already used.
 
-**Where it lands:** `world.js` — `WAYSTONE_SITES`, `TOWNS`, `ROAD`, and
-`climateAt` (biome placement should follow the map, not noise alone).
+- **The Commonwealth** runs north to south down the west-centre:
+  Trebon at the top, the University and Imre in the middle, Tarbean on
+  the coast at the bottom. The University sits across the Omethi from
+  Imre and is deliberately *not* on the road — the only way over is
+  the bridge, which is item 4.
+- **Vintas** is east: the crossroads, the Eld, Levinshir, Severen, and
+  Newarre off in its far corner.
+- **Ademre is the Stormwal**, not a country behind it. West of the
+  range the map runs out into the Centhe, and the books have the Adem
+  living high in those mountains anyway, with Haert up among them.
+- **Ceald, Modeg and Yll** exist as regions that bend the climate,
+  with nothing built in them yet.
 
-**Worth knowing:**
-- The world is a 4.2 km square with a 1850 m playable radius. The real
-  Four Corners is continental; everything is already compressed by a
-  factor of hundreds. Decide the compression deliberately rather than
-  per-place.
-- `ELD` and `FAE_RING` are fixed points that other systems key off.
-  Moving them is fine; leaving dangling references is not.
-- Biomes are noise-driven except where forced (the Eld). Nations will
-  need the same treatment — a region mask, not a hope.
+**Nations are a mask, not a hope.** `NATIONS` in `world.js` holds
+elliptical regions — the Commonwealth is long north-south, so a disc
+wide enough to hold both Trebon and Tarbean would have swallowed half
+the map. Each one pulls temperature and moisture toward what it ought
+to be, strongly at its heart and not at all past its edge, and noise
+decides everything inside that. Before this, the Commonwealth came out
+desert on some seeds. `nationAt()` is also what `money.js`
+`coinageAt()` now reads, replacing the `x > 300` guess that stood in
+for a map.
+
+**The Stormwal is real terrain.** It is built in `rawHeight` rather
+than `carveLandmarks` so the rain cuts valleys into it — a range that
+has never been eroded reads as a wall of clay. Spine 130-234 m,
+snow-capped, and it is the reason Ademre is a different country rather
+than a different county.
+
+**Also fixed:** the University stood at 196 m, which tripped the snow
+line, so it had always been a snowbound campus. Its own hill is now
+exempt from that rule the way the Eld is.
+
+**Still open:** nothing is built in Ceald, Modeg or Yll — they are
+climate and a name. Tarbean's coast follows wherever the seed's ocean
+lands, so on an unlucky seed the port could end up short of the water.
 
 ---
 

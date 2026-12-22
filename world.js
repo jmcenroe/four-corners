@@ -107,8 +107,33 @@ function ridged(fn, x, y, oct, freq) {
 const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 /* ---- fixed landmarks the terrain bends around ---- */
-export const UNIVERSITY = { x: 40, z: -520 };      // the University and its Archives
-export const PLATEAU = { x: -120, z: 760, r: 300 };   // the hill road above Imre, where you start
+/* ============================================================
+   THE FOUR CORNERS, AS THE BOOKS DRAW IT
+
+   The compression, decided once rather than per-place: the real Four
+   Corners is continental and this is a 4.2 km square with an 1850 m
+   playable radius, so **one kilometre of map stands for roughly two
+   hundred of world**. Everything below is placed to keep the
+   *relationships* true — what is near what, what is on which side of
+   what, what you have to cross to get there — and nothing is placed
+   to keep a distance true, because at this scale no distance can be.
+
+   North is -z, east is +x, which is the handedness the compass and
+   the minimap arrow already use.
+
+       -z  N              MODEG            CEALD
+                   TREBON        ·      ·         LEVINSHIR
+     -x W   STORMWAL  UNIVERSITY · IMRE            THE ELD    E +x
+             HAERT · ADEMRE                   SEVEREN
+                      TARBEAN (coast)              NEWARRE
+       +z  S        YLL · the Centhe Sea
+   ============================================================ */
+/* The mountain wall down the west of the map. Ademre and Haert are
+   behind it; everything else is in front. */
+export const STORMWAL = { x: -1330, z: -300, halfWidth: 230, halfLength: 760, height: 205 };
+export const UNIVERSITY = { x: -380, z: -560 };    // the University and its Archives
+export const IMRE = { x: -170, z: -470 };          // across the Omethi from it
+export const PLATEAU = { x: -205, z: 240, r: 300 };   // the hill road below Imre, where you start
 
 /* ============================================================
    Height field
@@ -160,6 +185,23 @@ function rawHeight(x, z) {
         if (t.base === undefined) t.base = Math.max(6, h);
         h = h * (1 - flat) + t.base * flat;
       }
+    }
+  }
+
+  /* The Stormwal: the wall Ademre lives behind, and the reason Ademre
+     is a different country and not a different county. Noise alone
+     gave it fourteen metres of hill, which is not a barrier anyone
+     would name. It goes in here rather than in carveLandmarks so the
+     rain gets to cut valleys into it — a range that has never been
+     eroded reads as a wall of clay. Raised with `max`, so it only
+     ever adds rock and never flattens what is already there. */
+  const swAcross = smooth(1.0, 0.0, Math.abs(x - STORMWAL.x) / STORMWAL.halfWidth);
+  if (swAcross > 0) {
+    const swAlong = smooth(STORMWAL.halfLength + 340, STORMWAL.halfLength - 200,
+      Math.abs(z - STORMWAL.z));
+    if (swAlong > 0) {
+      const crest = 0.74 + ridged(n3, x, z, 3, 0.0017) * 0.52;
+      h = Math.max(h, 24 + STORMWAL.height * swAcross * swAlong * crest);
     }
   }
 
@@ -466,11 +508,72 @@ export const BIOME = {
   OCEAN: 0, BEACH: 1, FIELD: 2, FOREST: 3, HIGHLAND: 4, SNOW: 5, DESERT: 6, MARSH: 7, VOLCANO: 8,
 };
 
+/* ============================================================
+   The nations
+
+   A region mask, not a hope. Biomes used to be noise everywhere,
+   which meant the Commonwealth came out desert on some seeds and
+   Vintas came out tundra on others — the shape of the world changed
+   with the dice. Each nation now nudges temperature and moisture
+   toward what it is supposed to be, strongly at its heart and not at
+   all past its edge, and the noise decides everything within that.
+
+   `pull` is how hard it argues with the dice; `temp` and `moist` are
+   what it argues for.
+   ============================================================ */
+export const NATION = {
+  COMMONWEALTH: 'commonwealth', VINTAS: 'vintas', CEALD: 'ceald',
+  ADEMRE: 'ademre', MODEG: 'modeg', YLL: 'yll',
+};
+
+/* Ellipses, not discs: the Commonwealth is long north to south —
+   Trebon at the top of it, Tarbean on the coast at the bottom — and a
+   disc wide enough to hold both would swallow half the map. */
+const NATIONS = [
+  // temperate and green: the Commonwealth, Trebon to Tarbean
+  { id: NATION.COMMONWEALTH, x: -300, z: -100, rx: 900, rz: 1800, pull: 0.8, temp: 0.02, moist: 0.14 },
+  // Vintas is warmer and wetter, and holds the Eld
+  { id: NATION.VINTAS, x: 1000, z: 300, rx: 900, rz: 1250, pull: 0.8, temp: 0.16, moist: 0.2 },
+  // Ceald sits north between them: drier, harder country
+  { id: NATION.CEALD, x: 320, z: -1100, rx: 700, rz: 560, pull: 0.7, temp: 0.08, moist: -0.16 },
+  // Modeg, north-west and cold
+  { id: NATION.MODEG, x: -1050, z: -1300, rx: 600, rz: 520, pull: 0.7, temp: -0.2, moist: 0.05 },
+  /* Ademre *is* the Stormwal. West of the range the map runs out into
+     the Centhe, so there is no "behind" to put it — and the books have
+     the Adem living high in those mountains anyway, with Haert up
+     among them. High, cold and bare. */
+  { id: NATION.ADEMRE, x: -1400, z: -200, rx: 420, rz: 800, pull: 0.9, temp: -0.26, moist: -0.1 },
+  // Yll, out in the Centhe to the south-west
+  { id: NATION.YLL, x: -1450, z: 1100, rx: 520, rz: 520, pull: 0.8, temp: 0.2, moist: 0.3 },
+];
+
+/** 1 at the heart of a nation, 0 at its edge and beyond. */
+function nationWeight(n, x, z) {
+  const dx = (x - n.x) / n.rx, dz = (z - n.z) / n.rz;
+  return Math.max(0, 1 - Math.hypot(dx, dz));
+}
+
+/** Whose country this is, or null for the marches between them. */
+export function nationAt(x, z) {
+  let best = null, bw = 0.2;       // below this nobody really holds it
+  for (const n of NATIONS) {
+    const w = nationWeight(n, x, z);
+    if (w > bw) { bw = w; best = n; }
+  }
+  return best ? best.id : null;
+}
+
 export function climateAt(x, z) {
-  return {
-    temp: fbm(n2, x + 9000, z - 4000, 3, 0.00044),
-    moist: fbm(n4, x - 6000, z + 7000, 3, 0.00058),
-  };
+  let temp = fbm(n2, x + 9000, z - 4000, 3, 0.00044);
+  let moist = fbm(n4, x - 6000, z + 7000, 3, 0.00058);
+  for (const n of NATIONS) {
+    const t = nationWeight(n, x, z);
+    if (t <= 0) continue;
+    const w = t * t * (3 - 2 * t) * n.pull;      // smoothstep, strongest at the heart
+    temp += (n.temp - temp) * w * 0.75;
+    moist += (n.moist - moist) * w * 0.75;
+  }
+  return { temp, moist };
 }
 
 export function biomeAt(x, z, h, steep) {
@@ -482,6 +585,10 @@ export function biomeAt(x, z, h, steep) {
      forest only existed on seeds whose noise happened to put forest
      there — on this one its heart came out desert. */
   if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
+  /* The University stands on a carved hill nearly two hundred metres
+     up, which trips the snow line — and a snowbound University is not
+     a place in any book. Its own hill is exempt, the way the Eld is. */
+  if (Math.hypot(x - UNIVERSITY.x, z - UNIVERSITY.z) < 260) return BIOME.HIGHLAND;
   if (h > 168) return BIOME.SNOW;
   if (temp > 0.42 && h > 90) return BIOME.VOLCANO;
   if (h > 112 || (steep !== undefined && steep > 0.62)) return BIOME.HIGHLAND;
@@ -581,17 +688,19 @@ export const POI = {
    kept where it can be: Imre across the river from the University, the
    road running Tarbean in the west to Severen in the east, Ademre and
    the Stormwal out past the edge of anywhere sensible. */
+/* Ten greystones, one at each place worth naming. The order is the
+   `region` index a waystone carries, so it is not free to change. */
 const WAYSTONE_SITES = [
-  { x: -120, z: 700, name: 'IMRE' },
-  { x: 760, z: 300, name: 'THE GREAT STONE ROAD' },
-  { x: -820, z: 240, name: 'THE ELD' },
-  { x: 320, z: -180, name: 'THE UNIVERSITY' },
-  { x: 1180, z: -520, name: 'LEVINSHIR' },
-  { x: -1120, z: -600, name: 'THE STORMWAL' },
-  { x: -400, z: 1340, name: 'TARBEAN' },
-  { x: 980, z: 1060, name: 'SEVEREN' },
-  { x: -1380, z: 820, name: 'HAERT' },
-  { x: 540, z: -1240, name: 'TREBON' },
+  { x: -170, z: -470, name: 'IMRE' },
+  { x: 350, z: 120, name: 'THE GREAT STONE ROAD' },
+  { x: 880, z: 20, name: 'THE ELD' },
+  { x: -380, z: -560, name: 'THE UNIVERSITY' },
+  { x: 760, z: -560, name: 'LEVINSHIR' },
+  { x: -1330, z: -560, name: 'THE STORMWAL' },
+  { x: -250, z: 1240, name: 'TARBEAN' },
+  { x: 1150, z: 420, name: 'SEVEREN' },
+  { x: -1360, z: -60, name: 'HAERT' },
+  { x: -520, z: -1050, name: 'TREBON' },
 ];
 
 const CELL = 205;
@@ -603,18 +712,24 @@ const CELL = 205;
    through the crossroads the waystones mark; everything near it
    is paved rather than grown, and nothing is planted on it.
    ============================================================ */
+/* Tarbean up its coast to Imre, across to the crossroads, past the
+   edge of the Eld and on into Vintas. The University is deliberately
+   *not* on it: it sits across the Omethi from Imre, and the only way
+   over is the bridge — which is the next thing to build. */
 export const ROAD = [
-  [-400, 1340], [-120, 700], [320, -180], [760, 300], [980, 1060],
+  [-250, 1240], [-200, 340], [-170, -470], [350, 120], [880, 20], [1150, 420],
 ];
 /* The road runs between places, so there have to be places at the ends
    of it. Both termini carry a town; the terrain is levelled under them
    and nothing is planted inside the walls. */
 export const TOWNS = [
-  { x: -400, z: 1340, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9 },
-  { x: 980, z: 1060, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
-  // a nowhere village off the road: an inn, a few houses, and no reason
-  // for anyone to come. Nothing hunts you here.
-  { x: -1010, z: 560, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },
+  // the port at the south end of the road, on the Centhe coast
+  { x: -250, z: 1240, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9 },
+  // the Maer's city, at the far end of it in Vintas
+  { x: 1150, z: 420, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
+  /* A nowhere village off the road in the east of Vintas: an inn, a few
+     houses, and no reason for anyone to come. Nothing hunts you here. */
+  { x: 1420, z: 1020, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },
 ];
 
 /* Distance to the edge of a town, measured against the shape of the town
@@ -818,7 +933,10 @@ export function sampleHeightmap(hm, x, z) {
    ============================================================ */
 /* The Eld is old forest — the one place in the Four Corners where the
    trees close over your head and nobody goes in without a reason. */
-export const ELD = { x: -820, z: 240, r: 520 };
+/* The old wood lies between Severen and Levinshir — the stretch of
+   road everyone warns you about. FAE_RING hangs off this, so moving
+   the forest moves the door with it. */
+export const ELD = { x: 880, z: 20, r: 520 };
 
 /** 0 outside the Eld, 1 at its heart. */
 export function eldDepth(x, z) {

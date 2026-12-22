@@ -2752,7 +2752,7 @@ export class Game {
      scales it, so a third-tier mercenary is worth the fight. */
   dropLoot(e) {
     const s = e.stats, tier = e.tier || 0;
-    const coinage = Money.coinageAt(e.x);
+    const coinage = Money.coinageAt(e.x, e.z);
     const at = (k, o) => this.dropPickup(k, e.x + rnd(-0.9, 0.9), e.y + 1,
       e.z + rnd(-0.9, 0.9), k === 'talent' ? { coinage, ...o } : o);
     const human = e.type === 'bandit' || e.type === 'mercenary' || e.type === 'sympathist';
@@ -3683,7 +3683,7 @@ export class Game {
      Which coin is good where you are standing, and the two
      conveniences every caller wants: what is in that purse, and
      putting something into it. */
-  get coinage() { return Money.coinageAt(this.p.x); }
+  get coinage() { return Money.coinageAt(this.p.x, this.p.z); }
   get localPurse() { return Money.amount(this.f.purse, this.coinage); }
 
   /** Coin into the local purse, with the toast that says so. */

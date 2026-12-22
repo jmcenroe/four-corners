@@ -21,6 +21,8 @@
    with the Cealdish ones, so the changer's arithmetic is visible.
    ============================================================ */
 
+import { nationAt, NATION } from './world.js';
+
 export const CEALD = 'ceald';
 export const VINT = 'vint';
 
@@ -64,9 +66,13 @@ export const PURSE_KEY = { [CEALD]: 'drabs', [VINT]: 'bits' };
 
 export const blankPurse = () => ({ drabs: 0, bits: 0 });
 
-/** Which coin they take here. Vintas is east; everything else is not. */
-export function coinageAt(x) {
-  return x > 300 ? VINT : CEALD;
+/* Which coin they take here. Vintas keeps its own money; everywhere
+   else in the Four Corners settles in Cealdish, because the Cealdish
+   are the ones who lend it. The nation mask in world.js is the
+   authority — this used to be `x > 300`, which was a guess standing in
+   for a map that did not exist yet. */
+export function coinageAt(x, z) {
+  return nationAt(x, z) === NATION.VINTAS ? VINT : CEALD;
 }
 
 export function amount(purse, coinage) {

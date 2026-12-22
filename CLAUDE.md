@@ -386,6 +386,17 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **One km of map is two hundred km of world.** The compression is
+  deliberate and stated once at the top of `world.js`. Places are
+  positioned for the relationships between them, never for distance.
+- **Nations are an elliptical mask in `world.js`, not noise.**
+  `nationAt()` names the country; `climateAt()` pulls temperature and
+  moisture toward what that country should be. Without it the
+  Commonwealth came out desert on some seeds. `money.js` `coinageAt()`
+  reads the same mask — do not reintroduce a coordinate test there.
+- **The Stormwal lives in `rawHeight`, not `carveLandmarks`**, so
+  erosion gets to cut it. Anything mountainous belongs there;
+  `carveLandmarks` is for the flat places that must survive the rain.
 - **A boss says what it will do to you, and is not scaled to you.**
   `warnOfBoss` fires once within 120 m and prints the real arithmetic
   in blows (damage lands as `hearts -= amount / 4`). Scaling boss
