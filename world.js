@@ -568,6 +568,25 @@ function gradeRoad(f) {
   for (let i = 1; i < n; i++) if (prof[i] > prof[i - 1] + step) prof[i] = prof[i - 1] + step;
   for (let i = n - 2; i >= 0; i--) if (prof[i] > prof[i + 1] + step) prof[i] = prof[i + 1] + step;
 
+  /* Bring the road into a town at the level of the town's own floor.
+
+     The town was flattened before this ran, and the surveyor's line
+     knows nothing about that, so it went through Tarbean as a trench
+     or a bank. Across the footprint the line is held to the pad;
+     beyond it the line may stray from the pad by no more than the
+     grade allows, up or down. Clamping between two slopes of
+     ROAD_GRADE cannot make a steeper one, so the grade still holds
+     exactly. The fill cap does not: a town above its country is
+     reached up a longer bank. */
+  for (const t of TOWNS) {
+    if (!t.meetsRoad) continue;
+    const at = roadProject(t.x, t.z).s;
+    for (let i = 0; i < n; i++) {
+      const slack = Math.max(0, Math.abs(i * ds - at) - t.r) * ROAD_GRADE;
+      prof[i] = Math.max(t.base - slack, Math.min(t.base + slack, prof[i]));
+    }
+  }
+
   /* How far the earthworks reach either side, measured per station so the
      width changes smoothly along the road instead of per cell. */
   const reach = new Float32Array(n);
@@ -961,18 +980,22 @@ export const ROAD = [
      140 m short of the centre puts the whole cut outside the
      flattened region, which reaches 132 m out in z. The town keeps
      its floor and the road arrives at the edge of it, which is what
-     a gate is. Tarbean has the same trench for the same reason and
-     always has — it is a terminus too, measured at 2.8, -2.0, -4.2
-     and 7.8 m of step across the four seeds — but that is older than
-     this change and is left alone here rather than fixed blind. */
+     a gate is. What it does not do is bring the road to the town's
+     level: the ground between the two is as steep as it falls. Tarbean
+     keeps its road to the centre and is graded to meet it instead —
+     see `meetsRoad`. */
   [1120, 240],    // the gate of Severen, the eastern end of the road
 ];
 /* The road runs between places, so there have to be places at the ends
    of it. Both termini carry a town; the terrain is levelled under them
    and nothing is planted inside the walls. */
 export const TOWNS = [
-  // the port at the south end of the road, on the Centhe coast
-  { x: -250, z: 1240, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9 },
+  /* The port at the south end of the road, on the Centhe coast.
+     `meetsRoad` has gradeRoad bring the carriageway in at the level of
+     the pad. Only Tarbean carries it: setting it on Severen as well,
+     with the road run to its centre, took the fall across Atur from
+     about 4 m to 25 and 41 m on two seeds of four. */
+  { x: -250, z: 1240, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9, meetsRoad: true },
   /* Atur, halfway along the road: the Empire's own city, walled and
      laid out in blocks, and the only thing between the Commonwealth
      and the Eld. */

@@ -49,7 +49,7 @@ import { makeComposer } from './post.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook } from './look.js';
 import { setTextureAniso } from './textures.js';
 import * as Money from './money.js';
-import { SaveStore, BLANK } from './save.js';
+import { SaveStore, BLANK, resettleWaystones } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
 const THREE = window.THREE;
@@ -1507,6 +1507,7 @@ export class Game {
       });
       this.ui.hideLoading();
     }
+    resettleWaystones(this.f, this.pois);
     if (!this.f.used) {
       this.f.name = (name || 'KESTREL').toUpperCase().slice(0, 10);
       this.f.used = true;

@@ -464,8 +464,10 @@ it playable on a phone.
   the range down the west, Ademre with it, Modeg north-west — which
   put the Adem on the far side of the world from Vintas. If a place
   needs moving, move the coordinates and leave `WAYSTONE_SITES` in
-  order: a greystone's `region` is its index in that list and saves
-  hold it.
+  order: a greystone's `region` is its index in that list. A save
+  records a woken stone by its *position*, so anything that moves one
+  relies on `resettleWaystones` in `save.js`, which carries the record
+  to the nearest stone within 160 m when a file is opened.
 - **A road stops at a town's gate, not in its middle.** `gradeRoad`
   runs after the town flatten and cuts the carriageway through
   whatever it crosses, so a road polyline that ends at a town centre
@@ -473,8 +475,16 @@ it playable on a phone.
   cost it its pad on two seeds of four and left an 11.6 m step
   between street and floor; ending it 140 m short, outside the
   flattened region (which reaches ~132 m out), gave steps under 2.5 m
-  and the pad back. Tarbean has the same trench for the same reason
-  and is older than the rule.
+  and the pad back — but it leaves the ground between road and gate as
+  steep as it falls: 40 m of it at Severen on the default seed.
+- **`meetsRoad` brings the road in at the town's level instead.**
+  Tarbean carries it. `gradeRoad` holds the line to the pad across the
+  footprint and lets it stray by no more than `ROAD_GRADE` beyond, so
+  the 8.5% still holds exactly; the 11 m fill cap does not. Stopping
+  the road at Tarbean's gate was measured first and left slopes of 0.34
+  to 1.31 outside it. Do not set it on Severen without watching Atur:
+  that took the fall across Atur from about 4 m to 25 and 41 m on two
+  seeds of four.
 - **The east of the map holds no fifth town.** Putting the Stormwal
   on the eastern edge filled the country past the Eld with mountain.
   Every site out there that clears the pad floor on four seeds was

@@ -25,6 +25,30 @@ export function migrate(f) {
   return f;
 }
 
+/* A greystone's id is its position, and it stands on the highest ground
+   near its site — so a change to the land can move it out from under a
+   file that has already woken it. Carry each such record to the stone
+   that is there now, or the player finds it asleep and wakes one door
+   twice. Stones are hundreds of metres apart, so the nearest within
+   STRAY is the same stone; anything further off is left alone. */
+const STRAY = 160;
+export function resettleWaystones(f, pois) {
+  const stones = pois.filter(p => p.kind === 'waystone');
+  const ids = new Set(stones.map(p => p.id));
+  for (const id of Object.keys(f.waystones)) {
+    if (ids.has(id)) continue;
+    const [, x, z] = id.split(':').map(Number);
+    let best = null, bd = STRAY;
+    for (const p of stones) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) continue;
+    delete f.waystones[id];
+    f.waystones[best.id] = 1;
+  }
+}
+
 export const BLANK = () => ({
   name: '',
   used: false,
