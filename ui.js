@@ -284,6 +284,7 @@ export class UI {
     });
 
     game.input.onLockChange = locked => this.renderHint();
+    this.armDialogTap();
     this.setScheme(this.detectScheme(), false);
     this.renderAllControls();
   }
@@ -549,6 +550,80 @@ export class UI {
     this.barkNodes.push(node);
   }
 
+  /* A full line of speech, anchored over whoever said it.
+
+     This replaces the panel for ordinary conversation. A panel stops
+     the game, covers the world, and on a phone it covered the only
+     controls that could have dismissed it. A bubble does none of that:
+     the game keeps running, you can walk away mid-sentence, and the
+     footer carries the thing a panel never did — what this person is
+     actually good for. */
+  speech(rec, who, text, note) {
+    this.clearSpeech();
+    const el = document.createElement('div');
+    el.className = 'speech';
+    const h = document.createElement('div'); h.className = 'who'; h.textContent = who;
+    const b = document.createElement('div'); b.className = 'said';
+    el.append(h, b);
+    if (note) {
+      const n = document.createElement('div'); n.className = 'note';
+      n.innerHTML = note;
+      el.appendChild(n);
+    }
+    $('hud').appendChild(el);
+    this.say = { el, body: b, rec, full: text, i: 0, t: 0, life: 4.2 + text.length * 0.035 };
+  }
+
+  clearSpeech() {
+    if (!this.say) return;
+    this.say.el.remove();
+    this.say = null;
+  }
+
+  /* Typed out, skippable, and anchored every frame. Returns nothing —
+     it never owns the game state, which is the whole point of it. */
+  updateSpeech(game, dt) {
+    const s = this.say;
+    if (!s) return;
+    s.t += dt;
+    const r = s.rec, o = r && r.obj;
+    if (!o || !o.parent || r.gone) { this.clearSpeech(); return; }
+
+    const skip = game.input.hit('KeyE', 'Space', 'Enter', 'Mouse0');
+    if (s.i < s.full.length) {
+      const target = Math.min(s.full.length, Math.floor(s.t * 46));
+      if (skip) s.i = s.full.length;
+      else if (target > s.i) {
+        s.i = target;
+        if (s.full[s.i - 1] !== ' ') game.audio.sfx('text');
+      }
+      s.body.textContent = s.full.slice(0, s.i);
+    } else {
+      s.body.textContent = s.full;
+      // a tap after the line has landed dismisses it; so does walking off
+      if (skip && s.t > 0.35) { this.clearSpeech(); return; }
+    }
+
+    o.getWorldPosition(BARK_AT);
+    const p = game.project(BARK_AT.x, BARK_AT.y + 2.25, BARK_AT.z);
+    const far = Math.hypot(game.p.x - BARK_AT.x, game.p.z - BARK_AT.z) > 14;
+    if (p.behind || far || s.t > s.life) { this.clearSpeech(); return; }
+
+    /* Anchored over the speaker, but never off the edge of the screen —
+       on a phone a bubble over someone standing to your right is half
+       out of the viewport. Clamp it in, and slide the tail the other
+       way by the same amount so it still points at whoever is talking. */
+    const w = s.el.offsetWidth, h = s.el.offsetHeight, m = 10;
+    const half = w / 2;
+    const left = Math.max(half + m, Math.min(innerWidth - half - m, p.x));
+    const top = Math.max(h + m + 52, p.y);        // clear of the top HUD band
+    s.el.style.left = left + 'px';
+    s.el.style.top = top + 'px';
+    const tail = Math.max(-half + 14, Math.min(half - 14, p.x - left));
+    s.el.style.setProperty('--tail', tail + 'px');
+    s.el.style.opacity = String(Math.min(1, (s.life - s.t) / 0.5));
+  }
+
   /* ---------------- dialogue ---------------- */
   dialog(who, text) {
     $('dlgWho').textContent = who;
@@ -593,6 +668,22 @@ export class UI {
       this.closeDialog(game);
     }
   }
+  /* The panel survives for the set pieces that genuinely need a choice.
+     On a phone it sits at z-index 30, over the touch controls, so none
+     of the buttons that could dismiss it are reachable — a tap anywhere
+     on it has to count. */
+  armDialogTap() {
+    if (this._dlgTapArmed) return;
+    this._dlgTapArmed = true;
+    $('dialog').addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;   // a choice is not a dismissal
+      const g = this.game;
+      if (!g || !this.dlg) return;
+      if (this.dlg.i < this.dlg.full.length) this.dlg.i = this.dlg.full.length;
+      else if (!this.dlg.choices && this.dlg.t > 0.3) this.closeDialog(g);
+    });
+  }
+
   closeDialog(game) {
     this.dlg = null;
     $('dialog').classList.remove('on');
@@ -709,6 +800,8 @@ export class UI {
     }
 
     // spoken lines, which follow whoever said them
+    this.updateSpeech(game, dt);
+
     for (let i = this.barkNodes.length - 1; i >= 0; i--) {
       const b = this.barkNodes[i];
       b.t += dt;

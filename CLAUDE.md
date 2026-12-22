@@ -373,6 +373,19 @@ it playable on a phone.
 - The page can save its own versions. If a publish is refused, read the live
   version and merge onto it rather than forcing.
 
+- **Ordinary conversation is a bubble, not a panel.** `ui.speech(rec,
+  who, text, note)` anchors over the speaker, types out, and never
+  touches `game.state` — you can walk away mid-sentence. It clamps
+  itself into the viewport and slides its tail back toward the speaker,
+  because on a phone someone standing to your right puts the bubble
+  half off-screen. The footer is `game.folkNote(rec)`: what that role
+  is actually good for, with a bearing and a distance.
+- **The panel survives only for real choices** (Bast, the Iron Wheel,
+  the Four-Plate Door). It sits at z-index 30, *over* the touch
+  controls, so on a phone none of the buttons that dismiss it are
+  reachable — `armDialogTap` makes a tap anywhere on it count, and
+  ignores taps on a choice button so a choice is never a dismissal.
+
 ## Audio notes
 
 - **A phone needs two separate unlocks and neither exists on a desktop.**

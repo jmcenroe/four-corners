@@ -3457,10 +3457,89 @@ export class Game {
     })[rec.person] || 'A TRAVELLER';
   }
 
+  /* What this person is actually worth stopping for.
+
+     A line of flavour on its own tells you nothing you can act on, so
+     every bubble carries a footer: what they are, and the one fact
+     their trade would really give you — a carter knows the road, a
+     student knows where the University is, an Adem knows what is
+     waiting up ahead. */
+  folkNote(rec) {
+    const bits = [];
+    const place = (name, x, z) => {
+      const d = Math.hypot(x - this.p.x, z - this.p.z);
+      return `<b>${name}</b> ${Math.round(d)}M ${this.compass(x - this.p.x, z - this.p.z)}`;
+    };
+    const town = this.nearestTown();
+    switch (rec.person) {
+      case 'farmer': case 'driver': case 'noble': case 'trouper':
+        if (town) bits.push(place(town.name, town.x, town.z));
+        break;
+      case 'student': {
+        const w = this.nearestWaystone();
+        if (w) bits.push(place('WAYSTONE', w.x, w.z));
+        break;
+      }
+      case 'adem': {
+        const e = this.nearestEnemy(220);
+        bits.push(e ? `<b>TROUBLE</b> ${Math.round(e.d)}M ${this.compass(e.x - this.p.x, e.z - this.p.z)}`
+          : '<b>THE ROAD IS QUIET</b>');
+        break;
+      }
+      case 'tinker':
+        bits.push('<b>WILL TRADE</b>');
+        if (town) bits.push(place(town.name, town.x, town.z));
+        break;
+      default:
+        if (town) bits.push(place(town.name, town.x, town.z));
+    }
+    bits.push(this.sky.isNight ? '<b>AFTER DARK</b>' : `<b>${this.sky.clockText()}</b>`);
+    return bits.join(' · ');
+  }
+
+  /** Eight points, in the same handedness the minimap arrow uses. */
+  compass(dx, dz) {
+    const a = Math.atan2(dx, -dz);                       // 0 = north (-z)
+    return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][
+      (Math.round(a / (Math.PI / 4)) + 8) % 8];
+  }
+
+  nearestTown() {
+    let best = null, bd = Infinity;
+    for (const t of TOWNS) {
+      const d = Math.hypot(t.x - this.p.x, t.z - this.p.z);
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+
+  /** The nearest one you have not woken yet; failing that, any of them. */
+  nearestWaystone() {
+    let best = null, bd = Infinity, bestAny = null, ba = Infinity;
+    for (const poi of this.pois) {
+      if (poi.kind !== POI.WAYSTONE) continue;
+      const d = Math.hypot(poi.x - this.p.x, poi.z - this.p.z);
+      if (d < ba) { ba = d; bestAny = poi; }
+      if (!this.f.waystones[poi.id] && d < bd) { bd = d; best = poi; }
+    }
+    return best || bestAny;
+  }
+
+  nearestEnemy(within) {
+    let best = null, bd = within;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - this.p.x, e.z - this.p.z);
+      if (d < bd) { bd = d; best = { x: e.x, z: e.z, d }; }
+    }
+    return best;
+  }
+
   speakTo(rec) {
     if (rec.person === 'bast') { this.bastTrade(); return; }
     this.audio.sfx('text');
-    this.ui.dialog(this.folkName(rec), this.pickLine(rec, 'talk'));
+    // a bubble over their head, not a panel over the world
+    this.ui.speech(rec, this.folkName(rec), this.pickLine(rec, 'talk'), this.folkNote(rec));
   }
 
   /* He deals in secrets, favours and bargains, and he is bored enough
