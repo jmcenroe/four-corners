@@ -222,6 +222,12 @@ export class UI {
     bind('optDay', 'optDayOut', v => { game.sky.dayLength = v * 60; }, v => String(v));
 
     $('optInvert').onchange = e => { game.input.invertY = e.target.checked; };
+    try { game.input.swipeFlip = localStorage.getItem('fourcorners.open.swipe') === '1'; } catch (e) {}
+    $('optSwipe').checked = game.input.swipeFlip;
+    $('optSwipe').onchange = e => {
+      game.input.swipeFlip = e.target.checked;
+      try { localStorage.setItem('fourcorners.open.swipe', e.target.checked ? '1' : '0'); } catch (err) {}
+    };
     $('optMute').onchange = e => {
       // a phone has no M key, and this is the only other way to say it
       game.audio.init(); game.audio.resume();
