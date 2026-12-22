@@ -138,6 +138,10 @@ it playable on a phone.
 - **Rig signs.** Facing +z with limbs down -y, positive `rotation.x`
   swings an arm or leg back and folds a chest forward. The "R" side is at
   +x, which makes everyone left-handed. Known, left alone.
+- **The camera may not steer.** Movement keys are relative to the view, so
+  automatic yaw turns the player. It follows by the *sine* of the angle,
+  at most 0.35 rad/s: nothing when you run at it, nothing when you stand.
+  Chasing the full angle spun the view 330 degrees a second with S held.
 - **A swimmer's root is at the surface.** `p.y` is `WORLD.seaLevel` while
   swimming; `p.rise` is the sprung offset that carries the picture between
   there and the sea bed. Wade to 1.15 m, swim beyond, stand again at 1.0.

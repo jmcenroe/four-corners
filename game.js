@@ -2226,12 +2226,14 @@ export class Game {
       const gain = mode === 2 ? 1 : 0.5;
       const moving = clamp((p.speed - 1.0) / (RUN - 1.0), 0, 1);
 
-      // swing around behind the hero as he runs
-      // behind the hero, and only behind the hero. Framing a fight is what
-      // lock-on is for; doing it unasked just steers the player
-      const wantYaw = p.yaw + Math.PI;
-      const follow = (0.9 + moving * 2.1) * ease * gain;
-      cam.yaw += angDiff(cam.yaw, wantYaw) * Math.min(1, dt * follow);
+      /* Drift round behind the hero as he runs, and only that. The keys mean
+         directions on the screen, so every turn the camera makes turns the
+         keys with it: chasing the whole angle put a man who ran toward it
+         into a spin, three quarters of a turn a second with S held down.
+         So it goes by the sine. Bearing off eases it round, running straight
+         at it leaves it alone, and standing still it does not move at all. */
+      const off = Math.sin(angDiff(cam.yaw, p.yaw + Math.PI));
+      cam.yaw += off * Math.min(1, moving * 1.5) * 0.35 * ease * gain * dt;
 
       // settle the height: lower and flatter at speed, lifted on a wall,
       // well above the horizon under the wind-calling, pulled up in a fight
