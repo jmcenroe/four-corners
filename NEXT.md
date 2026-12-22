@@ -4,7 +4,7 @@ Seven things, in the user's words, with what exists today and where
 each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
-Items 3, 4 and 6 are not started. Item 7 has had a first pass; what is
+Items 3 and 6 are not started; item 4 was attempted and backed out. Item 7 has had a first pass; what is
 left is listed there. Everything else described as "today" is in
 `47524c7`.
 
@@ -121,29 +121,51 @@ room builder taking a shape and exits.
 
 ---
 
-## 4. Stonebridge
+## 4. Stonebridge — attempted, backed out, and what was learned
 
-**Today:** no river, no bridge. `ROAD` runs from Tarbean through a
-point near Imre to the University with nothing in the way. `resolveWater`
-makes oceans and lakes but no rivers; `FLOW` (the flow map from erosion)
-exists and is sampled by `flowAt` but only tints the ground.
+**Status:** built once, reverted. The machinery worked; the course
+did not, and a broken river is worse than none.
 
-**Wanted:** the Omethi between the University and Imre, and the great
-stone bridge over it — the one that has stood for longer than anyone
-can account for.
+**What worked and is worth rebuilding:**
 
-**Where it lands:** `world.js` (carve the river channel into the baked
-field after erosion, the way `gradeRoad` carves the road), `props.js`
-(the bridge), `terrain.js` if the water needs its own surface.
+- Carving a channel into the baked field, cut *before* `gradeRoad` as
+  this file warned. Water surface from a station profile with a
+  one-way sweep so it never climbs — `gradeRoad`'s trick with the
+  constraint changed from "no steep grade" to "no uphill".
+- A river water surface that is **not** the sea plane. The sea is one
+  plane at one height and a river is not; it wants a ribbon along the
+  centreline, each vertex carrying its own surface height and depth,
+  shaded by the sea's own shader compiled with a `RIVER_DEPTH` define
+  so depth comes off the vertex instead of the heightmap.
+- `gradeRoad` must skip its earthworks across the span, or it fills
+  the channel straight back in at the one place the road crosses it.
+  That is what the bridge is for.
+- The crossing point found from the two polylines rather than written
+  down, so moving either moves the bridge.
 
-**Worth knowing:**
-- `gradeRoad` is the working example of cutting a feature into the
-  eroded field and is documented in `CLAUDE.md`. A river is the same
-  problem with the sign flipped.
-- `FLOW` already knows where water wants to run. Use it to pick the
-  channel rather than inventing one.
-- The road must meet the bridge, so the river has to be carved before
-  `gradeRoad` runs, or the road will be graded through open water.
+**Three things that went wrong, in order:**
+
+1. **The road was routed over the University's hill.** It was a
+   plateau 240 m across and 196 m high — wider than the gap between
+   it and Imre — so the road had nowhere to run that was not on top
+   of it, and the grade limiter cut a hundred-metre trench through
+   the campus. The hill wants to be a hill: about 145 m across and
+   130 high, with the road passing its foot.
+2. **The channel was drawn by hand** and ran across ridges. Forcing a
+   never-climbing surface over ground that climbs gives a slot
+   seventy metres deep with vertical sides. This file already said
+   to use `FLOW`; I did not, and that was the mistake.
+3. **Tracing downhill is right but not sufficient.** A steepest-
+   descent walk from a source does follow real valleys and gives a
+   2-6 m bank, but it stops in the first closed basin — 282 m from
+   the source and still 59 m above the sea. Reaching the coast needs
+   the depressions filled or breached first (priority-flood over the
+   field, then descend the filled surface). **Start there.**
+
+**Also worth knowing:** `traceRiver` needs a turn cost *added* to make
+it run straight, and a hard "must descend or stop" test. Without the
+latter it takes the least-uphill step forever and wanders a plateau
+for eight kilometres.
 
 ---
 
