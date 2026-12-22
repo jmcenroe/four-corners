@@ -865,9 +865,9 @@ export const POI = {
    wake draws its own stretch of country onto your map. */
 /* The Four Corners, compressed to four kilometres. Relative position is
    kept where it can be: Imre across the river from the University, the
-   road running from Tarbean on the southern coast to Tinue at the foot
-   of the Stormwal, and Ademre high in that range at the eastern edge
-   of everything. */
+   road running from Tarbean on the southern coast to Severen's gate in
+   Vintas, and Ademre high in the Stormwal at the eastern edge of
+   everything. */
 /* Ten greystones, one at each place worth naming. The order is the
    `region` index a waystone carries, so it is NOT free to change — but
    a site's coordinates are not load-bearing in the same way. Index 7
