@@ -186,10 +186,17 @@ sound inhabited.
   dusk on the same clock market day runs on. The line id is shared
   across counters, so arrows bought from a smith are dearer at the
   provisioner too. Keepers say so when you come back.
-- `draccus` at 14 damage is tuned against a player with six hearts and
-  nothing stops you meeting one with three. Prefer a visible warning at
-  the approach over scaling its damage to `maxHearts`, which quietly
-  undoes the reward for having progressed.
+- ~~`draccus` at 14 damage is tuned against a player with six hearts
+  and nothing stops you meeting one with three.~~ It announces itself
+  within 120 m with the true arithmetic — "ONE BLOW AND YOU ARE DEAD"
+  at three hearts, "THREE BLOWS IN YOU" at ten — and points a
+  short-handed traveller at the Iron Wheel. Its damage is *not* scaled
+  to `maxHearts`, deliberately: that would quietly undo the reward for
+  having earned them.
+  It is also the size the books say it is now — 4.6 m tall and 15.5 m
+  long, near three times a man's height. `scale` on the stats drives
+  the model; `height` and `reach` follow it, or you stand inside its
+  chest to be bitten and the damage numbers float at its knee.
 
 ---
 

@@ -386,6 +386,16 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **A boss says what it will do to you, and is not scaled to you.**
+  `warnOfBoss` fires once within 120 m and prints the real arithmetic
+  in blows (damage lands as `hearts -= amount / 4`). Scaling boss
+  damage to `maxHearts` was rejected: it quietly undoes the reward for
+  having earned them.
+- **`stats.scale` makes an enemy bigger; `height` and `reach` must
+  follow it.** `height` sets the collision radius and the anchor the
+  damage numbers float at, `reach` sets how far it can bite. The
+  draccus is 2.2x — 4.6 m tall, 15.5 m long — because the books are
+  emphatic that it walks through buildings.
 - **The cutpurse is a person, not a tax.** They carry `stole` and
   `thief`, run for the wall using the movement the crowd already has,
   and `hurtPerson` returns the purse on the *first* hit — before the

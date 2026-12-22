@@ -395,7 +395,11 @@ const ENEMY_STATS = {
   husk: { hp: 10, dmg: 3, speed: 3.9, sight: 30, reach: 1.9, windup: 0.45, talent: 0.4, height: 1.5 },
   sympathist: { hp: 28, dmg: 6, speed: 0, sight: 42, reach: 26, windup: 1.1, talent: 1.0, height: 1.9, ranged: true, fly: true },
   sentry: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
-  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 48, reach: 3.6, windup: 0.55, talent: 3, height: 3.2, boss: true },
+  /* The books are emphatic that this thing is enormous — it walks
+     through buildings. `scale` multiplies the model; `height` and
+     `reach` have to follow it or you end up standing inside its chest
+     to be bitten, and the damage numbers float at its knee. */
+  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, reach: 5.6, windup: 0.55, talent: 3, height: 6.4, scale: 2.2, boss: true },
 };
 
 /* ============================================================
@@ -3063,9 +3067,28 @@ export class Game {
       radius: 0.5 + stats.height * 0.2, campId: opts.campId, cellKey: opts.cellKey,
       home: opts.home || [x, z], wander: rnd(0, TAU), wanderT: 0, sleep: false,
     };
-    obj.scale.setScalar(tierScale);
+    obj.scale.setScalar(tierScale * (stats.scale || 1));
     this.enemies.push(e);
     return e;
+  }
+
+  /* Say what it will actually do to you, in blows. Damage lands as
+     `hearts -= amount / 4`, so the arithmetic is the player's to make
+     and this just makes it out loud. */
+  warnOfBoss(e) {
+    const perBlow = e.dmg / 4;
+    const blows = Math.max(1, Math.ceil(this.f.hearts / perBlow));
+    const WORD = ['', 'ONE BLOW', 'TWO BLOWS', 'THREE BLOWS', 'FOUR BLOWS'];
+    const count = WORD[blows] || blows + ' BLOWS';
+    this.audio.sfx('error');
+    this.ui.flash('#e8465a', 0.35);
+    this.ui.bigTitle('A DRACCUS',
+      blows <= 2 ? count + ' AND YOU ARE DEAD' : count + ' IN YOU');
+    if (blows <= 2) {
+      this.ui.toast(this.f.maxHearts < 6
+        ? 'THE IRON WHEEL SELLS HEARTS  ·  ALAR OR COIN'
+        : 'IT IS FASTER THAN YOU ARE');
+    }
   }
 
   updateEnemies(dt) {
@@ -3079,6 +3102,16 @@ export class Game {
       const dist = Math.hypot(dx, dz);
       const toPlayer = Math.atan2(dx, dz);
       const s = e.stats;
+
+      /* A boss is the one thing that can kill you from full health, and
+         nothing in the world said so. Scaling its damage to how many
+         hearts you have would quietly undo the reward for having
+         earned them, so it says the true number instead and leaves the
+         decision where it belongs. */
+      if (s.boss && !e.warned && dist < 120) {
+        e.warned = 1;
+        this.warnOfBoss(e);
+      }
 
       // notice
       if (!e.alert && dist < s.sight && p.state !== 'swim') {
