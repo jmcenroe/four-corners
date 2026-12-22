@@ -739,7 +739,7 @@ export function biomeAt(x, z, h, steep) {
   // one waterline, the same one the water sheet and the swim test use
   if (h < WORLD.seaLevel) return BIOME.OCEAN;
   const { temp, moist } = climateAt(x, z);
-  if (h < WORLD.seaLevel + 2.0) return BIOME.BEACH;
+  if (h < WORLD.seaLevel + 3.2) return BIOME.BEACH;
   /* The Eld is a place, not a roll of the dice. Without this the old
      forest only existed on seeds whose noise happened to put forest
      there — on this one its heart came out desert. */

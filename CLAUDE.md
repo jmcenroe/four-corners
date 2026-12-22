@@ -386,6 +386,15 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **The ground texture lends its grain everywhere and its hue only
+  where the vertex colour is green.** The triplanar shader used to
+  multiply the biome colour by the sward's chromaticity
+  unconditionally, so snow came out green and so did sand: the map
+  painted a white summit and a pale shore and the world showed
+  neither. The gate is computed in the shader from `vColor` —
+  green-dominant is vegetation (FIELD, FOREST, MARSH) and takes the
+  sward's colour; snow, sand, desert, highland rock, volcano and
+  seabed keep their own and take only light and shade.
 - **`WORLD.seaLevel` is the only waterline, and it is 0.9, not 0.**
   Four systems used to disagree: the map painted ocean below 0.2, the
   water sheet drew below -0.45, swimming needed -0.75, and the field

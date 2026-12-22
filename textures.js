@@ -614,12 +614,29 @@ export function triplanar(mat, kind) {
                distant fields into flat paint, and the grain of the
                sward is most of what a field looks like from far off. */
             vec3 lum = vec3(dot(surf, vec3(0.299, 0.587, 0.114)));
+
+            /* The texture lends its grain everywhere and its *hue* only
+               where the ground is green.
+
+               This used to multiply the biome colour by the sward's
+               chromaticity unconditionally, which meant snow came out
+               green and so did sand: the map painted a white mountain
+               top and a pale shore, the ground multiplied both by a
+               grass hue, and the world showed neither. The vertex
+               colour already knows what this ground is, so ask it —
+               green-dominant is vegetation and takes the sward's
+               colour; anything else keeps its own and takes only the
+               light and shade. */
+            vec3 vc = max(vColor.rgb, vec3(1e-4));
+            float vmax = max(vc.r, max(vc.g, vc.b));
+            float green = clamp((vc.g - max(vc.r, vc.b)) / vmax * 6.0, 0.0, 1.0);
+
             /* The re-application of luminance was compressing a 2:1
                range in the map down to 1.3:1, which is why a texture
                that plainly looks like grass on its own arrived as flat
                green on the ground. */
-            diffuseColor.rgb *= mix(vec3(1.0), surf / max(lum.r, 0.08) * (0.22 + lum.r * 1.6),
-              uTexAmt);
+            vec3 chroma = mix(vec3(1.0), surf / max(lum.r, 0.08), green);
+            diffuseColor.rgb *= mix(vec3(1.0), chroma * (0.22 + lum.r * 1.6), uTexAmt);
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
