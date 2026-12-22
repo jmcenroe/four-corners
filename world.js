@@ -136,16 +136,20 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
    North is -z, east is +x, which is the handedness the compass and
    the minimap arrow already use.
 
-       -z  N              MODEG            CEALD
-                   TREBON        ·      ·         LEVINSHIR
-     -x W   STORMWAL  UNIVERSITY · IMRE            THE ELD    E +x
-             HAERT · ADEMRE                   SEVEREN
-                      TARBEAN (coast)              NEWARRE
-       +z  S        YLL · the Centhe Sea
+       -z  N        RALIEN · CEALD        CERSHAEN · MODEG
+            TREBON                                  ADEMRE · HAERT
+     -x W  HALLOWFELL  UNIVERSITY·IMRE   ATUR   THE ELD   TINUE   E +x
+                  ANILIN            LEVINSHIR        STORMWAL
+                   the start           SMALL KINGDOMS   RENERE
+                 TARBEAN (coast)   JUNPUI      SEVEREN · VINTAS
+       +z  S        YLL · the Centhe Sea               NEWARRE
    ============================================================ */
-/* The mountain wall down the west of the map. Ademre and Haert are
-   behind it; everything else is in front. */
-export const STORMWAL = { x: -1330, z: -300, halfWidth: 230, halfLength: 760, height: 205 };
+/* The mountain wall down the EAST of the map — the far edge of the
+   Four Corners, with Ademre and Haert high in it and everything else
+   in front of it to the west. It stood in the west for a long time,
+   which put Ademre on the wrong side of the world and left Vintas
+   with no eastern wall at all. */
+export const STORMWAL = { x: 1420, z: -420, halfWidth: 230, halfLength: 760, height: 205 };
 export const UNIVERSITY = { x: -380, z: -560 };    // the University and its Archives
 export const IMRE = { x: -170, z: -470 };          // across the Omethi from it
 export const PLATEAU = { x: -205, z: 240, r: 300 };   // the hill road below Imre, where you start
@@ -682,25 +686,36 @@ export const BIOME = {
 export const NATION = {
   COMMONWEALTH: 'commonwealth', VINTAS: 'vintas', CEALD: 'ceald',
   ADEMRE: 'ademre', MODEG: 'modeg', YLL: 'yll',
+  ATURAN: 'aturan', SMALL_KINGDOMS: 'small_kingdoms',
 };
 
 /* Ellipses, not discs: the Commonwealth is long north to south —
    Trebon at the top of it, Tarbean on the coast at the bottom — and a
    disc wide enough to hold both would swallow half the map. */
+/* West to east, the way the books lay them out: open water, then the
+   Commonwealth, then Atur, then the Eld with Modeg over it and the
+   Small Kingdoms under it, then Vintas, and the Stormwal closing the
+   whole thing off with Ademre in it. */
 const NATIONS = [
   // temperate and green: the Commonwealth, Trebon to Tarbean
-  { id: NATION.COMMONWEALTH, x: -300, z: -100, rx: 900, rz: 1800, pull: 0.8, temp: 0.02, moist: 0.14 },
-  // Vintas is warmer and wetter, and holds the Eld
-  { id: NATION.VINTAS, x: 1000, z: 300, rx: 900, rz: 1250, pull: 0.8, temp: 0.16, moist: 0.2 },
-  // Ceald sits north between them: drier, harder country
-  { id: NATION.CEALD, x: 320, z: -1100, rx: 700, rz: 560, pull: 0.7, temp: 0.08, moist: -0.16 },
-  // Modeg, north-west and cold
-  { id: NATION.MODEG, x: -1050, z: -1300, rx: 600, rz: 520, pull: 0.7, temp: -0.2, moist: 0.05 },
-  /* Ademre *is* the Stormwal. West of the range the map runs out into
-     the Centhe, so there is no "behind" to put it — and the books have
-     the Adem living high in those mountains anyway, with Haert up
-     among them. High, cold and bare. */
-  { id: NATION.ADEMRE, x: -1400, z: -200, rx: 420, rz: 800, pull: 0.9, temp: -0.26, moist: -0.1 },
+  { id: NATION.COMMONWEALTH, x: -480, z: -120, rx: 860, rz: 1760, pull: 0.8, temp: 0.02, moist: 0.14 },
+  // Ceald sits north of the Commonwealth: drier, harder country
+  { id: NATION.CEALD, x: -140, z: -1300, rx: 680, rz: 540, pull: 0.7, temp: 0.08, moist: -0.16 },
+  /* The Aturan Empire takes the middle, between the Commonwealth and
+     the Eld, with the Great Stone Road running the length of it. It
+     was missing entirely, which left the road crossing four hundred
+     miles of nobody's country. */
+  { id: NATION.ATURAN, x: 420, z: -340, rx: 480, rz: 980, pull: 0.7, temp: 0.08, moist: 0.0 },
+  // Modeg, north and cold, over the top of the Eld
+  { id: NATION.MODEG, x: 860, z: -1180, rx: 600, rz: 520, pull: 0.7, temp: -0.2, moist: 0.05 },
+  // the Small Kingdoms: warm, wet, broken up, south of the Eld
+  { id: NATION.SMALL_KINGDOMS, x: 620, z: 640, rx: 520, rz: 440, pull: 0.6, temp: 0.16, moist: 0.18 },
+  // Vintas is warmer and wetter still, and holds the Eld and Severen
+  { id: NATION.VINTAS, x: 1120, z: 420, rx: 820, rz: 1150, pull: 0.8, temp: 0.16, moist: 0.2 },
+  /* Ademre *is* the Stormwal — high in the range at the eastern edge
+     of everything, which is what makes it a different country rather
+     than a different county. High, cold and bare. */
+  { id: NATION.ADEMRE, x: 1440, z: -680, rx: 400, rz: 720, pull: 0.9, temp: -0.26, moist: -0.1 },
   // Yll, out in the Centhe to the south-west
   { id: NATION.YLL, x: -1450, z: 1100, rx: 520, rz: 520, pull: 0.8, temp: 0.2, moist: 0.3 },
 ];
@@ -854,12 +869,50 @@ const WAYSTONE_SITES = [
   { x: 350, z: 120, name: 'THE GREAT STONE ROAD' },
   { x: 880, z: 20, name: 'THE ELD' },
   { x: -380, z: -560, name: 'THE UNIVERSITY' },
-  { x: 760, z: -560, name: 'LEVINSHIR' },
-  { x: -1330, z: -560, name: 'THE STORMWAL' },
+  { x: 820, z: -600, name: 'LEVINSHIR' },
+  { x: 1360, z: -260, name: 'THE STORMWAL' },
   { x: -250, z: 1240, name: 'TARBEAN' },
-  { x: 1150, z: 420, name: 'SEVEREN' },
-  { x: -1360, z: -60, name: 'HAERT' },
-  { x: -520, z: -1050, name: 'TREBON' },
+  { x: 1150, z: 620, name: 'SEVEREN' },
+  { x: 1440, z: -800, name: 'HAERT' },
+  { x: -700, z: -1040, name: 'TREBON' },
+];
+
+/* ============================================================
+   The names on the map
+
+   Not every place is a greystone and not every place is a town. The
+   rest are names with a position and nothing built on them yet — the
+   map draws them, `regionName` can reach for them, and when one of
+   them grows a town it moves to TOWNS and loses its entry here.
+
+   `kind` is what the label is: a country, a city, a village, or a
+   feature of the land. Countries are common knowledge and are drawn
+   whether you have been there or not; everything else waits until
+   you have walked within sight of it.
+   ============================================================ */
+export const PLACES = [
+  // --- the countries, west to east ---
+  { x: -480, z: -120, name: 'THE COMMONWEALTH', kind: 'nation' },
+  { x: -140, z: -1300, name: 'CEALD', kind: 'nation' },
+  { x: 420, z: -340, name: 'THE ATURAN EMPIRE', kind: 'nation' },
+  { x: 860, z: -1180, name: 'MODEG', kind: 'nation' },
+  { x: 620, z: 640, name: 'THE SMALL KINGDOMS', kind: 'nation' },
+  { x: 1120, z: 420, name: 'VINTAS', kind: 'nation' },
+  { x: 1440, z: -680, name: 'ADEMRE', kind: 'nation' },
+  { x: -1450, z: 1100, name: 'YLL', kind: 'nation' },
+
+  // --- the land itself ---
+  { x: 1430, z: 260, name: 'THE STORMWAL MTS.', kind: 'range' },
+  { x: 880, z: 20, name: 'THE ELD', kind: 'wood' },
+  { x: -620, z: 1560, name: 'THE CENTHE SEA', kind: 'water' },
+
+  // --- places with names and nothing built on them yet ---
+  { x: 230, z: -330, name: 'ANILIN', kind: 'city' },
+  { x: 1340, z: 360, name: 'RENERE', kind: 'city' },
+  { x: 840, z: -1230, name: 'CERSHAEN', kind: 'city' },
+  { x: -180, z: -1380, name: 'RALIEN', kind: 'city' },
+  { x: -980, z: -600, name: 'HALLOWFELL', kind: 'town' },
+  { x: 380, z: 1180, name: 'JUNPUI', kind: 'town' },
 ];
 
 const CELL = 205;
@@ -876,7 +929,13 @@ const CELL = 205;
    *not* on it: it sits across the Omethi from Imre, and the only way
    over is the bridge — which is the next thing to build. */
 export const ROAD = [
-  [-250, 1240], [-200, 340], [-170, -470], [350, 120], [880, 20], [1150, 420],
+  [-250, 1240],   // Tarbean, the port at the south end of it
+  [-200, 340],
+  [-170, -470],   // Imre, across the Omethi from the University
+  [230, -330],    // Anilin, where the Commonwealth gives out
+  [560, -430],    // Atur, and the Aturan Empire around it
+  [880, -60],     // along the southern edge of the Eld
+  [1180, 40],     // Tinue, at the foot of the Stormwal
 ];
 /* The road runs between places, so there have to be places at the ends
    of it. Both termini carry a town; the terrain is levelled under them
@@ -884,8 +943,16 @@ export const ROAD = [
 export const TOWNS = [
   // the port at the south end of the road, on the Centhe coast
   { x: -250, z: 1240, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9 },
-  // the Maer's city, at the far end of it in Vintas
-  { x: 1150, z: 420, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
+  /* Atur, halfway along the road: the Empire's own city, walled and
+     laid out in blocks, and the only thing between the Commonwealth
+     and the Eld. */
+  { x: 560, z: -430, r: 74, name: 'ATUR', plan: 'grid', hw: 0.95, hd: 0.95 },
+  /* Tinue at the far end of the road, where it runs into the
+     Stormwal and stops. A free city, so it is terraced up the
+     mountain's foot rather than walled flat. */
+  { x: 1180, z: 40, r: 70, name: 'TINUË', plan: 'terrace', hw: 0.9, hd: 1.0 },
+  // the Maer's city, off the road in southern Vintas
+  { x: 1150, z: 620, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
   /* A nowhere village off the road in the east of Vintas: an inn, a few
      houses, and no reason for anyone to come. Nothing hunts you here. */
   { x: 1420, z: 1020, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },

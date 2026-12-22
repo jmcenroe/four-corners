@@ -2,7 +2,7 @@
    UI — heads-up display, map, pause, dialogue
    ============================================================ */
 
-import { WORLD, BIOME, POI } from './world.js';
+import { WORLD, BIOME, POI, PLACES } from './world.js';
 import { WEAPONS } from './game.js';
 import * as Money from './money.js';
 
@@ -197,6 +197,7 @@ export class UI {
     this.barkNodes = [];
     this.dlg = null;
     this.baseMap = null;
+    this.parchment = null;
     this.mini = $('minimap').getContext('2d');
     this.heartCache = -1;
     this._wire();
@@ -1082,7 +1083,19 @@ export class UI {
   }
   closePause() { $('pause').classList.remove('on'); }
 
-  /* ---------------- map ---------------- */
+  /* ---------------- map ----------------
+     The map is drawn the way a map in a book is drawn: ink on paper,
+     not a satellite photo. Everything here is generated — the paper
+     grain, the sea hatching, the contours and the coast outline all
+     come out of the same height field the world is built from, which
+     is the only way anything gets drawn inside the artifact.
+
+     The colours are an ink palette rather than a biome palette: land
+     is the paper with ink laid over it, and what separates field from
+     forest from rock is how much ink and what kind, not hue. Hue is
+     reserved for the few things that have to be found at a glance —
+     the sea, a woken greystone, you.
+  */
   openMap(game) {
     $('map').classList.add('on');
     const f = game.f;
@@ -1092,60 +1105,177 @@ export class UI {
       ['waystone', 'waystone'], ['delve', 'delve'], ['camp', 'camp'],
       ['inn', 'inn'], ['university', 'the University'], ['you', 'you'],
     ].map(([k, label]) => `<span>${icon(k, 17)}${label}</span>`).join('')
-      + '<span><svg width="17" height="17"><path d="M2 13 Q7 4 15 6" stroke="#d8bd72" stroke-width="2.2" fill="none"/></svg>your route</span>'
-      + '<span class="note">Land stays dark until you walk it or wake its waystone</span>';
+      + '<span><svg width="17" height="17"><path d="M2 13 Q7 4 15 6" stroke="#8a4a22" stroke-width="2.2" fill="none"/></svg>your route</span>'
+      + '<span class="note">Paper stays blank until you walk it or wake its waystone</span>';
     this.drawBigMap(game);
   }
   closeMap() { $('map').classList.remove('on'); }
 
+  /* The engraved land, baked once per world. Separate from the minimap's
+     base: the dial wants colour you can read in a glance out of the
+     corner of your eye, and this wants ink. */
+  ensureParchment(game) {
+    if (this.parchment) return this.parchment;
+    const hm = game.heightmap;
+    const n = hm.size;
+    const cv = document.createElement('canvas');
+    cv.width = n; cv.height = n;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(n, n);
+    const d = img.data;
+
+    const PAPER = [226, 211, 180];      // the page
+    const INK = [52, 38, 26];           // the pen
+    const SEA = [150, 152, 140];        // the wash the water gets
+
+    /* paper grain: two octaves of value noise off a cheap hash, so the
+       page has a tooth to it instead of being a flat fill */
+    const h2 = (x, y) => {
+      let v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const vnoise = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), e = h2(xi + 1, yi + 1);
+      return (a + (b - a) * u) + ((c + (e - c) * u) - (a + (b - a) * u)) * v;
+    };
+
+    /* How much ink a biome asks for, and whether it is drawn as a tone
+       or as a texture. A map does not colour a forest green; it stipples
+       it. */
+    const INKING = {
+      [BIOME.FIELD]: 0.04, [BIOME.BEACH]: 0.02, [BIOME.MARSH]: 0.14,
+      [BIOME.FOREST]: 0.20, [BIOME.HIGHLAND]: 0.16, [BIOME.SNOW]: 0.03,
+      [BIOME.DESERT]: 0.05, [BIOME.VOLCANO]: 0.30, [BIOME.OCEAN]: 0,
+    };
+
+    const at = (i, j) => hm.data[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+    const sea = WORLD.seaLevel;
+
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const k = j * n + i;
+        const h = hm.data[k];
+        const b = hm.biome[k];
+        const grain = vnoise(i * 0.42, j * 0.42) * 0.55 + vnoise(i * 0.09, j * 0.09) * 0.45;
+        let ink = 0;                       // 0 bare paper, 1 full ink
+        let tint = PAPER;
+
+        if (h < sea) {
+          /* the sea is a wash plus ruled hatching, closer together the
+             deeper it gets — the ruling is what says "water" on a map
+             where nothing is allowed to be blue enough to shout */
+          tint = SEA;
+          const deep = Math.min(1, (sea - h) / 26);
+          ink = 0.10 + deep * 0.16;
+          const period = 7 - Math.round(deep * 3);
+          if (((j + Math.round(Math.sin(i * 0.07) * 1.6)) % period) === 0) ink += 0.22;
+        } else {
+          // hillshade, light from the north-west, as shading rather than colour
+          const sx = (at(i - 1, j) - at(i + 1, j)) / (2 * hm.step);
+          const sz = (at(i, j - 1) - at(i, j + 1)) / (2 * hm.step);
+          const slope = Math.hypot(sx, sz);
+          const lit = (sx * 0.78 + sz * 0.78);
+          ink = (INKING[b] ?? 0.08) + Math.max(0, -lit) * 0.80 + slope * 0.22;
+
+          /* hachures on anything properly steep: short strokes running
+             with the fall line, which is how a range reads as a range
+             and not as a grey smear */
+          if (slope > 0.34) {
+            const ang = Math.atan2(sz, sx);
+            const along = i * Math.cos(ang) + j * Math.sin(ang);
+            if ((Math.round(along) % 3) === 0) ink += Math.min(0.30, (slope - 0.34) * 0.85);
+          }
+          /* Keep the land this side of solid black. Ink that saturates
+             stops carrying shape — a mountain and a cliff print the
+             same — and the lettering has nothing to sit on. */
+          ink = Math.min(ink, 0.66);
+
+          // contours every 22 m, drawn faintly
+          const band = 22;
+          const lvl = Math.floor(h / band);
+          if (lvl !== Math.floor(at(i + 1, j) / band) || lvl !== Math.floor(at(i, j + 1) / band)) {
+            ink += 0.17;
+          }
+
+          // forest gets a stipple on top of its tone
+          if (b === BIOME.FOREST && vnoise(i * 1.7, j * 1.7) > 0.72) ink += 0.26;
+          if (b === BIOME.MARSH && (j % 4 === 0) && vnoise(i * 0.8, j * 0.8) > 0.55) ink += 0.2;
+        }
+
+        // the coast: an ink line wherever land meets water
+        if (h >= sea && (at(i - 1, j) < sea || at(i + 1, j) < sea
+          || at(i, j - 1) < sea || at(i, j + 1) < sea)) ink = 0.92;
+
+        ink = Math.max(0, Math.min(1, ink + (grain - 0.5) * 0.09));
+        const paper = 1 - (grain - 0.5) * 0.085;
+        for (let ch = 0; ch < 3; ch++) {
+          d[k * 4 + ch] = Math.max(0, Math.min(255, (tint[ch] * paper) * (1 - ink) + INK[ch] * ink));
+        }
+        d[k * 4 + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    this.parchment = cv;
+    return cv;
+  }
+
   drawBigMap(game) {
-    const base = this.ensureBaseMap(game);
+    const base = this.ensureParchment(game);
     const cv = $('mapcanvas');
     const c = cv.getContext('2d');
     const S = cv.width;
+    const hm = game.heightmap;
     c.clearRect(0, 0, S, S);
-    c.fillStyle = '#080b11';
+    c.fillStyle = '#e2d3b4';
     c.fillRect(0, 0, S, S);
     c.imageSmoothingEnabled = true;
     c.drawImage(base, 0, 0, S, S);
 
-    // unexplored land goes dark
-    const hm = game.heightmap;
+    /* Unsurveyed country goes back to bare paper rather than black.
+       A map does not darken what the cartographer never saw — it just
+       has nothing on it there, and the few marks that are there read
+       all the louder for the space around them. */
     const img = c.getImageData(0, 0, S, S);
     const d = img.data;
-    const cellPx = 128 / (hm.half * 2) * S;
     for (let y = 0; y < S; y++) {
-      const wz = (y / S) * (hm.half * 2) - hm.half;
-      const cz = Math.round(wz / 128);
+      const cz = Math.round(((y / S) * (hm.half * 2) - hm.half) / 128);
       for (let x = 0; x < S; x++) {
-        const wx = (x / S) * (hm.half * 2) - hm.half;
-        const cx = Math.round(wx / 128);
+        const cx = Math.round(((x / S) * (hm.half * 2) - hm.half) / 128);
         let lit = false;
         for (let j = -1; j <= 1 && !lit; j++) for (let i = -1; i <= 1; i++) {
           if (game.f.seen[(cx + i) + ',' + (cz + j)]) { lit = true; break; }
         }
         if (!lit) {
           const k = (y * S + x) * 4;
-          d[k] = d[k] * 0.14 + 8; d[k + 1] = d[k + 1] * 0.14 + 11; d[k + 2] = d[k + 2] * 0.16 + 17;
+          d[k] = d[k] * 0.14 + 193; d[k + 1] = d[k + 1] * 0.14 + 180; d[k + 2] = d[k + 2] * 0.14 + 153;
         }
       }
     }
     c.putImageData(img, 0, 0);
 
-    /* the route you actually walked, laid over the fog so the map reads
-       as a record of the journey rather than just a list of places */
     const toX = x => ((x + hm.half) / (hm.half * 2)) * S;
+
+    // the Great Stone Road, drawn as a surveyed line: a pale bed under ink
     if (game.roadPoints) {
-      c.lineWidth = 3; c.strokeStyle = 'rgba(150,142,126,.5)';
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
       game.roadPoints.forEach(([rx, rz], i) =>
         i ? c.lineTo(toX(rx), toX(rz)) : c.moveTo(toX(rx), toX(rz)));
-      c.stroke();
+      c.lineWidth = 4.2; c.strokeStyle = 'rgba(232,220,194,.85)'; c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = 'rgba(62,46,32,.75)'; c.stroke();
+      c.setLineDash([1, 5]); c.lineWidth = 3.4;
+      c.strokeStyle = 'rgba(62,46,32,.45)'; c.stroke();
+      c.setLineDash([]);
     }
+
+    /* the route you actually walked, in a different hand from the
+       printed road — this part of the map is yours */
     const tr = game.f.trail;
     if (tr && tr.length > 3) {
-      c.lineWidth = 2.2; c.strokeStyle = 'rgba(216,189,114,.75)';
+      c.lineWidth = 2.1; c.strokeStyle = 'rgba(138,74,34,.8)';
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
       for (let i = 0; i < tr.length; i += 2) {
@@ -1155,32 +1285,137 @@ export class UI {
       c.stroke();
     }
 
-    // markers
+    // a ruled frame, inside the paper rather than around it
+    c.strokeStyle = 'rgba(62,46,32,.8)';
+    c.lineWidth = 2.4; c.strokeRect(7, 7, S - 14, S - 14);
+    c.lineWidth = 0.9; c.strokeRect(14, 14, S - 28, S - 28);
+
+    // markers and lettering
     const marks = $('mapmarks');
     marks.innerHTML = '';
     const toPx = (x, z) => [((x + hm.half) / (hm.half * 2)) * S, ((z + hm.half) / (hm.half * 2)) * S];
     const add = (html) => marks.insertAdjacentHTML('beforeend', html);
+
+    /* Lettering is laid down in one pass at the end, not as each thing
+       is drawn, because a map that lets its names overlap is unreadable
+       and the only way to stop that is to know about all of them at
+       once. Names are placed strongest first and anything that would
+       land on top of a name already down is dropped — which is what a
+       cartographer does, and why small places lose their labels on a
+       crowded sheet and keep their dots. */
+    const placed = [];
+    const widthOf = (t, size, sp) => t.length * (size * 0.58 + sp * 0.9);
+    const fits = (bx, by, bw, bh) => {
+      for (const q of placed) {
+        if (bx < q[0] + q[2] && bx + bw > q[0] && by < q[1] + q[3] && by + bh > q[1]) return false;
+      }
+      return true;
+    };
+    const letter = (x, y, text, st, anchor, dot) => {
+      const w = widthOf(text, st.size, st.sp), h = st.size * 1.5;
+      const bx = anchor === 'middle' ? x - w / 2 : x;
+      if (bx < 10 || bx + w > S - 10 || y < 20 || y > S - 14) return false;
+      if (!fits(bx, y - h * 0.75, w, h)) return false;
+      placed.push([bx, y - h * 0.75, w, h]);
+      add(`<g opacity="${st.op}">${dot || ''}<text x="${x}" y="${y}" text-anchor="${anchor}"
+        fill="${st.fill}" font-size="${st.size}" font-family="${st.family}"
+        letter-spacing="${st.sp}" stroke="#e4d6b8" stroke-width="2.6"
+        paint-order="stroke">${esc(text)}</text></g>`);
+      return true;
+    };
+
+    /* The names of countries are common knowledge — a map you buy in
+       Imre has them on it whether or not you have ever been. Towns and
+       rivers you have to have seen. */
+    const LABEL = {
+      nation: { size: 15, family: 'Cinzel', sp: 3.4, fill: '#4a3626', op: 0.9 },
+      range: { size: 12, family: 'Cinzel', sp: 3.0, fill: '#4a3626', op: 0.82 },
+      wood: { size: 12, family: 'Cinzel', sp: 3.0, fill: '#3d5233', op: 0.9 },
+      water: { size: 12, family: 'Cinzel', sp: 3.0, fill: '#4a5a62', op: 0.8 },
+      city: { size: 10, family: 'Barlow Semi Condensed', sp: 1.6, fill: '#3a2b1e', op: 1 },
+      town: { size: 9.5, family: 'Barlow Semi Condensed', sp: 1.5, fill: '#3a2b1e', op: 1 },
+      poi: { size: 10, family: 'Barlow Semi Condensed', sp: 1.6, fill: '#3a2b1e', op: 1 },
+      univ: { size: 11, family: 'Cinzel', sp: 1.8, fill: '#3a2b1e', op: 1 },
+    };
+
+    /* Symbols first, and all of them: a dropped label still leaves a
+       mark on the map, so you can see there is something there. */
+    const named = [];        // waystones: the spine of the game
+    const built = [];        // towns and the University: where people are
     for (const poi of game.pois) {
       const [mx, my] = toPx(poi.x, poi.z);
       const cx = Math.round(poi.x / 128), cz = Math.round(poi.z / 128);
       if (!game.f.seen[cx + ',' + cz] && poi.kind !== POI.UNIVERSITY) continue;
       if (poi.kind === POI.WAYSTONE) {
         const lit = game.f.waystones[poi.id];
-        add(`<g><path d="M${mx} ${my - 11} L${mx + 7} ${my + 6} L${mx - 7} ${my + 6} Z" fill="${lit ? '#ffb44a' : 'rgba(255,180,74,.3)'}" stroke="#0a0d13" stroke-width="1.4"/>
-             <text x="${mx + 11}" y="${my + 4}" fill="#efe7d4" font-size="10" font-family="Barlow Semi Condensed" letter-spacing="1.4">${esc(poi.name)}</text></g>`);
+        add(`<path d="M${mx} ${my - 11} L${mx + 7} ${my + 6} L${mx - 7} ${my + 6} Z"
+             fill="${lit ? '#c8852a' : 'rgba(58,43,30,.22)'}" stroke="#3a2b1e" stroke-width="1.4"/>`);
+        named.push([mx + 11, my + 4, poi.name, LABEL.poi]);
       } else if (poi.kind === POI.DELVE) {
-        add(`<circle cx="${mx}" cy="${my}" r="5" fill="${game.f.delves[poi.id] ? '#ffb44a' : '#9a8f7a'}" stroke="#0a0d13" stroke-width="1.4"/>`);
+        add(`<circle cx="${mx}" cy="${my}" r="5" fill="${game.f.delves[poi.id] ? '#c8852a' : '#8d7f66'}" stroke="#3a2b1e" stroke-width="1.4"/>`);
       } else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) {
-        add(`<circle cx="${mx}" cy="${my}" r="3.4" fill="#e8465a" stroke="#0a0d13" stroke-width="1.2"/>`);
+        add(`<circle cx="${mx}" cy="${my}" r="3.4" fill="#9e3426" stroke="#3a2b1e" stroke-width="1.2"/>`);
       } else if (poi.kind === POI.INN) {
-        add(`<rect x="${mx - 4}" y="${my - 4}" width="8" height="8" fill="#d8bd72" stroke="#0a0d13" stroke-width="1.2"/>`);
+        add(`<rect x="${mx - 4}" y="${my - 4}" width="8" height="8" fill="#c8852a" stroke="#3a2b1e" stroke-width="1.2"/>`);
+      } else if (poi.kind === POI.TOWN) {
+        /* A town is the loudest thing on a map that is mostly empty
+           country, and it had no mark on this one at all. Walls seen
+           from above: a square with its gate open on one side. */
+        add(`<g stroke="#3a2b1e" stroke-width="1.5" fill="#e8dcc0">
+             <rect x="${mx - 5.5}" y="${my - 5.5}" width="11" height="11"/>
+             <rect x="${mx - 2}" y="${my - 2}" width="4" height="4" fill="#3a2b1e" stroke="none"/></g>`);
+        built.push([mx + 10, my + 4, poi.name, LABEL.univ]);
       } else if (poi.kind === POI.STATUE) {
-        add(`<circle cx="${mx}" cy="${my}" r="3.6" fill="#ffe9a8" stroke="#0a0d13" stroke-width="1.2"/>`);
+        add(`<circle cx="${mx}" cy="${my}" r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`);
       } else if (poi.kind === POI.UNIVERSITY) {
-        add(`<g><circle cx="${mx}" cy="${my}" r="9" fill="rgba(200,106,58,.28)" stroke="#c86a3a" stroke-width="2"/>
-             <text x="${mx + 14}" y="${my + 4}" fill="#efe7d4" font-size="11" font-family="Cinzel" letter-spacing="1.6">THE UNIVERSITY</text></g>`);
+        add(`<circle cx="${mx}" cy="${my}" r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`);
+        built.push([mx + 14, my + 4, 'THE UNIVERSITY', LABEL.univ]);
       }
     }
+
+    const seen = (x, z) => !!game.f.seen[Math.round(x / 128) + ',' + Math.round(z / 128)];
+    const builtNames = new Set(built.map(l => l[2]));
+    const taken = new Set([...named, ...built].map(l => l[2]));
+
+    /* Order of precedence, and it matters: a country's name is the
+       biggest thing on the sheet but the least use to anyone standing
+       in it, so somewhere you can walk to is lettered first and the
+       country takes whatever room is left. The first pass through this
+       had it the other way round and Atur, Tinue and Severen all lost
+       their names to THE ATURAN EMPIRE and THE SMALL KINGDOMS.
+
+       A country can afford to be lettered off-centre, though — it is
+       a region, not a point — so rather than being dropped when its
+       middle is busy it hunts outward for clear paper. Putting it
+       last without that had Ademre and the Stormwal vanish off a map
+       that had plenty of room for both. */
+    for (const l of built) letter(l[0], l[1], l[2], l[3], 'start');
+    // a greystone standing in a town does not need the name written twice
+    for (const l of named) if (!builtNames.has(l[2])) letter(l[0], l[1], l[2], l[3], 'start');
+    /* The hunt is mostly up and down the page on purpose. A country
+       can be lettered anywhere along its own length without lying,
+       but slide one sideways far enough and it ends up written over
+       its neighbour — the first version let ADEMRE wander seven
+       hundred metres west and sit on the Eld. */
+    const HUNT = [[0, 0], [0, -28], [0, 28], [0, -56], [0, 56], [-42, 0], [42, 0],
+      [-42, -44], [42, -44], [-42, 44], [42, 44], [0, -86], [0, 86]];
+    for (const pl of PLACES) {
+      if (pl.kind === 'city' || pl.kind === 'town') continue;
+      if (taken.has(pl.name)) continue;
+      const [lx, ly] = toPx(pl.x, pl.z);
+      for (const [ox, oy] of HUNT) {
+        if (letter(lx + ox, ly + oy, pl.name, LABEL[pl.kind] || LABEL.nation, 'middle')) break;
+      }
+    }
+    // and last, the names with nothing standing on them yet
+    for (const pl of PLACES) {
+      if (pl.kind !== 'city' && pl.kind !== 'town') continue;
+      if (taken.has(pl.name) || !seen(pl.x, pl.z)) continue;
+      const [lx, ly] = toPx(pl.x, pl.z);
+      add(`<circle cx="${lx}" cy="${ly}" r="2.6" fill="#3a2b1e"/>`);
+      letter(lx + 6, ly + 3.4, pl.name, LABEL[pl.kind], 'start');
+    }
+
     /* The map is drawn north-up and unrotated, so world +x runs right and
        world +z runs down the page. The glyph points up at zero rotation,
        and SVG rotates clockwise, so a heading h wants 180deg - h — not h
@@ -1190,7 +1425,17 @@ export class UI {
     const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
     const a = 180 - head * 180 / Math.PI;
     add(`<g transform="translate(${px} ${py}) rotate(${a})">
-      <path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#ffffff" stroke="#0a0d13" stroke-width="1.5"/></g>`);
+      <path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/></g>`);
+
+    // north, bottom right, drawn rather than written
+    const nx = S - 52, ny = S - 52;
+    add(`<g opacity=".72" fill="none" stroke="#3a2b1e" stroke-width="1.3">
+      <circle cx="${nx}" cy="${ny}" r="19"/>
+      <path d="M${nx} ${ny - 26} L${nx + 5} ${ny} L${nx} ${ny + 26} L${nx - 5} ${ny} Z" fill="#3a2b1e" stroke="none"/>
+      <path d="M${nx - 26} ${ny} L${nx} ${ny - 4} L${nx + 26} ${ny} L${nx} ${ny + 4} Z" fill="rgba(58,43,30,.35)" stroke="none"/>
+      <path d="M${nx} ${ny - 26} L${nx + 5} ${ny} L${nx} ${ny - 7} Z" fill="#9e3426" stroke="none"/>
+      </g><text x="${nx}" y="${ny - 31}" text-anchor="middle" fill="#3a2b1e" font-size="11"
+      font-family="Cinzel" letter-spacing="1" stroke="#e4d6b8" stroke-width="2.4" paint-order="stroke">N</text>`);
   }
 
   /* ---------------- game over ---------------- */

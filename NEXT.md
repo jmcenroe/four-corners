@@ -62,13 +62,47 @@ North is -z, east is +x, the handedness the compass already used.
   the coast at the bottom. The University sits across the Omethi from
   Imre and is deliberately *not* on the road — the only way over is
   the bridge, which is item 4.
-- **Vintas** is east: the crossroads, the Eld, Levinshir, Severen, and
+- **The Aturan Empire** holds the middle, between the Commonwealth
+  and the Eld, with Atur on the road through it.
+- **Vintas** is south-east: the Eld above it, Severen, Renere, and
   Newarre off in its far corner.
-- **Ademre is the Stormwal**, not a country behind it. West of the
-  range the map runs out into the Centhe, and the books have the Adem
-  living high in those mountains anyway, with Haert up among them.
-- **Ceald, Modeg and Yll** exist as regions that bend the climate,
-  with nothing built in them yet.
+- **Ademre is the Stormwal**, not a country behind it — the books
+  have the Adem living high in those mountains, with Haert up among
+  them.
+- **Ceald, Modeg, the Small Kingdoms and Yll** exist as regions that
+  bend the climate, each with a name or two on the map and nothing
+  built in them yet.
+
+### The correction: the world was mirrored
+
+This was all written down as done and then checked against the map in
+the front of the books, and the eastern half of it was back to front.
+
+- **The Stormwal ran down the WEST.** It is the eastern edge of the
+  Four Corners — the wall everything stops at — and the west is open
+  water. Ademre and Haert went with it, which put the Adem on the
+  wrong side of the world from Vintas.
+- **Modeg was north-west.** It belongs north and east, over the top
+  of the Eld, with Cershaen in it.
+- **The Aturan Empire did not exist at all**, which left the Great
+  Stone Road crossing four hundred miles of nobody's country between
+  Imre and the Eld. It is the single largest thing on the eastern
+  page of the map.
+- **The Small Kingdoms did not exist either** — the broken-up country
+  south of the Eld.
+- **Ten places had names in the books and nothing here**: Atur,
+  Anilin, Tinue, Renere, Cershaen, Ralien, Hallowfell, Junpui, and
+  the Centhe Sea as a label rather than just a direction.
+
+What moved: `STORMWAL` to x +1420, the Ademre and Haert masks and the
+Haert greystone with it, Modeg to x +860, Severen south off the road,
+and the road extended east through Anilin and Atur to end at Tinue
+instead of Severen. Atur and Tinue are now built towns; the rest are
+entries in `PLACES`, which is names and positions with nothing
+standing on them yet. The greystone list was **not** reordered — a
+waystone's `region` is its index and saves hold it — so the two that
+were on the wrong side of the world kept their places in the list and
+only changed coordinates.
 
 **Nations are a mask, not a hope.** `NATIONS` in `world.js` holds
 elliptical regions — the Commonwealth is long north-south, so a disc
@@ -90,9 +124,25 @@ than a different county.
 line, so it had always been a snowbound campus. Its own hill is now
 exempt from that rule the way the Eld is.
 
-**Still open:** nothing is built in Ceald, Modeg or Yll — they are
-climate and a name. Tarbean's coast follows wherever the seed's ocean
-lands, so on an unlucky seed the port could end up short of the water.
+**The map screen is drawn, not shaded.** It is built from the same
+height field as the world and inked rather than coloured: paper
+grain, hillshade as shading, hachures on anything steep, contours
+every 22 m, ruled hatching for the sea and an ink line along every
+coast. Unsurveyed country goes back to **bare paper** rather than
+black — a cartographer leaves what he never saw empty, and the few
+marks that are there read louder for the space around them.
+
+Lettering is placed in one pass at the end, strongest first, and
+anything that would land on a name already down is dropped: built
+places, then greystones, then countries — which hunt up and down
+their own length for clear paper rather than being dropped, because a
+region can be lettered off-centre without lying. Sideways they stay
+put; sliding one far enough to find room wrote ADEMRE across the Eld.
+
+**Still open:** nothing is *built* in Ceald, Modeg, the Small
+Kingdoms or Yll — they are climate, a mask and a label. Tarbean's
+coast follows wherever the seed's ocean lands, so on an unlucky seed
+the port could end up short of the water.
 
 ---
 

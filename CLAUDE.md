@@ -458,6 +458,36 @@ it playable on a phone.
 - **The Stormwal lives in `rawHeight`, not `carveLandmarks`**, so
   erosion gets to cut it. Anything mountainous belongs there;
   `carveLandmarks` is for the flat places that must survive the rain.
+- **East is the Stormwal; west is open water.** The range closes off
+  the eastern edge of the world with Ademre and Haert high in it, and
+  Modeg sits north over the top of the Eld. It was all mirrored once —
+  the range down the west, Ademre with it, Modeg north-west — which
+  put the Adem on the far side of the world from Vintas. If a place
+  needs moving, move the coordinates and leave `WAYSTONE_SITES` in
+  order: a greystone's `region` is its index in that list and saves
+  hold it.
+- **`PLACES` is names, `TOWNS` is buildings.** A place with a name,
+  a position and nothing standing on it lives in `PLACES` and is only
+  ever a label; when something gets built there it moves to `TOWNS`
+  and loses its `PLACES` entry, or the map letters it twice. Countries
+  are drawn whether you have been or not — a map you buy in Imre has
+  them on it — and everything else waits until you have seen it.
+- **The map is inked, not shaded.** `ensureParchment` builds it from
+  the same height field as the world: paper grain, hillshade, hachures
+  past slope 0.34, contours every 22 m, ruled hatching for the sea, an
+  ink line along the coast. Land ink is clamped at 0.66 — ink that
+  saturates stops carrying shape, and a mountain and a cliff print the
+  same. It is a *second* canvas: the minimap keeps its colour base,
+  because a dial read out of the corner of the eye wants hue and a map
+  you stop to read does not.
+- **Unsurveyed country is bare paper, not black.** A cartographer
+  leaves what he never saw empty.
+- **Lettering is one pass at the end, strongest first.** Built places,
+  then greystones, then countries; anything overlapping a name already
+  down is dropped, and the dot or glyph stays so you can still see
+  something is there. Countries hunt *up and down* their own length
+  for clear paper — sideways they would end up written over the
+  neighbour, which is how ADEMRE once came to sit on the Eld.
 - **A boss says what it will do to you, and is not scaled to you.**
   `warnOfBoss` fires once within 120 m and prints the real arithmetic
   in blows (damage lands as `hearts -= amount / 4`). Scaling boss
