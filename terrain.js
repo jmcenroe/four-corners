@@ -202,15 +202,19 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
+const RINGS = 8;
 const WATER_FRAG = `
 precision highp float;
 varying vec3 vWorld;
 varying vec2 vUv2;
 uniform sampler2D uHeight;
-uniform float uTime, uHalf, uRange, uMinH, uMaxH, uRain, uSea;
+uniform float uTime, uHalf, uRange, uRain, uSea;
 uniform vec3 uShallow, uDeep, uFoam, uSunDir, uSunCol, uFogColor, uZenith;
 uniform float uFogNear, uFogFar;
 uniform vec3 uCam;
+uniform vec4 uBody;        // x, z, how much of him is in it, how fast he goes
+uniform vec2 uBodyDir;
+uniform vec4 uRing[RINGS]; // x, z, seconds old, strength
 
 /* Four travelling wave trains at different scales and headings. One sine
    reads as corrugated metal; crossing trains at odd angles are what give
@@ -238,7 +242,30 @@ vec3 waveNormal(vec2 p, float t, float detail) {
   float ph4 = dot(p, d4) * k4 - t * 3.4;
   dx += a4 * k4 * cos(ph4) * d4.x;  dz += a4 * k4 * cos(ph4) * d4.y;
 
-  return normalize(vec3(-dx * 7.0, 1.0, -dz * 7.0));
+  /* Three, not seven. Seven stood the faces of the swell up at forty-five
+     degrees, far enough to turn from the eye and mirror nothing but pale
+     horizon: great white sheets of it, which is what looked like ice. */
+  return normalize(vec3(-dx * 3.0, 1.0, -dz * 3.0));
+}
+
+/* The swell is ten metres and more from crest to crest, so close to, there
+   was nothing on the surface at all and it read as ice. This is the chop
+   that rides on it: bent out of line so it never settles into a grid. */
+vec2 chop(vec2 p, float t) {
+  p += vec2(sin(p.y * 0.61 + t * 0.7), sin(p.x * 0.53 - t * 0.6)) * 0.75;
+  vec2 d1 = vec2(0.80, 0.60), d2 = vec2(-0.55, 0.83), d3 = vec2(0.28, -0.96), d4 = vec2(-0.97, -0.24);
+  return 0.070 * cos(dot(p, d1) * 1.7 + t * 2.1) * d1
+       + 0.060 * cos(dot(p, d2) * 2.9 + t * 2.9) * d2
+       + 0.050 * cos(dot(p, d3) * 4.7 + t * 3.9) * d3
+       + 0.040 * cos(dot(p, d4) * 7.9 + t * 5.3) * d4;
+}
+
+float grain(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)),
+    dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 
 /* Crest height on its own, for foam. */
@@ -249,7 +276,7 @@ float waveCrest(vec2 p, float t) {
 
 void main() {
   vec2 uv = (vUv2 + uHalf) / uRange;
-  float terrain = mix(uMinH, uMaxH, texture2D(uHeight, uv).r);
+  float terrain = texture2D(uHeight, uv).r;
   float depth = max(0.0, uSea - terrain);
 
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) depth = 60.0;
@@ -268,8 +295,38 @@ void main() {
   float detail = 1.0 - smoothstep(60.0, 300.0, dist);
   vec3 n = waveNormal(vUv2, t, detail);
   n = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.25 + 0.75 * detail));
+  float close = 1.0 - smoothstep(12.0, 70.0, dist);
+  float lit = 0.0, churn = 0.0, thin = 0.0;
+  if (close > 0.0) {
+    vec2 tip = chop(vUv2, t) * close;
+    vec2 rel = vUv2 - uBody.xy;
+    if (uBody.z > 0.0 && dot(rel, rel) < 400.0) {
+      // rings running out from every hand, foot and splash
+      for (int i = 0; i < RINGS; i++) {
+        vec4 q = uRing[i];
+        if (q.w <= 0.0) continue;
+        vec2 o = vUv2 - q.xy;
+        float r = length(o), front = 0.15 + q.z * 1.5;
+        float env = q.w * exp(-q.z * 1.5) * exp(-pow((r - front) * (2.6 / (1.0 + q.z)), 2.0));
+        float s = sin((r - front) * 11.0);
+        tip += o / max(r, 0.05) * s * env * 0.9;
+        lit += max(s, 0.0) * env;
+      }
+      // foam where the water breaks round him, drawn out behind as he goes
+      float back = -dot(rel, uBodyDir), wide = dot(rel, vec2(uBodyDir.y, -uBodyDir.x));
+      float reach = 0.55 + min(uBody.w, 5.0) * 0.42;
+      float len = back > 0.0 ? back / reach : -back / (0.5 + uBody.w * 0.14);
+      float body = 1.0 - smoothstep(0.55, 1.0, length(vec2(wide / (0.42 + max(back, 0.0) * 0.16), len)));
+      float froth = grain(vUv2 * 7.0 + t * 0.9) * 0.6 + grain(vUv2 * 17.0 - t * 1.4) * 0.4;
+      churn = body * smoothstep(0.42, 0.62, froth) * uBody.z * (0.30 + min(uBody.w, 5.0) * 0.11);
+      // clear over him: it is only as deep as he is under it
+      thin = uBody.z * (1.0 - smoothstep(0.35, 1.7, length(rel)));
+    }
+    n = normalize(n + vec3(-tip.x, 0.0, -tip.y));
+  }
   vec3 view = normalize(uCam - vWorld);
-  float ndv = clamp(dot(n, view), 0.0, 1.0);
+  // a wave face that tips away is hidden behind the one before it
+  float ndv = clamp(max(dot(n, view), view.y * 0.6), 0.0, 1.0);
 
   /* Water reflects almost nothing head-on and almost everything at a
      glancing angle. Schlick with F0 = 0.02 is the real curve, and getting
@@ -302,13 +359,14 @@ void main() {
   /* Foam belongs at the tideline, not across the whole shelf. At 2.6 m
      it covered every bit of water this world has and the sea came out
      milk-white. */
-  float shore = 1.0 - smoothstep(0.0, 0.9, depth);
+  float shore = 1.0 - smoothstep(0.02, 0.28, depth);
   float crest = smoothstep(0.42, 0.78, waveCrest(vUv2, t) * 0.5 + 0.5);
   float lace = smoothstep(0.35, 0.95,
     sin(depth * 2.1 - t * 1.6 + waveCrest(vUv2 * 1.7, t) * 2.0) * 0.5 + 0.5);
   // foam detail also has to go: a shoreline lace pattern read at two
   // kilometres is just a stripe artefact
   float foam = (shore * (0.34 + 0.52 * lace) + shore * crest * 0.3) * mix(0.45, 1.0, detail);
+  foam = max(foam, clamp(churn + lit * 0.35, 0.0, 0.85));
   col = mix(col, uFoam, clamp(foam, 0.0, 0.92));
 
   // rain stipple
@@ -318,7 +376,8 @@ void main() {
   }
 
   // shallow water is see-through; deep water and glancing angles are not
-  float alpha = mix(0.58, 0.96, clamp(depth / 6.0, 0.0, 1.0));
+  float alpha = mix(0.50, 0.96, clamp(depth / 5.0, 0.0, 1.0));
+  alpha = mix(alpha, min(alpha, 0.55), thin);
   alpha = mix(alpha, 1.0, fres * 0.7);
   alpha = max(alpha, clamp(foam, 0.0, 1.0));
 
@@ -329,19 +388,78 @@ void main() {
   gl_FragColor = vec4(col, alpha);
 }`;
 
+/* Spray: one set of points for every splash there is, and not drawn at all
+   when there is none in the air. */
+const DROPS = 160, SIZE = new THREE.Vector2();
+function makeDrops(scene, u) {
+  const at = new Float32Array(DROPS * 4), vel = new Float32Array(DROPS * 3);
+  const geo = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(at, 4);
+  attr.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3));
+  geo.setAttribute('drop', attr);
+  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: { uFoam: u.uFoam, uSunCol: u.uSunCol, uTall: { value: 900 } },
+    vertexShader: `attribute vec4 drop; uniform float uTall;
+      void main() {
+        vec4 v = viewMatrix * vec4(drop.xyz, 1.0);
+        gl_Position = drop.w > 0.0 ? projectionMatrix * v : vec4(0.0, 0.0, 2.0, 1.0);
+        gl_PointSize = clamp(drop.w * uTall / -v.z, 1.0, 40.0);
+      }`,
+    fragmentShader: `precision mediump float; uniform vec3 uFoam;
+      void main() {
+        float r = length(gl_PointCoord - 0.5);
+        if (r > 0.5) discard;
+        gl_FragColor = vec4(uFoam * (0.82 + 0.18 * (1.0 - gl_PointCoord.y)), 0.85 * (1.0 - smoothstep(0.3, 0.5, r)));
+      }`,
+    transparent: true, depthWrite: false, fog: false,
+  }));
+  points.frustumCulled = false;
+  points.renderOrder = 2;
+  points.visible = false;
+  points.onBeforeRender = (renderer, _s, camera) => {
+    points.material.uniforms.uTall.value = renderer.getDrawingBufferSize(SIZE).y * camera.projectionMatrix.elements[5] / 2;
+  };
+  scene.add(points);
+  let next = 0;
+  return {
+    points,
+    throwUp(x, z, size) {
+      const n = Math.round(5 + size * 55);
+      for (let k = 0; k < n; k++) {
+        const i = next; next = (next + 1) % DROPS;
+        const a = Math.random() * Math.PI * 2, out = (0.3 + Math.random()) * (0.5 + size * 1.7);
+        const r = Math.random() * 0.16 * (1 + size * 2);
+        at[i * 4] = x + Math.cos(a) * r; at[i * 4 + 1] = WORLD.seaLevel + 0.02; at[i * 4 + 2] = z + Math.sin(a) * r;
+        at[i * 4 + 3] = 0.014 + Math.random() * 0.022;
+        vel[i * 3] = Math.cos(a) * out; vel[i * 3 + 1] = (0.5 + Math.random()) * (1.1 + size * 2.3); vel[i * 3 + 2] = Math.sin(a) * out;
+      }
+      points.visible = true;
+    },
+    update(dt) {
+      if (!points.visible) return;
+      let live = 0;
+      for (let i = 0; i < DROPS; i++) {
+        if (at[i * 4 + 3] <= 0) continue;
+        vel[i * 3 + 1] -= 9.8 * dt;
+        for (let j = 0; j < 3; j++) at[i * 4 + j] += vel[i * 3 + j] * dt;
+        if (at[i * 4 + 1] < WORLD.seaLevel) at[i * 4 + 3] = 0; else live++;
+      }
+      attr.needsUpdate = true;
+      points.visible = live > 0;
+    },
+  };
+}
+
 export class Sea {
   constructor(scene, heightmap) {
     const size = heightmap.size;
-    const bytes = new Uint8Array(size * size);
-    let minH = Infinity, maxH = -Infinity;
-    for (let i = 0; i < heightmap.data.length; i++) {
-      minH = Math.min(minH, heightmap.data[i]);
-      maxH = Math.max(maxH, heightmap.data[i]);
-    }
-    for (let i = 0; i < heightmap.data.length; i++) {
-      bytes[i] = Math.round(((heightmap.data[i] - minH) / (maxH - minH)) * 255);
-    }
-    const tex = new THREE.DataTexture(bytes, size, size, THREE.RedFormat);
+    /* Metres, in half floats. Bytes spread over the height of the mountains
+       come out more than a metre to a step, and the whole shelf this sea
+       lies on is only a few deep. */
+    const texels = new Uint16Array(size * size);
+    for (let i = 0; i < texels.length; i++) texels[i] = THREE.DataUtils.toHalfFloat(heightmap.data[i]);
+    const tex = new THREE.DataTexture(texels, size, size, THREE.RedFormat, THREE.HalfFloatType);
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
@@ -351,8 +469,6 @@ export class Sea {
       uTime: { value: 0 },
       uHalf: { value: heightmap.half },
       uRange: { value: heightmap.half * 2 },
-      uMinH: { value: minH },
-      uMaxH: { value: maxH },
       uSea: { value: WORLD.seaLevel },
       uRain: { value: 0 },
       uShallow: { value: new THREE.Color(0x2f7f93) },
@@ -365,7 +481,13 @@ export class Sea {
       uFogNear: { value: 260 },
       uFogFar: { value: 1600 },
       uCam: { value: new THREE.Vector3() },
+      uBody: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uBodyDir: { value: new THREE.Vector2(0, 1) },
+      uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     };
+    this.nextRing = 0;
+    this.body = { amount: 0, speed: 0 };
+    this.drops = makeDrops(scene, this.uniforms);
 
     const geo = new THREE.PlaneGeometry(3400, 3400, 160, 160);
     geo.rotateX(-Math.PI / 2);
@@ -373,6 +495,7 @@ export class Sea {
       uniforms: this.uniforms,
       vertexShader: WATER_VERT,
       fragmentShader: WATER_FRAG,
+      defines: { RINGS },
       transparent: true,
       fog: false,
     }));
@@ -381,7 +504,42 @@ export class Sea {
     scene.add(this.mesh);
   }
 
+  /** Where the hero is in it, `amount` 0 for not at all. */
+  setBody(x, z, yaw, amount, speed) {
+    this.body.amount = amount; this.body.speed = speed;
+    this.uniforms.uBody.value.x = x; this.uniforms.uBody.value.y = z;
+    this.uniforms.uBodyDir.value.set(Math.sin(yaw), Math.cos(yaw));
+  }
+
+  /** One ring, running out and dying. */
+  ripple(x, z, strength) {
+    this.uniforms.uRing.value[this.nextRing].set(x, z, 0, strength);
+    this.nextRing = (this.nextRing + 1) % RINGS;
+  }
+
+  /** A ring and the water thrown up with it. 1 is a man falling in. */
+  splash(x, z, size) {
+    this.ripple(x, z, Math.min(1, 0.25 + size));
+    this.drops.throwUp(x, z, size);
+  }
+
+  dispose(scene) {
+    for (const m of [this.mesh, this.drops.points]) {
+      scene.remove(m);
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    this.uniforms.uHeight.value.dispose();
+  }
+
   update(dt, camPos, sky, wallTime) {
+    for (const q of this.uniforms.uRing.value) if (q.w > 0 && (q.z += dt) > 3) q.w = 0;
+    this.drops.update(dt);
+    const b = this.uniforms.uBody.value;
+    b.z += (this.body.amount - b.z) * (1 - Math.exp(-5 * dt));
+    b.w += (this.body.speed - b.w) * (1 - Math.exp(-4 * dt));
+    // the foam goes when he does; the rings he left still have a second to run
+    if (b.z < 0.002 && !this.body.amount) b.z = 0;
     this.uniforms.uTime.value = wallTime;
     this.uniforms.uCam.value.copy(camPos);
     this.uniforms.uSunDir.value.copy(sky.uniforms.uSunDir.value);

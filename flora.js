@@ -63,6 +63,8 @@ export const windUniforms = {
   uGust: { value: 0.0 },
   // where the eye is, for anything that thins out with range
   uEye: { value: new THREE.Vector2(0, 0) },
+  // whoever is wading through it: where he is, and where he was a moment ago
+  uTread: { value: new THREE.Vector4(1e5, 1e5, 1e5, 1e5) },
 };
 
 function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness = 1.6,
@@ -72,6 +74,22 @@ function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness
      beyond it. Shrinking each instance to nothing over the last few
      metres costs one distance per vertex and no sorting, and the band
      ends where nobody can see it end. */
+  /* Grass and low shrubs give way to a pair of legs and are slow to come
+     back up, so a line stays open behind you for a moment. Trees do not. */
+  const treadCode = pivot > 0 ? '' : `
+          {
+            vec2 at = (instanceMatrix * vec4(transformed, 1.0)).xz;
+            vec2 run = uTread.zw - uTread.xy;
+            float along = clamp(dot(at - uTread.xy, run) / max(dot(run, run), 1e-4), 0.0, 1.0);
+            vec2 off = at - uTread.xy - run * along;
+            float gap = length(off);
+            float give = (1.0 - smoothstep(0.12, 0.85, gap)) * (1.0 - along * 0.7) * clamp(up * 1.6, 0.0, 1.0);
+            if (give > 0.001) {
+              vec3 push = vec3(off.x, 0.0, off.y) / max(gap, 0.05) * give * 0.5;
+              transformed += push * mat3(instanceMatrix) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+              transformed.y *= 1.0 - give * 0.45;
+            }
+          }`;
   const fadeCode = fade ? `
           {
             float fd = distance(iPos.xz, uEye);
@@ -82,9 +100,10 @@ function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness
     shader.uniforms.uWind = windUniforms.uWind;
     shader.uniforms.uGust = windUniforms.uGust;
     shader.uniforms.uEye = windUniforms.uEye;
+    shader.uniforms.uTread = windUniforms.uTread;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; uniform vec2 uWind; uniform float uGust; uniform vec2 uEye;`)
+        uniform float uTime; uniform vec2 uWind; uniform float uGust; uniform vec2 uEye; uniform vec4 uTread;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           #ifdef USE_INSTANCING
@@ -100,6 +119,8 @@ function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness
           float amp = ${amount.toFixed(3)} * (0.45 + roll * 0.75 + uGust);
           transformed.xz += uWind * (wave * amp * w);
           transformed.y -= w * abs(wave) * amp * 0.22;
+          #ifdef USE_INSTANCING${treadCode}
+          #endif
         }`);
   };
   material.customProgramCacheKey = () =>
@@ -1391,8 +1412,16 @@ export function makeBushes(scene, gradient) {
   };
 }
 
-export function updateWind(t, gust, eye) {
+export function updateWind(t, gust, eye, body, dt = 0) {
   windUniforms.uTime.value = t;
   windUniforms.uGust.value = gust;
   if (eye) windUniforms.uEye.value.set(eye.x, eye.z);
+  if (body) {
+    const v = windUniforms.uTread.value;
+    // over the top of it, he touches nothing
+    const x = body.grounded ? body.x : 1e5, z = body.grounded ? body.z : 1e5;
+    if (Math.hypot(v.z - x, v.w - z) > 12) { v.z = x; v.w = z; }
+    const k = 1 - Math.exp(-2.6 * dt);
+    v.set(x, z, v.z + (x - v.z) * k, v.w + (z - v.w) * k);
+  }
 }
