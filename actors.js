@@ -4,12 +4,13 @@
    rather than rendered.
    ============================================================ */
 
-import { buildHumanoid, setHumanoidGradient, bodyMaterial } from './humanoid.js';
+import { buildHumanoid, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
 import { buildBody, skinnedOutline, inked } from './skin.js';
-import { solid } from './look.js';
+import { makeCloak, moveCloak } from './cloth.js';
+import { solid, isInk } from './look.js';
 import {
-  walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim,
-  gallopAlong, horseRate,
+  walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim, limber,
+  gallopAlong, horseRate, crawl, lumber, flutter, level,
 } from './motion.js';
 export { strideRate };
 
@@ -69,6 +70,7 @@ export function addOutline(root, thickness = 0.022) {
     shell.renderOrder = -1;
     shell.userData.noOutline = true;
     shell.userData.isShell = true;
+    shell.visible = isInk();
     m.parent.add(shell);
     m.userData.shell = shell;
   }
@@ -121,73 +123,73 @@ function limb(parent, r, len, color, x, y, z) {
 /* Picked for value separation first, hue second: every part that touches
    another sits at a clearly different brightness, which is what makes a small
    figure legible at distance. */
-const TUNIC = 0x414c59, TUNIC_DK = 0x2a323c, SKIN = 0xeec49b;
+const TUNIC = 0x414c59, TUNIC_DK = 0x2a323c, SKIN = 0xf2bd92;
 const HAIR = 0xa8502a, HAIR_DK = 0x76331a;
 const BOOT = 0x4a3318, BOOT_CUFF = 0x7d5729;
 const BELT = 0x53391e, BUCKLE = 0xe0bc57;
 const PANT = 0xb9ae92, LINEN = 0xe7dec8;
 
+/* The hood of the cloak lies back on his shoulders: a roll of cloth round
+   the neck, open at the throat, and the bag of it hanging behind. */
+const CLOAK = 0x5a4a3a, CLOAK_DK = 0x41352a, CLOAK_LT = 0x766350;
+function cowl(y) {
+  const w = [['chest', 1]], ny = y.yNeck;
+  const roll = [], bag = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = -2.55 + 5.1 * i / 12, back = 0.5 + 0.5 * Math.cos(a), fold = Math.sin(i * 2.3) * 0.006;
+    roll.push({
+      p: [Math.sin(a) * (0.118 + fold), ny - 0.048 + back * 0.034 - (1 - back) * 0.036, -0.012 - Math.cos(a) * 0.112],
+      rx: 0.028 + 0.016 * back + fold, rz: 0.024 + 0.014 * back, c: i % 3 === 1 ? CLOAK_DK : i % 3 ? CLOAK : CLOAK_LT, w,
+    });
+  }
+  for (const [dy, z, rx, rz, c] of [[0.030, -0.128, 0.105, 0.030, CLOAK_LT], [-0.015, -0.162, 0.138, 0.040, CLOAK], [-0.075, -0.186, 0.132, 0.042, CLOAK], [-0.135, -0.194, 0.092, 0.034, CLOAK_DK], [-0.185, -0.186, 0.030, 0.016, CLOAK_DK]])
+    bag.push({ p: [0, ny + dy - 0.03, z], rx, rz, c, w, lobes: 5, lobeAmp: 0.05 });
+  return [
+    { path: true, across: [0, 1, 0], radial: 10, smooth: 2, capLift: 0.012, rings: roll },
+    { path: true, radial: 16, smooth: 3, capLift: 0.01, rings: bag },
+    // a brass clasp at the throat
+    { w, c: BUCKLE, shape: new THREE.SphereGeometry(0.021, 10, 8), at: new THREE.Matrix4().makeTranslation(0.052, ny - 0.105, 0.128).multiply(new THREE.Matrix4().makeScale(1, 1, 0.5)) },
+    { w, c: BUCKLE, shape: new THREE.SphereGeometry(0.021, 10, 8), at: new THREE.Matrix4().makeTranslation(-0.052, ny - 0.105, 0.128).multiply(new THREE.Matrix4().makeScale(1, 1, 0.5)) },
+    // and one on the belt
+    { w: [['hips', 0.8], ['spine', 0.2]], c: BUCKLE, shape: new THREE.TorusGeometry(0.026, 0.007, 6, 14), at: new THREE.Matrix4().makeTranslation(0, y.yHips + 0.057, 0.139) },
+  ];
+}
+
 export function makePlayer() {
   const h = buildHumanoid({
-    hipY: 0.86, torso: 0.60, neckLen: 0.23, headR: 0.165,
-    waist: 0.17, chest: 0.205, neckR: 0.085,
-    shoulderX: 0.205, upper: 0.30, fore: 0.28, armR: 0.072,
-    stance: 0.125, thigh: 0.44, shin: 0.40, legR: 0.1,
-    skirt: true, head: 'human', ink: 0.021,
-    hair: HAIR,
-    sleeve: LINEN, cuff: LINEN,
-    eyeIris: 0x2b3550,
+    fine: true,
+    hipY: 0.86, torso: 0.60, neckLen: 0.205, headR: 0.142,
+    waist: 0.158, chest: 0.198, neckR: 0.062,
+    shoulderX: 0.196, upper: 0.30, fore: 0.28, armR: 0.062,
+    stance: 0.098, thigh: 0.44, shin: 0.40, legR: 0.098,
+    skirt: 0.42, head: 'human', ink: 0.021,
+    hair: HAIR, hairStyle: 'long', browColor: 0x7a3a1e,
+    sleeve: LINEN, cuff: BOOT_CUFF,
+    eyeIris: 0x3f7d55,
     palette: {
       body: TUNIC, bodyDark: TUNIC_DK, limb: PANT, skin: SKIN,
       belt: BELT, boot: BOOT, accent: BOOT_CUFF, trim: LINEN,
     },
+    extra: cowl,
   });
   const b = h.bones;
   const root = h.root;
-  root.userData = {};
 
-  // hair: a fringe and side locks sitting on the skull
-  const hair = new THREE.Group();
-  b.head.add(hair);
-  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), toon(HAIR));
-  fringe.position.set(0, 0.036, -0.014);
-  fringe.scale.set(1.02, 0.6, 1.14);
-  fringe.userData.noOutline = true;
-  hair.add(fringe);
-  const nape = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), toon(HAIR_DK));
-  nape.position.set(0, -0.055, -0.135);
-  nape.rotation.x = 2.5;
-  nape.scale.set(1.1, 0.95, 0.8);
-  hair.add(nape);
-  for (const s of [-1, 1]) {
-    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.17, 6), toon(HAIR));
-    lock.position.set(s * 0.135, -0.05, -0.02);
-    lock.rotation.set(0.1, 0, -s * 0.2);
-    lock.rotation.x = Math.PI;
-    lock.userData.noOutline = true;
-    hair.add(lock);
-  }
-
-  // hood, parented to the head so it rides with it
-  const hat = new THREE.Group();
-  hat.position.set(0, 0, -0.006);
-  b.head.add(hat);
-  const tailSegs = buildHood(hat);
-
-  // the cloak itself: it hangs from the shoulders, not the head
-  const cloakRoot = new THREE.Group();
-  cloakRoot.position.set(0, 0.30, -0.02);
-  b.chest.add(cloakRoot);
-  const cloakSegs = buildCloak(cloakRoot);
+  const cloak = makeCloak(b.chest, { light: CLOAK_LT, mid: CLOAK, dark: CLOAK_DK, trim: 0x8a6f45 });
+  root.add(cloak.mesh);
 
   // gear
   const sheath = new THREE.Group();
-  sheath.position.set(-0.04, 0.16, -0.17);
-  sheath.rotation.set(0.25, 0, -0.5);
-  b.chest.add(sheath);
-  const sh = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.6, 0.05), toon(0x5c3e22));
-  sh.position.y = 0.08;
-  sheath.add(sh);
+  sheath.position.set(0.155, -0.02, -0.03);        // on the hip, where the cloak falls over it
+  sheath.rotation.set(0.42, 0, 0.10);
+  b.hips.add(sheath);
+  sheath.add(inked([{
+    radial: 10, smooth: 2, rings: [
+      ring0(-0.62, 0.012, 0.010, IRON), ring0(-0.56, 0.026, 0.014, IRON), ring0(-0.54, 0.030, 0.015, 0x5c3e22),
+      ring0(-0.10, 0.038, 0.018, 0x5c3e22), ring0(-0.02, 0.042, 0.021, BOOT_CUFF), ring0(0.02, 0.042, 0.021, BOOT_CUFF),
+      ring0(0.03, 0.016, 0.014, GRIP), ring0(0.045, 0.075, 0.016, IRON), ring0(0.06, 0.016, 0.014, GRIP), ring0(0.17, 0.018, 0.016, GRIP), ring0(0.19, 0.026, 0.024, IRON), ring0(0.215, 0.012, 0.012, IRON),
+    ],
+  }], gearMat(), 0.005, 0x131722));
 
   const sword = new THREE.Group();
   sword.visible = false;
@@ -206,204 +208,13 @@ export function makePlayer() {
 
   root.userData = {
     skinned: true, mesh: h.mesh, body: h.body,
-    hips: b.hips, chest: b.chest, neck: b.neck, head: b.head, hat, tailSegs,
+    hips: b.hips, spine: b.spine, chest: b.chest, neck: b.neck, head: b.head,
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    sword, bow, glider, sheath, cloak: cloakSegs,
+    sword, bow, glider, sheath, cloak,
   };
   return root;
-}
-
-/* The hood of a travelling cloak, not a hat: a cowl roll that frames the
-   face, a crown that lies close to the skull, and a peak that falls back
-   over the shoulders under its own weight. The peak is a short chain of
-   segments on a damped spring, so it lags behind every turn and settles. */
-const CLOAK = 0x4c4238, CLOAK_DK = 0x2f2822, CLOAK_LT = 0x635648;
-const TAIL_SEGS = 4;
-
-function buildHood(hat) {
-  // The crown is swept up the y axis with a far shallower front depth than
-  // back, which is what opens it over the face instead of enclosing it. The
-  // peak is then swept backward along its own z axis, as the cross sections
-  // have to stay square to the fall rather than to the world.
-  const defs = [{ name: 'capRoot', pos: [0, 0, 0] }];
-  const PEAK_X = 0, PEAK_Y = 0.20, PEAK_Z = -0.15;
-  const L = 0.075;
-  for (let i = 0; i < TAIL_SEGS; i++) {
-    defs.push({
-      name: 't' + i,
-      parent: i === 0 ? 'capRoot' : 't' + (i - 1),
-      pos: i === 0 ? [PEAK_X, PEAK_Y, PEAK_Z] : [0, 0, -L],
-    });
-  }
-  const W = [['capRoot', 1]];
-
-  // The skull is 0.135 across and 0.17 deep at its widest, so the cloth has
-  // to clear both; the front depth stays small, which is what leaves the
-  // face out in the open instead of walling it in.
-  const shell = [
-    { p: [0, -0.125, -0.02], rx: 0.148, rzF: 0.050, rzB: 0.178, c: CLOAK_DK, w: W, lobes: 4, lobeAmp: 0.012 },
-    { p: [0, -0.060, -0.02], rx: 0.180, rzF: 0.062, rzB: 0.214, c: CLOAK_DK, w: W, lobes: 4, lobeAmp: 0.016 },
-    { p: [0, 0.005, -0.02], rx: 0.194, rzF: 0.056, rzB: 0.232, c: CLOAK, w: W, lobes: 5, lobeAmp: 0.018 },
-    { p: [0, 0.072, -0.02], rx: 0.197, rzF: 0.048, rzB: 0.236, c: CLOAK, w: W, lobes: 5, lobeAmp: 0.020 },
-    { p: [0, 0.140, -0.024], rx: 0.186, rzF: 0.040, rzB: 0.226, c: CLOAK, w: W, lobes: 5, lobeAmp: 0.022 },
-    { p: [0, 0.198, -0.034], rx: 0.156, rzF: 0.034, rzB: 0.198, c: CLOAK_LT, w: W, lobes: 4, lobeAmp: 0.020 },
-    { p: [0, 0.248, -0.052], rx: 0.108, rzF: 0.028, rzB: 0.150, c: CLOAK_LT, w: W },
-  ];
-
-  // the peak, stacked backward along its own axis and blunt at the end
-  const peak = [];
-  for (let i = 0; i <= TAIL_SEGS; i++) {
-    const t = i / TAIL_SEGS;
-    const r = 0.104 * (1 - t * 0.74) - t * t * 0.014;   // tapers, never a needle
-    const bone = 't' + Math.min(TAIL_SEGS - 1, i);
-    const prev = 't' + Math.max(0, Math.min(TAIL_SEGS - 1, i - 1));
-    peak.push({
-      p: [PEAK_X, PEAK_Y, PEAK_Z - i * L],
-      rx: r * 1.14, rz: r,
-      c: i % 2 ? CLOAK : CLOAK_DK,
-      w: [[prev, 0.3], [bone, 0.7]],
-      lobes: i < TAIL_SEGS ? 3 : 0, lobeAmp: 0.028, lobePhase: i * 0.8,
-    });
-  }
-
-  const { mesh, bones } = buildBody(defs, [
-    { rings: shell, radial: 18, capLift: 0.02 },
-    { rings: peak, radial: 12, axis: 'z', capLift: 0.016 },
-  ], bodyMaterial());
-  hat.add(mesh);
-  hat.add(skinnedOutline(mesh, 0.008, new THREE.Color(CLOAK).multiplyScalar(0.14).getHex()));
-
-  // it leaves the crown heading back and down, then lies along the shoulders
-  const segs = [];
-  for (let i = 0; i < TAIL_SEGS; i++) {
-    const node = bones['t' + i];
-    let rest;
-    if (i === 0) rest = -0.46;
-    else if (i === 1) rest = -0.40;
-    else rest = -0.26;
-    const restY = 0.015 + i * 0.006;
-    node.rotation.set(rest, restY, 0);
-    segs.push({ node, rest, restY, ax: rest, ay: restY, vx: 0, vy: 0 });
-  }
-  return segs;
-}
-
-/* The cloak proper. It hangs off the shoulders, wraps round the sides and
-   falls to mid-thigh, open down the front so the arms stay free. Four bones
-   down its length carry the weight, so it lags on a turn and lifts in a run. */
-const CLOAK_SEGS = 4;
-
-function buildCloak(anchor) {
-  const defs = [{ name: 'clRoot', pos: [0, 0, 0] }];
-  const SEG = 0.26;
-  for (let i = 0; i < CLOAK_SEGS; i++) {
-    defs.push({
-      name: 'c' + i,
-      parent: i === 0 ? 'clRoot' : 'c' + (i - 1),
-      pos: i === 0 ? [0, -0.06, 0] : [0, -SEG, 0],
-    });
-  }
-
-  // rzF stays small and rzB wide: the cloth closes behind and stops at the
-  // collarbones, which is what leaves the front open instead of a sack
-  const prof = [
-    [0.10, 0.175, 0.075, 0.150],
-    [0.02, 0.225, 0.105, 0.205],
-    [-0.14, 0.250, 0.120, 0.240],
-    [-0.38, 0.272, 0.132, 0.272],
-    [-0.62, 0.300, 0.142, 0.300],
-    [-0.86, 0.330, 0.152, 0.330],
-    [-1.06, 0.352, 0.160, 0.352],
-  ];
-  const rings = prof.map(([y, rx, rzF, rzB], i) => {
-    const t = (0.10 - y) / 1.16;                 // 0 at the collar, 1 at the hem
-    const b0 = Math.min(CLOAK_SEGS - 1, Math.floor(t * CLOAK_SEGS));
-    const b1 = Math.min(CLOAK_SEGS - 1, b0 + 1);
-    const f = t * CLOAK_SEGS - b0;
-    return {
-      p: [0, y, -0.02], rx, rzF, rzB,
-      c: i === 0 ? CLOAK_LT : i % 2 ? CLOAK : CLOAK_DK,
-      w: [['c' + b0, 1 - f * 0.5], ['c' + b1, f * 0.5]],
-      lobes: 6, lobeAmp: 0.016 + t * 0.022, lobePhase: i * 0.6,
-    };
-  });
-
-  const { mesh, bones } = buildBody(defs, [{ rings, radial: 20, capLift: 0.01 }], bodyMaterial());
-  mesh.userData.twoSided = true;
-  anchor.add(mesh);
-  anchor.add(skinnedOutline(mesh, 0.009, new THREE.Color(CLOAK).multiplyScalar(0.14).getHex()));
-
-  const segs = [];
-  for (let i = 0; i < CLOAK_SEGS; i++) {
-    const node = bones['c' + i];
-    const rest = i === 0 ? 0.02 : 0.015;
-    node.rotation.set(rest, 0, 0);
-    segs.push({ node, rest, ax: rest, ay: 0, vx: 0, vy: 0 });
-  }
-  return segs;
-}
-
-/* Cloth has no reason to stay still. Running drags the hem back, a hard turn
-   throws it wide, and a breath of wind moves it even standing. */
-function simulateCloak(segs, dt, s) {
-  const step = Math.min(dt, 1 / 30);
-  const run = Math.min(1, s.speed / 11);
-  const swing = Math.max(-1, Math.min(1, -(s.turn || 0) * 2.0));
-  const air = (s.state === 'air' || s.state === 'glide') ? 1 : 0;
-  const swim = s.state === 'swim' ? 1 : 0;
-  const breeze = Math.sin(s.t * 1.7) * 0.03 + Math.sin(s.t * 2.9 + 0.8) * 0.018;
-  const bounce = s.speed > 1 ? Math.sin(s.phase * 2) * 0.05 * run : 0;
-
-  for (let i = 0; i < segs.length; i++) {
-    const g = segs[i];
-    const k = (i + 1) / segs.length;
-    // wet cloth trails along his back, or floats up round him while he treads
-    const tx = swim ? lerp(0.55, 0.10, Math.min(1, run * 3)) * k + Math.sin(s.t * 2.6 - i * 0.9) * 0.10 * k
-      : g.rest + (run * 0.62 + air * 0.34) * k + bounce * k + breeze * k;
-    const ty = swing * 0.22 * k + breeze * k * 0.6;
-    g.vx += (tx - g.ax) * 54 * step;
-    g.vy += (ty - g.ay) * 54 * step;
-    const d = Math.exp(-7.5 * step);
-    g.vx *= d; g.vy *= d;
-    g.ax += g.vx * step;
-    g.ay += g.vy * step;
-    g.node.rotation.x = g.ax;
-    g.node.rotation.y = g.ay;
-  }
-}
-
-/* A damped spring per segment. The drive comes from how fast the hero is
-   moving and turning, so the tail streams out in a sprint, swings wide on a
-   hard turn, and lifts in the air. */
-function simulateCap(segs, dt, s) {
-  const step = Math.min(dt, 1 / 30);
-  const run = Math.min(1, s.speed / 12);
-  const swing = Math.max(-1, Math.min(1, -(s.turn || 0) * 2.4));
-  const airborne = (s.state === 'air' || s.state === 'glide') ? 1 : 0;
-  const climbing = s.state === 'climb' ? 1 : 0;
-  const swim = s.state === 'swim' ? 1 : 0;
-  // Drag straightens the chain out behind rather than bending it further:
-  // the faster you go, the less of the resting droop is left.
-  const flat = Math.min(0.95, run * 0.82 + airborne * 0.4 + swim * 0.8);
-  const breeze = Math.sin(s.t * 2.1) * 0.05 + Math.sin(s.t * 3.7 + 1.3) * 0.025;
-  const bounce = s.speed > 1 ? Math.sin(s.phase * 2) * 0.035 * run : 0;
-
-  for (let i = 0; i < segs.length; i++) {
-    const g = segs[i];
-    const k = (i + 1) / segs.length;
-    const tx = g.rest * (1 - flat + climbing * 0.45) + bounce * k;
-    const ty = g.restY * (1 - flat * 0.6) + swing * 0.16 * k + breeze * k * (1 + run);
-    g.vx += (tx - g.ax) * 62 * step;
-    g.vy += (ty - g.ay) * 62 * step;
-    const d = Math.exp(-8.5 * step);
-    g.vx *= d; g.vy *= d;
-    g.ax += g.vx * step;
-    g.ay += g.vy * step;
-    g.node.rotation.x = g.ax;
-    g.node.rotation.y = g.ay;
-  }
 }
 
 /* ---------------- gear, built the same way the bodies are ----------------
@@ -574,87 +385,19 @@ function buildGlider(g) {
 /* ============================================================
    Enemies
    ============================================================ */
-function humanoid(o) {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const hips = new THREE.Group();
-  hips.position.y = o.hip;
-  body.add(hips);
-
-  const legL = limb(hips, o.legR, o.legLen, o.skinDark, -o.stance, 0, 0);
-  const legR = limb(hips, o.legR, o.legLen, o.skinDark, o.stance, 0, 0);
-  const kneeL = new THREE.Group(); kneeL.position.y = -(o.legLen + o.legR * 2); legL.add(kneeL);
-  const kneeR = new THREE.Group(); kneeR.position.y = -(o.legLen + o.legR * 2); legR.add(kneeR);
-  cap(kneeL, o.legR * 0.85, o.legLen * 0.8, o.skinDark, 0, -o.legLen * 0.5, 0);
-  cap(kneeR, o.legR * 0.85, o.legLen * 0.8, o.skinDark, 0, -o.legLen * 0.5, 0);
-
-  const chest = new THREE.Group();
-  hips.add(chest);
-  const torso = cap(chest, o.chestR, o.chestLen, o.skin, 0, o.chestLen * 0.5 + o.chestR * 0.4, 0);
-  torso.scale.set(1.12, 1, 0.9);
-  box(chest, o.chestR * 2.35, o.chestR * 0.3, o.chestR * 1.95, o.skinDark, 0, o.chestR * 0.18, 0);
-  if (o.belly) sphere(chest, o.chestR * 0.95, o.skinDark, 0, o.chestLen * 0.35, o.chestR * 0.45).scale.set(1, 0.9, 0.7);
-
-  const shoulderY = o.chestLen + o.chestR * 0.5;
-  const armL = limb(chest, o.armR, o.armLen, o.skin, -o.chestR * 1.25, shoulderY, 0);
-  const armR = limb(chest, o.armR, o.armLen, o.skin, o.chestR * 1.25, shoulderY, 0);
-  const elbowL = new THREE.Group(); elbowL.position.y = -(o.armLen + o.armR * 2); armL.add(elbowL);
-  const elbowR = new THREE.Group(); elbowR.position.y = -(o.armLen + o.armR * 2); armR.add(elbowR);
-  cap(elbowL, o.armR * 0.9, o.armLen * 0.9, o.skin, 0, -o.armLen * 0.55, 0);
-  cap(elbowR, o.armR * 0.9, o.armLen * 0.9, o.skin, 0, -o.armLen * 0.55, 0);
-  const handL = new THREE.Group(); handL.position.y = -(o.armLen + o.armR * 1.3); elbowL.add(handL);
-  const handR = new THREE.Group(); handR.position.y = -(o.armLen + o.armR * 1.3); elbowR.add(handR);
-  sphere(handL, o.armR * 1.15, o.skinDark);
-  sphere(handR, o.armR * 1.15, o.skinDark);
-
-  const neck = new THREE.Group();
-  neck.position.y = shoulderY + o.chestR * 0.45;
-  chest.add(neck);
-  const head = new THREE.Group();
-  neck.add(head);
-
-  root.userData = {
-    shin: o.legLen * 0.9 + o.legR * 0.85, grip: GRIP_DOWN,
-    body, hips, chest, neck, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR,
-  };
-  return root;
-}
-
-function banditGear(head, hr, cloth, leather) {
-  // a strip of cloth wound over the nose and a flat leather cap: enough to
-  // read as a man who does not want to be recognised
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.95, hr * 0.92, hr * 0.52, 12), toon(cloth));
-  wrap.position.set(0, -hr * 0.22, hr * 0.06);
-  wrap.scale.z = 0.95;
-  head.add(wrap);
-  const cap1 = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.02, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), toon(leather));
-  cap1.position.set(0, hr * 0.34, -hr * 0.06);
-  cap1.scale.set(1, 0.72, 1.06);
-  head.add(cap1);
-  const brim = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.96, hr * 0.1, 6, 14), toon(leather));
-  brim.rotation.x = Math.PI / 2;
-  brim.position.set(0, hr * 0.3, -hr * 0.04);
-  head.add(brim);
-}
-
 export function makeBandit(tier = 0) {
-  // road bandits: leather, dyed wool and whatever blade they came by
-  const COATS = [0x6b4a33, 0x4a5366, 0x3b3a36, 0x6a5330];
-  const CLOTHS = [0x8e6a47, 0x6d7585, 0x55524b, 0x8a7246];
+  // road bandits: leather, dyed wool and whatever blade they came by. A strip
+  // of cloth over the nose: a man who does not want to be recognised
+  const COATS = [0x6b4a33, 0x4a5366, 0x46443e, 0x6a5330];
+  const CLOTHS = [0x8e4a37, 0x6d7585, 0x7a6a4a, 0x8a7246];
   const coat = COATS[tier % 4];
-  const rig = enemyBody(coat, {
-    hipY: 0.80, torso: 0.50, neckLen: 0.14, headR: 0.17,
-    waist: 0.18, chest: 0.21, neckR: 0.082,
-    shoulderX: 0.19, upper: 0.26, fore: 0.25, armR: 0.07,
-    stance: 0.13, thigh: 0.36, shin: 0.34, legR: 0.09,
-    head: 'human', ink: 0.022, height: 1.62,
-    weapon: 'club', skinTone: 0xe2b188,
-    eyeWhite: 0xf4ece0, eyeIris: 0x3a2d22,
+  return enemyBody(coat, {
+    ...FOLK_FRAME, chest: 0.20, armR: 0.064, skirt: 0.40, height: 1.62,
+    weapon: 'club', skinTone: 0xdca67c, eyeIris: 0x3a2d22, pants: 0x4a4238, belt: 0x33261a, boot: 0x33281e,
+    mask: CLOTHS[tier % 4], hair: [0x2e221a, 0x4a3524, 0x191512, 0x5c3a20][tier % 4],
+    hood: tier % 2 ? new THREE.Color(coat).multiplyScalar(0.8).getHex() : 0,
+    sleeve: CLOTHS[(tier + 1) % 4],
   });
-  banditGear(rig.userData.head, 0.17, CLOTHS[tier % 4],
-    new THREE.Color(coat).multiplyScalar(0.7).getHex());
-  return rig;
 }
 
 /* ============================================================
@@ -664,6 +407,16 @@ export function makeBandit(tier = 0) {
    pilgrims walking between the towns the road connects. Same body
    as everyone else, plain clothes, a pack or a staff.
    ============================================================ */
+/* An ordinary person, before clothes. */
+const FOLK_FRAME = {
+  hipY: 0.80, torso: 0.50, neckLen: 0.178, headR: 0.140,
+  waist: 0.158, chest: 0.186, neckR: 0.058,
+  shoulderX: 0.182, upper: 0.26, fore: 0.25, armR: 0.060,
+  stance: 0.092, thigh: 0.40, shin: 0.36, legR: 0.088,
+  head: 'human', ink: 0.022,
+};
+const HAIRS = [0x4a3422, 0x2a1f18, 0x7d5a34, 0x8f8a80, 0x5e3a22];
+
 const TRAVEL_COAT = [0x6d5f48, 0x4f5a62, 0x5e4b3c, 0x6a6453, 0x474f45];
 const TRAVEL_CLOTH = [0x9a8f72, 0x7c8691, 0x8d7560, 0x97917c, 0x72806d];
 
@@ -675,72 +428,63 @@ export function makeNoble(kind = 0) {
   const coat = NOBLE_COAT[kind % NOBLE_COAT.length];
   const trim = NOBLE_TRIM[kind % NOBLE_TRIM.length];
   const rig = enemyBody(coat, {
-    hipY: 0.82, torso: 0.52, neckLen: 0.16, headR: 0.17,
-    waist: 0.175, chest: 0.215, neckR: 0.08,
-    shoulderX: 0.195, upper: 0.26, fore: 0.25, armR: 0.068,
-    stance: 0.125, thigh: 0.37, shin: 0.35, legR: 0.088,
-    head: 'human', ink: 0.022, height: 1.66,
-    skinTone: 0xe6bb93, eyeWhite: 0xf4ece0, eyeIris: 0x2f3b4a,
+    ...FOLK_FRAME, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, height: 1.66,
+    chest: 0.19, skirt: 0.62, skinTone: 0xe6b48c, eyeIris: 0x2f3b4a, trim,
+    pants: 0x3a3430, boot: 0x2a201a, belt: trim, cuff: trim,
+    hair: HAIRS[(kind + 2) % 5], hairStyle: 'long', beard: kind % 2 ? 0 : HAIRS[(kind + 2) % 5],
   });
   const u = rig.userData;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 6, 14), toon(trim, 'cloth'));
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 0.3;
-  u.chest.add(collar);
-  const sash = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.24), toon(trim, 'cloth'));
-  sash.position.set(0.07, 0.08, 0.1);
-  sash.rotation.z = 0.32;
-  u.chest.add(sash);
   // a brimmed hat with a band
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.028, 14), toon(coat, 'cloth'));
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.024, 28), toon(coat, 'cloth'));
   brim.position.y = 0.13;
-  u.head.add(brim);
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.2, 12), toon(coat, 'cloth'));
+  u.crown.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.172, 0.2, 24), toon(coat, 'cloth'));
   crown.position.y = 0.24;
-  u.head.add(crown);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.022, 6, 14), toon(trim, 'cloth'));
+  u.crown.add(crown);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.018, 8, 28), toon(trim, 'cloth'));
   band.rotation.x = Math.PI / 2;
   band.position.y = 0.16;
-  u.head.add(band);
+  u.crown.add(band);
   return rig;
 }
 
 export function makeTraveller(kind = 0) {
   const coat = TRAVEL_COAT[kind % TRAVEL_COAT.length];
   const rig = enemyBody(coat, {
-    hipY: 0.80, torso: 0.50, neckLen: 0.15, headR: 0.17,
-    waist: 0.185, chest: 0.21, neckR: 0.082,
-    shoulderX: 0.19, upper: 0.26, fore: 0.25, armR: 0.07,
-    stance: 0.13, thigh: 0.36, shin: 0.34, legR: 0.09,
-    head: 'human', ink: 0.022, height: 1.62,
-    skinTone: kind % 2 ? 0xe2b188 : 0xd3a07a,
-    eyeWhite: 0xf4ece0, eyeIris: 0x3a2d22,
+    ...FOLK_FRAME, height: 1.62, skirt: [0.46, 0.38, 0.62, 0.80, 0.44][kind % 5],
+    waist: [0.170, 0.150, 0.182, 0.150, 0.160][kind % 5],
+    skinTone: [0xd3a07a, 0xe2b188, 0xc68d66, 0xe6b890, 0xd9a47c][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x3a2d22, 0x4a5a34, 0x2a2622][kind % 5],
+    pants: [0x4c4436, 0x5a5348, 0x3a352e, 0x4a3f38, 0x55503f][kind % 5], belt: 0x3a2a1c, boot: 0x3c2b1e, trim: 0xcfc4a8,
+    hair: HAIRS[kind % 5], hairStyle: kind % 5 === 3 ? 'long' : 'short',
+    beard: kind % 5 === 0 || kind % 5 === 2 ? HAIRS[kind % 5] : 0, beardLong: kind % 5 === 2,
+    hood: kind % 5 === 4 ? 0x5a5442 : 0,
   });
   const u = rig.userData;
   const cloth = TRAVEL_CLOTH[kind % TRAVEL_CLOTH.length];
 
   // a hat or a hood, so they are not all bareheaded
-  if (kind % 3 === 0) {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.03, 12), toon(cloth, 'cloth'));
+  if (kind % 3 === 0 && kind % 5 !== 3) {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.026, 28), toon(cloth, 'cloth'));
     brim.position.y = 0.12;
-    u.head.add(brim);
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(cloth, 'cloth'));
+    u.crown.add(brim);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.178, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(cloth, 'cloth'));
     crown.position.y = 0.13;
-    u.head.add(crown);
+    u.crown.add(crown);
   }
 
   // what they are carrying: a pack high on the back, or a walking staff
   if (kind % 2 === 0) {
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.2), toon(cloth, 'cloth'));
-    pack.position.set(0, 0.16, -0.22);
+    const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.12, 5, 14), toon(cloth, 'cloth'));
+    pack.position.set(0, 0.08, -0.22);
     pack.rotation.x = 0.12;
+    pack.scale.set(1.15, 1.2, 0.78);
     u.chest.add(pack);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 8), toon(0x8d8266, 'cloth'));
+    const roll = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.26, 4, 12), toon(0x8d8266, 'cloth'));
     roll.rotation.z = Math.PI / 2;
-    roll.position.set(0, 0.33, -0.22);
+    roll.position.set(0, 0.27, -0.21);
     u.chest.add(roll);
   } else {
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 1.5, 6), toon(0x6b5536, 'wood'));
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 1.5, 10), toon(0x6b5536, 'wood'));
     staff.position.y = -0.02;
     u.handR.add(staff);
     u.pole = true;
@@ -759,91 +503,104 @@ export function makeTraveller(kind = 0) {
    ============================================================ */
 const HIDE_COATS = [0x5a4030, 0x2e2722, 0x7a5a38, 0x8d7a62, 0x3f3a36];
 
+/* A beast is one skin over its bones, like a person: a barrel, a neck or a
+   haunch that runs into the next thing instead of a ball pushed into it. */
+const ball = (r, c, w, x, y, z, sx = 1, sy = 1, sz = 1, d = 10) => ({
+  w, c, shape: new THREE.SphereGeometry(r, d, Math.max(5, d - 3)),
+  at: new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeScale(sx, sy, sz)),
+});
+const spike = (r, h, c, w, x, y, z, rx = 0, rz = 0, seg = 7) => ({
+  w, c, shape: new THREE.ConeGeometry(r, h, seg),
+  at: new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz))),
+});
+/** [x, y, z, across, deep, colour, weights] rows into a tube along a path. */
+const along = (rows, radial, more) => ({
+  path: true, radial, smooth: 2, capLift: 0.01, ...more,
+  rings: rows.map(([x, y, z, rx, rz, c, w]) => ({ p: [x, y, z], rx, rz, c, w })),
+});
+function beast(defs, parts, ink, material) {
+  const { mesh, bones } = buildBody([{ name: 'base', pos: [0, 0, 0] }, ...defs], parts, material || bodyMaterial());
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body); body.add(mesh);
+  body.add(skinnedOutline(mesh, 0.014, ink));
+  return { root, body, mesh, b: bones };
+}
+
 export function makeHorse(kind = 0) {
   const hide = HIDE_COATS[kind % HIDE_COATS.length];
   const dark = new THREE.Color(hide).multiplyScalar(0.6).getHex();
   const mane = new THREE.Color(hide).multiplyScalar(0.42).getHex();
 
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  const torso = new THREE.Group();
-  torso.position.y = 1.08;
-  body.add(torso);
-  const barrel = sphere(torso, 0.46, hide, 0, 0, 0, 1);
-  barrel.scale.set(0.82, 0.92, 1.65);
-  const chest = sphere(torso, 0.40, hide, 0, 0.02, 0.52, 1);
-  chest.scale.set(0.9, 0.95, 0.8);
-  const rump = sphere(torso, 0.42, hide, 0, 0.04, -0.52, 1);
-  rump.scale.set(0.92, 0.98, 0.85);
-
-  // neck and head carried forward and down
-  const neck = new THREE.Group();
-  neck.position.set(0, 0.26, 0.74);
-  neck.rotation.x = 0.62;
-  torso.add(neck);
-  cap(neck, 0.17, 0.5, hide, 0, 0.26, 0);
-  const head = new THREE.Group();
-  head.position.y = 0.54;
-  neck.add(head);
-  head.rotation.x = 0.35;
-  const skull = sphere(head, 0.16, hide, 0, 0.04, 0.06, 1);
-  skull.scale.set(0.85, 0.95, 1.15);
-  const muzzle = cap(head, 0.09, 0.22, dark, 0, 0.02, 0.26);
-  muzzle.rotation.x = Math.PI / 2;
+  const pale = new THREE.Color(hide).multiplyScalar(1.14).getHex(), HOOF = 0x2a2520;
+  const defs = [
+    { name: 'torso', parent: 'base', pos: [0, 1.08, 0] },
+    { name: 'croup', parent: 'torso', pos: [0, 0.06, -0.16] },
+    { name: 'neck', parent: 'torso', pos: [0, 0.26, 0.74] },
+    { name: 'head', parent: 'neck', pos: [0, 0.54, 0] },
+  ];
+  for (let i = 0; i < 4; i++) defs.push({ name: 'tail' + i, parent: i ? 'tail' + (i - 1) : 'croup', pos: i ? [0, -0.18, 0] : [0, 0.12, -0.72] });
+  const T = [['torso', 1]], G = [['croup', 1]], N = [['neck', 1]], H = [['head', 1]];
+  const parts = [
+    // rump to breast: high over the hips, a dip for the saddle, up to the withers
+    along([
+      [0, 1.17, -0.88, 0.07, 0.10, hide, G], [0, 1.15, -0.80, 0.19, 0.23, hide, G], [0, 1.14, -0.62, 0.265, 0.315, hide, G], [0, 1.11, -0.38, 0.272, 0.310, hide, [['croup', 0.8], ['torso', 0.2]]],
+      [0, 1.07, -0.08, 0.288, 0.318, hide, [['croup', 0.35], ['torso', 0.65]]], [0, 1.06, 0.22, 0.280, 0.342, hide, T], [0, 1.085, 0.46, 0.250, 0.360, hide, T], [0, 1.12, 0.66, 0.205, 0.305, hide, T], [0, 1.13, 0.80, 0.110, 0.180, hide, T],
+    ], 18, { smooth: 3 }),
+    // the neck is written standing up; the pose lays it forward
+    along([
+      [0, 1.00, 0.50, 0.175, 0.250, hide, T], [0, 1.20, 0.62, 0.160, 0.270, hide, [['torso', 0.7], ['neck', 0.3]]], [0, 1.40, 0.715, 0.122, 0.215, hide, [['torso', 0.15], ['neck', 0.85]]],
+      [0, 1.60, 0.735, 0.098, 0.165, hide, N], [0, 1.78, 0.735, 0.086, 0.138, hide, [['neck', 0.75], ['head', 0.25]]], [0, 1.92, 0.725, 0.076, 0.110, hide, H],
+    ], 14, { smooth: 3 }),
+    along([
+      [0, 1.92, 0.64, 0.055, 0.070, hide, H], [0, 1.915, 0.72, 0.092, 0.118, hide, H], [0, 1.900, 0.83, 0.092, 0.122, hide, H], [0, 1.880, 0.96, 0.066, 0.090, hide, H],
+      [0, 1.868, 1.08, 0.052, 0.066, dark, H], [0, 1.860, 1.17, 0.056, 0.062, dark, H], [0, 1.852, 1.225, 0.040, 0.042, dark, H],
+    ], 14),
+  ];
   for (const s of [-1, 1]) {
-    const ear = cone(head, 0.04, 0.13, hide, s * 0.08, 0.18, -0.04, 5);
-    ear.rotation.z = -s * 0.2;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), toon(0x17120e, 'skin'));
-    eye.position.set(s * 0.13, 0.07, 0.12);
-    head.add(eye);
+    parts.push(along([[s * 0.052, 1.985, 0.70, 0.026, 0.018, hide, H], [s * 0.064, 2.050, 0.70, 0.030, 0.016, hide, H], [s * 0.070, 2.130, 0.715, 0.005, 0.004, dark, H]], 7));
+    parts.push(ball(0.026, 0x120d0a, H, s * 0.082, 1.935, 0.825, 0.6, 1, 1.1), ball(0.007, 0xffffff, H, s * 0.098, 1.947, 0.835, 1, 1, 1, 5));
+    parts.push(ball(0.013, 0x120d0a, H, s * 0.044, 1.872, 1.205, 0.6, 1, 1, 7));
   }
-  // mane down the neck
-  for (let i = 0; i < 6; i++) {
-    const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.1), toon(mane, 'hair'));
-    tuft.position.set(0, 0.08 + i * 0.09, -0.12);
-    neck.add(tuft);
+  // mane: a crest of hair that falls to one side, and a forelock
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8, y = lerp(1.38, 1.96, t), w = t > 0.85 ? H : [['neck', 1]], z = lerp(0.545, 0.615, t), j = Math.sin(i * 4.7);
+    parts.push(along([
+      [0, y + 0.02, z + 0.03, 0.030, 0.040, mane, w], [0.040, y + 0.015, z, 0.028, 0.050, mane, w], [0.105 + j * 0.008, y - 0.07, z + 0.035, 0.018, 0.048, mane, w], [0.118 + j * 0.012, y - 0.19 - j * 0.03, z + 0.055, 0.005, 0.012, mane, w],
+    ], 6, { across: [0, 1, 0] }));
   }
+  parts.push(along([[0, 2.00, 0.69, 0.035, 0.022, mane, H], [0.01, 2.01, 0.80, 0.040, 0.020, mane, H], [0.015, 1.97, 0.92, 0.008, 0.006, mane, H]], 6));
+  // tail: hair on a chain, so it can hang, swing and stream
+  const tw = i => [['tail' + i, 1]];
+  parts.push(along([
+    [0, 1.27, -0.84, 0.030, 0.034, hide, G], [0, 1.24, -0.885, 0.034, 0.036, mane, tw(0)], [0, 1.10, -0.89, 0.050, 0.052, mane, tw(0)], [0, 0.95, -0.89, 0.064, 0.066, mane, tw(1)],
+    [0, 0.78, -0.89, 0.066, 0.066, mane, tw(2)], [0, 0.60, -0.89, 0.048, 0.046, mane, tw(3)], [0, 0.42, -0.89, 0.006, 0.006, mane, tw(3)],
+  ], 9));
 
   const legs = [];
-  for (const [sx, sz, front] of [[-1, 1, 1], [1, 1, 1], [-1, -1, 0], [1, -1, 0]]) {
-    const leg = new THREE.Group();
+  [[-1, 1, 1], [1, 1, 1], [-1, -1, 0], [1, -1, 0]].forEach(([sx, sz, front], i) => {
     // a foreleg stands straight; a hind leg is longer and stands bent at the hock
     const upper = front ? 0.46 : 0.48, lowerLen = front ? 0.42 : 0.48;
-    leg.position.set(sx * 0.26, front ? 1.055 : 1.08, sz * 0.52);
-    body.add(leg);
-    cap(leg, front ? 0.085 : 0.10, upper - 0.10, hide, 0, -upper / 2, 0);
-    const lower = new THREE.Group();
-    lower.position.y = -upper;
-    leg.add(lower);
-    cap(lower, 0.055, lowerLen - 0.06, dark, 0, -lowerLen / 2, 0);
-    // pastern and hoof hang off the end, so the foot can flex on its own
-    const foot = new THREE.Group();
-    foot.position.y = -lowerLen;
-    lower.add(foot);
-    cap(foot, 0.05, 0.1, dark, 0, -0.05, 0);
-    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.1, 8), toon(0x2a2520, 'leather'));
-    hoof.position.y = -0.13;
-    foot.add(hoof);
-    legs.push({ leg, lower, foot, sz, front, upper, lowerLen, sole: 0.18 });
-  }
-
-  // tail: a chain, so it can hang, swing and stream
-  const tail = [];
-  let from = torso;
-  for (let i = 0; i < 4; i++) {
-    const n = new THREE.Group();
-    n.position.set(0, i ? -0.18 : 0.20, i ? 0 : -0.90);
-    from.add(n);
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07 - i * 0.012, 0.055 - i * 0.012, 0.22, 6), toon(mane, 'hair'));
-    seg.position.y = -0.1;
-    n.add(seg);
-    tail.push(n);
-    from = n;
-  }
-
-  root.userData = { horse: true, body, torso, neck, head, legs, tail, seed: kind * 1.7, height: 1.9, saddle: torso };
+    const x = sx * (front ? 0.165 : 0.175), y = front ? 1.055 : 1.08, z = sz * 0.52;
+    const [A, B, C] = ['leg' + i, 'low' + i, 'foot' + i];
+    defs.push({ name: A, parent: 'base', pos: [x, y, z] }, { name: B, parent: A, pos: [0, -upper, 0] }, { name: C, parent: B, pos: [0, -lowerLen, 0] });
+    const up = [[A, 1]], lo = [[B, 1]], k = [[A, 0.5], [B, 0.5]], body = [[front ? 'torso' : 'croup', 0.65], [A, 0.35]];
+    const kn = y - upper, ft = kn - lowerLen, sock = kind % 3 === 0 && i % 2 ? 0xcfc6b4 : dark;
+    parts.push(along(front ? [
+      [x * 0.72, y + 0.20, z - 0.02, 0.060, 0.130, hide, body], [x * 0.88, y + 0.02, z, 0.082, 0.140, hide, [[A, 0.7], ['torso', 0.3]]], [x, y - 0.18, z - 0.01, 0.070, 0.090, hide, up], [x, y - 0.33, z, 0.050, 0.058, hide, up],
+      [x, kn, z + 0.006, 0.047, 0.050, hide, k], [x, kn - 0.09, z, 0.034, 0.038, dark, lo], [x, kn - 0.28, z, 0.031, 0.038, dark, lo], [x, ft + 0.01, z - 0.004, 0.040, 0.046, sock, [[B, 0.5], [C, 0.5]]], [x, ft - 0.06, z + 0.004, 0.033, 0.036, sock, [[C, 1]]],
+    ] : [
+      [x * 0.70, y + 0.20, z + 0.02, 0.090, 0.200, hide, body], [x * 0.86, y - 0.02, z + 0.01, 0.112, 0.205, hide, [[A, 0.65], ['croup', 0.35]]], [x, y - 0.20, z + 0.02, 0.090, 0.135, hide, up], [x, y - 0.35, z, 0.056, 0.078, hide, up],
+      [x, kn, z - 0.012, 0.044, 0.062, hide, k], [x, kn - 0.10, z - 0.004, 0.036, 0.044, dark, lo], [x, kn - 0.32, z, 0.033, 0.040, dark, lo], [x, ft + 0.01, z - 0.004, 0.042, 0.048, sock, [[B, 0.5], [C, 0.5]]], [x, ft - 0.06, z + 0.004, 0.034, 0.038, sock, [[C, 1]]],
+    ], 10));
+    parts.push(along([[x, ft - 0.075, z + 0.004, 0.044, 0.048, sock, [[C, 1]]], [x, ft - 0.10, z + 0.012, 0.050, 0.056, HOOF, [[C, 1]]], [x, ft - 0.18, z + 0.026, 0.060, 0.070, HOOF, [[C, 1]]]], 10, { smooth: 1, capLift: 0 }));
+    legs.push({ A, B, C, sz, front, upper, lowerLen, sole: 0.18 });
+  });
+  const { root, body, b } = beast(defs, parts, mane);
+  root.userData = {
+    skinned: true, horse: true, body, torso: b.torso, croup: b.croup, neck: b.neck, head: b.head,
+    legs: legs.map(l => ({ ...l, leg: b[l.A], lower: b[l.B], foot: b[l.C] })), tail: [0, 1, 2, 3].map(i => b['tail' + i]),
+    seed: kind * 1.7, height: 1.9, saddle: b.torso,
+  };
   return root;
 }
 
@@ -972,59 +729,18 @@ function enemyBody(skin, o) {
   const light = new THREE.Color(skin).multiplyScalar(1.3).getHex();
   const h = buildHumanoid({
     ...o,
-    skirt: false,
-    eyeIris: o.eyeIris || 0x1b1a24,
-    eyeWhite: o.eyeWhite || 0xffe24a,
     palette: {
-      body: skin, bodyDark: dark, limb: dark, skin: o.skinTone || light,
-      belt: dark, boot: dark, accent: dark, trim: dark,
+      body: skin, bodyDark: dark, limb: o.pants || dark, skin: o.skinTone || light,
+      belt: o.belt || dark, boot: o.boot || dark, accent: o.boot || dark, trim: o.trim || dark,
     },
   });
   const b = h.bones;
   const root = h.root;
 
-  if (o.horn) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(o.headR * 0.22, o.headR * 1.3, 6), toon(0xe8ddc4));
-    horn.position.set(0, o.headR * 0.95, o.headR * 0.1);
-    horn.rotation.x = -0.35;
-    b.head.add(horn);
-  }
-  if (o.tusks) {
-    for (const s of [-1, 1]) {
-      const t = new THREE.Mesh(new THREE.ConeGeometry(o.headR * 0.11, o.headR * 0.5, 5), toon(0xeee6d0));
-      t.position.set(s * o.headR * 0.3, -o.headR * 0.1, o.headR * 1.35);
-      t.rotation.x = Math.PI * 0.92;
-      b.head.add(t);
-    }
-  }
-  if (o.bones) {
-    for (let i = 0; i < 3; i++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(o.chest * 0.95, 0.016, 5, 10, Math.PI), toon(0xf0ead6));
-      rib.position.set(0, o.torso * (0.18 + i * 0.16), 0);
-      rib.rotation.set(Math.PI / 2, 0, 0);
-      rib.scale.set(1, 0.75, 1);
-      b.spine.add(rib);
-    }
-  }
-  if (o.tail) {
-    const segs = [];
-    let parent = new THREE.Group();
-    parent.position.set(0, 0.02, -o.waist * 0.8);
-    b.hips.add(parent);
-    for (let i = 0; i < 5; i++) {
-      const n = new THREE.Group();
-      n.position.z = i === 0 ? 0 : -0.2;
-      parent.add(n);
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.075 - i * 0.013, 0.09 - i * 0.013, 0.21, 8), toon(skin));
-      seg.rotation.x = Math.PI / 2;
-      seg.position.z = -0.1;
-      n.add(seg);
-      n.rotation.x = -0.1;
-      segs.push(n);
-      parent = n;
-    }
-    root.userData.tail = segs;
-  }
+  // hats were cut for a bigger head: this carries them down to this one
+  const crown = new THREE.Group();
+  crown.scale.setScalar(o.headR / 0.165);
+  b.head.add(crown);
 
   let weapon = null;
   if (o.weapon) {
@@ -1039,11 +755,11 @@ function enemyBody(skin, o) {
 
   root.userData = {
     ...root.userData, skinned: true, mesh: h.mesh, body: h.body,
-    hips: b.hips, chest: b.chest, neck: b.neck, head: b.head,
+    hips: b.hips, spine: b.spine, chest: b.chest, neck: b.neck, head: b.head,
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    weapon, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
+    crown, weapon, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
   };
   return root;
 }
@@ -1053,45 +769,31 @@ export function makeMercenary(tier = 0) {
   const MAIL = [0x6b6f78, 0x5a5f69, 0x74685a];
   const skin = MAIL[tier % 3];
   const dark = new THREE.Color(skin).multiplyScalar(0.56).getHex();
-  const g = humanoid({
-    hip: 1.5, legLen: 0.46, legR: 0.16, stance: 0.26,
-    chestLen: 0.54, chestR: 0.38, armLen: 0.38, armR: 0.12,
-    skin, skinDark: dark, belly: true,
+  const IRON_HELM = 0x767a84, IRON_DK = 0x565962;
+  return enemyBody(skin, {
+    hipY: 1.24, torso: 0.80, neckLen: 0.27, headR: 0.205, waist: 0.285, chest: 0.345, neckR: 0.105,
+    shoulderX: 0.345, upper: 0.42, fore: 0.40, armR: 0.108, stance: 0.165, thigh: 0.62, shin: 0.56, legR: 0.142,
+    head: 'human', ink: 0.024, height: 2.6, weapon: 'spear', skirt: 0.46,
+    skinTone: 0xd9a67c, eyeIris: 0x3a3a42, pants: 0x3f3a34, boot: 0x2e2620, belt: 0x4a3220, trim: dark,
+    sleeve: 0x6a4a3a, cuff: IRON_DK, hair: 0x33261c, hairStyle: 'bald', beard: 0x3d2c1e, beardLong: true,
+    extra: y => {
+      const W = [['head', 1]], hr = y.hr, at = y.yHead, parts = [];
+      const put = p => [p[0] * hr, at + p[1] * hr, p[2] * hr];
+      // the helm: a riveted bowl drawn down over the ears and nape, open at the face
+      parts.push({ w: W, grid: { cols: 30, rows: 12, closed: true, at: (u, v) => {
+        const phi = -((u > 0.5 ? u - 1 : u) * Math.PI * 2), low = Math.abs(phi) < 0.95 ? 0.18 : -0.62;
+        const y0 = 1.22 + (low - 1.22) * v, ridge = Math.exp(-(phi * phi) / 0.01) * 0.05;
+        return [...put(onSkull(phi, y0, 0.15 + ridge + (v > 0.86 ? 0.05 : 0))), v > 0.80 ? IRON_DK : IRON_HELM];
+      } } });
+      parts.push({ path: true, radial: 8, smooth: 2, capLift: 0.004, rings: [[0.34, 1.02], [0.10, 1.08], [-0.18, 1.18], [-0.36, 1.20]].map(([yy, z], i) => ({ p: put([0, yy, z]), rx: hr * [0.13, 0.10, 0.10, 0.12][i], rz: hr * 0.035, c: IRON_DK, w: W })) });
+      for (const s of [-1, 1]) {
+        const k = [[s < 0 ? 'shoulderL' : 'shoulderR', 0.75], ['chest', 0.25]];
+        for (let i = 0; i < 3; i++) parts.push({ w: k, c: i % 2 ? IRON_HELM : IRON_DK, shape: new THREE.SphereGeometry(0.155 - i * 0.012, 18, 10, 0, Math.PI * 2, 0, 1.25),
+          at: new THREE.Matrix4().makeTranslation(s * (0.355 + i * 0.022), y.yShoulder - 0.035 - i * 0.065, 0).multiply(new THREE.Matrix4().makeRotationZ(-s * (0.35 + i * 0.14))) });
+      }
+      return parts;
+    },
   });
-  const head = g.userData.head;
-  const skull = sphere(head, 0.34, 0xe2b188, 0, 0.3, 0.02, 1);
-  skull.scale.set(0.96, 1.08, 1.06);
-  const jaw = sphere(head, 0.21, 0xd9a67c, 0, 0.14, 0.12, 1);
-  jaw.scale.set(1, 0.8, 1.05);
-  // the helm: a riveted bowl, a nasal bar and a short neck guard
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.37, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), toon(0x6d7079));
-  bowl.position.set(0, 0.34, 0.0);
-  bowl.scale.set(1, 0.92, 1.04);
-  head.add(bowl);
-  box(head, 0.07, 0.3, 0.05, 0x5a5d66, 0, 0.3, 0.35);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.045, 6, 16), toon(0x53565e));
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(0, 0.33, 0);
-  head.add(rim);
-  const nape = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), toon(0x5a5d66));
-  nape.position.set(0, 0.26, -0.14);
-  nape.rotation.x = 2.6;
-  nape.scale.set(1.05, 0.7, 0.7);
-  head.add(nape);
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), toon(0xf4ece0));
-    eye.position.set(s * 0.12, 0.3, 0.3);
-    head.add(eye);
-  }
-  const spear = new THREE.Group();
-  g.userData.handR.add(spear);
-  cap(spear, 0.035, 1.8, 0x7b5a34, 0, -0.12, 0);
-  cone(spear, 0.09, 0.34, 0xdfe7f2, 0, 0.93, 0, 4);
-  g.userData.weapon = spear;
-  g.userData.pole = true;
-  g.userData.grip = GRIP_UP;
-  g.userData.height = 2.6;
-  return g;
 }
 
 /* Scrael: nothing in it is built like a person. A low chitin body carried on
@@ -1103,59 +805,40 @@ export function makeScrael(tier = 0) {
   const dark = new THREE.Color(shell).multiplyScalar(0.6).getHex();
   const light = new THREE.Color(shell).multiplyScalar(1.7).getHex();
 
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  // the carapace: a flattened pod slung between the legs
-  const core = new THREE.Group();
-  core.position.y = 0.78;
-  body.add(core);
-  const pod = sphere(core, 0.34, shell, 0, 0, 0, 1);
-  pod.scale.set(1.05, 0.62, 1.35);
-  const under = sphere(core, 0.26, dark, 0, -0.12, 0.02, 1);
-  under.scale.set(1, 0.5, 1.2);
-  // plates along the spine
-  for (let i = 0; i < 4; i++) {
-    const pl = cone(core, 0.09 - i * 0.012, 0.2, light, 0, 0.17 - i * 0.02, 0.22 - i * 0.17, 4);
-    pl.rotation.x = -0.45;
+  const defs = [{ name: 'core', parent: 'base', pos: [0, 0.70, 0] }, { name: 'head', parent: 'core', pos: [0, -0.02, 0.40] }];
+  const K = [['core', 1]], H = [['head', 1]], Y = 0.70, parts = [];
+  // the carapace: a waisted pod, humped behind and slung low between the legs
+  parts.push(along([
+    [0, Y + 0.05, -0.66, 0.02, 0.02, light, K], [0, Y + 0.05, -0.58, 0.12, 0.09, shell, K], [0, Y + 0.06, -0.40, 0.27, 0.19, shell, K], [0, Y + 0.04, -0.18, 0.31, 0.215, shell, K], [0, Y, 0.04, 0.22, 0.155, dark, K],
+    [0, Y + 0.01, 0.16, 0.255, 0.175, shell, K], [0, Y, 0.32, 0.20, 0.14, shell, K], [0, Y - 0.02, 0.42, 0.10, 0.08, dark, K],
+  ], 16, { smooth: 3 }));
+  // plates lapped down the spine
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5, z = lerp(0.22, -0.52, t), h = 0.13 - Math.abs(t - 0.55) * 0.09;
+    parts.push(spike(0.075, h * 2, light, K, 0, Y + 0.155 + Math.sin(t * 2.6) * 0.07, z, -0.95, 0, 5));
   }
-  // head: blunt, eyeless, with a pair of short cutting jaws
-  const head = new THREE.Group();
-  head.position.set(0, -0.02, 0.4);
-  core.add(head);
-  const skull = sphere(head, 0.17, dark, 0, 0, 0.05, 1);
-  skull.scale.set(1, 0.78, 1.25);
+  // head: blunt, eyeless, with a pair of cutting jaws that hook in
+  parts.push(along([[0, Y - 0.02, 0.36, 0.08, 0.06, dark, H], [0, Y - 0.01, 0.44, 0.145, 0.105, shell, H], [0, Y - 0.025, 0.56, 0.150, 0.095, shell, H], [0, Y - 0.05, 0.66, 0.085, 0.055, dark, H]], 14, { smooth: 3 }));
   for (const s of [-1, 1]) {
-    const jaw = cone(head, 0.04, 0.24, light, s * 0.08, -0.04, 0.22, 4);
-    jaw.rotation.set(1.35, 0, -s * 0.3);
+    parts.push(along([[s * 0.075, Y - 0.065, 0.60, 0.030, 0.026, dark, H], [s * 0.125, Y - 0.085, 0.72, 0.026, 0.022, light, H], [s * 0.095, Y - 0.105, 0.83, 0.017, 0.014, light, H], [s * 0.030, Y - 0.115, 0.89, 0.003, 0.003, light, H]], 7));
+    parts.push(along([[s * 0.05, Y + 0.05, 0.60, 0.010, 0.010, dark, H], [s * 0.14, Y + 0.17, 0.74, 0.007, 0.007, dark, H], [s * 0.20, Y + 0.12, 0.92, 0.002, 0.002, light, H]], 5));
   }
-
-  // four legs, each two joints and a point, set wide so the body hangs low
-  const legs = [];
-  const PLACE = [[-1, 0.26], [1, 0.26], [-1, -0.2], [1, -0.2]];
-  for (let i = 0; i < PLACE.length; i++) {
-    const [sx, sz] = PLACE[i];
-    const hip = new THREE.Group();
-    hip.position.set(sx * 0.3, 0.78, sz);
-    body.add(hip);
-    hip.rotation.z = -sx * 0.9;          // the femur goes up and out first
-    cap(hip, 0.052, 0.46, shell, 0, -0.27, 0);
-    const knee = new THREE.Group();
-    knee.position.y = -0.52;
-    hip.add(knee);
-    knee.rotation.z = sx * 1.5;          // then the shin drops back down
-    cap(knee, 0.04, 0.5, dark, 0, -0.29, 0);
-    const foot = new THREE.Group();
-    foot.position.y = -0.56;
-    knee.add(foot);
-    const point = cone(foot, 0.035, 0.22, light, 0, -0.1, 0, 4);
-    point.rotation.x = Math.PI;
-    legs.push({ hip, knee, a: i * Math.PI * 0.5, sx, sz, restZ: hip.rotation.z });
-  }
-
+  const legs = [], PLACE = [[-1, 0.24], [1, 0.24], [-1, -0.12], [1, -0.12]];
+  PLACE.forEach(([sx, sz], i) => {
+    const [A, B] = ['hip' + i, 'knee' + i], x = sx * 0.20, up = [[A, 1]], lo = [[B, 1]], y = 0.78;
+    defs.push({ name: A, parent: 'core', pos: [x, 0.02, sz] }, { name: B, parent: A, pos: [0, -0.52, 0] });
+    // written hanging straight down: thick in the thigh, spined at the knee, drawn out to a point
+    const top = Y + 0.02;
+    parts.push(along([
+      [x, top + 0.05, sz, 0.035, 0.035, dark, up], [x, top - 0.05, sz, 0.062, 0.058, shell, up], [x, top - 0.24, sz, 0.052, 0.050, shell, up], [x, top - 0.44, sz, 0.034, 0.034, shell, up], [x, top - 0.51, sz, 0.046, 0.044, light, [[A, 0.6], [B, 0.4]]],
+      [x, top - 0.58, sz, 0.038, 0.038, shell, lo], [x, top - 0.78, sz, 0.030, 0.034, dark, lo], [x, top - 1.04, sz, 0.017, 0.022, dark, lo], [x, top - 1.26, sz, 0.002, 0.002, light, lo],
+    ], 8));
+    legs.push({ A, B, sx, sz });
+  });
+  const { root, body, b } = beast(defs, parts, 0x0a0908, bodyMaterial({ kind: 'chitin' }));
   root.userData = {
-    scrael: true, body, core, head, legs, height: 1.3,
+    skinned: true, scrael: true, body, core: b.core, head: b.head, height: 1.3,
+    legs: legs.map(l => ({ ...l, hip: b[l.A], knee: b[l.B] })),
   };
   return root;
 }
@@ -1165,111 +848,87 @@ export function makeCreeper(tier = 0) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const blob = sphere(body, 0.46, colors[tier % 4], 0, 0.46, 0, 2);
+  const blob = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 20), toon(colors[tier % 4]));
+  blob.position.y = 0.46; blob.castShadow = true;
+  body.add(blob);
   blob.material = solid(colors[tier % 4], 'chitin', { transparent: true, opacity: 0.86 });
   for (const s of [-1, 1]) {
-    sphere(body, 0.07, 0x1b2230, s * 0.17, 0.56, 0.37, 1).userData.noOutline = true;
+    sphere(body, 0.07, 0x1b2230, s * 0.17, 0.56, 0.37, 2).userData.noOutline = true;
   }
   root.userData = { body, blob, height: 0.95 };
   return root;
 }
 
 export function makeNightwing(tier = 0) {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  sphere(body, 0.17, 0x4a3560, 0, 0, 0, 1);
-  const wingL = new THREE.Group(); wingL.position.x = -0.12; body.add(wingL);
-  const wingR = new THREE.Group(); wingR.position.x = 0.12; body.add(wingR);
-  for (const [w, s] of [[wingL, -1], [wingR, 1]]) {
-    const m = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 3), toon(0x3a2a50, { side: THREE.DoubleSide }));
-    m.rotation.z = s * Math.PI / 2;
-    m.position.x = s * 0.26;
-    m.scale.set(1, 1, 0.1);
-    w.add(m);
-  }
+  const FUR = 0x4a3a58, SKIN = 0x5c3f56, DARK = 0x2a2034;
+  const defs = [{ name: 'mid', parent: 'base', pos: [0, 0, 0] }, { name: 'head', parent: 'mid', pos: [0, 0.05, 0.12] }];
+  for (const [k, s] of [['L', -1], ['R', 1]]) defs.push({ name: 'wing' + k, parent: 'mid', pos: [s * 0.08, 0.04, 0.02] }, { name: 'tip' + k, parent: 'wing' + k, pos: [s * 0.30, 0, 0] });
+  const M = [['mid', 1]], H = [['head', 1]];
+  const parts = [
+    along([[0, 0, -0.26, 0.01, 0.01, DARK, M], [0, 0, -0.18, 0.06, 0.055, DARK, M], [0, 0.01, -0.02, 0.115, 0.115, FUR, M], [0, 0.03, 0.10, 0.09, 0.09, FUR, M], [0, 0.05, 0.15, 0.05, 0.05, FUR, M]], 12, { smooth: 3 }),
+    along([[0, 0.055, 0.11, 0.05, 0.05, FUR, H], [0, 0.065, 0.18, 0.088, 0.080, FUR, H], [0, 0.050, 0.25, 0.050, 0.044, SKIN, H], [0, 0.040, 0.29, 0.022, 0.020, DARK, H]], 12, { smooth: 3 }),
+  ];
   for (const s of [-1, 1]) {
-    const e = sphere(body, 0.045, 0xff5a3a, s * 0.07, 0.03, 0.14, 1);
-    e.userData.noOutline = true;
+    parts.push(along([[s * 0.045, 0.11, 0.16, 0.034, 0.014, FUR, H], [s * 0.072, 0.20, 0.15, 0.032, 0.010, SKIN, H], [s * 0.088, 0.275, 0.14, 0.003, 0.003, SKIN, H]], 7));
+    parts.push(ball(0.017, 0xff6a3a, H, s * 0.046, 0.080, 0.235, 1, 1, 0.7, 7));
+    // a wing: finger bones along the front, skin hung back from them and scalloped
+    const k = s < 0 ? 'L' : 'R', w = t => t < 0.42 ? [['wing' + k, 1]] : t < 0.5 ? [['wing' + k, 0.5], ['tip' + k, 0.5]] : [['tip' + k, 1]];
+    parts.push(along([0, 0.2, 0.42, 0.7, 1].map(t => [s * (0.06 + t * 0.66), 0.04, 0.06 + Math.sin(t * Math.PI * 0.8) * 0.06 - t * t * 0.12, 0.016 * (1 - t * 0.8), 0.014 * (1 - t * 0.8), DARK, w(t)]), 6, { across: [0, 0, 1] }));
+    for (const [from, to] of [[0, 0.42], [0.42, 1]]) parts.push({
+      w: w((from + to) / 2), grid: { cols: 5, rows: 3, closed: false, at: (u, v) => {
+        const t = lerp(from, to, s > 0 ? 1 - u : u), z = 0.06 + Math.sin(t * Math.PI * 0.8) * 0.06 - t * t * 0.12;
+        const deep = (0.27 * (1 - t * 0.75) + 0.02) * (1 - 0.22 * Math.abs(Math.sin(t * Math.PI * 3)));
+        return [s * (0.06 + t * 0.66), 0.04 - Math.sin(v * Math.PI) * 0.02, z - deep * v, v > 0.8 ? DARK : SKIN];
+      } },
+    });
   }
-  for (const s of [-1, 1]) cone(body, 0.05, 0.12, 0x4a3560, s * 0.08, 0.17, 0, 4);
-  root.userData = { body, wingL, wingR, height: 0.4 };
+  const { root, body, b } = beast(defs, parts, 0x120c18, bodyMaterial({ side: THREE.DoubleSide }));
+  root.userData = { skinned: true, body, head: b.head, wingL: b.wingL, wingR: b.wingR, tipL: b.tipL, tipR: b.tipR, seed: Math.random() * 20, height: 0.4 };
   return root;
 }
 
 export function makeHusk(tier = 0) {
-  const g = humanoid({
-    hip: 0.74, legLen: 0.24, legR: 0.055, stance: 0.13,
-    chestLen: 0.3, chestR: 0.15, armLen: 0.21, armR: 0.05,
-    skin: 0xe6e0cc, skinDark: 0xcfc7ac,
+  // what is left of someone: bone and rag, and a cold light behind the eyes
+  const BONE = 0xd8d0b8, RAG = [0x4a4438, 0x3c4038, 0x4a3a34][tier % 3];
+  const rig = enemyBody(RAG, {
+    hipY: 0.72, torso: 0.40, neckLen: 0.165, headR: 0.138, waist: 0.075, chest: 0.128, neckR: 0.032,
+    shoulderX: 0.145, upper: 0.25, fore: 0.25, armR: 0.034, stance: 0.082, thigh: 0.36, shin: 0.33, legR: 0.046,
+    head: 'skull', ink: 0.018, height: 1.4, weapon: 'club', skirt: 0.52,
+    skinTone: BONE, pants: BONE, boot: 0x9d9478, sleeve: BONE, cuff: BONE, belt: 0x2a241c, trim: BONE, eyeWhite: 0x9ff0ff,
+    extra: y => {
+      // ribs showing through where the cloth has gone
+      const w = [['chest', 0.7], ['spine', 0.3]], out = [];
+      for (let i = 0; i < 4; i++) out.push(along([-1.25, -0.8, -0.3, 0.3, 0.8, 1.25].map(a => [Math.sin(a) * 0.128, y.yShoulder - 0.045 - i * 0.048 - Math.cos(a) * 0.022, Math.cos(a) * 0.112, 0.011, 0.012, BONE, w]), 6, { across: [0, 1, 0] }));
+      return out;
+    },
   });
-  const head = g.userData.head;
-  const skull = sphere(head, 0.26, 0xf0ead6, 0, 0.18, 0, 1);
-  skull.scale.set(1, 0.95, 1.1);
-  const snout = cap(head, 0.1, 0.18, 0xf0ead6, 0, 0.1, 0.26);
-  snout.rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) {
-    const e = sphere(head, 0.06, 0x1a1a22, s * 0.11, 0.22, 0.2, 1);
-    e.userData.noOutline = true;
-    const glow = sphere(head, 0.03, 0x6fe0ff, s * 0.11, 0.22, 0.24, 1);
-    glow.material = new THREE.MeshBasicMaterial({ color: 0x9ff0ff });
-    glow.userData.noOutline = true;
-  }
-  for (let i = 0; i < 3; i++) box(g.userData.chest, 0.26, 0.03, 0.14, 0xe6e0cc, 0, 0.1 + i * 0.09, 0.06);
-  const club = new THREE.Group();
-  g.userData.handR.add(club);
-  cap(club, 0.04, 0.5, 0x9a8d70, 0, -0.26, 0);
-  sphere(club, 0.11, 0x8a7d60, 0, -0.52, 0, 0);
-  g.userData.weapon = club;
-  g.userData.height = 1.4;
-  return g;
+  rig.userData.loose = 1.5;            // nothing much holding it together
+  return rig;
 }
 
 export function makeSympathist(tier = 0) {
   // a man in a scholar's robe working a binding: the heat comes off a wax
-  // taper in his off hand, and the hand he points with is the dangerous one
-  const ROBES = [0x2f3340, 0x3c3340, 0x343c38, 0x40382c];
+  // taper, and the hand he points with is the dangerous one
+  const ROBES = [0x3a4152, 0x4a3c50, 0x3e4a42, 0x4e4434];
   const c = ROBES[tier % 4];
-  const trim = new THREE.Color(c).multiplyScalar(1.5).getHex();
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.44, 1.5, 10), toon(c));
-  robe.position.y = 0.74; robe.castShadow = true; body.add(robe);
-  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.045, 6, 12), toon(trim));
-  sash.rotation.x = Math.PI / 2;
-  sash.position.y = 1.16;
-  body.add(sash);
-  const chest = new THREE.Group();
-  chest.position.y = 1.32;
-  body.add(chest);
-  const head = new THREE.Group();
-  chest.add(head);
-  sphere(head, 0.19, 0xe2b188, 0, 0.12, 0.02, 1);
-  // the cowl throws the face into shadow; only the jaw catches any light
-  const cowl = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), toon(c));
-  cowl.position.set(0, 0.14, -0.03);
-  cowl.scale.set(1.04, 1.15, 1.1);
-  head.add(cowl);
-  const shade = sphere(head, 0.15, 0x14161c, 0, 0.11, 0.1, 1);
-  shade.scale.set(0.9, 0.85, 0.6);
-  const armR = new THREE.Group();
-  armR.position.set(0.28, 0.0, 0);
-  chest.add(armR);
-  cap(armR, 0.06, 0.3, c, 0, -0.17, 0);
+  const rig = enemyBody(c, {
+    ...FOLK_FRAME, hipY: 0.86, torso: 0.52, thigh: 0.42, shin: 0.38, height: 1.8,
+    robe: true, hood: new THREE.Color(c).multiplyScalar(0.85).getHex(), skinTone: 0xd9ab86, eyeIris: 0x9a5a20,
+    beard: [0, 0x6a6258, 0x3a2a1e, 0][tier % 4], hair: 0x3a2a1e, belt: 0x8a6f45, trim: 0xb09a6a,
+  });
+  const u = rig.userData;
   const wand = new THREE.Group();
-  wand.position.y = -0.35;
-  armR.add(wand);
-  cap(wand, 0.02, 0.24, 0xe8e0cc, 0, -0.08, 0);     // the taper
-  const orb = sphere(wand, 0.055, 0xffb44a, 0, -0.24, 0, 1);
-  orb.material = new THREE.MeshBasicMaterial({ color: 0xffb44a });
+  wand.position.set(0, -0.07, 0.01);
+  u.handR.add(wand);
+  const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.24, 10), toon(0xe8e0cc));
+  taper.position.y = -0.08;
+  wand.add(taper);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffb44a }));
+  orb.position.y = -0.24;
   orb.userData.noOutline = true;
-  const armL = new THREE.Group();
-  armL.position.set(-0.28, 0.0, 0);
-  chest.add(armL);
-  cap(armL, 0.06, 0.3, c, 0, -0.17, 0);
-  root.userData = { body, chest, head, armR, armL, wand, orb, height: 1.8, float: true };
-  return root;
+  wand.add(orb);
+  Object.assign(u, { wand, orb, float: true });
+  return rig;
 }
 
 /* A clockwork sentry: a brass drum on four jointed legs, with a lens where
@@ -1279,15 +938,15 @@ export function makeSentry() {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.6, 14), toon(BRASS));
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.6, 28), toon(BRASS));
   drum.position.y = 1.0;
   drum.castShadow = true;
   body.add(drum);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.52, 0.2, 14), toon(BRASS_DK));
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.52, 0.2, 28), toon(BRASS_DK));
   lid.position.y = 1.34;
   body.add(lid);
   for (const y of [0.78, 1.22]) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 6, 16), toon(IRON));
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 8, 32), toon(IRON));
     band.rotation.x = Math.PI / 2;
     band.position.y = y;
     body.add(band);
@@ -1297,7 +956,7 @@ export function makeSentry() {
     const a2 = i / 8 * Math.PI * 2;
     sphere(body, 0.042, IRON, Math.cos(a2) * 0.54, 1.0, Math.sin(a2) * 0.54);
   }
-  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.22, 10), toon(IRON));
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.22, 20), toon(IRON));
   housing.rotation.x = Math.PI / 2;
   housing.position.set(0, 1.0, 0.5);
   body.add(housing);
@@ -1327,92 +986,73 @@ export function makeSentry() {
    as long again as the body. It lunges with the whole frame. */
 export function makeDraccus() {
   const HIDE = 0x4c5340, HIDE_DK = 0x343a2c, BELLY = 0x7d7a58, HORN = 0x2b2620;
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  // the barrel runs front to back, widest over the shoulders
-  const torso = new THREE.Group();
-  torso.position.set(0, 1.25, 0);
-  body.add(torso);
-  const trunk = sphere(torso, 0.78, HIDE, 0, 0, 0.1, 1);
-  trunk.scale.set(0.95, 0.86, 1.75);
-  const gut = sphere(torso, 0.6, BELLY, 0, -0.34, 0.06, 1);
-  gut.scale.set(0.9, 0.52, 1.6);
-  // a ridge of plates from the shoulders to the hips
-  for (let i = 0; i < 8; i++) {
-    const pl = cone(torso, 0.17 - i * 0.012, 0.42 - i * 0.02, HORN, 0, 0.6 - i * 0.015, 0.95 - i * 0.26, 5);
-    pl.rotation.x = -0.25;
+  const defs = [
+    { name: 'torso', parent: 'base', pos: [0, 1.10, 0] }, { name: 'croup', parent: 'torso', pos: [0, 0, -0.30] },
+    { name: 'neck', parent: 'torso', pos: [0, 0.10, 1.05] }, { name: 'head', parent: 'neck', pos: [0, 0.02, 0.72] }, { name: 'jaw', parent: 'head', pos: [0, -0.10, 0.06] },
+  ];
+  for (let i = 0; i < 5; i++) defs.push({ name: 'tail' + i, parent: i ? 'tail' + (i - 1) : 'croup', pos: [0, i ? 0 : 0.06, i ? -0.52 : -0.90] });
+  const T = [['torso', 1]], G = [['croup', 1]], N = [['neck', 1]], H = [['head', 1]], J = [['jaw', 1]], tw = i => [['tail' + i, 1]];
+  const mix = (a, b, k = 0.5) => [[a, 1 - k], [b, k]], Y = 1.10;
+  // the belly is a paler hide laid along the underside
+  const under = (list, r) => list.map(([y, z]) => ({ p: [0, y, z], r, amount: 0, tint: BELLY, tintAmt: 1.3 }));
+  const parts = [
+    // one line from the shoulders to the last joint of the tail
+    along([
+      [0, Y + 0.09, 1.26, 0.20, 0.20, HIDE, mix('torso', 'neck')], [0, Y + 0.04, 1.02, 0.52, 0.48, HIDE, T], [0, Y, 0.68, 0.70, 0.62, HIDE, T], [0, Y - 0.03, 0.24, 0.72, 0.66, HIDE, T], [0, Y - 0.01, -0.20, 0.68, 0.62, HIDE, mix('torso', 'croup')],
+      [0, Y + 0.02, -0.62, 0.64, 0.56, HIDE, G], [0, Y + 0.05, -0.98, 0.50, 0.46, HIDE, G], [0, Y + 0.06, -1.28, 0.36, 0.35, HIDE, mix('croup', 'tail0', 0.7)], [0, Y + 0.06, -1.66, 0.28, 0.275, HIDE_DK, mix('tail0', 'tail1')],
+      [0, Y + 0.06, -2.14, 0.215, 0.21, HIDE, mix('tail1', 'tail2')], [0, Y + 0.06, -2.64, 0.155, 0.15, HIDE_DK, mix('tail2', 'tail3')], [0, Y + 0.06, -3.12, 0.095, 0.095, HIDE, mix('tail3', 'tail4')], [0, Y + 0.06, -3.62, 0.012, 0.012, HIDE_DK, tw(4)],
+    ], 20, { smooth: 3, features: under([[0.36, 1.0], [0.28, 0.6], [0.24, 0.2], [0.28, -0.2], [0.36, -0.6], [0.55, -1.0]], 0.52) }),
+    along([
+      [0, Y + 0.02, 0.86, 0.40, 0.40, HIDE, T], [0, Y + 0.09, 1.12, 0.35, 0.35, HIDE, mix('torso', 'neck')], [0, Y + 0.11, 1.40, 0.285, 0.29, HIDE, N], [0, Y + 0.12, 1.66, 0.25, 0.255, HIDE, mix('neck', 'head', 0.4)], [0, Y + 0.12, 1.86, 0.22, 0.20, HIDE, H],
+    ], 16, { smooth: 3, features: under([[Y - 0.26, 1.1], [Y - 0.22, 1.45]], 0.30) }),
+    // skull: broad and flat behind, blunt in front, and the lower jaw its own bone
+    along([
+      [0, Y + 0.14, 1.64, 0.20, 0.14, HIDE, H], [0, Y + 0.16, 1.80, 0.345, 0.190, HIDE, H], [0, Y + 0.15, 2.00, 0.330, 0.175, HIDE, H], [0, Y + 0.13, 2.22, 0.235, 0.130, HIDE, H], [0, Y + 0.12, 2.46, 0.200, 0.110, HIDE, H], [0, Y + 0.11, 2.62, 0.150, 0.085, HIDE_DK, H], [0, Y + 0.10, 2.68, 0.06, 0.04, HIDE_DK, H],
+    ], 18, { smooth: 3 }),
+    along([
+      [0, Y + 0.02, 1.74, 0.20, 0.09, HIDE_DK, J], [0, Y - 0.01, 1.92, 0.295, 0.095, HIDE_DK, J], [0, Y, 2.22, 0.205, 0.070, HIDE_DK, J], [0, Y + 0.01, 2.48, 0.165, 0.055, HIDE_DK, J], [0, Y + 0.02, 2.60, 0.06, 0.03, HIDE_DK, J],
+    ], 14),
+    ball(0.17, 0x7a2f28, J, 0, Y + 0.035, 2.18, 0.8, 0.3, 1.9, 12),          // the tongue
+  ];
+  // plates down the back, tallest over the shoulders, running out along the tail
+  for (let i = 0; i < 17; i++) {
+    const t = i / 16, z = lerp(1.35, -3.0, t), h = 0.42 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.13)), 0.8) * (1 - t * 0.35) + 0.05;
+    const w = z > 1.1 ? N : z > -0.1 ? T : z > -1.1 ? G : tw(Math.min(4, Math.floor((-z - 1.1) / 0.52)));
+    const top = z > 1.1 ? Y + 0.38 : z > -0.7 ? Y + 0.60 : z > -1.2 ? Y + 0.48 : Y + 0.06 + lerp(0.31, 0.10, Math.min(1, (-z - 1.2) / 1.9));
+    parts.push({ w, c: HORN, shape: new THREE.ConeGeometry(0.13 * (0.5 + h), h, 8), at: new THREE.Matrix4().makeTranslation(0, top + h * 0.24, z).multiply(new THREE.Matrix4().makeRotationX(-0.42)).multiply(new THREE.Matrix4().makeScale(0.45, 1, 1.25)) });
   }
-
-  // the neck carries the skull low and forward
-  const neck = new THREE.Group();
-  neck.position.set(0, 0.2, 1.3);
-  torso.add(neck);
-  cap(neck, 0.34, 0.5, HIDE, 0, 0, 0.3).rotation.x = Math.PI / 2;
-  const head = new THREE.Group();
-  head.position.set(0, -0.04, 0.72);
-  neck.add(head);
-  const skull = sphere(head, 0.34, HIDE, 0, 0, 0.08, 1);
-  skull.scale.set(1.05, 0.66, 1.5);
-  const muzzle = cap(head, 0.17, 0.44, HIDE, 0, -0.03, 0.6);
-  muzzle.rotation.x = Math.PI / 2;
-  const jaw = sphere(head, 0.2, HIDE_DK, 0, -0.16, 0.42, 1);
-  jaw.scale.set(0.95, 0.42, 1.7);
   for (const s of [-1, 1]) {
-    const brow = cone(head, 0.07, 0.34, HORN, s * 0.19, 0.16, -0.04, 5);
-    brow.rotation.set(-0.5, 0, -s * 0.45);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xffc23a }));
-    eye.position.set(s * 0.21, 0.07, 0.3);
-    eye.userData.noOutline = true;
-    head.add(eye);
-    for (let i = 0; i < 4; i++) {
-      const tooth = cone(head, 0.028, 0.12, 0xe8e0cc, s * 0.13, -0.1, 0.42 + i * 0.13, 4);
-      tooth.rotation.x = Math.PI;
+    parts.push(along([[s * 0.20, Y + 0.27, 1.82, 0.065, 0.055, HIDE_DK, H], [s * 0.27, Y + 0.37, 1.68, 0.050, 0.046, HORN, H], [s * 0.33, Y + 0.44, 1.48, 0.030, 0.028, HORN, H], [s * 0.35, Y + 0.45, 1.30, 0.004, 0.004, HORN, H]], 8));
+    parts.push(ball(0.052, 0xffc23a, H, s * 0.232, Y + 0.225, 2.06, 0.7, 1, 1), ball(0.030, 0x140c06, H, s * 0.262, Y + 0.228, 2.075, 0.4, 1.3, 0.55, 8));
+    parts.push(along([[s * 0.16, Y + 0.28, 1.90, 0.040, 0.030, HIDE_DK, H], [s * 0.245, Y + 0.275, 2.02, 0.050, 0.030, HIDE_DK, H], [s * 0.20, Y + 0.225, 2.20, 0.024, 0.016, HIDE_DK, H]], 7));       // a brow over the eye
+    parts.push(ball(0.022, 0x15120e, H, s * 0.075, Y + 0.165, 2.62, 1, 1, 1, 7));
+    for (let i = 0; i < 6; i++) {
+      const z = 2.06 + i * 0.095, x = lerp(0.225, 0.130, i / 5);
+      parts.push(spike(0.021, 0.105, 0xe8e0cc, H, s * x, Y + 0.025, z, Math.PI, 0, 6));
+      if (i < 5) parts.push(spike(0.017, 0.080, 0xe8e0cc, J, s * (x - 0.03), Y + 0.075, z + 0.045, 0, 0, 6));
     }
   }
-
   // four short legs, splayed out the way a lizard's are
   const legs = [];
-  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    const leg = new THREE.Group();
-    leg.position.set(sx * 0.66, 1.1, sz * 0.78);
-    body.add(leg);
-    leg.rotation.z = -sx * 0.55;
-    cap(leg, 0.2, 0.42, HIDE, 0, -0.3, 0);
-    const lower = new THREE.Group();
-    lower.position.y = -0.6;
-    leg.add(lower);
-    lower.rotation.z = sx * 0.55;
-    cap(lower, 0.14, 0.4, HIDE_DK, 0, -0.26, 0);
-    const foot = new THREE.Group();
-    foot.position.y = -0.5;
-    lower.add(foot);
-    box(foot, 0.34, 0.1, 0.42, HIDE_DK, 0, -0.04, 0.08);
-    for (let i = -1; i <= 1; i++) {
-      const claw = cone(foot, 0.035, 0.14, HORN, i * 0.11, -0.05, 0.3, 4);
-      claw.rotation.x = -1.9;
-    }
-    legs.push({ leg, lower, sz, restZ: leg.rotation.z });
-  }
-
-  // the tail, five tapering segments that sway as it walks
-  const tail = new THREE.Group();
-  tail.position.set(0, 1.3, -1.25);
-  body.add(tail);
-  let seg = tail;
-  const tailSegs = [];
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.Group();
-    s.position.z = i === 0 ? -0.1 : -0.52;
-    cap(s, 0.34 - i * 0.055, 0.46, i % 2 ? HIDE : HIDE_DK, 0, 0, -0.26).rotation.x = Math.PI / 2;
-    seg.add(s);
-    tailSegs.push(s);
-    seg = s;
-  }
-
-  root.userData = { draccus: true, body, torso, neck, head, legs, tail: tailSegs, height: 2.4, big: true };
+  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz], i) => {
+    const [A, B, C] = ['leg' + i, 'low' + i, 'foot' + i], x = sx * 0.44, z = sz * 0.72, y = 1.05;
+    defs.push({ name: A, parent: 'base', pos: [x, y, z] }, { name: B, parent: A, pos: [0, -0.60, 0] }, { name: C, parent: B, pos: [0, -0.50, 0] });
+    const up = [[A, 1]], lo = [[B, 1]], ft = [[C, 1]], F = y - 1.10;
+    parts.push(along([
+      [x - sx * 0.12, y + 0.12, z, 0.16, 0.24, HIDE, [[A, 0.5], [sz > 0 ? 'torso' : 'croup', 0.5]]], [x, y - 0.10, z, 0.205, 0.265, HIDE, up], [x, y - 0.36, z, 0.170, 0.200, HIDE, up], [x, y - 0.60, z, 0.135, 0.150, HIDE, [[A, 0.5], [B, 0.5]]],
+      [x, y - 0.80, z, 0.115, 0.125, HIDE_DK, lo], [x, y - 1.00, z, 0.105, 0.115, HIDE_DK, lo], [x, F + 0.02, z + 0.02, 0.120, 0.130, HIDE_DK, ft],
+    ], 12));
+    parts.push(along([[x, F, z - 0.14, 0.06, 0.05, HIDE_DK, ft], [x, F, z - 0.04, 0.135, 0.085, HIDE_DK, ft], [x, F - 0.015, z + 0.14, 0.165, 0.070, HIDE_DK, ft], [x, F - 0.03, z + 0.26, 0.13, 0.045, HIDE_DK, ft]], 12));
+    for (let k = -1.5; k <= 1.5; k++) parts.push(
+      ball(0.05, HIDE_DK, ft, x + k * 0.078, F - 0.03, z + 0.29 - Math.abs(k) * 0.02, 0.8, 0.8, 1.7, 8),
+      spike(0.026, 0.14, HORN, ft, x + k * 0.086, F - 0.045, z + 0.40 - Math.abs(k) * 0.02, 1.85, 0, 6));
+    legs.push({ A, B, C, sz, restZ: sx * 0.50 });
+  });
+  const { root, body, b } = beast(defs, parts, 0x14160f, bodyMaterial({ kind: 'leather' }));
+  root.userData = {
+    skinned: true, draccus: true, body, torso: b.torso, croup: b.croup, neck: b.neck, head: b.head, jaw: b.jaw,
+    legs: legs.map(l => ({ ...l, leg: b[l.A], lower: b[l.B], foot: b[l.C] })), tail: [0, 1, 2, 3, 4].map(i => b['tail' + i]), height: 2.4, big: true,
+  };
   return root;
 }
 
@@ -1524,11 +1164,14 @@ export function posePlayer(rig, s) {
     key = 'ground' + (ready ? 1 : 0);
   }
   settle(u, key, over, dt);
+  const afoot = key === 'ground0';
+  s.facing = rig.rotation.y; s.armsFree = afoot;
+  // with a blade in his hand the arm is where the stroke put it
+  limber(u, s, dt, afoot ? 1 : s.state === 'swim' || s.state === 'climb' ? 0 : 0.4);
   if (u.bow.visible) bendBow(u.bow, string, string > 0);
 
-  // the hood's peak and the cloak are simulated, not posed
-  simulateCap(u.tailSegs, dt, s);
-  simulateCloak(u.cloak, dt, s);
+  // the cloak is moved, not posed: it hangs off wherever all that left him
+  moveCloak(u.cloak, rig, dt, s);
 
   // gear visibility
   u.sword.visible = s.hasSword && s.drawn && s.weapon === 'sword';
@@ -1548,12 +1191,7 @@ export function poseEnemy(rig, s) {
     u.body.rotation.y = s.yaw;
     return;
   }
-  if (u.wingL) {              // nightwing
-    const f = Math.sin(t * 22) * 0.9;
-    u.wingL.rotation.z = f; u.wingR.rotation.z = -f;
-    u.body.rotation.x = Math.sin(t * 6) * 0.14;
-    return;
-  }
+  if (u.wingL) { flutter(u, s, s.dt || 1 / 60); return; }      // nightwing
   if (u.sentry) {
     for (const l of u.legs) {
       l.leg.rotation.x = Math.sin(stride + l.a) * 0.4 * run;
@@ -1563,23 +1201,29 @@ export function poseEnemy(rig, s) {
     if (u.eye) u.eye.material.color.setHex(s.alert ? 0xff3a2a : 0xff8a4a);
     return;
   }
-  if (u.orb) {                // sympathist
-    u.body.position.y = 0.3 + Math.sin(t * 1.6) * 0.14;
-    u.body.rotation.y = Math.sin(t * 0.8) * 0.2;
-    u.armR.rotation.x = s.attack > 0 ? -2.2 : -0.3 + Math.sin(t * 1.4) * 0.15;
-    u.orb.material.color.setHex(s.attack > 0 ? 0xffffff : 0xffdd66);
+  if (u.orb) {                // sympathist: held up by what he is holding
+    const dt = s.dt || 1 / 60, k = s.attack, up = k > 0 ? Math.min(1, k / 0.45) : 0, throwIt = k > 0.5 ? Math.min(1, (k - 0.5) / 0.12) : 0;
+    const w = Math.sin(t * 1.3), y = Math.sin(t * 0.9 + 1);
+    rest(u);
+    u.body.position.y = 0.3 + Math.sin(t * 1.6) * 0.10;
+    u.hips.rotation.set(0.10 + w * 0.04, y * 0.08, y * 0.03);
+    u.chest.rotation.set(-0.04 + w * 0.03 - up * 0.22 + throwIt * 0.42, y * 0.10 + up * 0.35 - throwIt * 0.70, 0);
+    u.neck.rotation.set(-0.05 - u.chest.rotation.x * 0.6, -u.chest.rotation.y * 0.8, y * 0.05);
+    for (const [leg, knee, foot, o] of [[u.legL, u.kneeL, u.footL, 0], [u.legR, u.kneeR, u.footR, 1.3]]) {
+      leg.rotation.set(-0.12 + Math.sin(t * 1.3 - o) * 0.10, 0, 0); knee.rotation.x = 0.35 + Math.sin(t * 1.3 - o - 0.7) * 0.12; foot.rotation.x = 0.55;
+    }
+    // one hand gathers, the other points
+    u.armL.rotation.set(-0.75 - up * 0.5 + w * 0.08, 0.3, -0.35 - up * 0.3); u.elbowL.rotation.x = -1.2 + y * 0.12 + throwIt * 0.5;
+    u.armR.rotation.set(-0.70 - up * 1.75 + throwIt * 1.05, -0.1, 0.25 + up * 0.25 - throwIt * 0.3); u.elbowR.rotation.x = -1.05 - up * 0.35 + throwIt * 1.25 + w * 0.06;
+    u.handR.rotation.x = -0.9 + throwIt * 0.7; u.handL.rotation.x = -0.3;
+    settle(u, k > 0 ? 'cast' : 'hang', 0.18, dt);
+    s.facing = rig.rotation.y; limber(u, s, dt);
+    u.orb.material.color.setHex(k > 0 ? 0xffffff : 0xffdd66);
+    u.orb.scale.setScalar(1 + up * 1.4 * (1 - throwIt) + Math.sin(t * 23) * 0.06);
     return;
   }
   if (u.scrael) {
-    for (const l of u.legs) {
-      const sw = Math.sin(stride + l.a) * run;
-      l.hip.rotation.z = l.restZ + sw * 0.18;
-      l.hip.rotation.x = sw * 0.42;
-      l.knee.rotation.x = Math.max(0, -Math.cos(stride + l.a)) * 0.5 * run;
-    }
-    u.core.position.y = 0.78 + Math.sin(stride * 2) * 0.05 * run;
-    u.core.rotation.x = 0.06 + s.attack * 0.35;
-    u.head.rotation.x = Math.sin(t * 3.1) * 0.08 - s.attack * 0.5;
+    crawl(u, s, s.dt || 1 / 60);
     u.body.rotation.y = s.yaw;
     return;
   }
@@ -1589,29 +1233,8 @@ export function poseEnemy(rig, s) {
     return;
   }
   if (u.draccus) {
-    for (const l of u.legs) {
-      const sw = Math.sin(stride + (l.sz > 0 ? 0 : Math.PI));
-      l.leg.rotation.x = sw * 0.5 * run;
-      l.lower.rotation.x = Math.max(0, -Math.cos(stride + (l.sz > 0 ? 0 : Math.PI))) * 0.6 * run;
-    }
-    u.torso.position.y = 1.25 + Math.abs(Math.sin(stride)) * 0.08 * run;
-    u.torso.rotation.y = Math.sin(stride) * 0.07 * run;
-    u.neck.rotation.x = 0.1 - s.attack * 0.5;
-    u.head.rotation.x = s.attack * 0.6;
-    u.tail.forEach((t, i) => { t.rotation.y = Math.sin(stride - i * 0.5) * 0.14 * (0.5 + run); });
+    lumber(u, s, s.dt || 1 / 60, rig.scale.x);
     u.body.rotation.y = s.yaw;
-    return;
-  }
-  if (u.legs && u.torso) {    // (unused: older quadruped rigs)
-    for (const l of u.legs) {
-      l.leg.rotation.x = Math.sin(stride + (l.sz > 0 ? 0 : Math.PI)) * 0.55 * run;
-      l.lower.rotation.x = Math.max(0, -Math.cos(stride + (l.sz > 0 ? 0 : Math.PI))) * 0.7 * run;
-    }
-    u.body.position.y = Math.abs(Math.sin(stride)) * 0.1 * run;
-    u.torso.rotation.x = 0.08 + s.attack * 0.4;
-    u.armR.rotation.x = s.attack > 0 ? lerp(-0.4, -2.5, s.attack) : -0.3 + Math.sin(stride) * 0.3 * run;
-    u.armL.rotation.x = -0.3 - Math.sin(stride) * 0.3 * run;
-    u.head.rotation.x = -0.1;
     return;
   }
 
@@ -1620,8 +1243,13 @@ export function poseEnemy(rig, s) {
   const dt = stepOn(u, s, strideRate(s.speed, legScale(u)));
   const w = u.walking || (u.walking = {});
   w.t = t; w.dt = dt; w.speed = s.speed; w.phase = u.stride; w.fwd = s.fwd; w.side = s.side;
-  w.hunch = (s.hunch || 0.05) + (s.alert ? 0.10 : 0);
-  w.nod = s.alert ? -0.10 : 0;
+  w.facing = rig.rotation.y; w.hurt = s.hurt || 0;
+  w.turn = u.weight ? Math.max(-0.8, Math.min(0.8, -u.weight.y * 2)) : 0;
+  // someone with a blade out who means it is on bent knees behind it
+  const ready = s.alert && u.weapon;
+  w.hunch = (s.hunch || 0.05) + (s.alert ? 0.12 : 0);
+  w.nod = s.alert ? -0.12 : 0;
+  w.crouch = u.low = lerp(u.low || 0, ready ? 0.055 * legScale(u) : 0, 1 - Math.exp(-6 * dt));
   u.body.rotation.set(0, 0, 0);
   u.body.position.set(0, 0, 0);
   if (s.attack > 0) {
@@ -1633,16 +1261,13 @@ export function poseEnemy(rig, s) {
     const q = k < 0.45 ? k / 0.45 * 0.15 : k < 0.62 ? lerp(0.15, 0.34, (k - 0.45) / 0.17) : lerp(0.34, 1, (k - 0.62) / 0.38);
     strike(u, w, u.pole ? 'thrust' : u.blow, q, u.grip);
     settle(u, 'attack' + u.blow, 0.14, dt);
+    w.armsFree = false; limber(u, w, dt, 0.5 * (u.loose || 1));
   } else {
     u.lastK = 0;
     walk(u, w, dt);
-    settle(u, 'ground', 0.14, dt);
-  }
-  if (u.tail) {
-    u.tail.forEach((seg, i) => {
-      seg.rotation.y = Math.sin(t * 3 + i * 0.7) * 0.22;
-      seg.rotation.x = Math.sin(t * 2 + i * 0.5) * 0.1;
-    });
+    if (ready) (u.pole ? level : guard)(u, w, u.grip);
+    settle(u, ready ? 'guard' : 'ground', ready ? 0.22 : 0.14, dt);
+    w.armsFree = !ready && !u.pole; limber(u, w, dt, u.loose || 1);
   }
 }
 
