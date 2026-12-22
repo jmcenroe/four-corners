@@ -386,6 +386,22 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **Buildings get the ground cut to fit; the apron only covers the
+  rim.** `levelSites()` digs a flat pad into the baked field after
+  `buildPOIs`, taking the **median** of the ground it covers so cut and
+  fill are about equal and the terrace reads as dug rather than dropped
+  on. It must run after `bakeTerrain` (sites are chosen from eroded
+  land) and after `gradeRoad` (a pad must not lift the carriageway);
+  it writes each site's new `y` back, so anything holding a height
+  sampled earlier is stale.
+  The flat is 1.5x the footprint and blends out to 2.6x — not for
+  looks, but because the field is a 1024 grid over 4.2 km, so a cell is
+  four metres. A pad the size of a five-metre slab spans one cell and
+  bilinear sampling puts the slope straight back inside the footprint.
+  Measured: worst relief under a delve went 3.55 m to 0.84 m.
+- **A building is sited at its own scale.** `slopeAt(x, z)` samples at
+  1.4 m; anything with a flat base is tested with `slopeAt(x, z, 5.5)`
+  as well, or it gets placed on ground it does not stand on.
 - **`collide` and `footprint` are not the same number.** `collide` is
   how far you are pushed back; `footprint` is how much hillside the
   ground apron has to cover. A delve has a small collision radius

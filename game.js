@@ -8,7 +8,7 @@
 import {
   WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, PLATEAU,
   reseed, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROAD, townEdge,
-  eldDepth, FAE_RING,
+  eldDepth, FAE_RING, levelSites,
 } from './world.js';
 
 const SAFE_TOWNS = TOWNS.filter(t => t.safe);
@@ -1400,6 +1400,27 @@ export class Game {
     }, resolveWater);
     this.heightmap = await stage('drawing the map', () => buildHeightmap(512));
     this.pois = await stage('setting the waystones', () => buildPOIs());
+
+    /* Dig the building sites. A prop with a flat base needs flat
+       ground, not an apron pretending there is some — so the land is
+       cut to fit before anything is built on it. Which props get a pad
+       and how wide is the prop's own business, measured off its
+       geometry once and cached. Waystones, chests, camps and runes are
+       left out on purpose: a standing stone on a hillside is right,
+       and so is a camp. */
+    await stage('digging the building sites', () => {
+      const PADDED = { [POI.DELVE]: makeDelve, [POI.INN]: makeInn, [POI.STATUE]: makeStatue };
+      const radius = {};
+      const sites = [];
+      for (const poi of this.pois) {
+        const make = PADDED[poi.kind];
+        if (!make) continue;
+        if (radius[poi.kind] === undefined) radius[poi.kind] = baseFootprint(make()) * 1.12;
+        sites.push(poi);
+        poi.r = radius[poi.kind];
+      }
+      levelSites(sites);        // writes each site's new `y` back onto the poi
+    });
     this.poiById = new Map(this.pois.map(p => [p.id, p]));
 
     await stage('raising the land', () => {

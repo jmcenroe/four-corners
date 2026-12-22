@@ -312,6 +312,79 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
   tick('the land has settled');
 }
 
+/* ============================================================
+   Levelling a building site
+
+   The ground apron under a prop hides a gap; it does not close one.
+   A building on a hillside with a collar of earth around it is a
+   building on a hillside with a collar of earth around it — which is
+   a buttress, and nothing in the world has one.
+
+   What people actually do before they build is dig. So this cuts a
+   flat pad into the baked field, the way `carveLandmarks` already
+   levels the ground under a town, and the apron goes back to being
+   what it should always have been: cover for the few centimetres left
+   over at the rim.
+
+   The pad takes the **median** of the ground it covers, not the
+   highest or the lowest, so the cut and the fill are about equal and
+   the terrace reads as dug rather than as dropped on or sunk into.
+
+   This has to run after `bakeTerrain`, because the sites are chosen
+   from the eroded land, and after `gradeRoad`, because a pad beside
+   the road must not lift the carriageway. Anything holding a height
+   sampled before it is stale — `levelSites` hands back the new ones.
+   ============================================================ */
+export function levelSites(sites) {
+  if (!FIELD) return;
+  const samples = [];
+  for (const site of sites) {
+    const { x, z } = site;
+    /* The flat has to be wider than the building, and not only because
+       people clear ground around what they build. The field is a 1024
+       grid over 4.2 km, so a cell is four metres: a pad the size of a
+       five-metre slab spans barely one of them, and bilinear sampling
+       between a levelled cell and its un-levelled neighbour puts the
+       slope straight back inside the footprint. Flat to 1.5x, blended
+       out to 2.6x, which is four or five cells of real terrace. */
+    const r = Math.max(2, site.r) * 1.5;
+    const rim = r * 1.75;                 // where the pad has blended back
+
+    // what is under it now, sampled on a disc
+    samples.length = 0;
+    for (let ring = 0; ring <= 3; ring++) {
+      const rr = (ring / 3) * site.r;      // the building, not the terrace
+      const steps = ring === 0 ? 1 : ring * 6;
+      for (let a = 0; a < steps; a++) {
+        const th = (a / steps) * Math.PI * 2;
+        const h = sampleField(FIELD, x + Math.cos(th) * rr, z + Math.sin(th) * rr);
+        if (h !== null) samples.push(h);
+      }
+    }
+    if (!samples.length) continue;
+    samples.sort((a, b) => a - b);
+    const level = samples[samples.length >> 1];
+    site.y = level;
+
+    // cut and fill
+    const i0 = Math.max(0, Math.floor((x - rim + GRID_HALF) / GRID_STEP));
+    const i1 = Math.min(GRID - 1, Math.ceil((x + rim + GRID_HALF) / GRID_STEP));
+    const j0 = Math.max(0, Math.floor((z - rim + GRID_HALF) / GRID_STEP));
+    const j1 = Math.min(GRID - 1, Math.ceil((z + rim + GRID_HALF) / GRID_STEP));
+    for (let j = j0; j <= j1; j++) {
+      const gz = -GRID_HALF + j * GRID_STEP;
+      for (let i = i0; i <= i1; i++) {
+        const gx = -GRID_HALF + i * GRID_STEP;
+        const d = Math.hypot(gx - x, gz - z);
+        if (d >= rim) continue;
+        const w = smooth(rim, r, d);       // 1 on the pad, 0 at the rim
+        const k = j * GRID + i;
+        FIELD[k] = FIELD[k] * (1 - w) + level * w;
+      }
+    }
+  }
+}
+
 function mulberry(a) {
   return function () {
     a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -878,12 +951,17 @@ export function buildPOIs() {
       if (TOWNS.some(t => t.safe && townEdge(t, px, pz) < 80)) continue;
       if (Math.hypot(px - FAE_RING.x, pz - FAE_RING.z) < FAE_RING.r * 3) continue;
       const st = slopeAt(px, pz).steep;
+      /* A building is five metres across and the default slope sample
+         is one and a half, so it was being sited by ground it does not
+         stand on — a slab can span a fold the fine sample never sees.
+         Things with a flat base get judged at their own scale. */
+      const bst = Math.max(st, slopeAt(px, pz, 5.5).steep);
 
-      if (r0 < 0.26 && st < 0.44) push(POI.DELVE, px, pz, { variant: Math.floor(hash2(cx, cz, 23) * 4) });
+      if (r0 < 0.26 && bst < 0.34) push(POI.DELVE, px, pz, { variant: Math.floor(hash2(cx, cz, 23) * 4) });
       else if (r0 < 0.50 && st < 0.40) push(POI.CAMP, px, pz, { size: 2 + Math.floor(hash2(cx, cz, 29) * 3) });
       else if (r0 < 0.63 && st < 0.52) push(POI.CHEST, px, pz, { loot: Math.floor(hash2(cx, cz, 31) * 6) });
-      else if (r0 < 0.68 && st < 0.34) push(POI.INN, px, pz, {});
-      else if (r0 < 0.72 && st < 0.32) push(POI.STATUE, px, pz, {});
+      else if (r0 < 0.68 && bst < 0.26) push(POI.INN, px, pz, {});
+      else if (r0 < 0.72 && bst < 0.26) push(POI.STATUE, px, pz, {});
 
       // runes hide in the gaps between everything else
       for (let k = 0; k < 2; k++) {
