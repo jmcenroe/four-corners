@@ -373,6 +373,15 @@ it playable on a phone.
 - The page can save its own versions. If a publish is refused, read the live
   version and merge onto it rather than forcing.
 
+- **Money is two integers, never a float.** `money.js` holds each
+  coinage as a whole number of its smallest coin (`drabs`, `bits`) and
+  formats on the way out. The moment a talent is 0.1 of something you
+  have rounding error in a purse and every comparison becomes a
+  conversion bug. `coinageAt(x)` decides which coin is good where you
+  stand; drops are denominated by the ground they fall on.
+- **Saving at an inn is free; the bed is not.** A thin purse must never
+  lock a player out of their own progress, so `restAtInn` offers
+  "sleep rough — save only" and still writes the file.
 - **Ordinary conversation is a bubble, not a panel.** `ui.speech(rec,
   who, text, note)` anchors over the speaker, types out, and never
   touches `game.state` — you can walk away mid-sentence. It clamps

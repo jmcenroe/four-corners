@@ -4,6 +4,7 @@
 
 import { WORLD, BIOME, POI } from './world.js';
 import { WEAPONS } from './game.js';
+import * as Money from './money.js';
 
 const $ = id => document.getElementById(id);
 const BARK_AT = new window.THREE.Vector3();
@@ -747,7 +748,16 @@ export class UI {
       $('tbBomb').hidden = !f.bombs;
       $('tbDrink').hidden = !drinks;
     }
-    $('g-talent').textContent = f.talents;
+    /* The HUD shows the coin you can actually spend where you stand;
+       what is in the other purse is a problem for a changer. */
+    const coinage = game.coinage;
+    const here = Money.amount(f.purse, coinage);
+    $('g-talent').textContent = Money.short(here, coinage, 2);
+    const tslot = $('g-talent').parentElement;
+    if (tslot) {
+      const k = tslot.querySelector('.k');
+      if (k) k.textContent = Money.COINAGE[coinage].name;
+    }
     $('g-weapon').textContent = game.weaponName.replace(/'S.*/, "'S").slice(0, 14);
     $('g-orb').textContent = `${f.orbs} ALAR · ${f.rune} RUNES`;
     $('region').textContent = game.regionName;
@@ -1030,8 +1040,14 @@ export class UI {
       { icon: 'rune', name: 'THE LACKLESS BOX', val: f.box ? '1' : '—', dim: !f.box,
         desc: f.box ? 'Roah wood, no hinge and no lid. It will not open for you'
                     : 'Somebody is keeping it, and it is not you' },
-      { icon: 'talent', name: 'TALENTS', val: f.talents,
-        desc: 'Ten jots to a talent, twelve drabs to a jot — and chests out here are commoner than shops' },
+      { icon: 'talent', name: 'CEALDISH COIN',
+        val: Money.short(Money.amount(f.purse, Money.CEALD), Money.CEALD),
+        dim: !Money.amount(f.purse, Money.CEALD),
+        desc: 'Twelve drabs to a jot, ten jots to a talent. Good across the Commonwealth and nowhere east of it' },
+      { icon: 'talent', name: 'VINTISH COIN',
+        val: Money.short(Money.amount(f.purse, Money.VINT), Money.VINT),
+        dim: !Money.amount(f.purse, Money.VINT),
+        desc: 'Eight bits to a penny, ten pennies to a noble. A changer will turn it into Cealdish and keep a cut for doing it' },
     ]);
 
     const delves = game.pois.filter(p => p.kind === POI.DELVE).length;

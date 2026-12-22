@@ -5,8 +5,25 @@
    up on a phone. localStorage is the fallback when it isn't.
    ============================================================ */
 
+import { blankPurse } from './money.js';
+
 const LS_KEY = 'fourcorners.open.files.v1';
 const CONNECT_TIMEOUT = 10000;
+
+/* A file written before the purse existed carries a flat `talents`
+   integer. One old talent becomes one drab, which keeps the numbers
+   people already have looking like the numbers they had — a hundred
+   talents was always more of a handful than a fortune. */
+export function migrate(f) {
+  if (!f.purse || typeof f.purse !== 'object') f.purse = blankPurse();
+  if (typeof f.talents === 'number' && f.talents > 0) {
+    f.purse.drabs = (f.purse.drabs || 0) + f.talents;
+  }
+  delete f.talents;
+  if (typeof f.purse.drabs !== 'number') f.purse.drabs = 0;
+  if (typeof f.purse.bits !== 'number') f.purse.bits = 0;
+  return f;
+}
 
 export const BLANK = () => ({
   name: '',
@@ -19,7 +36,9 @@ export const BLANK = () => ({
   orbs: 0,
   deaths: 0,
   // pockets
-  talents: 0,
+  /* Two coinages, each a whole number of its smallest coin. See
+     money.js for why this is an integer and not a float. */
+  purse: blankPurse(),
   arrows: 20,
   bombs: 8,
   rune: 0,
@@ -70,7 +89,7 @@ export class SaveStore {
       const raw = localStorage.getItem(LS_KEY);
       if (raw) {
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) for (let i = 0; i < 3; i++) this.files[i] = { ...BLANK(), ...(arr[i] || {}) };
+        if (Array.isArray(arr)) for (let i = 0; i < 3; i++) this.files[i] = migrate({ ...BLANK(), ...(arr[i] || {}) });
       }
     } catch (e) { /* blocked storage — blanks are fine */ }
     return this.files;
@@ -116,7 +135,7 @@ export class SaveStore {
         if (remote && remote.used) {
           const local = this.files[i];
           if (!local.used || (remote.updated || 0) >= (local.updated || 0)) {
-            this.files[i] = { ...BLANK(), ...remote };
+            this.files[i] = migrate({ ...BLANK(), ...remote });
           }
         }
       } catch (e) { /* missing doc == empty file */ }

@@ -29,6 +29,7 @@ import { Score } from './audio.js';
 import { makeComposer } from './post.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook } from './look.js';
 import { setTextureAniso } from './textures.js';
+import * as Money from './money.js';
 import { SaveStore, BLANK } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
@@ -55,7 +56,7 @@ const BEAST = () => ({ beast: true, hp: 20, bulk: 0.95 });
 const ROAD_ROLES = ['traveller', 'traveller', 'traveller', 'traveller',
   'student', 'trouper', 'tinker', 'adem'];
 const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
-  'townsfolk', 'student', 'trouper', 'tinker'];
+  'townsfolk', 'student', 'trouper', 'tinker', 'changer'];
 const roleFrom = t => t[(Math.random() * t.length) | 0];
 
 /* Each person keeps their own shuffled hand of these, so two travellers
@@ -132,6 +133,13 @@ const FOLK_LINES = {
     'My father says a good story is true whether it happened or not.',
     'Seven of them in the stories. Always seven. Count them next time.',
   ],
+  changer: [
+    'Cealdish, Vintish, or something you would rather not name the owner of?',
+    'Coin is only worth what the next man will take for it. Here, that is me.',
+    'Across the river they will laugh at what is in your purse. I will not.',
+    'I keep a cut. Everyone keeps a cut. I am only honest about mine.',
+    'A talent is a talent until you carry it over a border.',
+  ],
   tinker: [
     'Pots mended, knives ground, news carried. Which are you short of?',
     'A tinker\'s debt is always paid. Remember that, it will matter.',
@@ -205,6 +213,10 @@ const BUMP_LINES = {
     'You will pay for anything you break, friend.',
     'That is an instrument, not a doorpost.',
     'Careful. We are poorer than we look.',
+  ],
+  changer: [
+    'The scales, man, mind the scales.',
+    'Jostle me again and the rate goes up.',
   ],
   tinker: [
     'Mind the pack! There is glass in the pack.',
@@ -2558,8 +2570,9 @@ export class Game {
      scales it, so a third-tier mercenary is worth the fight. */
   dropLoot(e) {
     const s = e.stats, tier = e.tier || 0;
+    const coinage = Money.coinageAt(e.x);
     const at = (k, o) => this.dropPickup(k, e.x + rnd(-0.9, 0.9), e.y + 1,
-      e.z + rnd(-0.9, 0.9), o);
+      e.z + rnd(-0.9, 0.9), k === 'talent' ? { coinage, ...o } : o);
     const human = e.type === 'bandit' || e.type === 'mercenary' || e.type === 'sympathist';
     const roll = Math.random();
 
@@ -3207,11 +3220,16 @@ export class Game {
     scene.remove(it.obj);
     switch (it.kind) {
       case 'talent': {
+        /* The coin's kind *is* its denomination now — the drop code
+           already rolled a tier, so a bandit carries drabs and jots
+           rather than an abstract 2.0 talents. Which metal it is
+           depends on whose country you killed him in. */
         const vals = [1, 5, 20, 50, 100, 300];
+        const coinage = it.opts.coinage || this.coinage;
         const v = vals[it.opts.kind || 0];
-        this.f.talents = Math.min(999999, this.f.talents + v);
+        Money.add(this.f.purse, coinage, v);
         this.audio.sfx('talent');
-        this.ui.toast('+' + v + ' TALENTS');
+        this.ui.toast('+' + Money.short(v, coinage));
         break;
       }
       case 'heart':
@@ -3249,9 +3267,9 @@ export class Game {
         } else {
           // no use to you, but the steel is worth something
           const v = 15 + tier * 20;
-          this.f.talents += v;
+          Money.add(this.f.purse, this.coinage, v);
           this.audio.sfx('talent');
-          this.ui.toast('SCRAP STEEL  +' + v + ' TALENTS');
+          this.ui.toast('SCRAP STEEL  +' + Money.short(v, this.coinage));
         }
         break;
       }
@@ -3259,9 +3277,9 @@ export class Game {
         const roll = Math.random();
         if (roll < 0.3) { this.f.arrows += 10; this.ui.toast('ARROW ×10'); }
         else if (roll < 0.55) { this.f.bombs += 5; this.ui.toast('BOMB ×5'); }
-        else if (roll < 0.8) { this.f.talents += 50; this.ui.toast('+50 TALENTS'); }
+        else if (roll < 0.8) this.takeCoin(50);
         else if (this.f.weapon < 3) { this.f.weapon++; this.ui.toast(WEAPONS[this.f.weapon].name); }
-        else { this.f.talents += 100; this.ui.toast('+100 TALENTS'); }
+        else this.takeCoin(100);
         this.audio.sfx('chest');
         break;
       }
@@ -3308,7 +3326,8 @@ export class Game {
         }
       } else if (poi.kind === POI.INN) {
         if (d < 8) {
-          this.ui.setPrompt('TAKE A ROOM  ·  SAVE', 'KeyE');
+          this.ui.setPrompt('A ROOM  ·  '
+            + Money.short(this.roomPrice(this.coinage), this.coinage), 'KeyE');
           if (inp.hit('KeyE', 'Pad_a')) this.restAtInn();
         }
       } else if (poi.kind === POI.RUNE) {
@@ -3443,6 +3462,25 @@ export class Game {
     return pool[deck.pop()];
   }
 
+  /* ---------------- money ----------------
+     Which coin is good where you are standing, and the two
+     conveniences every caller wants: what is in that purse, and
+     putting something into it. */
+  get coinage() { return Money.coinageAt(this.p.x); }
+  get localPurse() { return Money.amount(this.f.purse, this.coinage); }
+
+  /** Coin into the local purse, with the toast that says so. */
+  takeCoin(n, coinage = this.coinage) {
+    if (n <= 0) return;
+    Money.add(this.f.purse, coinage, n);
+    this.ui.toast('+' + Money.short(n, coinage));
+  }
+
+  /** Spend from a named purse. False if it is not there. */
+  paysFor(n, coinage = this.coinage) {
+    return Money.spend(this.f.purse, coinage, n);
+  }
+
   folkName(rec) {
     return ({
       bast: 'BAST',
@@ -3453,6 +3491,7 @@ export class Game {
       student: 'A STUDENT OF THE UNIVERSITY',
       trouper: 'ONE OF THE EDEMA RUH',
       tinker: 'A TINKER',
+      changer: 'A MONEY-CHANGER',
       adem: 'AN ADEM MERCENARY',
     })[rec.person] || 'A TRAVELLER';
   }
@@ -3490,6 +3529,12 @@ export class Game {
         bits.push('<b>WILL TRADE</b>');
         if (town) bits.push(place(town.name, town.x, town.z));
         break;
+      case 'changer': {
+        const other = this.coinage === Money.CEALD ? Money.VINT : Money.CEALD;
+        bits.push(`<b>CHANGES ${Money.COINAGE[other].name}</b>`);
+        bits.push(`<b>CUT</b> ${Math.round(Money.changeRate(town ? town.r : 50) * 100)}%`);
+        break;
+      }
       default:
         if (town) bits.push(place(town.name, town.x, town.z));
     }
@@ -3535,8 +3580,107 @@ export class Game {
     return best;
   }
 
+  /* ---------------- the people who take your money ----------------
+     A tinker sells what a traveller runs out of. Prices are in the
+     local coin and move with the town: a city tinker has competition,
+     a village tinker has you. */
+  tinkerStock() {
+    const town = this.nearestTown();
+    const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
+    const p = n => Math.max(1, Math.round(n * mul
+      * (this.coinage === Money.VINT ? 0.75 : 1)));
+    return [
+      { label: 'ARROWS  ×10', cost: p(14), run: () => { this.f.arrows += 10; } },
+      { label: 'BOMBS  ×3', cost: p(30), run: () => { this.f.bombs += 3; } },
+      {
+        label: 'A MEDICA TONIC', cost: p(22),
+        run: () => { this.f.tonics = Math.min(9, (this.f.tonics || 0) + 1); },
+      },
+      {
+        label: 'A DRAUGHT OF ALAR', cost: p(55),
+        run: () => { this.f.draughts = Math.min(9, (this.f.draughts || 0) + 1); },
+      },
+    ];
+  }
+
+  tradeWith(rec) {
+    const coinage = this.coinage;
+    const stock = this.tinkerStock();
+    const opts = stock.map(it => ({
+      label: it.label + '  ·  ' + Money.short(it.cost, coinage),
+      run: () => {
+        if (!this.paysFor(it.cost, coinage)) {
+          this.audio.sfx('error');
+          this.ui.speech(rec, this.folkName(rec),
+            'Come back when you can pay for it.', this.folkNote(rec));
+          return;
+        }
+        it.run();
+        this.audio.sfx('talent');
+        this.ui.toast(it.label);
+        this.save();
+      },
+    }));
+    opts.push({ label: 'NOTHING TODAY', run: () => {} });
+    this.ui.choice('A TINKER',
+      'Everything a man wants on a road, and nothing he needs at home. '
+      + 'You are carrying ' + Money.long(this.localPurse, coinage) + '.', opts);
+  }
+
+  /* The border is the only place two coinages meet, and the cut is
+     the only reason having two of them is interesting. */
+  changeMoney(rec) {
+    const here = this.coinage;
+    const other = here === Money.CEALD ? Money.VINT : Money.CEALD;
+    const town = this.nearestTown();
+    const cut = Money.changeRate(town ? town.r : 50);
+    const have = Money.amount(this.f.purse, other);
+    const pct = Math.round(cut * 100);
+    if (have <= 0) {
+      this.ui.speech(rec, 'A MONEY-CHANGER',
+        'I deal in ' + Money.COINAGE[here].label + ' coin, and you '
+        + 'have no ' + Money.COINAGE[other].label + ' to turn into it.',
+        '<b>CUT</b> ' + pct + '%');
+      return;
+    }
+    const whole = Money.changed(have, other, here, cut);
+    const half = Money.changed(Math.floor(have / 2), other, here, cut);
+    const opts = [];
+    if (whole > 0) {
+      opts.push({
+        label: 'ALL OF IT  ·  ' + Money.short(whole, here),
+        run: () => {
+          Money.spend(this.f.purse, other, have);
+          Money.add(this.f.purse, here, whole);
+          this.audio.sfx('talent');
+          this.ui.toast(Money.short(whole, here));
+          this.save();
+        },
+      });
+    }
+    if (half > 0) {
+      opts.push({
+        label: 'HALF  ·  ' + Money.short(half, here),
+        run: () => {
+          Money.spend(this.f.purse, other, Math.floor(have / 2));
+          Money.add(this.f.purse, here, half);
+          this.audio.sfx('talent');
+          this.ui.toast(Money.short(half, here));
+          this.save();
+        },
+      });
+    }
+    opts.push({ label: 'KEEP IT', run: () => {} });
+    this.ui.choice('A MONEY-CHANGER',
+      'You are carrying ' + Money.long(have, other) + ', which nobody here '
+      + 'will take.\n\nI will turn it into ' + Money.COINAGE[here].label
+      + ' coin and keep ' + pct + ' in the hundred for the trouble.', opts);
+  }
+
   speakTo(rec) {
     if (rec.person === 'bast') { this.bastTrade(); return; }
+    if (rec.person === 'tinker') { this.tradeWith(rec); return; }
+    if (rec.person === 'changer') { this.changeMoney(rec); return; }
     this.audio.sfx('text');
     // a bubble over their head, not a panel over the world
     this.ui.speech(rec, this.folkName(rec), this.pickLine(rec, 'talk'), this.folkNote(rec));
@@ -3800,10 +3944,18 @@ export class Game {
     const loot = node.poi.loot;
     if (loot === 0) { this.f.arrows += 10; this.ui.bigTitle('ARROW ×10'); }
     else if (loot === 1) { this.f.bombs += 5; this.ui.bigTitle('BOMB ×5'); }
-    else if (loot === 2) { this.f.talents += 100; this.ui.bigTitle('+100 TALENTS'); }
-    else if (loot === 3) { this.f.talents += 50; this.f.arrows += 5; this.ui.bigTitle('A TRAVELLER\'S CACHE'); }
+    else if (loot === 2) {
+      Money.add(this.f.purse, this.coinage, 100);
+      this.ui.bigTitle(Money.long(100, this.coinage));
+    } else if (loot === 3) {
+      Money.add(this.f.purse, this.coinage, 50); this.f.arrows += 5;
+      this.ui.bigTitle('A TRAVELLER\'S CACHE');
+    }
     else if (loot === 4 && this.f.weapon < 3) { this.f.weapon++; this.ui.bigTitle(WEAPONS[this.f.weapon].name); }
-    else { this.f.talents += 200; this.ui.bigTitle('+200 TALENTS'); }
+    else {
+      Money.add(this.f.purse, this.coinage, 200);
+      this.ui.bigTitle(Money.long(200, this.coinage));
+    }
     this.save();
   }
 
@@ -3831,14 +3983,48 @@ export class Game {
     ]);
   }
 
+  /* A bed costs money, which is the first thing in this world that
+     does. Saving does not: walking away still writes the file, so a
+     thin purse can never lock you out of your own progress — you
+     just do not get the bed, the morning, or the mending. */
   restAtInn() {
-    this.sky.setTime(0.3);
-    this.f.hearts = this.f.maxHearts;
-    this.f.alar = this.alarCap;
-    this.audio.sfx('save');
-    this.ui.flash('#000000', 0.9);
-    this.ui.bigTitle('MORNING', 'RESTED, AND THE ROAD WAITS');
-    this.save();
+    const coinage = this.coinage;
+    const price = this.roomPrice(coinage);
+    if (this.localPurse < price) {
+      this.ui.dialog('THE INNKEEPER',
+        'A room is ' + Money.long(price, coinage) + ', and you have '
+        + Money.long(this.localPurse, coinage) + '.\n\nThe bench by the '
+        + 'door is free, and you are welcome to it, but you will not wake '
+        + 'up any better than you lay down.');
+      this.save();
+      return;
+    }
+    this.ui.choice('THE INNKEEPER',
+      'A room, a wash and a breakfast: ' + Money.long(price, coinage) + '.', [
+        {
+          label: 'TAKE IT  ·  ' + Money.short(price, coinage),
+          run: () => {
+            this.paysFor(price, coinage);
+            this.sky.setTime(0.3);
+            this.f.hearts = this.f.maxHearts;
+            this.f.alar = this.alarCap;
+            this.audio.sfx('save');
+            this.ui.flash('#000000', 0.9);
+            this.ui.bigTitle('MORNING', 'RESTED, AND THE ROAD WAITS');
+            this.save();
+          },
+        },
+        { label: 'SLEEP ROUGH  ·  SAVE ONLY', run: () => { this.save(); } },
+      ]);
+  }
+
+  /* Dearer in a city than a village, and dearer after dark, because
+     the innkeeper can see you have nowhere else to go. */
+  roomPrice(coinage) {
+    const town = this.nearestTown();
+    const base = town && town.r >= 72 ? 34 : town && town.r >= 60 ? 26 : 18;
+    const late = this.sky.isNight ? 1.35 : 1;
+    return Math.round(base * late * (coinage === Money.VINT ? 0.75 : 1));
   }
 
   revealRune(node) {

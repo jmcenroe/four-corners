@@ -4,37 +4,44 @@ Seven things, in the user's words, with what exists today and where
 each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
-Items 1-6 are not started. Item 7 has had a first pass; what is
+Items 2-6 are not started. Item 7 has had a first pass; what is
 left is listed there. Everything else described as "today" is in
 `47524c7`.
 
 ---
 
-## 1. A real economy — jots, drabs, and money that changes at the border
+## 1. A real economy — done
 
-**Today:** one number, `f.talents`. Chests and bodies add to it; the
-Iron Wheel spends it. `ui.js` prints it raw. A line of flavour text
-already claims "ten jots to a talent, twelve drabs to a jot", which is
-the only place denominations exist.
+Two coinages, each stored as a whole number of its smallest coin in
+`money.js`. Cealdish is drabs, jots (12) and talents (120) — the ratios
+the world already stated. Vintish is bits, pennies (8) and nobles (80),
+which the books do not pin down, so those are this project's own and are
+deliberately not aligned with the Cealdish ones so a changer's
+arithmetic is visible. A drab is worth 1, a bit 1.4.
 
-**Wanted:** Cealdish coin proper — iron drabs, copper jots, silver
-talents — and a second currency that is not accepted everywhere, so
-crossing into Vintas means finding a money-changer and paying for the
-privilege.
+- `f.purse` is `{ drabs, bits }`. `save.js` `migrate()` turns an old flat
+  `talents` integer into drabs 1:1 and drops the key.
+- `coinageAt(x)` puts Vintas east of x=300. Drops are denominated by the
+  ground they fall on, so a bandit killed outside Severen leaves Vintish
+  coin you cannot spend in Tarbean.
+- The HUD slot names the coin you can actually spend where you stand and
+  shows the two largest denominations; the pause panel shows both purses
+  in full.
 
-**Where it lands:** `save.js` (the purse becomes a record, not an int),
-`game.js` `collect()` and `pray()`, `ui.js` HUD and the pause panel.
-Drops in `dropLoot` should be denominated — a bandit carries drabs and
-jots, not "2.0 talents".
+**Three sinks, because a purse with nothing to spend it on is a score:**
 
-**Worth knowing:**
-- `makeTalent(kind)` in `props.js` already takes a tier 0-5 and the
-  drop code picks kind by weighted roll. That is the natural hook for
-  denomination: kind *is* the coin.
-- Keep one canonical integer internally (drabs) and format for display,
-  or every comparison in the codebase becomes a conversion bug.
-- A changer's cut is the only reason multi-currency is interesting.
-  Without a cost, it is just two counters.
+- **A bed at an inn costs money** — dearer in a city, dearer after dark.
+  Saving stays free: sleep rough and the file still writes, you just do
+  not get the morning or the mending. A thin purse must never lock you
+  out of your own progress.
+- **Tinkers trade** — arrows, bombs, tonics, a draught of Alar, priced in
+  local coin and marked up in a village. This also makes the "WILL
+  TRADE" tag on their speech bubble true, which it was not before.
+- **A money-changer** in towns turns the coin you cannot spend into the
+  coin you can, and keeps 8-18% for it depending on the town's size.
+
+**Still open:** nothing buys a weapon or armour yet, and the Iron Wheel
+still deals only in Alar. Both want item 5's shops.
 
 ---
 
