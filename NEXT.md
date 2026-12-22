@@ -239,8 +239,9 @@ draw calls and 445k triangles — nowhere near geometry-bound.
   under device emulation, which proves the layout and the input wiring
   and says nothing about whether it holds a frame rate. Tier 0's numbers
   are a guess; measure them on hardware and move them.
-- No way to sheathe (X), no mute (M), no spin-attack hint. The spin does
-  work — hold HIT — but nothing says so in play.
+- No way to sheathe (X), and no spin-attack hint. The spin does work —
+  hold HIT — but nothing says so in play. (Mute is done: Options has a
+  Sound checkbox, and the M key writes back to it.)
 - Two-finger tap for lock-on is listed for trackpads and does not reach
   a touchscreen; the LOCK button covers it, but the trackpad row is now
   slightly wrong on a phone.
