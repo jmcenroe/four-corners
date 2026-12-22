@@ -164,11 +164,27 @@ sound inhabited.
 **Still open:**
 
 - Nothing sells armour, because there is no armour.
-- The Iron Wheel still deals only in Alar.
+- ~~The Iron Wheel still deals only in Alar.~~ Done: it takes one
+  measure plus a large sum as well as four measures, and the coin price
+  climbs 60% each time it is used, so money gets you out of a hole
+  without replacing the work. This also breaks a lock — damage is
+  `hearts -= amount / 4` and a draccus hits for 14, three and a half
+  hearts, so a traveller who has not bought a container yet is killed
+  outright by the one thing that drops the Alar to buy one.
 - Events are town-wide; none of them are attached to a particular
-  person or place, so the same cutpurse works everywhere.
-- No shop has stock that runs out, and no price moves with what you
-  have already bought.
+  person or place, so the same cutpurse works everywhere. The fix worth
+  doing is to give the cutpurse a body: mark a specific townsfolk, let
+  them run, and give the coin back if you catch them — that turns the
+  one event that only punishes you into the one worth having.
+- No shop has stock that runs out. Simulating inventory depth is
+  bookkeeping; make the *price* respond instead — each purchase of a
+  line raises that line in that town until dusk, on the clock market
+  day already uses. Almost no state, and it makes travelling between
+  towns and timing a market worth something.
+- `draccus` at 14 damage is tuned against a player with six hearts and
+  nothing stops you meeting one with three. Prefer a visible warning at
+  the approach over scaling its damage to `maxHearts`, which quietly
+  undoes the reward for having progressed.
 
 ---
 

@@ -4317,28 +4317,77 @@ export class Game {
     this.save();
   }
 
+  /* What the Wheel asks for the short road: one measure of Alar and a
+     great deal of money. The price climbs each time, so coin can get
+     you out of a hole but never replaces the work — and it climbs from
+     a base that already costs a profitable run.
+
+     This exists because the long road has a lock in it. Damage lands as
+     `hearts -= amount / 4` and a draccus hits for 14, which is three
+     and a half hearts; a traveller who has not bought a heart container
+     yet is killed outright by the one thing that drops the Alar to buy
+     one. Coin is the way out of that loop, and it is the only sink in
+     the game big enough to be worth saving for. */
+  wheelPrice(kind) {
+    const base = kind === 'heart' ? 360 : 300;
+    const bought = this.f.wheelCoin || 0;
+    const n = base * (1 + bought * 0.6);
+    return Math.max(1, Math.round(n * (this.coinage === Money.VINT ? 0.75 : 1)));
+  }
+
   pray(node) {
-    if (this.f.orbs < 4) {
+    const f = this.f, coinage = this.coinage;
+    const have = this.localPurse;
+    const vesselFull = f.maxAlar >= 3 - 1e-6;
+
+    const grantHeart = () => {
+      f.maxHearts++; f.hearts = f.maxHearts;
+      this.audio.sfx('upgrade'); this.ui.bigTitle('A STRONGER BODY'); this.save();
+    };
+    const grantVessel = () => {
+      f.maxAlar = Math.min(3, f.maxAlar + 0.4); f.alar = f.maxAlar;
+      this.audio.sfx('upgrade'); this.ui.bigTitle('A DEEPER ALAR'); this.save();
+    };
+
+    const opts = [];
+    if (f.orbs >= 4) {
+      opts.push({ label: 'HEART CONTAINER  ·  4 ALAR', run: () => { f.orbs -= 4; grantHeart(); } });
+      if (!vesselFull) {
+        opts.push({ label: 'ALAR VESSEL  ·  4 ALAR', run: () => { f.orbs -= 4; grantVessel(); } });
+      }
+    }
+    const hp = this.wheelPrice('heart'), vp = this.wheelPrice('vessel');
+    if (f.orbs >= 1 && have >= hp) {
+      opts.push({
+        label: 'HEART CONTAINER  ·  1 ALAR + ' + Money.short(hp, coinage),
+        run: () => {
+          f.orbs -= 1; this.paysFor(hp, coinage); f.wheelCoin = (f.wheelCoin || 0) + 1;
+          grantHeart();
+        },
+      });
+    }
+    if (f.orbs >= 1 && have >= vp && !vesselFull) {
+      opts.push({
+        label: 'ALAR VESSEL  ·  1 ALAR + ' + Money.short(vp, coinage),
+        run: () => {
+          f.orbs -= 1; this.paysFor(vp, coinage); f.wheelCoin = (f.wheelCoin || 0) + 1;
+          grantVessel();
+        },
+      });
+    }
+
+    if (!opts.length) {
       this.ui.dialog('THE IRON WHEEL',
-        'Four measures of Alar will buy you something lasting.\n\nYou have ' + this.f.orbs + '.');
+        'Four measures of Alar will buy you something lasting. One measure '
+        + 'and ' + Money.long(hp, coinage) + ' will buy the same thing, and '
+        + 'the Wheel does not care which.\n\nYou have ' + f.orbs + ' and '
+        + Money.long(have, coinage) + '.');
       return;
     }
-    this.ui.choice('THE IRON WHEEL', 'Four measures of Alar. What will you make of them?', [
-      {
-        label: 'HEART CONTAINER', run: () => {
-          this.f.orbs -= 4; this.f.maxHearts++; this.f.hearts = this.f.maxHearts;
-          this.audio.sfx('upgrade'); this.ui.bigTitle('A STRONGER BODY'); this.save();
-        }
-      },
-      {
-        label: 'ALAR VESSEL', run: () => {
-          this.f.orbs -= 4; this.f.maxAlar = Math.min(3, this.f.maxAlar + 0.4);
-          this.f.alar = this.f.maxAlar;
-          this.audio.sfx('upgrade'); this.ui.bigTitle('A DEEPER ALAR'); this.save();
-        }
-      },
-      { label: 'NOT YET', run: () => {} },
-    ]);
+    opts.push({ label: 'NOT YET', run: () => {} });
+    this.ui.choice('THE IRON WHEEL',
+      'Something lasting, for something you have. ' + f.orbs + ' ALAR, '
+      + Money.long(have, coinage) + '.', opts);
   }
 
   /* A bed costs money, which is the first thing in this world that
