@@ -61,7 +61,7 @@ export function groundSkirt(radius, sample, color = 0x3b372f, sides = 0, drop = 
    Only geometry that starts low counts. An inn's roof cone is wider
    than its floor and sits four metres up; skirting to the roof would
    spread an apron of earth out past the eaves. */
-export function baseFootprint(obj, maxY = 1.3) {
+export function baseExtent(obj, maxY = 1.3) {
   const box = new THREE.Box3();
   let ex = 0, ez = 0, found = false;
   obj.traverse(o => {
@@ -72,7 +72,25 @@ export function baseFootprint(obj, maxY = 1.3) {
     ex = Math.max(ex, Math.abs(box.min.x), Math.abs(box.max.x));
     ez = Math.max(ez, Math.abs(box.min.z), Math.abs(box.max.z));
   });
-  return found ? Math.hypot(ex, ez) : 0;
+  return found ? { ex, ez } : null;
+}
+
+/* The radius the ground apron has to reach: the half-diagonal, because
+   the apron's job is to leave no corner showing daylight. */
+export function baseFootprint(obj, maxY = 1.3) {
+  const e = baseExtent(obj, maxY);
+  return e ? Math.hypot(e.ex, e.ez) : 0;
+}
+
+/* The radius worth *levelling*, which is a different and smaller
+   number. Covering a rectangle needs the circle around its corners;
+   standing on one only needs the circle inside them, and the corners
+   can sit in the blend where the apron picks them up. Using the
+   diagonal here dug a twenty-six metre terrace for a five-metre
+   doorway. */
+export function basePad(obj, maxY = 1.3) {
+  const e = baseExtent(obj, maxY);
+  return e ? Math.max(e.ex, e.ez) : 0;
 }
 
 // most of what stands out here is cut stone; the rest says so when it asks
@@ -197,7 +215,13 @@ export function makeDelve() {
   const lamp = mesh(g, new THREE.SphereGeometry(0.3, 10, 8), glow(RUNE_COLD), -1.9, 3.3, 1.5);
   lights.push(lamp);
 
-  g.userData = { lights, eye: lamp, padOffset: new THREE.Vector3(0, 0, 2.6), collide: 2.1 };
+  /* A way down into a hill only makes sense facing out of it, so this
+     one is turned by the land rather than by the usual hash: the mouth
+     looks downhill and the arch backs into the slope. */
+  g.userData = {
+    lights, eye: lamp, padOffset: new THREE.Vector3(0, 0, 2.6),
+    collide: 2.1, faceDownhill: true,
+  };
   return g;
 }
 

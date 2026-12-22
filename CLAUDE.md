@@ -386,6 +386,19 @@ it playable on a phone.
 - **The crowd belongs to one town.** `_folkTown` clears the list when
   you arrive somewhere else — every shopkeeper is `fixed` and never
   walks home, so without it they follow you down the road.
+- **`steep` is `1 - cos(angle)`, not a gradient.** It is a much
+  smaller number than it feels like: 0.22 is a thirty-nine degree
+  hillside. Every building placement threshold had been written as if
+  it were a gradient, which let slabs onto ground no slab could sit
+  on. `GENTLE` (0.045) is about 17 degrees, `EASY` (0.06) about 20.
+- **A delve lies on the slope; an inn gets the slope dug flat.** Two
+  different things and two different answers. Anything with
+  `faceDownhill` in its userData is turned so its mouth looks downhill
+  and *pitched to the ground normal* in `buildProp`, clamped to 21
+  degrees — a stone arch set into a hill at fifteen degrees reads as
+  built into it, the same arch held level reads as dropped on it.
+  Those props are deliberately excluded from the dig: a flat pad under
+  a pitched slab only fights the pitch.
 - **Buildings get the ground cut to fit; the apron only covers the
   rim.** `levelSites()` digs a flat pad into the baked field after
   `buildPOIs`, taking the **median** of the ground it covers so cut and

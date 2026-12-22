@@ -12,6 +12,25 @@ import {
 } from './world.js';
 
 const SAFE_TOWNS = TOWNS.filter(t => t.safe);
+
+/* Which prop kinds lie on the pitch of the ground instead of standing
+   level. Read off the builders once and cached, so a new prop only has
+   to set `faceDownhill` in its own userData to be treated that way. */
+const PROP_MAKERS = {
+  [POI.DELVE]: makeDelve, [POI.INN]: makeInn, [POI.STATUE]: makeStatue,
+  [POI.CHEST]: makeChest, [POI.CAMP]: makeCamp, [POI.WAYSTONE]: makeWaystone,
+};
+
+const facesDownhill = (() => {
+  const cache = {};
+  return kind => {
+    if (cache[kind] === undefined) {
+      const mk = PROP_MAKERS[kind];
+      cache[kind] = mk ? !!mk().userData.faceDownhill : false;
+    }
+    return cache[kind];
+  };
+})();
 import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
 import { Terrain, Sea, makeToonGradient } from './terrain.js';
 import { Sky, Rain } from './sky.js';
@@ -20,7 +39,7 @@ import {
   makePlayer, posePlayer, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
-  setPropGradient, groundSkirt, baseFootprint, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
+  setPropGradient, groundSkirt, baseFootprint, basePad, baseExtent, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop,
@@ -1408,16 +1427,31 @@ export class Game {
        geometry once and cached. Waystones, chests, camps and runes are
        left out on purpose: a standing stone on a hillside is right,
        and so is a camp. */
+    /* Two different answers to the same problem, because the props
+       are two different kinds of thing.
+
+       An inn is a built building: people dug it a level site, so it
+       gets a pad. A delve is a hole in a hill, and the right answer
+       there is not to flatten the hill but to lie the stonework on it
+       — handled in `buildProp`, which pitches anything `faceDownhill`
+       to the local slope. Levelling one of those would only fight the
+       pitch, so it is deliberately left out of the dig. */
     await stage('digging the building sites', () => {
-      const PADDED = { [POI.DELVE]: makeDelve, [POI.INN]: makeInn, [POI.STATUE]: makeStatue };
+      const PADDED = { [POI.INN]: makeInn, [POI.STATUE]: makeStatue };
       const radius = {};
       const sites = [];
       for (const poi of this.pois) {
+        // anything that lies on the slope needs its heading settled first
+        if (facesDownhill(poi.kind)) {
+          const n = slopeAt(poi.x, poi.z, 8);
+          poi.yaw = n.steep > 0.04 ? Math.atan2(n.nx, n.nz)
+            : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+        }
         const make = PADDED[poi.kind];
         if (!make) continue;
-        if (radius[poi.kind] === undefined) radius[poi.kind] = baseFootprint(make()) * 1.12;
-        sites.push(poi);
+        if (radius[poi.kind] === undefined) radius[poi.kind] = basePad(make()) * 1.1;
         poi.r = radius[poi.kind];
+        sites.push(poi);
       }
       levelSites(sites);        // writes each site's new `y` back onto the poi
     });
@@ -1649,8 +1683,52 @@ export class Game {
       obj.add(groundSkirt(foot, ground, ud.terraceColor || 0x3b372f, 0, drop, 0.12));
     }
     obj.position.set(poi.x, poi.y, poi.z);
-    obj.rotation.y = obj.userData.town ? (poi.gateYaw || 0)
-      : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+    /* Most props are turned by a hash, which is as good as any other
+       answer. A few are not free to be: a stair into a hillside has to
+       face out of it, or the arch stands in the air on the downhill
+       side and the steps climb into solid ground on the other. The
+       surface normal's horizontal part points downhill, and the mouth
+       is built along local +z. On flat ground there is no downhill, so
+       it falls back to the hash rather than snapping to noise. */
+    if (obj.userData.town) obj.rotation.y = poi.gateYaw || 0;
+    else if (poi.yaw !== undefined) obj.rotation.y = poi.yaw;
+    else obj.rotation.y = hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+
+    /* Lie it on the ground rather than insisting the ground lie flat.
+
+       This is the part levelling could never do. The field is a 1024
+       grid over 4.2 km, so a cell is four metres: a ledge the size of
+       a five-metre slab spans barely one of them and bilinear
+       sampling puts the slope straight back under it. Making the pad
+       big enough to beat that means a terrace far wider than the
+       thing standing on it — which is the unnatural answer.
+
+       So the slab takes the pitch of the hill instead. A stone arch
+       set into a slope at eight degrees reads as built into it; the
+       same arch held level reads as dropped on it. Clamped, because
+       past a point it stops being a doorway and starts being a
+       landslide. */
+    if (obj.userData.faceDownhill) {
+      const n = slopeAt(poi.x, poi.z, 5);
+      /* Clamp the angle, not the normal. Scaling the normal's
+         horizontal part looks like a clamp and is not one — it let
+         the pitch reach thirty degrees, which reads as stonework
+         sliding down the hill rather than set into it. Delves are
+         only sited on ground gentler than this anyway, so the clamp
+         is a guard rather than a compromise. */
+      // just above the steepest ground a delve is allowed to sit on, so
+      // the clamp is a guard against a freak sample rather than a cap
+      // that bites on ordinary sites
+      const MAX = 21 * Math.PI / 180;
+      const tilt = Math.min(Math.acos(Math.max(-1, Math.min(1, n.ny))), MAX);
+      const m = Math.hypot(n.nx, n.nz);
+      if (m > 1e-4 && tilt > 1e-3) {
+        const sn = Math.sin(tilt);
+        const normal = new THREE.Vector3(n.nx / m * sn, Math.cos(tilt), n.nz / m * sn);
+        obj.quaternion.premultiply(
+          new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal));
+      }
+    }
     if (obj.rotation.y) {
       // the boxes are authored in plan space, so they turn with the plan
       const c = Math.cos(obj.rotation.y), si = Math.sin(obj.rotation.y);

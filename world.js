@@ -340,15 +340,23 @@ export function levelSites(sites) {
   const samples = [];
   for (const site of sites) {
     const { x, z } = site;
+    /* A rectangular site is levelled as a rectangle, turned to match
+       the thing that will stand on it. A delve's slab is five metres
+       by six and it is rigid, so it needs that ledge flat — but a disc
+       big enough to contain it also flattens the hillside either side,
+       which is the ground the stair is supposed to be cut into. Level
+       the ledge; leave the hill. */
+    if (site.hw) { levelRect(site, samples); continue; }
     /* The flat has to be wider than the building, and not only because
        people clear ground around what they build. The field is a 1024
        grid over 4.2 km, so a cell is four metres: a pad the size of a
        five-metre slab spans barely one of them, and bilinear sampling
        between a levelled cell and its un-levelled neighbour puts the
-       slope straight back inside the footprint. Flat to 1.5x, blended
-       out to 2.6x, which is four or five cells of real terrace. */
-    const r = Math.max(2, site.r) * 1.5;
-    const rim = r * 1.75;                 // where the pad has blended back
+       slope straight back inside the footprint. Flat to 1.3x, blended
+       out to 2.1x — enough cells to hold a level, and no more ground
+       disturbed than someone clearing a site would actually turn. */
+    const r = Math.max(2, site.r) * 1.3;
+    const rim = r * 1.6;                  // where the pad has blended back
 
     // what is under it now, sampled on a disc
     samples.length = 0;
@@ -381,6 +389,49 @@ export function levelSites(sites) {
         const k = j * GRID + i;
         FIELD[k] = FIELD[k] * (1 - w) + level * w;
       }
+    }
+  }
+}
+
+/* The oriented-rectangle case of levelSites. Same median-of-the-ground
+   rule; the only difference is the shape of the weight. */
+function levelRect(site, samples) {
+  const { x, z, yaw } = site;
+  const c = Math.cos(yaw || 0), si = Math.sin(yaw || 0);
+  const hw = Math.max(2, site.hw), hd = Math.max(2, site.hd);
+  const RIM = 1.75;                        // blended back by here
+  const reach = Math.hypot(hw, hd) * RIM;
+
+  samples.length = 0;
+  for (let a = -1; a <= 1; a++) {
+    for (let b = -1; b <= 1; b++) {
+      const lx = a * hw * 0.85, lz = b * hd * 0.85;
+      const h = sampleField(FIELD, x + lx * c + lz * si, z - lx * si + lz * c);
+      if (h !== null) samples.push(h);
+    }
+  }
+  if (!samples.length) return;
+  samples.sort((p, q) => p - q);
+  const level = samples[samples.length >> 1];
+  site.y = level;
+
+  const i0 = Math.max(0, Math.floor((x - reach + GRID_HALF) / GRID_STEP));
+  const i1 = Math.min(GRID - 1, Math.ceil((x + reach + GRID_HALF) / GRID_STEP));
+  const j0 = Math.max(0, Math.floor((z - reach + GRID_HALF) / GRID_STEP));
+  const j1 = Math.min(GRID - 1, Math.ceil((z + reach + GRID_HALF) / GRID_STEP));
+  for (let j = j0; j <= j1; j++) {
+    const gz = -GRID_HALF + j * GRID_STEP;
+    for (let i = i0; i <= i1; i++) {
+      const gx = -GRID_HALF + i * GRID_STEP;
+      const dx = gx - x, dz = gz - z;
+      // into the site's own frame, then a rounded-rectangle falloff
+      const lx = Math.abs(dx * c - dz * si) / hw;
+      const lz = Math.abs(dx * si + dz * c) / hd;
+      const q = Math.max(lx, lz);
+      if (q >= RIM) continue;
+      const w = smooth(RIM, 1, q);         // 1 on the ledge, 0 at the rim
+      const k = j * GRID + i;
+      FIELD[k] = FIELD[k] * (1 - w) + level * w;
     }
   }
 }
@@ -957,11 +1008,25 @@ export function buildPOIs() {
          Things with a flat base get judged at their own scale. */
       const bst = Math.max(st, slopeAt(px, pz, 5.5).steep);
 
-      if (r0 < 0.26 && bst < 0.34) push(POI.DELVE, px, pz, { variant: Math.floor(hash2(cx, cz, 23) * 4) });
+      /* `steep` is 1 - cos(angle), which is a much smaller number than
+         the angle feels like: 0.22 is a thirty-nine degree hillside,
+         not a twenty-two degree one. The building thresholds were set
+         as if it were a gradient and let slabs onto ground no slab
+         could sit on. In degrees: GENTLE is about seventeen, EASY
+         about twenty. Two fifths of the candidate ground is still
+         under GENTLE, so this costs sites but not many.
+
+         Holding delves to real ground cut them from 31 to 9, so their
+         share of the roll goes up to pay for it — the honest fix for
+         "there are too few" is more rolls, not putting them back on
+         cliffs they cannot sit on. */
+      const GENTLE = 0.045, EASY = 0.06;
+
+      if (r0 < 0.40 && bst < EASY) push(POI.DELVE, px, pz, { variant: Math.floor(hash2(cx, cz, 23) * 4) });
       else if (r0 < 0.50 && st < 0.40) push(POI.CAMP, px, pz, { size: 2 + Math.floor(hash2(cx, cz, 29) * 3) });
       else if (r0 < 0.63 && st < 0.52) push(POI.CHEST, px, pz, { loot: Math.floor(hash2(cx, cz, 31) * 6) });
-      else if (r0 < 0.68 && bst < 0.26) push(POI.INN, px, pz, {});
-      else if (r0 < 0.72 && bst < 0.26) push(POI.STATUE, px, pz, {});
+      else if (r0 < 0.68 && bst < GENTLE) push(POI.INN, px, pz, {});
+      else if (r0 < 0.72 && bst < EASY) push(POI.STATUE, px, pz, {});
 
       // runes hide in the gaps between everything else
       for (let k = 0; k < 2; k++) {
