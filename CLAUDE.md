@@ -59,6 +59,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `post.js` | EffectComposer chain: SSAO, bloom, grading, SMAA |
 | `flora.js` | grass tufts, grown trees, boulders, bushes, road kerbs |
 | `actors.js` | player, enemies, travellers, horses, carts, coaches, gear |
+| `motion.js` | gaits, sword strokes, bow, swimming, horses, blending between poses |
 | `humanoid.js` | the parametric body every biped is built from |
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
 | `props.js` | waystones, delves, towns, the University, chests, effects |
@@ -118,6 +119,35 @@ it playable on a phone.
   person a private shuffled deck of the pool for their role and refills
   it only once spent, so one person runs the whole pool before repeating
   and two people on the same stretch say different things.
+- **Feet lead, joints follow.** A gait in `motion.js` is the path a foot
+  takes, carried back at exactly the speed of the ground while it is down,
+  and hip and knee are solved from it. Do not go back to swinging joints
+  on a sine: that is what made feet skate at 5-6 m/s under a 7 m/s run
+  (now 0.1-0.4). Stride length is `v^0.58` scaled by leg length; phase 0
+  is the L foot landing and `floor(phase / PI)` counts footfalls. Every
+  biped goes through `walk`, whichever builder made it; horses have their
+  own walk, trot and canter.
+- **A stroke is a table, and it bites at 0.34.** Each row of `STROKES` is
+  a hand position, a blade direction, a turn and a lunge, and the arm is
+  solved to it. Enemies land at 0.62 on the game's clock, so `poseEnemy`
+  warps their time onto the same table.
+- **`settle` blends by letting the gap close.** At a change of pose it
+  notes how far the body is from the new one and shrinks that, so the new
+  pose runs at full speed with no lag. It reads whatever it finds as the
+  pose, so *every* pose must write *every* joint every frame.
+- **Rig signs.** Facing +z with limbs down -y, positive `rotation.x`
+  swings an arm or leg back and folds a chest forward. The "R" side is at
+  +x, which makes everyone left-handed. Known, left alone.
+- **A swimmer's root is at the surface.** `p.y` is `WORLD.seaLevel` while
+  swimming; `p.rise` is the sprung offset that carries the picture between
+  there and the sea bed. Wade to 1.15 m, swim beyond, stand again at 1.0.
+  The swim branch returns early, so it calls `moveWithCollision` itself.
+  For a long time it did not, and nobody could move in the water at all.
+- **The sea reads depth in metres from a half-float texture.** In bytes a
+  step was over a metre. Wave slopes are x3: at x7 the faces turned from
+  the eye and mirrored only pale horizon, which looked like sheet ice.
+  Rings, foam and the clear patch over a swimmer come from `setBody`,
+  `ripple` and `splash`, and are skipped 20 m away from him.
 - **Figures' origins are at their feet.** To seat someone on a bench at
   height h, set their local y to `h − hipY`, not to `h`.
 - **Riders are parented to what they ride**, not placed alongside by road

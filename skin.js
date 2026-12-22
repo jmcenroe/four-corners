@@ -101,7 +101,8 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
     out.si.push(wts.i[0], wts.i[1], wts.i[2], wts.i[3]);
     out.sw.push(wts.w[0], wts.w[1], wts.w[2], wts.w[3]);
     const ringBase = base + ringIdx * radial;
-    const inward = flipWind ? !flip : flip;
+    // the last ring's cap faces along the sweep, the first ring's against it
+    const inward = flipWind ? flip : !flip;
     for (let j = 0; j < radial; j++) {
       const j2 = (j + 1) % radial;
       if (inward) out.idx.push(centre, ringBase + j2, ringBase + j);

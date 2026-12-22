@@ -36,7 +36,7 @@ import { Terrain, Sea, makeToonGradient } from './terrain.js';
 import { Sky, Rain } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind } from './flora.js';
 import {
-  makePlayer, posePlayer, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, groundSkirt, baseFootprint, basePad, baseExtent, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -392,8 +392,16 @@ function gradeMul(sl, ax, az, load = 1) {
   return 1 + (gradeSpeed(g) - 1) / load;
 }
 const LAMP_LAYER = 30;     // lamps waiting to be lent a light; no camera draws it
+/* Weight. Metres per second gained or lost each second on foot: getting
+   to a run, the longer pull from a run to a sprint, stopping, and
+   changing direction. Raise them for a lighter hero, lower for a heavier. */
+const ACCEL = 24, ACCEL_SPRINT = 13, BRAKE = 28, TURN = 38;
+const COYOTE = 0.11;       // seconds you may still jump after leaving an edge
+const JUMP_EARLY = 0.14;   // seconds a jump pressed before landing is held for
 const GRAVITY = 26, JUMP_V = 8.4, GLIDE_FALL = 2.3, GLIDE_SPEED = 11.5;
 const CLIMB_SPEED = 2.6, SWIM_SPEED = 4.2;
+// too deep to walk, and shallow enough to stand again: apart, or he flickers between
+const SWIM_IN = 1.15, SWIM_OUT = 1.0;
 const STAM_SPRINT = 0.26, STAM_CLIMB = 0.13, STAM_GLIDE = 0.055, STAM_SWIM = 0.08;
 const STAM_REGEN = 0.42, STAM_JUMP_CLIMB = 0.22, STAM_SPIN = 0.5;
 const PLAYER_R = 0.42, EYE = 1.5;
@@ -986,8 +994,9 @@ export class Game {
         yaw: 0, speed: 0, grounded: true, state: 'idle', phase: 0,
         attackT: 0, combo: 0, chargeT: 0, drawn: false, weapon: 'sword',
         invuln: 0, hurtT: 0, climbT: 0, gliding: false, swimming: false,
-        bob: 0, lean: 0, turn: 0, headYaw: 0, dodgeT: 0, dodgeDir: [0, 0],
-        aim: 0, bowDraw: 0, stepT: 0, fallFrom: 0,
+        lean: 0, turn: 0, headYaw: 0, dodgeT: 0, dodgeDir: [0, 0],
+        aim: 0, bowDraw: 0, fallFrom: 0,
+        coyote: 0, jumpBuf: 0, jumpHeld: false, land: 0, push: 0, rise: 0, riseV: 0,
         wetT: 0, lastGroundY: 0,
       };
       this.p.y = heightAt(this.p.x, this.p.z);
@@ -1071,7 +1080,7 @@ export class Game {
         if (part.rides) {
           // carried by whatever it sits on, so only the pose is ours
           poseEnemy(part.obj, {
-            t: this.time, dt, phase: tr.phase, speed: 0,
+            t: this.time, dt, phase: tr.phase, speed: 0, seat: true,
             yaw: 0, attack: 0, alert: false, squash: 0,
           });
           this.seatPose(part, tr);
@@ -1107,12 +1116,13 @@ export class Game {
         if (part.wheels) {
           for (const w of part.wheels) {
             const spin = w.userData.spin || w;
-            spin.rotation.z -= (pace * dt) / (w.userData.r || 0.5) * tr.dir;
+            // the party already faces the way it goes, so a wheel only ever rolls forward
+            spin.rotation.z += (pace * dt) / (w.userData.r || 0.5);
           }
         } else if (part.pose) {
           poseEnemy(part.obj, {
             t: this.time, dt, phase: tr.phase + (part.phase || 0),
-            speed: part.mounted ? 0 : pace,
+            speed: part.mounted ? 0 : pace, seat: part.mounted,
             yaw: 0, attack: 0, alert: false, squash: 0,
           });
           if (part.mounted) this.seatPose(part, tr);
@@ -1315,7 +1325,9 @@ export class Game {
       const sx = f.x + (f.shoveX || 0), sz = f.z + (f.shoveZ || 0);
       const y = heightAt(sx, sz);
       f.obj.position.set(sx, y, sz);
-      f.obj.rotation.y = f.look > 0 ? Math.atan2(p.x - sx, p.z - sz) : f.yaw;
+      const face = f.look > 0 ? Math.atan2(p.x - sx, p.z - sz) : f.yaw;
+      f.face = f.face === undefined ? face : f.face + angDiff(f.face, face) * (1 - Math.exp(-7 * dt));
+      f.obj.rotation.y = f.face;
       f.wx = sx; f.wz = sz;
       poseEnemy(f.obj, {
         t: this.time, dt, speed: moving, phase: f.phase,
@@ -1327,6 +1339,9 @@ export class Game {
   /** Sit a figure down: thighs forward, knees under, hands on the reins. */
   seatPose(part, tr) {
     const u = part.obj.userData;
+    // up and down with the back under him
+    const mount = part.obj.parent && part.obj.parent.userData;
+    u.body.position.y = (mount && mount.lift) || 0;
     const sway = Math.sin(tr.phase * 0.5) * 0.05;
     // astride a horse the legs drop and splay; on a bench they reach
     // forward to the footboard
@@ -1468,11 +1483,7 @@ export class Game {
     this.poiById = new Map(this.pois.map(p => [p.id, p]));
 
     await stage('raising the land', () => {
-      if (this.sea) {
-        this.scene.remove(this.sea.mesh);
-        this.sea.mesh.geometry.dispose();
-        this.sea.mesh.material.dispose();
-      }
+      if (this.sea) this.sea.dispose(this.scene);
       if (this.terrain) this.terrain.rebuild();
       else this.terrain = new Terrain(this.scene, this.gradient);
       this.sea = new Sea(this.scene, this.heightmap);
@@ -2011,7 +2022,7 @@ export class Game {
     this.sea.update(dt, camPos, this.sky, this.time);
     this.rain.update(dt, camPos, this.sky.rain);
     updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25,
-      this.camera.position);
+      this.camera.position, this.p, dt);
     this.audio.setWeather(this.sky.rain, 0.4 + Math.sin(this.time * 0.11) * 0.2);
     this.draw(this.scene);
   }
@@ -2227,7 +2238,7 @@ export class Game {
       let wantPitch = 0.17 - moving * 0.07;
       if (p.state === 'climb') wantPitch = 0.05;
       else if (p.state === 'glide') wantPitch = 0.42;
-      else if (p.state === 'swim') wantPitch = 0.12;
+      else if (p.state === 'swim') wantPitch = 0.24;
       else if (!p.grounded && p.vy < -6) wantPitch = 0.34;     // look where you will land
       cam.pitch += (wantPitch - cam.pitch) * Math.min(1, dt * 1.1 * ease * gain);
     }
@@ -2255,7 +2266,9 @@ export class Game {
     }
 
     /* ---- place it ---- */
-    const focusY = p.y + cam.height + (p.aim > 0.5 ? 0.3 : 0);
+    // down at the water with him, and following his body rather than his feet
+    cam.low = damp(cam.low || 0, p.state === 'swim' ? 0.95 : 0, 3, dt);
+    const focusY = p.y + p.rise + cam.height - cam.low + (p.aim > 0.5 ? 0.3 : 0);
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const ox = Math.sin(cam.yaw) * cp, oz = Math.cos(cam.yaw) * cp, oy = sp;
     let dist = cam.dist;
@@ -2389,6 +2402,15 @@ export class Game {
     return { x: nx * c + nz * s, z: -nx * s + nz * c, mag: Math.min(1, m) };
   }
 
+  /** Move the player's velocity toward a target by at most `rate` a second.
+      Straight-line, so it takes the same time at any frame rate, and a
+      reversal costs what it should: stop first, then go. */
+  steer(tx, tz, rate, dt) {
+    const p = this.p, dx = tx - p.vx, dz = tz - p.vz, d = Math.hypot(dx, dz);
+    const k = d > 1e-5 ? Math.min(1, rate * dt / d) : 1;
+    p.vx += dx * k; p.vz += dz * k;
+  }
+
   updatePlayer(dt) {
     const p = this.p, inp = this.input;
     p.invuln = Math.max(0, p.invuln - dt);
@@ -2402,7 +2424,15 @@ export class Game {
        the playable radius the ground never goes below it. */
     const SEA = WORLD.seaLevel;
     const waterDepth = this.mode === 'delve' ? -1 : SEA - gy;
-    const inWater = this.mode !== 'delve' && p.y < SEA + 0.45 && waterDepth > 0.4;
+    const inWater = this.mode !== 'delve' && p.y <= SEA + 0.01
+      && waterDepth > (p.state === 'swim' ? SWIM_OUT : SWIM_IN);
+    if (p.state === 'swim' && !inWater) {
+      // his feet have found the bottom: stand him up from where he was floating
+      p.rise += p.y - gy; p.riseV = 0;
+      p.y = gy; p.state = 'idle'; p.grounded = true;
+    }
+    // on foot in it: how deep, for the drag and the splashing
+    p.wade = this.mode !== 'delve' && !inWater ? clamp(SEA - p.y, 0, SWIM_IN) : 0;
 
     const dir = this.moveDir();
     const wantSprint = inp.down('ShiftLeft', 'ShiftRight') || (inp.pad && inp.pad.l3);
@@ -2413,6 +2443,10 @@ export class Game {
     const attackHeld = inp.down('Mouse0', 'KeyJ', 'KeyZ') || (inp.pad && inp.pad.y);
     const bowHeld = (inp.down('KeyR') || (inp.pad && inp.pad.rt)) && this.f.hasBow && this.f.arrows > 0;
     const jumpPressed = inp.hit('Space', 'Pad_a');
+    const jumpDown = inp.down('Space') || !!(inp.pad && inp.pad.a);
+    if (jumpPressed) { p.jumpBuf = JUMP_EARLY; p.jumpHeld = jumpDown; }
+    else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
+    p.land = Math.max(0, p.land - dt * 3.6);
 
     /* ----- states that take over the controller ----- */
     if (p.hurtT > 0) {
@@ -2445,6 +2479,7 @@ export class Game {
     const busy = p.hurtT > 0 || p.dodgeT > 0 || (p.attackT > 0 && (p.state === 'attack' || p.state === 'spin'));
 
     /* ----- climbing ----- */
+    if (p.state === 'climb' || inWater) p.coyote = 0;   // no edge to have just left
     if (p.state === 'climb') {
       const stam = this.f.alar;
       if (stam <= 0 || inWater) { p.state = 'air'; p.vy = 0; }
@@ -2457,7 +2492,7 @@ export class Game {
           const sideAmt = (dir.x * sideX + dir.z * sideZ);
           p.x += sideX * sideAmt * CLIMB_SPEED * dt;
           p.z += sideZ * sideAmt * CLIMB_SPEED * dt;
-          p.phase += dt * 4.5;
+          p.phase += dt * 5;
         }
         p.yaw = Math.atan2(-slope.nx, -slope.nz);
         this.f.alar -= (dir ? STAM_CLIMB : STAM_CLIMB * 0.1) * dt;
@@ -2484,17 +2519,21 @@ export class Game {
     /* ----- swimming ----- */
     if (inWater && p.state !== 'climb') {
       p.state = 'swim';
-      // float at the waterline, wherever that is — this was -0.25, which
-      // was only ever right while the sea was at zero
-      p.y = damp(p.y, SEA - 0.25, 8, dt);
-      p.vy = 0;
+      if (p.wasState !== 'swim') {
+        /* His root goes to the surface; the picture of him gets there on a
+           spring, so a fall carries him under and he bobs back. */
+        p.rise = p.y - SEA; p.riseV = p.vy * 0.45;
+        const hard = clamp(-p.vy / 14, 0, 1);
+        this.sea.splash(p.x, p.z, 0.3 + hard * 0.7);
+        this.audio.sfx('step_water', { vol: 1 + hard * 1.5 });
+      }
+      p.y = SEA; p.vy = 0; p.grounded = false; p.fallFrom = p.y;
       const sp = SWIM_SPEED * (this.f.alar > 0 ? 1 : 0.4);
       if (dir) {
         p.vx = damp(p.vx, dir.x * sp, 5, dt);
         p.vz = damp(p.vz, dir.z * sp, 5, dt);
         p.yaw += angDiff(p.yaw, Math.atan2(dir.x, dir.z)) * Math.min(1, dt * 7);
         this.f.alar -= STAM_SWIM * dt;
-        if (this.time - (p.lastSwim || 0) > 0.5) { p.lastSwim = this.time; this.audio.sfx('step_water', { vol: 0.7 }); }
       } else {
         p.vx = damp(p.vx, 0, 3, dt);
         p.vz = damp(p.vz, 0, 3, dt);
@@ -2506,6 +2545,7 @@ export class Game {
         const a = Math.atan2(p.z, p.x);
         p.x -= Math.cos(a) * 6; p.z -= Math.sin(a) * 6;
       }
+      this.moveWithCollision(dt);
       p.wetT = 3;
       this.finishPlayerFrame(dt, gy, inWater);
       return;
@@ -2547,7 +2587,7 @@ export class Game {
         p.grade = onGround ? -(dir.x * slope.nx + dir.z * slope.nz) / ny : 0;
         target = base * dir.mag * (canSprint || !wantSprint ? 1 : 0.62)
           * (onGround ? gradeSpeed(p.grade) : 1)
-          * (onGround ? 1 - (p.brush || 0) : 1);
+          * (onGround ? (1 - (p.brush || 0)) * (1 - 0.55 * clamp((p.wade - 0.2) / 0.9, 0, 1)) : 1);
         p.sprinting = canSprint && onGround;
         if (p.sprinting) {
           /* A hill used to charge you twice: a higher rate per second,
@@ -2567,19 +2607,31 @@ export class Game {
           this.f.alar -= STAM_SPRINT * dt * effort * climb;
           if (this.f.alar <= 0) { this.f.alar = 0; this.audio.sfx('alar_empty'); }
         }
-        const accel = onGround ? 14 : 3.2;
-        p.vx = damp(p.vx, dir.x * target, accel, dt);
-        p.vz = damp(p.vz, dir.z * target, accel, dt);
+        const tx = dir.x * target, tz = dir.z * target;
+        if (onGround) {
+          // 1 while carrying straight on, falling away as he turns off it
+          const along = p.speed > 0.5
+            ? (p.vx * dir.x + p.vz * dir.z) / (p.speed * (dir.mag || 1)) : 1;
+          let rate = p.speed > target ? BRAKE : p.speed > RUN ? ACCEL_SPRINT : ACCEL;
+          rate += (TURN - rate) * clamp((0.95 - along) / 0.6, 0, 1);
+          // a fight is footwork: keep it as sharp as it was
+          if (this.lockTarget || p.aim > 0.5) rate = Math.max(rate, 60);
+          this.steer(tx, tz, rate, dt);
+        } else {
+          p.vx = damp(p.vx, tx, 3.2, dt);
+          p.vz = damp(p.vz, tz, 3.2, dt);
+        }
         const wantYaw = this.lockTarget && p.aim < 0.5 && onGround
           ? Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z)
           : p.aim > 0.5 ? this.cam.yaw + Math.PI : Math.atan2(dir.x, dir.z);
         const turn = angDiff(p.yaw, wantYaw);
         p.turn = damp(p.turn, turn, 8, dt);
-        p.yaw += turn * Math.min(1, dt * (onGround ? 11 : 5));
+        // quick on the spot, wider at a sprint
+        p.yaw += turn * (1 - Math.exp(-dt * (onGround ? lerp(14, 7, clamp(p.speed / SPRINT, 0, 1)) : 5)));
       } else {
         p.sprinting = false;
-        p.vx = damp(p.vx, 0, onGround ? 13 : 1.6, dt);
-        p.vz = damp(p.vz, 0, onGround ? 13 : 1.6, dt);
+        if (onGround) this.steer(0, 0, this.lockTarget ? 60 : BRAKE, dt);
+        else { p.vx = damp(p.vx, 0, 1.6, dt); p.vz = damp(p.vz, 0, 1.6, dt); }
         p.turn = damp(p.turn, 0, 6, dt);
         if (this.lockTarget || p.aim > 0.5) {
           const wantYaw = this.lockTarget && p.aim < 0.5
@@ -2588,25 +2640,27 @@ export class Game {
         }
       }
 
-      // jump / dodge / glide
-      if (jumpPressed) {
-        if (onGround) {
-          if (this.lockTarget && dir) {
-            // sidestep or backflip while locked on
-            p.dodgeT = 0.42;
-            p.dodgeDir = [dir.x, dir.z];
-            p.invuln = Math.max(p.invuln, 0.3);
-            this.audio.sfx('jump');
-            this.checkPerfectDodge();
-          } else {
-            p.vy = JUMP_V;
-            p.y += 0.05;
-            this.audio.sfx('jump');
-          }
-        } else if (this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
-          p.state = 'glide';
-          this.audio.sfx('glide');
-        }
+      /* jump / dodge / glide. A jump asked for just before landing is kept
+         until the ground arrives, and one asked for just after running off
+         an edge still counts: both are what the player meant. */
+      p.coyote = onGround ? COYOTE : Math.max(0, p.coyote - dt);
+      if (onGround && p.jumpBuf > 0 && this.lockTarget && dir) {
+        // sidestep or backflip while locked on
+        p.jumpBuf = 0;
+        p.dodgeT = 0.42;
+        p.dodgeDir = [dir.x, dir.z];
+        p.invuln = Math.max(p.invuln, 0.3);
+        this.audio.sfx('jump');
+        this.checkPerfectDodge();
+      } else if (p.coyote > 0 && p.jumpBuf > 0) {
+        p.jumpBuf = 0; p.coyote = 0;
+        p.vy = JUMP_V;
+        p.y += 0.05;
+        this.audio.sfx('jump');
+      } else if (jumpPressed && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
+        p.jumpBuf = 0;
+        p.state = 'glide';
+        this.audio.sfx('glide');
       }
 
       // start a climb by walking into a wall
@@ -2675,9 +2729,16 @@ export class Game {
     /* ----- integrate ----- */
     const wasAir = !p.grounded;
     const wasGrounded = p.grounded;
-    p.vy -= GRAVITY * dt * (p.state === 'glide' ? 0.12 : 1);
+    /* Let go early and the jump is cut short. Only for a jump that began
+       with a key held: the on-screen button is a tap and always gets the
+       whole thing. */
+    const cut = p.jumpHeld && !jumpDown && p.vy > 0 ? 2.2 : 1;
+    if (p.vy <= 0) p.jumpHeld = false;
+    const g = GRAVITY * cut * (p.state === 'glide' ? 0.12 : 1);
     this.moveWithCollision(dt);
-    p.y += p.vy * dt;
+    // the half-step term makes the arc the same height at any frame rate
+    p.y += p.vy * dt - 0.5 * g * dt * dt;
+    p.vy -= g * dt;
 
     const groundNow = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
 
@@ -2696,6 +2757,7 @@ export class Game {
     }
 
     if (p.y <= groundNow) {
+      if (wasAir && p.vy < -4) p.land = Math.min(1, -p.vy / 18);    // knees take it
       if (wasAir && p.vy < -8) {
         const fall = p.fallFrom - p.y;
         this.audio.sfx('land');
@@ -2741,36 +2803,70 @@ export class Game {
     if (!spending) this.f.alar = Math.min(cap, this.f.alar + STAM_REGEN * dt);
     this.f.alar = clamp(this.f.alar, 0, cap);
 
-    // footsteps
-    if (p.grounded && p.speed > 1.2 && p.state !== 'swim') {
-      p.stepT -= dt * p.speed;
-      if (p.stepT <= 0) {
-        p.stepT = 3.6;
+    // animation params
+    const was = p.phase;
+    p.phase += dt * (p.state === 'climb' ? 0            // the climb turns it itself
+      : p.state === 'swim' ? lerp(2.8, 5.6, clamp(p.speed / SWIM_SPEED, 0, 1))
+      : p.speed > 0.4 ? strideRate(p.speed) : 0);
+    p.wasState = p.state;
+    p.riseV += (-p.rise * 42 - p.riseV * 9) * dt;
+    p.rise += p.riseV * dt;
+    if (Math.abs(p.rise) < 0.002 && Math.abs(p.riseV) < 0.01) p.rise = p.riseV = 0;
+    // lean into a start, back against a stop, and over into a turn
+    p.push = damp(p.push, clamp((p.speed - (p.wasSpeed || 0)) / Math.max(dt, 1e-3) / 60, -0.3, 0.2), 9, dt);
+    p.wasSpeed = p.speed;
+    p.lean = damp(p.lean, clamp((p.speed - 1) / SPRINT, 0, 1) * 0.24 + p.push, 9, dt);
+    p.bank = damp(p.bank || 0, p.grounded ? clamp(p.turn, -0.6, 0.6) * clamp(p.speed / SPRINT, 0, 1) * 0.5 : 0, 7, dt);
+
+    // a foot lands, or a swimmer's hand goes in, twice a turn
+    const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
+    const beat = Math.floor(p.phase / Math.PI), struck = beat !== Math.floor(was / Math.PI);
+    if (struck && p.state === 'swim') {
+      const hand = beat % 2 ? 0.24 : -0.24, going = clamp(p.speed / SWIM_SPEED, 0, 1);
+      if (going > 0.35) {
+        this.sea.splash(p.x + sy * 1.15 + cy * hand, p.z + cy * 1.15 - sy * hand, 0.16);
+        this.sea.splash(p.x - sy * 0.75, p.z - cy * 0.75, 0.12);         // and the kick
+        this.audio.sfx('step_water', { vol: 0.6 });
+      } else this.sea.ripple(p.x, p.z, 0.35);
+    } else if (struck && p.grounded && p.speed > 1.2 && p.state !== 'climb') {
+      if (p.wade > 0.06) {
+        this.sea.splash(p.x + sy * 0.3, p.z + cy * 0.3, clamp(0.1 + p.speed * 0.03, 0, 0.4));
+        this.audio.sfx('step_water', { vol: Math.min(1, 0.4 + p.speed / RUN) });
+      } else {
         const b = this.mode === 'delve' ? -1 : biomeAt(p.x, p.z, gy, 0);
         this.audio.sfx(b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH ? 'step_grass' : 'step',
-          { vol: Math.min(1, p.speed / RUN) });
+          { vol: Math.min(1, p.speed / RUN) * 0.7 });
       }
     }
-
-    // animation params
-    const run = clamp(p.speed / RUN, 0, 1.6);
-    p.phase += dt * (p.state === 'climb' ? 3.4 : (4.2 + run * 5.6)) * (p.speed > 0.4 || p.state === 'climb' ? 1 : 0);
-    p.bob = p.grounded && p.speed > 1 ? Math.abs(Math.sin(p.phase)) * 0.035 * run : 0;
-    p.lean = damp(p.lean, clamp(p.speed / SPRINT, 0, 1) * 0.3, 6, dt);
+    if (this.sea) this.sea.setBody(p.x, p.z, p.yaw, p.state === 'swim' ? 1 : clamp(p.wade * 3, 0, 1), p.speed);
     p.headYaw = this.lockTarget
       ? clamp(angDiff(p.yaw, Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z)), -0.8, 0.8)
       : damp(p.headYaw, 0, 4, dt);
 
-    this.player.position.set(p.x, p.y, p.z);
+    this.player.position.set(p.x, p.y + p.rise, p.z);
     this.player.rotation.y = p.yaw;
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
-    if (p.state === 'swim') this.player.position.y = p.y - 0.15;
+
+    // the land under each foot, relative to the land under the body
+    const land = (x, z) => this.mode === 'delve' ? this.delveFloor(x, z) : heightAt(x, z);
+    const lift = (fx, fz) => land(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy) - p.y;
+    const plant = p.grounded && !['swim', 'climb', 'glide', 'air', 'dodge'].includes(p.state);
+
+    /* Which way he is going against the way he faces, for walking sideways
+       round someone he is watching. */
+    const vf = p.state === 'dodge' ? p.dodgeDir : p.speed > 0.3 ? [p.vx / p.speed, p.vz / p.speed] : [sy, cy];
+    const near = 1 - Math.exp(-14 * dt);
+    p.goF = lerp(p.goF ?? 1, vf[0] * sy + vf[1] * cy, near);
+    p.goS = lerp(p.goS || 0, vf[0] * cy - vf[1] * sy, near);
 
     posePlayer(this.player, {
-      t: this.time, dt, speed: p.speed, state: p.state, phase: p.phase, bob: p.bob,
+      fwd: p.goF, side: p.goS, vy: p.vy, draw: p.bowDraw,
+      lift, plant, bank: p.bank, crouch: p.grounded ? p.land * 0.24 : 0,
+      pitch: plant ? (lift(0, 0.25) - lift(0, -0.25)) / 0.5 : 0,
+      t: this.time, dt, speed: p.speed, state: p.state, phase: p.phase,
       lean: p.lean, turn: p.turn, headYaw: p.headYaw, combo: p.combo,
       attackT: p.state === 'dodge' ? (p.dodgeK || 0) : p.attackT,
-      drawn: p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin',
+      drawn: p.state !== 'swim' && (p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin'),
       weapon: p.aim > 0.5 || p.weapon === 'bow' ? 'bow' : 'sword',
       hasSword: this.f.weapon > 0, ground: p.grounded,
     });
@@ -2874,9 +2970,16 @@ export class Game {
         this.jostle(rec, -dx / d, -dz / d);
       }
     });
-    p.x = nx; p.z = nz;
     const lim = WORLD.extent * 0.48;
-    p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
+    nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
+    /* Whatever stopped you took that much of your speed. Now that speed
+       takes time to turn round, keeping it would glue you to the wall you
+       ran into until you had braked. */
+    if (dt > 0) {
+      const gx = (nx - p.x) / dt, gz = (nz - p.z) / dt;
+      if (Math.hypot(gx, gz) < Math.hypot(p.vx, p.vz) - 0.01) { p.vx = gx; p.vz = gz; }
+    }
+    p.x = nx; p.z = nz;
   }
 
   checkPerfectDodge() {
@@ -2934,9 +3037,13 @@ export class Game {
     // the swing also cuts grass and pops things open
     const sx = p.x + fx * reach * 0.7, sz = p.z + fz * reach * 0.7;
     const slash = makeSlash();
-    slash.position.set(sx, p.y + 1.0, sz);
-    slash.rotation.set(-Math.PI / 2 + 0.6, 0, -p.yaw + (p.combo % 2 ? 0.6 : -0.6));
-    slash.scale.setScalar(mult);
+    /* The streak lies in the plane the blade went through: tipped over for
+       the two cuts across him, on edge for the one that comes straight down. */
+    slash.position.set(p.x, p.y + 1.0, p.z);
+    slash.quaternion.setFromEuler(new THREE.Euler(0, p.yaw, all ? 0 : [0.5, 0.7, 1.45][p.combo], 'YXZ'))
+      .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, -2.906)));
+    slash.userData.size = 0.82 * mult;
+    slash.scale.setScalar(slash.userData.size);
     this.scene.add(slash);
     this.effects.push({ kind: 'slash', obj: slash, t: 0, life: 0.18 });
     if (any) this.cam.shake = Math.max(this.cam.shake, 0.3);
@@ -3420,7 +3527,10 @@ export class Game {
       e.obj.position.set(e.x, e.y + (e.hop || 0), e.z);
       e.obj.rotation.y = e.yaw;
       poseEnemy(e.obj, {
-        t: this.time, speed: sp, phase: e.phase, alert: e.alert,
+        t: this.time, dt, speed: sp, phase: e.phase, alert: e.alert,
+        // which way he is going against the way he faces: circling is not walking
+        fwd: sp > 0.2 ? (e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw)) / sp : 1,
+        side: sp > 0.2 ? (e.vx * Math.cos(e.yaw) - e.vz * Math.sin(e.yaw)) / sp : 0,
         attack: e.attackT, squash: e.squash, hop: 0, yaw: e.yaw,
       });
 
@@ -3542,7 +3652,7 @@ export class Game {
       e.t += dt;
       const k = e.t / e.life;
       if (e.kind === 'slash') {
-        e.obj.scale.setScalar(1 + k * 1.3);
+        e.obj.scale.setScalar(e.obj.userData.size * (1 + k * 0.18));
         e.obj.material.opacity = 0.9 * (1 - k);
       } else if (e.kind === 'burst') {
         for (const c of e.obj.children) {

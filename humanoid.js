@@ -186,19 +186,22 @@ export function buildHumanoid(cfg) {
       [0.44, cfg.armR * 0.96, cfg.sleeve || C.limb],
       [0.58, cfg.armR * 0.90, C.skin],
       [0.82, cfg.armR * 0.80, C.skin],
-      [0.92, cfg.armR * 0.92, cfg.cuff || C.skin],
-      [1.00, cfg.armR * 1.05, C.skin],
+      [0.88, cfg.armR * 0.72, cfg.cuff || C.skin],
+      // a closed hand, narrow across and deep front to back, about its own joint
+      [0.95, cfg.armR * 0.86, C.skin, 0.82],
+      [1.04, cfg.armR * 1.04, C.skin, 0.74],
+      [1.15, cfg.armR * 0.90, C.skin, 0.66],
     ];
-    for (const [t, r, c] of stops) {
+    for (const [t, r, c, thin = 1] of stops) {
       const y = lerp(yShoulder, yHand, t);
       const b = Math.max(0, Math.min(1, (t - 0.30) / 0.30));
       const b2 = Math.max(0, Math.min(1, (t - 0.78) / 0.18));
       const w = b2 > 0
         ? [['elbow' + k, 1 - b2], ['hand' + k, b2]]
         : [['shoulder' + k, 1 - b], ['elbow' + k, b]];
-      a.push(R(y, r, r, c, w, x, 0));
+      a.push(R(y, r * thin, r, c, w, x, 0));
     }
-    parts.push({ rings: a, radial: 10, capLift: cfg.armR * 0.8 });
+    parts.push({ rings: a, radial: 10, capLift: cfg.armR * 0.5 });
   }
 
   /* ---- legs ---- */

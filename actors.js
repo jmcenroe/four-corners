@@ -7,6 +7,11 @@
 import { buildHumanoid, setHumanoidGradient, bodyMaterial } from './humanoid.js';
 import { buildBody, skinnedOutline, inked } from './skin.js';
 import { solid } from './look.js';
+import {
+  walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim,
+  gallopAlong, horseRate,
+} from './motion.js';
+export { strideRate };
 
 const THREE = window.THREE;
 
@@ -204,7 +209,7 @@ export function makePlayer() {
     hips: b.hips, chest: b.chest, neck: b.neck, head: b.head, hat, tailSegs,
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
-    handL: b.handL, handR: b.handR,
+    handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
     sword, bow, glider, sheath, cloak: cloakSegs,
   };
   return root;
@@ -354,7 +359,9 @@ function simulateCloak(segs, dt, s) {
   for (let i = 0; i < segs.length; i++) {
     const g = segs[i];
     const k = (i + 1) / segs.length;
-    const tx = g.rest + (run * 0.62 + air * 0.34 + swim * 0.2) * k + bounce * k + breeze * k;
+    // wet cloth trails along his back, or floats up round him while he treads
+    const tx = swim ? lerp(0.55, 0.10, Math.min(1, run * 3)) * k + Math.sin(s.t * 2.6 - i * 0.9) * 0.10 * k
+      : g.rest + (run * 0.62 + air * 0.34) * k + bounce * k + breeze * k;
     const ty = swing * 0.22 * k + breeze * k * 0.6;
     g.vx += (tx - g.ax) * 54 * step;
     g.vy += (ty - g.ay) * 54 * step;
@@ -379,7 +386,7 @@ function simulateCap(segs, dt, s) {
   const swim = s.state === 'swim' ? 1 : 0;
   // Drag straightens the chain out behind rather than bending it further:
   // the faster you go, the less of the resting droop is left.
-  const flat = Math.min(0.9, run * 0.82 + airborne * 0.4 + swim * 0.3);
+  const flat = Math.min(0.95, run * 0.82 + airborne * 0.4 + swim * 0.8);
   const breeze = Math.sin(s.t * 2.1) * 0.05 + Math.sin(s.t * 3.7 + 1.3) * 0.025;
   const bounce = s.speed > 1 ? Math.sin(s.phase * 2) * 0.035 * run : 0;
 
@@ -407,6 +414,10 @@ const WOOD = 0x7b5a34, WOOD_DK = 0x513a20;
 
 const ring0 = (y, rx, rz, c) => ({ y, rx, rz, c });
 
+/* How a thing sits in the hand: the way it points, and its leading edge. */
+const GRIP_DOWN = { along: new THREE.Vector3(0, -1, 0), edge: new THREE.Vector3(1, 0, 0) };
+const GRIP_UP = { along: new THREE.Vector3(0, 1, 0), edge: new THREE.Vector3(1, 0, 0) };
+
 function gearMat() { return bodyMaterial(); }
 
 function buildSword(g) {
@@ -428,27 +439,66 @@ function buildSword(g) {
   g.add(inked([{ rings, radial: 10 }], gearMat(), 0.006, 0x131722));
   // the hand's +y runs back up the forearm, so turn the blade out in front
   g.rotation.set(Math.PI * 0.56, 0, -0.12);
+  g.userData.grip = {
+    along: new THREE.Vector3(0, 1, 0).applyEuler(g.rotation),
+    edge: new THREE.Vector3(1, 0, 0).applyEuler(g.rotation),
+  };
 }
 
+/* A bow is two limbs that give, a string that goes where the hand takes it,
+   and an arrow on the string. Built along y with its back to +z, the grip
+   at the origin. */
+const NOCK = 0.235;          // how far behind the grip the string rests
 function buildBow(g) {
-  // one limb curving away from the grip, mirrored, plus the string
-  const rings = [];
-  const N = 14;
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;                       // 0 bottom tip .. 1 top tip
-    const a = (t - 0.5) * Math.PI * 1.15;
-    const y = Math.sin(a) * 0.36;
-    const z = (Math.cos(a) - 0.62) * 0.2;
-    const belly = 1 - Math.abs(t - 0.5) * 2;
-    const r = 0.008 + belly * 0.014;
-    rings.push({ p: [0, y, z], rx: r * 0.7, rz: r, c: belly > 0.78 ? WOOD_DK : WOOD });
-  }
-  const string = [];
-  for (let i = 0; i <= 2; i++) {
-    string.push({ p: [0, -0.355 + i * 0.355, 0], rx: 0.0035, rz: 0.0035, c: 0xe8e4d2 });
-  }
-  g.add(inked([{ rings, radial: 7 }, { rings: string, radial: 5 }], gearMat(), 0.004, 0x1a1510));
-  g.rotation.z = Math.PI / 2;
+  const limbs = [1, -1].map(s => {
+    const rings = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = i / 8 * Math.PI * 0.56;
+      const r = 0.022 - i * 0.0015;
+      rings.push({ p: [0, s * Math.sin(a) * 0.44, (Math.cos(a) - 1) * 0.2], rx: r * 0.7, rz: r, c: i < 2 ? WOOD_DK : WOOD });
+    }
+    if (s < 0) rings.reverse();
+    const n = new THREE.Group();
+    n.add(inked([{ rings, radial: 7 }], gearMat(), 0.004, 0x1a1510));
+    g.add(n);
+    return n;
+  });
+  const cord = new THREE.CylinderGeometry(0.0035, 0.0035, 1, 4);
+  const string = [1, -1].map(() => {
+    const m = new THREE.Mesh(cord, toon(0xe8e4d2));
+    g.add(m);
+    return m;
+  });
+  const arrow = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.72, 5), toon(WOOD));
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.06, 5), toon(STEEL_DK));
+  const fletch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.10, 0.004), toon(LINEN));
+  shaft.position.y = 0.36; head.position.y = 0.74; fletch.position.y = 0.07;
+  arrow.add(shaft, head, fletch);
+  arrow.rotation.x = Math.PI / 2;
+  g.add(arrow);
+  // the hand's -y runs on past the knuckles and its +z is up when the arm is out
+  g.rotation.x = Math.PI / 2;
+  g.userData = { limbs, string, arrow };
+  bendBow(g, 0, false);
+}
+
+/** `back` is where the string hand is, behind the grip; 0 for nobody on it. */
+function bendBow(g, back, nocked) {
+  const { limbs, string, arrow } = g.userData;
+  const at = -Math.max(NOCK, back), flex = (-at - NOCK) * 0.75;
+  limbs[0].rotation.x = -flex; limbs[1].rotation.x = flex;
+  const c = Math.cos(flex), n = Math.sin(flex);
+  // the limb's tip, turned about the grip
+  const y = 0.432 * c - 0.237 * n, z = -0.237 * c - 0.432 * n;
+  string.forEach((m, i) => {
+    const s = i ? -1 : 1, dz = z - at, len = Math.hypot(y, dz);
+    m.position.set(0, s * y / 2, (z + at) / 2);
+    m.scale.y = len;
+    m.rotation.x = Math.atan2(s * dz, y);
+  });
+  arrow.visible = nocked;
+  arrow.position.z = at;
 }
 
 function buildClub() {
@@ -564,7 +614,10 @@ function humanoid(o) {
   const head = new THREE.Group();
   neck.add(head);
 
-  root.userData = { body, hips, chest, neck, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR };
+  root.userData = {
+    shin: o.legLen * 0.9 + o.legR * 0.85, grip: GRIP_DOWN,
+    body, hips, chest, neck, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR,
+  };
   return root;
 }
 
@@ -688,8 +741,9 @@ export function makeTraveller(kind = 0) {
     u.chest.add(roll);
   } else {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 1.5, 6), toon(0x6b5536, 'wood'));
-    staff.position.y = -0.45;
+    staff.position.y = -0.02;
     u.handR.add(staff);
+    u.pole = true;
   }
   return rig;
 }
@@ -727,13 +781,13 @@ export function makeHorse(kind = 0) {
   // neck and head carried forward and down
   const neck = new THREE.Group();
   neck.position.set(0, 0.26, 0.74);
-  neck.rotation.x = -0.52;
+  neck.rotation.x = 0.62;
   torso.add(neck);
   cap(neck, 0.17, 0.5, hide, 0, 0.26, 0);
   const head = new THREE.Group();
   head.position.y = 0.54;
   neck.add(head);
-  head.rotation.x = 0.72;
+  head.rotation.x = 0.35;
   const skull = sphere(head, 0.16, hide, 0, 0.04, 0.06, 1);
   skull.scale.set(0.85, 0.95, 1.15);
   const muzzle = cap(head, 0.09, 0.22, dark, 0, 0.02, 0.26);
@@ -755,36 +809,41 @@ export function makeHorse(kind = 0) {
   const legs = [];
   for (const [sx, sz, front] of [[-1, 1, 1], [1, 1, 1], [-1, -1, 0], [1, -1, 0]]) {
     const leg = new THREE.Group();
-    leg.position.set(sx * 0.26, 1.02, sz * 0.52);
+    // a foreleg stands straight; a hind leg is longer and stands bent at the hock
+    const upper = front ? 0.46 : 0.48, lowerLen = front ? 0.42 : 0.48;
+    leg.position.set(sx * 0.26, front ? 1.055 : 1.08, sz * 0.52);
     body.add(leg);
-    cap(leg, 0.085, 0.42, hide, 0, -0.26, 0);
+    cap(leg, front ? 0.085 : 0.10, upper - 0.10, hide, 0, -upper / 2, 0);
     const lower = new THREE.Group();
-    lower.position.y = -0.5;
+    lower.position.y = -upper;
     leg.add(lower);
-    cap(lower, 0.055, 0.44, dark, 0, -0.26, 0);
+    cap(lower, 0.055, lowerLen - 0.06, dark, 0, -lowerLen / 2, 0);
     // pastern and hoof hang off the end, so the foot can flex on its own
     const foot = new THREE.Group();
-    foot.position.y = -0.5;
+    foot.position.y = -lowerLen;
     lower.add(foot);
     cap(foot, 0.05, 0.1, dark, 0, -0.05, 0);
     const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.1, 8), toon(0x2a2520, 'leather'));
     hoof.position.y = -0.13;
     foot.add(hoof);
-    legs.push({ leg, lower, foot, sz, front });
+    legs.push({ leg, lower, foot, sz, front, upper, lowerLen, sole: 0.18 });
   }
 
-  // tail
-  const tail = new THREE.Group();
-  tail.position.set(0, 1.28, -0.92);
-  tail.rotation.x = 0.7;
-  body.add(tail);
+  // tail: a chain, so it can hang, swing and stream
+  const tail = [];
+  let from = torso;
   for (let i = 0; i < 4; i++) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07 - i * 0.012, 0.055 - i * 0.012, 0.2, 6), toon(mane, 'hair'));
-    seg.position.y = -0.1 - i * 0.18;
-    tail.add(seg);
+    const n = new THREE.Group();
+    n.position.set(0, i ? -0.18 : 0.20, i ? 0 : -0.90);
+    from.add(n);
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07 - i * 0.012, 0.055 - i * 0.012, 0.22, 6), toon(mane, 'hair'));
+    seg.position.y = -0.1;
+    n.add(seg);
+    tail.push(n);
+    from = n;
   }
 
-  root.userData = { horse: true, body, torso, neck, head, legs, height: 1.9, saddle: torso };
+  root.userData = { horse: true, body, torso, neck, head, legs, tail, seed: kind * 1.7, height: 1.9, saddle: torso };
   return root;
 }
 
@@ -972,6 +1031,10 @@ function enemyBody(skin, o) {
     weapon = new THREE.Group();
     b.handR.add(weapon);
     weapon.add(o.weapon === 'club' ? buildClub() : o.weapon === 'spear' ? buildSpear() : buildEnemyBlade());
+    if (o.weapon !== 'club' && o.weapon !== 'spear') {
+      weapon.rotation.x = Math.PI;      // it is built point up; hold it by the other end
+      weapon.position.y = -0.62;
+    }
   }
 
   root.userData = {
@@ -979,8 +1042,8 @@ function enemyBody(skin, o) {
     hips: b.hips, chest: b.chest, neck: b.neck, head: b.head,
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
-    handL: b.handL, handR: b.handR,
-    weapon, height: o.height,
+    handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
+    weapon, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
   };
   return root;
 }
@@ -1022,9 +1085,11 @@ export function makeMercenary(tier = 0) {
   }
   const spear = new THREE.Group();
   g.userData.handR.add(spear);
-  cap(spear, 0.035, 1.8, 0x7b5a34, 0, -0.5, 0);
-  cone(spear, 0.09, 0.34, 0xdfe7f2, 0, 0.55, 0, 4);
+  cap(spear, 0.035, 1.8, 0x7b5a34, 0, -0.12, 0);
+  cone(spear, 0.09, 0.34, 0xdfe7f2, 0, 0.93, 0, 4);
   g.userData.weapon = spear;
+  g.userData.pole = true;
+  g.userData.grip = GRIP_UP;
   g.userData.height = 2.6;
   return g;
 }
@@ -1356,144 +1421,114 @@ export function makeDraccus() {
    ============================================================ */
 const lerp = (a, b, t) => a + (b - a) * t;
 
+/* Walking, strokes and swimming live in motion.js. What is left here is
+   the poses that are only a pose. Every one of them writes every joint:
+   settle() reads whatever it finds as the pose, so a joint left over from
+   the last frame would feed back on itself. */
+const FIGURE = ['body', 'hips', 'chest', 'neck', 'armL', 'armR', 'elbowL', 'elbowR', 'handL', 'handR',
+  'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'];
+function rest(u) {
+  for (const j of FIGURE) if (u[j]) u[j].rotation.set(0, 0, 0);
+  u.body.position.set(0, 0, 0);
+}
+
 export function posePlayer(rig, s) {
   const u = rig.userData;
-  const t = s.t, sp = s.speed, g = s.ground;
-  const run = Math.min(1, sp / 9);
-  const stride = s.phase;
-
-  // breathing idle
-  const breath = Math.sin(t * 1.9) * 0.02;
-  u.body.position.y = s.bob;
-  u.chest.rotation.x = lerp(0.04 + breath, 0.22, run) + s.lean;
-  u.chest.rotation.z = 0;
-  u.hips.rotation.y = 0;
-  u.neck.rotation.x = -s.lean * 0.6;
-  u.neck.rotation.y = s.headYaw;
-
-  const swing = Math.sin(stride) * (0.25 + run * 0.75);
-  const swing2 = Math.sin(stride + Math.PI) * (0.25 + run * 0.75);
-  const kneeBend = Math.max(0, -Math.cos(stride)) * run * 0.9;
-  const kneeBend2 = Math.max(0, -Math.cos(stride + Math.PI)) * run * 0.9;
+  const t = s.t, dt = s.dt || 1 / 60, blade = u.sword.userData.grip;
+  let key = s.state, over = 0.2, string = 0;
+  rest(u);
+  u.glider.visible = s.state === 'glide';
 
   if (s.state === 'glide') {
-    u.armL.rotation.set(-2.5, 0, -0.35);
-    u.armR.rotation.set(-2.5, 0, 0.35);
-    u.elbowL.rotation.set(0.2, 0, 0); u.elbowR.rotation.set(0.2, 0, 0);
-    u.legL.rotation.set(0.25 + Math.sin(t * 1.4) * 0.07, 0, 0.1);
-    u.legR.rotation.set(0.1 + Math.sin(t * 1.4 + 1) * 0.07, 0, -0.1);
-    u.kneeL.rotation.x = 0.35; u.kneeR.rotation.x = 0.25;
-    u.chest.rotation.x = 0.35;
-    u.glider.visible = true;
-  } else {
-    u.glider.visible = false;
-  }
-
-  if (s.state === 'climb') {
-    const c = Math.sin(stride * 0.8);
-    u.armL.rotation.set(-2.3 + c * 0.6, 0, -0.25);
-    u.armR.rotation.set(-2.3 - c * 0.6, 0, 0.25);
-    u.elbowL.rotation.x = 0.5 - c * 0.4; u.elbowR.rotation.x = 0.5 + c * 0.4;
-    u.legL.rotation.set(-0.3 - c * 0.5, 0, 0.15);
-    u.legR.rotation.set(-0.3 + c * 0.5, 0, -0.15);
-    u.kneeL.rotation.x = 0.7; u.kneeR.rotation.x = 0.7;
-    u.chest.rotation.x = -0.1;
+    const sway = Math.sin(t * 1.4) * 0.07;
+    u.armL.rotation.set(-2.9, 0, -0.32); u.armR.rotation.set(-2.9, 0, 0.32);
+    u.elbowL.rotation.x = u.elbowR.rotation.x = -0.25;
+    u.legL.rotation.set(0.35 + sway, 0, -0.06); u.legR.rotation.set(0.18 - sway, 0, 0.06);
+    u.kneeL.rotation.x = 0.5 + sway; u.kneeR.rotation.x = 0.35 - sway;
+    u.footL.rotation.x = u.footR.rotation.x = 0.5;
+    u.chest.rotation.x = 0.18; u.neck.rotation.x = 0.1;
+    u.body.rotation.set(0.25, 0, -(s.turn || 0) * 0.25);
+  } else if (s.state === 'climb') {
+    // hand over hand: one side reaches while the other pulls
+    const c = Math.sin(s.phase);
+    [[u.armL, u.elbowL, u.legL, u.kneeL, u.footL, c, -1], [u.armR, u.elbowR, u.legR, u.kneeR, u.footR, -c, 1]]
+      .forEach(([arm, elbow, leg, knee, foot, k, m]) => {
+        const up = k * 0.5 + 0.5;
+        arm.rotation.set(lerp(-1.75, -2.85, up), 0, m * 0.28);
+        elbow.rotation.x = lerp(-1.45, -0.3, up);
+        leg.rotation.set(lerp(-1.25, -0.25, up), 0, m * 0.28);     // the foot under the high hand trails
+        knee.rotation.x = lerp(1.7, 0.45, up);
+        foot.rotation.x = -0.2;
+      });
+    u.hips.rotation.y = c * 0.12;
+    u.chest.rotation.set(0.06, -c * 0.16, c * 0.10);
+    u.neck.rotation.x = -0.45;
   } else if (s.state === 'swim') {
-    const c = Math.sin(t * 3.4);
-    u.armL.rotation.set(-1.4 + c * 1.1, 0.3, -0.5);
-    u.armR.rotation.set(-1.4 - c * 1.1, -0.3, 0.5);
-    u.elbowL.rotation.x = 0.5; u.elbowR.rotation.x = 0.5;
-    u.legL.rotation.set(-1.1 + c * 0.3, 0, 0.12);
-    u.legR.rotation.set(-1.1 - c * 0.3, 0, -0.12);
-    u.kneeL.rotation.x = 0.5; u.kneeR.rotation.x = 0.5;
-    u.chest.rotation.x = -1.2;
+    swim(u, s);
+    over = 0.35;
   } else if (s.state === 'attack') {
-    const k = s.attackT;
-    const sw = Math.sin(Math.min(1, k) * Math.PI);
-    const dirn = s.combo % 2 === 0 ? 1 : -1;
-    u.armR.rotation.set(lerp(-0.6, -2.6, Math.min(1, k * 1.8)), -dirn * 0.5 * sw, lerp(0.6, -0.8, k) * dirn);
-    u.elbowR.rotation.x = lerp(-1.4, -0.1, Math.min(1, k * 2));
-    u.armL.rotation.set(-0.5 - sw * 0.6, 0, -0.5);
-    u.elbowL.rotation.x = -0.9;
-    u.chest.rotation.y = dirn * sw * 0.85;
-    u.hips.rotation.y = dirn * sw * 0.4;
-    u.chest.rotation.x = 0.12 + sw * 0.2;
-    u.legL.rotation.set(-0.25, 0, 0.1); u.legR.rotation.set(0.3, 0, -0.1);
-    u.kneeL.rotation.x = 0.35; u.kneeR.rotation.x = 0.2;
+    strike(u, s, s.combo, s.attackT, blade);
+    // it has to be exact by the time it bites, 0.14 s in
+    key = 'attack' + s.combo; over = 0.11;
   } else if (s.state === 'spin') {
-    u.armR.rotation.set(-1.55, 0, -1.3);
-    u.armL.rotation.set(-1.55, 0, 1.3);
-    u.elbowR.rotation.x = 0; u.elbowL.rotation.x = 0;
-    u.chest.rotation.x = 0.1;
-    u.legL.rotation.set(-0.2, 0, 0.14); u.legR.rotation.set(0.2, 0, -0.14);
-  } else if (s.state === 'charge') {
-    const sh = Math.sin(t * 40) * 0.03;
-    u.armR.rotation.set(-0.3 + sh, 0.8, 1.0);
-    u.elbowR.rotation.x = -1.1;
-    u.armL.rotation.set(-0.3, 0, -0.4);
-    u.elbowL.rotation.x = -0.7;
-    u.chest.rotation.y = -0.55;
-    u.chest.rotation.x = 0.25;
-    u.legL.rotation.set(-0.4, 0, 0.16); u.legR.rotation.set(0.35, 0, -0.16);
-    u.kneeL.rotation.x = 0.5; u.kneeR.rotation.x = 0.3;
+    whirl(u, s, blade);
+    over = 0.11;
+  } else if (s.state === 'charge' || s.state === 'bow') {
+    // both can be done on the move
+    s.stepping = s.speed > 0.4;
+    if (s.stepping) walk(u, s, dt);
+    if (s.state === 'charge') windUp(u, s, t, blade);
+    else string = drawBow(u, s, s.draw || 0);
+    key += s.stepping ? 1 : 0;
   } else if (s.state === 'block') {
-    u.armL.rotation.set(-1.5, 0.5, -0.35);
-    u.elbowL.rotation.x = -1.0;
-    u.armR.rotation.set(-0.35, 0, 0.5);
-    u.elbowR.rotation.x = -0.75;
-    u.chest.rotation.y = 0.35;
-    u.chest.rotation.x = 0.16;
-    u.legL.rotation.set(-0.3, 0, 0.14); u.legR.rotation.set(0.28, 0, -0.14);
-    u.kneeL.rotation.x = 0.45; u.kneeR.rotation.x = 0.2;
-  } else if (s.state === 'bow') {
-    u.armL.rotation.set(-1.52, 0, -0.1);
-    u.elbowL.rotation.x = 0;
-    u.armR.rotation.set(-1.35, 0, 0.45);
-    u.elbowR.rotation.x = -1.5;
-    u.chest.rotation.y = -0.45;
-    u.neck.rotation.y = 0.4;
-    u.legL.rotation.set(-0.2, 0, 0.14); u.legR.rotation.set(0.2, 0, -0.14);
+    brace(u, s, 0.18, 0.18, 0.05);
+    u.chest.rotation.set(0.16, 0.35, 0);
+    u.armL.rotation.set(-1.3, 0.5, -0.2); u.elbowL.rotation.x = -1.2;
+    u.armR.rotation.set(-0.35, 0, 0.35); u.elbowR.rotation.x = -0.9;
   } else if (s.state === 'air') {
-    u.armL.rotation.set(-1.9, 0, -0.5);
-    u.armR.rotation.set(-1.9, 0, 0.5);
-    u.elbowL.rotation.x = -0.4; u.elbowR.rotation.x = -0.4;
-    u.legL.rotation.set(-0.5, 0, 0.1); u.legR.rotation.set(0.25, 0, -0.1);
-    u.kneeL.rotation.x = 1.2; u.kneeR.rotation.x = 0.4;
+    // up: driven off one leg, the other knee high. Down: legs reach for the ground
+    const up = Math.max(0, Math.min(1, 0.5 + (s.vy || 0) / 9)), far = Math.max(0, Math.min(1, (-(s.vy || 0) - 9) / 9));
+    u.legL.rotation.set(lerp(-0.35, -1.15, up), 0, -0.05);
+    u.legR.rotation.set(lerp(-0.10, 0.30, up), 0, 0.05);
+    u.kneeL.rotation.x = lerp(0.55, 1.45, up); u.kneeR.rotation.x = lerp(0.40, 0.55, up);
+    u.footL.rotation.x = lerp(0.1, 0.35, up); u.footR.rotation.x = lerp(0.2, 0.7, up);
+    const flail = Math.sin(t * 9) * 0.35 * far;
+    u.armL.rotation.set(lerp(-0.45, 0.35, up) + flail, 0, lerp(-0.95, -0.35, up) - far * 0.5);
+    u.armR.rotation.set(lerp(-0.45, -1.15, up) - flail, 0, lerp(0.95, 0.30, up) + far * 0.5);
+    u.elbowL.rotation.x = u.elbowR.rotation.x = lerp(-0.55, -1.15, up);
+    u.chest.rotation.set(lerp(0.16, 0.08, up), lerp(0, 0.18, up), 0);
+    u.neck.rotation.x = lerp(0.18, -0.12, up);
   } else if (s.state === 'dodge') {
-    const k = Math.min(1, s.attackT * 1.6);
-    u.chest.rotation.x = -0.6 + k * 1.2;
-    u.armL.rotation.set(-2.2, 0, -0.6); u.armR.rotation.set(-2.2, 0, 0.6);
-    u.legL.rotation.set(-0.9, 0, 0.1); u.legR.rotation.set(-0.9, 0, -0.1);
-    u.kneeL.rotation.x = 1.5; u.kneeR.rotation.x = 1.5;
+    // low and wide, the body thrown the way he is going
+    const k = Math.sin(Math.PI * Math.min(1, s.attackT)), f = s.fwd ?? 1, d = s.side || 0;
+    brace(u, s, 0.26, 0.26, 0.14 + 0.12 * k);
+    u.legL.rotation.z -= 0.35 * Math.abs(d) * k; u.legR.rotation.z += 0.35 * Math.abs(d) * k;
+    u.body.position.y += 0.16 * k;
+    u.body.rotation.set(0.30 * f * k, 0, -0.34 * d * k);
+    u.chest.rotation.x = 0.30;
+    u.neck.rotation.set(-0.2 - 0.2 * f * k, s.headYaw || 0, 0.25 * d * k);
+    u.armL.rotation.set(-0.5, 0, -0.7 - 0.3 * k); u.armR.rotation.set(-0.5, 0, 0.7 + 0.3 * k);
+    u.elbowL.rotation.x = u.elbowR.rotation.x = -1.1;
+    over = 0.09;
   } else if (s.state === 'hurt') {
-    u.chest.rotation.x = -0.45;
-    u.armL.rotation.set(-0.9, 0, -0.9); u.armR.rotation.set(-0.9, 0, 0.9);
-    u.elbowL.rotation.x = -0.6; u.elbowR.rotation.x = -0.6;
-    u.legL.rotation.set(0.2, 0, 0.2); u.legR.rotation.set(-0.2, 0, -0.2);
+    brace(u, s, 0.10, 0.30, 0.09);
+    u.chest.rotation.set(-0.34, 0.25, 0.08);
+    u.neck.rotation.set(0.35, 0.1, 0);
+    u.armL.rotation.set(-0.7, 0, -0.75); u.armR.rotation.set(-0.4, 0, 0.85);
+    u.elbowL.rotation.x = -0.9; u.elbowR.rotation.x = -0.7;
+    over = 0.07;
   } else {
-    // ground locomotion
-    u.legL.rotation.set(swing, 0, 0.055);
-    u.legR.rotation.set(swing2, 0, -0.055);
-    u.kneeL.rotation.x = kneeBend;
-    u.kneeR.rotation.x = kneeBend2;
-    const armSwing = s.drawn ? 0.45 : 1.0;
-    u.armL.rotation.set(swing2 * armSwing - 0.08, 0, -0.14 - run * 0.1);
-    u.armR.rotation.set(swing * armSwing - 0.08, 0, 0.14 + run * 0.1);
-    u.elbowL.rotation.x = -0.25 - run * 0.5 - Math.max(0, Math.sin(stride + Math.PI)) * run * 0.5;
-    u.elbowR.rotation.x = -0.25 - run * 0.5 - Math.max(0, Math.sin(stride)) * run * 0.5;
-    if (s.drawn) {
-      u.armR.rotation.z = 0.55;
-      u.elbowR.rotation.x = -0.6;
-      u.armL.rotation.z = -0.55;
-      u.elbowL.rotation.x = -0.6;
-    }
-    u.chest.rotation.y = -Math.sin(stride) * run * 0.14;
-    u.hips.rotation.y = Math.sin(stride) * run * 0.1;
+    walk(u, s, dt);
+    const ready = s.drawn && s.hasSword && s.weapon === 'sword';
+    if (ready) guard(u, s, blade);
+    key = 'ground' + (ready ? 1 : 0);
   }
+  settle(u, key, over, dt);
+  if (u.bow.visible) bendBow(u.bow, string, string > 0);
 
-  // the cap tail is simulated, not posed
-  simulateCap(u.tailSegs, s.dt || 1 / 60, s);
-  simulateCloak(u.cloak, s.dt || 1 / 60, s);
+  // the hood's peak and the cloak are simulated, not posed
+  simulateCap(u.tailSegs, dt, s);
+  simulateCloak(u.cloak, dt, s);
 
   // gear visibility
   u.sword.visible = s.hasSword && s.drawn && s.weapon === 'sword';
@@ -1549,22 +1584,8 @@ export function poseEnemy(rig, s) {
     return;
   }
   if (u.horse) {
-    for (const l of u.legs) {
-      // diagonal pairs, the way a horse actually walks
-      const ph = stride + (l.sz > 0 ? 0 : Math.PI) + (l.front ? 0 : Math.PI * 0.5);
-      const gait = Math.max(0.35, run);
-      l.leg.rotation.x = Math.sin(ph) * 0.46 * gait;
-      /* The joints below the body fold in opposite directions front and
-         back: a foreleg's knee closes to the rear, a hind leg's hock
-         closes forward. Bending all four the same way is the thing that
-         makes a model horse look like a pantomime one. */
-      const fold = Math.max(0, -Math.cos(ph)) * gait;
-      l.lower.rotation.x = l.front ? fold * 0.75 : -fold * 0.85;
-      if (l.foot) l.foot.rotation.x = (l.front ? -fold * 0.4 : fold * 0.5) + 0.05;
-    }
-    u.torso.position.y = 1.08 + Math.abs(Math.sin(stride)) * 0.035 * run;
-    u.neck.rotation.x = -0.52 + Math.sin(stride) * 0.05;
-    u.head.rotation.x = 0.72 - Math.sin(stride * 2) * 0.04;
+    stepOn(u, s, horseRate(s.speed));
+    gallopAlong(u, { speed: s.speed, phase: u.stride, t, seed: u.seed });
     return;
   }
   if (u.draccus) {
@@ -1594,39 +1615,29 @@ export function poseEnemy(rig, s) {
     return;
   }
 
-  // generic biped
-  const swing = Math.sin(stride) * (0.2 + run * 0.8);
-  const swing2 = Math.sin(stride + Math.PI) * (0.2 + run * 0.8);
-  u.legL.rotation.x = swing;
-  u.legR.rotation.x = swing2;
-  /* A knee only folds one way, and it folds most as the foot comes
-     through underneath — not evenly across the stride. Weighting the
-     flex to the back half of the swing is most of what separates a walk
-     from a pair of scissors opening and closing. */
-  const flex = ph => Math.pow(Math.max(0, -Math.cos(ph)), 1.4);
-  u.kneeL.rotation.x = flex(stride) * (0.35 + run * 1.15);
-  u.kneeR.rotation.x = flex(stride + Math.PI) * (0.35 + run * 1.15);
-  if (u.footL) u.footL.rotation.x = -Math.sin(stride) * 0.25 * run;
-  if (u.footR) u.footR.rotation.x = -Math.sin(stride + Math.PI) * 0.25 * run;
-  u.body.position.y = Math.abs(Math.sin(stride)) * 0.06 * run + (s.hop || 0);
-
+  // anything on two legs
+  if (s.seat) { rest(u); return; }        // seatPose has the rest of it
+  const dt = stepOn(u, s, strideRate(s.speed, legScale(u)));
+  const w = u.walking || (u.walking = {});
+  w.t = t; w.dt = dt; w.speed = s.speed; w.phase = u.stride; w.fwd = s.fwd; w.side = s.side;
+  w.hunch = (s.hunch || 0.05) + (s.alert ? 0.10 : 0);
+  w.nod = s.alert ? -0.10 : 0;
+  u.body.rotation.set(0, 0, 0);
+  u.body.position.set(0, 0, 0);
   if (s.attack > 0) {
+    /* The game lands an enemy's blow at 0.62 and a stroke bites at 0.34, so
+       the time before it goes on the wind-up, which is the part you read. */
     const k = s.attack;
-    u.armR.rotation.set(lerp(-0.4, -2.7, Math.min(1, k * 1.7)), 0, lerp(0.4, -0.5, k));
-    u.elbowR.rotation.x = lerp(-1.3, -0.1, Math.min(1, k * 2));
-    u.chest.rotation.y = -0.5 * Math.sin(k * Math.PI);
-    u.chest.rotation.x = 0.25;
+    if (k < (u.lastK || 0) || !u.lastK) u.blow = u.blow === 1 ? 2 : 1;
+    u.lastK = k;
+    const q = k < 0.45 ? k / 0.45 * 0.15 : k < 0.62 ? lerp(0.15, 0.34, (k - 0.45) / 0.17) : lerp(0.34, 1, (k - 0.62) / 0.38);
+    strike(u, w, u.pole ? 'thrust' : u.blow, q, u.grip);
+    settle(u, 'attack' + u.blow, 0.14, dt);
   } else {
-    // arms swing opposite the leg on the same side, and the elbow closes
-    // on the forward swing rather than staying at a fixed bend
-    u.armL.rotation.set(swing2 * 0.85 - 0.12, 0, -0.26 - run * 0.06);
-    u.armR.rotation.set(swing * 0.85 - 0.12, 0, 0.26 + run * 0.06);
-    u.elbowL.rotation.x = -0.35 - Math.max(0, swing2) * 0.75 * run;
-    u.elbowR.rotation.x = -0.35 - Math.max(0, swing) * 0.75 * run;
-    u.chest.rotation.y = -Math.sin(stride) * run * 0.2;
-    u.chest.rotation.x = (s.hunch || 0.18) + (s.alert ? 0.1 : 0);
+    u.lastK = 0;
+    walk(u, w, dt);
+    settle(u, 'ground', 0.14, dt);
   }
-  u.neck.rotation.x = s.alert ? -0.18 : 0.06;
   if (u.tail) {
     u.tail.forEach((seg, i) => {
       seg.rotation.y = Math.sin(t * 3 + i * 0.7) * 0.22;
