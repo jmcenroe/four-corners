@@ -13,6 +13,8 @@
      · smooth normals running the length of a limb
    ============================================================ */
 
+import { isInk } from './look.js';
+
 const THREE = window.THREE;
 const TAU = Math.PI * 2;
 
@@ -35,18 +37,74 @@ export function buildSkeleton(defs) {
    rings: [{ y | p:[x,y,z], rx, rz, c:hex, w:[[boneName, weight], ...],
              sx?, sz? (centre offset) }]
    Consecutive rings share vertices, so normals run smoothly along
-   the limb and there is no seam at a ring boundary.                */
+   the limb and there is no seam at a ring boundary.
+
+   `smooth: n` puts n rings where one was written, on a curve through the
+   written ones, so a limb swells and tapers instead of being a stack of
+   cones. Shape and bone weights run through; colour does not, so a cuff
+   ends in a line rather than a long smear.
+
+   `path: true` turns each ring square to the way the tube is going, for
+   anything that bends in its own shape: a neck, a finger, a horse.
+
+   `w` may be a function of the angle round the ring, for cloth that hangs
+   over two legs at once.                                              */
+const weightsAt = (w, a) => typeof w === 'function' ? w(a) : w;
+function mixWeights(a, b, t) {
+  if (typeof a === 'function' || typeof b === 'function')
+    return ang => mixWeights(weightsAt(a, ang), weightsAt(b, ang), t);
+  const m = new Map();
+  for (const [n, k] of a) m.set(n, (m.get(n) || 0) + k * (1 - t));
+  for (const [n, k] of b) m.set(n, (m.get(n) || 0) + k * t);
+  return [...m].filter(e => e[1] > 0.001).sort((p, q) => q[1] - p[1]);
+}
+const curve = (p0, p1, p2, p3, t) => {
+  const m1 = (p2 - p0) / 2, m2 = (p3 - p1) / 2, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * p1 + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * p2 + (t3 - t2) * m2;
+};
+function refine(rings, n) {
+  const full = rings.map(r => {
+    const rz = r.rz ?? r.rx;
+    return {
+      ...r, p: r.p || [r.sx || 0, r.y, r.sz || 0], rz,
+      rzF: r.rzF ?? rz, rzB: r.rzB ?? rz, w: r.w || [['_', 1]],
+    };
+  });
+  const out = [], at = i => full[Math.max(0, Math.min(full.length - 1, i))];
+  for (let i = 0; i < full.length - 1; i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    for (let k = 0; k < n; k++) {
+      const t = k / n, f = key => Math.max(0.0005, curve(a[key], b[key], c[key], d[key], t));
+      out.push({
+        ...b, p: [0, 1, 2].map(j => curve(a.p[j], b.p[j], c.p[j], d.p[j], t)),
+        rx: f('rx'), rz: f('rz'), rzF: f('rzF'), rzB: f('rzB'),
+        c: t < 0.5 ? b.c : c.c, w: t ? mixWeights(b.w, c.w, t) : b.w,
+        lobeAmp: (b.lobeAmp || 0) * (1 - t) + (c.lobeAmp || 0) * t,
+      });
+    }
+  }
+  out.push(full[full.length - 1]);
+  return out;
+}
+
+const _T = new THREE.Vector3(), _S = new THREE.Vector3(), _U = new THREE.Vector3();
 function sweepRings(rings, radial, boneIndex, out, opts = {}) {
+  if (opts.smooth > 1) rings = refine(rings, opts.smooth);
   const base = out.pos.length / 3;
   const col = new THREE.Color();
+  const centreOf = r => r.p || [r.sx || 0, r.y, r.sz || 0];
 
   for (let i = 0; i < rings.length; i++) {
     const r = rings[i];
-    const cx = r.p ? r.p[0] : (r.sx || 0);
-    const cy = r.p ? r.p[1] : r.y;
-    const cz = r.p ? r.p[2] : (r.sz || 0);
+    const [cx, cy, cz] = centreOf(r);
     col.setHex(r.c);
-    const wts = normWeights(r.w, boneIndex);
+    const even = typeof r.w !== 'function' && normWeights(r.w, boneIndex);
+    if (opts.path) {
+      const a = centreOf(rings[Math.max(0, i - 1)]), b = centreOf(rings[Math.min(rings.length - 1, i + 1)]);
+      _T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      _S.fromArray(opts.across || [1, 0, 0]).addScaledVector(_T, -_S.dot(_T)).normalize();
+      _U.crossVectors(_T, _S);
+    }
     for (let j = 0; j < radial; j++) {
       const a = (j / radial) * TAU;
       const ca = Math.cos(a), sa = Math.sin(a);
@@ -58,8 +116,10 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
                             : (r.rzB !== undefined ? r.rzB : r.rz);
       const rx = r.rx * lobe, rz = depth * lobe;
       // rings stack along y for a limb or a torso, along z for a snout or a boot
-      if (opts.axis === 'z') out.pos.push(cx + ca * rx, cy + sa * rz, cz);
+      if (opts.path) out.pos.push(cx + _S.x * ca * rx + _U.x * sa * rz, cy + _S.y * ca * rx + _U.y * sa * rz, cz + _S.z * ca * rx + _U.z * sa * rz);
+      else if (opts.axis === 'z') out.pos.push(cx + ca * rx, cy + sa * rz, cz);
       else out.pos.push(cx + ca * rx, cy, cz + sa * rz);
+      const wts = even || normWeights(r.w(a), boneIndex);
       out.nor.push(ca, 0, sa);                       // replaced by computeVertexNormals
       out.col.push(col.r, col.g, col.b);
       out.si.push(wts.i[0], wts.i[1], wts.i[2], wts.i[3]);
@@ -68,11 +128,12 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
   }
   // A limb is written from the joint downward, so its rings descend. Winding
   // has to follow, or the tube is built inside-out and renders as a dark hole.
-  const axisOf = r => opts.axis === 'z' ? (r.p ? r.p[2] : (r.sz || 0)) : (r.p ? r.p[1] : r.y);
+  const axisOf = r => centreOf(r)[opts.axis === 'z' ? 2 : 1];
   const descending = axisOf(rings[rings.length - 1]) < axisOf(rings[0]);
   // A ring in the XY plane winds the opposite way round its own axis to one in
-  // the XZ plane, so a z-stacked sweep needs the inverse winding rule.
-  const flipWind = opts.axis === 'z' ? !descending : descending;
+  // the XZ plane, so a z-stacked sweep needs the inverse winding rule. One
+  // square to its own path always winds the same way.
+  const flipWind = opts.path || (opts.axis === 'z' ? !descending : descending);
 
   for (let i = 0; i < rings.length - 1; i++) {
     for (let j = 0; j < radial; j++) {
@@ -87,14 +148,16 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
   // caps, as a fan to a centre vertex so the ends are closed and smooth
   const cap = (ringIdx, flip) => {
     const r = rings[ringIdx];
-    const cx = r.p ? r.p[0] : (r.sx || 0);
-    const cy = r.p ? r.p[1] : r.y;
-    const cz = r.p ? r.p[2] : (r.sz || 0);
+    const [cx, cy, cz] = centreOf(r);
     col.setHex(r.c);
-    const wts = normWeights(r.w, boneIndex);
+    const wts = normWeights(weightsAt(r.w, 0), boneIndex);
     const centre = out.pos.length / 3;
-    const lift = (opts.capLift || 0) * (flip ? -1 : 1) * (descending ? -1 : 1);
-    if (opts.axis === 'z') out.pos.push(cx, cy, cz + lift);
+    const lift = (opts.capLift || 0) * (flip ? -1 : 1) * (descending && !opts.path ? -1 : 1);
+    if (opts.path) {
+      const q = centreOf(rings[flip ? 1 : ringIdx - 1]);
+      _T.set(cx - q[0], cy - q[1], cz - q[2]).normalize().multiplyScalar(opts.capLift || 0);
+      out.pos.push(cx + _T.x, cy + _T.y, cz + _T.z);
+    } else if (opts.axis === 'z') out.pos.push(cx, cy, cz + lift);
     else out.pos.push(cx, cy + lift, cz);
     out.nor.push(0, flip ? -1 : 1, 0);
     out.col.push(col.r, col.g, col.b);
@@ -111,6 +174,75 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
   };
   if (opts.capBottom !== false) cap(0, true);
   if (opts.capTop !== false) cap(rings.length - 1, false);
+}
+
+/* ---------------- a surface over a grid ----------------
+   grid: { cols, rows, closed, at(u, v) -> [x, y, z, hex] }, all on the bones
+   in `w`. For what a tube cannot be: a skull, a head of hair, an eyelid.
+   Seen from outside, u runs to the left and v runs down.              */
+function sweepGrid(part, boneIndex, out) {
+  const { cols, rows, closed, at } = part.grid;
+  const base = out.pos.length / 3, col = new THREE.Color();
+  const wts = normWeights(part.w, boneIndex), n = closed ? cols : cols + 1;
+  for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) {
+    const [x, y, z, hex] = at(j / cols, i / rows);
+    col.setHex(hex);
+    out.pos.push(x, y, z); out.nor.push(0, 1, 0); out.col.push(col.r, col.g, col.b);
+    out.si.push(...wts.i); out.sw.push(...wts.w);
+  }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const j2 = closed ? (j + 1) % cols : j + 1;
+    const a = base + i * n + j, b = base + i * n + j2, c = a + n, d = b + n;
+    out.idx.push(a, b, c, b, d, c);
+  }
+}
+
+/* ---------------- a ready-made shape, carried by one bone ---------------- */
+function sweepShape(part, boneIndex, out) {
+  const g = part.shape, base = out.pos.length / 3, col = new THREE.Color(part.c);
+  const wts = normWeights(part.w, boneIndex), v = new THREE.Vector3();
+  if (part.at) g.applyMatrix4(part.at);
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i); out.pos.push(v.x, v.y, v.z);
+    v.fromBufferAttribute(nor, i); out.nor.push(v.x, v.y, v.z);
+    out.col.push(col.r, col.g, col.b);
+    out.si.push(...wts.i); out.sw.push(...wts.w);
+  }
+  if (g.index) for (const i of g.index.array) out.idx.push(base + i);
+  else for (let i = 0; i < pos.count; i++) out.idx.push(base + i);
+  // a boxed edge is meant to be an edge: keep the normals it came with
+  out.keep.push([base, pos.count]);
+  g.dispose();
+}
+
+/* Everything a body is made of, gathered into one surface. */
+function gather(parts, boneIndex) {
+  const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [], keep: [] };
+  for (const part of parts) {
+    const from = out.pos.length / 3;
+    if (part.grid) sweepGrid(part, boneIndex, out);
+    else if (part.shape) sweepShape(part, boneIndex, out);
+    else sweepRings(part.rings, part.radial || 12, boneIndex, out, part);
+    if (part.features) applyFeatures(out, part.features, from);
+  }
+  return out;
+}
+function finish(out, skinned) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
+  if (skinned) {
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.sw, 4));
+  }
+  geo.setIndex(out.idx);
+  geo.computeVertexNormals();
+  const n = geo.attributes.normal.array;
+  for (const [from, count] of out.keep) for (let i = from * 3; i < (from + count) * 3; i++) n[i] = out.nor[i];
+  geo.computeBoundingSphere();
+  return geo;
 }
 
 function normWeights(list, boneIndex) {
@@ -133,25 +265,17 @@ export function buildBody(skeletonDefs, parts, material, features) {
   const boneIndex = {};
   order.forEach((b, i) => { boneIndex[b.name] = i; });
 
-  const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [] };
-  for (const part of parts) {
-    sweepRings(part.rings, part.radial || 12, boneIndex, out, part);
-  }
+  const out = gather(parts, boneIndex);
   if (features) applyFeatures(out, features);
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
-  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.si, 4));
-  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.sw, 4));
-  geo.setIndex(out.idx);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
+  const geo = finish(out, true);
 
   const mesh = new THREE.SkinnedMesh(geo, material);
   mesh.castShadow = true;
-  mesh.frustumCulled = false;
+  /* Skipped when it is out of view, by a ball big enough to hold it in any
+     pose. Left to itself three measures the ball from the first pose it
+     sees and never again. */
+  mesh.boundingSphere = geo.boundingSphere.clone();
+  mesh.boundingSphere.radius *= 1.6;
   mesh.add(root);
   mesh.bind(new THREE.Skeleton(order));
   return { mesh, bones, skeleton: mesh.skeleton };
@@ -193,10 +317,11 @@ export function skinnedOutline(mesh, thickness, color) {
     fog: false,
   });
   const shell = new THREE.SkinnedMesh(mesh.geometry, mat);
-  shell.frustumCulled = false;
+  shell.boundingSphere = mesh.boundingSphere;
   shell.renderOrder = -1;
   shell.userData.noOutline = true;
   shell.userData.isShell = true;
+  shell.visible = isInk();          // a drawn line belongs to the drawn look only
   shell.bind(mesh.skeleton, mesh.bindMatrix);
   return shell;
 }
@@ -204,37 +329,12 @@ export function skinnedOutline(mesh, thickness, color) {
 /* ---------------- ring helpers ---------------- */
 export const ring = (y, rx, rz, c, w, sz = 0) => ({ y, rx, rz, c, w, sz });
 
-/** A limb: a chain of rings between two joints, tapering as it goes. */
-export function limbRings(from, to, r0, r1, colorStops, wFrom, wTo, steps = 5) {
-  const rings = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const y = from + (to - from) * t;
-    const r = r0 + (r1 - r0) * t;
-    let c = colorStops[colorStops.length - 1][1];
-    for (const [stop, hex] of colorStops) { if (t <= stop) { c = hex; break; } }
-    // blend between the two bones across the middle of the limb
-    const b = Math.max(0, Math.min(1, (t - 0.32) / 0.36));
-    rings.push({ y, rx: r, rz: r, c, w: [[wFrom, 1 - b], [wTo, b]] });
-  }
-  return rings;
-}
-
-
 /* ============================================================
    Solids — the same sweep machinery for things that do not bend:
    a sword, a shield, a bow. One mesh, one outline, vertex colours.
    ============================================================ */
 export function buildSolid(parts, material) {
-  const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [] };
-  for (const part of parts) sweepRings(part.rings, part.radial || 12, { _: 0 }, out, part);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
-  geo.setIndex(out.idx);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
+  const geo = finish(gather(parts, { _: 0 }), false);
   const mesh = new THREE.Mesh(geo, material);
   mesh.castShadow = true;
   mesh.userData.noOutline = true;
@@ -260,6 +360,7 @@ export function solidOutline(mesh, thickness, color) {
   shell.renderOrder = -1;
   shell.userData.noOutline = true;
   shell.userData.isShell = true;
+  shell.visible = isInk();          // a drawn line belongs to the drawn look only
   return shell;
 }
 
@@ -280,7 +381,7 @@ export function inked(parts, material, thickness, color) {
      { p:[x,y,z], r, amount, dir?:[x,y,z], tint?:hex, tintAmt? }
    A positive amount swells outward, a negative one hollows in.
    ============================================================ */
-export function applyFeatures(out, features) {
+export function applyFeatures(out, features, from = 0) {
   const pos = out.pos, col = out.col;
   const n = pos.length / 3;
   const c = new THREE.Color();
@@ -294,7 +395,7 @@ export function applyFeatures(out, features) {
       haveDir = true;
     }
     if (f.tint !== undefined) c.setHex(f.tint);
-    for (let i = 0; i < n; i++) {
+    for (let i = from; i < n; i++) {
       const px = pos[i * 3], py = pos[i * 3 + 1], pz = pos[i * 3 + 2];
       const ex = px - fx, ey = py - fy, ez = pz - fz;
       const d2 = ex * ex + ey * ey + ez * ez;
@@ -310,7 +411,7 @@ export function applyFeatures(out, features) {
       pos[i * 3 + 1] = py + uy * f.amount * w;
       pos[i * 3 + 2] = pz + uz * f.amount * w;
       if (f.tint !== undefined) {
-        const k = w * (f.tintAmt === undefined ? 1 : f.tintAmt);
+        const k = Math.min(1, w * (f.tintAmt === undefined ? 1 : f.tintAmt));
         col[i * 3] += (c.r - col[i * 3]) * k;
         col[i * 3 + 1] += (c.g - col[i * 3 + 1]) * k;
         col[i * 3 + 2] += (c.b - col[i * 3 + 2]) * k;
