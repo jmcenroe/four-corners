@@ -49,7 +49,7 @@ import { makeComposer } from './post.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook } from './look.js';
 import { setTextureAniso } from './textures.js';
 import * as Money from './money.js';
-import { SaveStore, BLANK } from './save.js';
+import { SaveStore, BLANK, resettleWaystones } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
 const THREE = window.THREE;
@@ -1507,6 +1507,7 @@ export class Game {
       });
       this.ui.hideLoading();
     }
+    resettleWaystones(this.f, this.pois);
     if (!this.f.used) {
       this.f.name = (name || 'KESTREL').toUpperCase().slice(0, 10);
       this.f.used = true;
@@ -1643,10 +1644,17 @@ export class Game {
       case POI.INN: obj = modelFor('inn') || makeInn(); break;
       case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(); break;
       case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
-      case POI.TOWN:
+      case POI.TOWN: {
+        /* The plan asks for the ground in its own space and is turned to
+           face the road afterwards, so the question is turned here by the
+           same angle. Unturned, a wall is seated on the ground at the
+           place it would have stood, metres clear of where it does. */
+        const c = Math.cos(poi.gateYaw || 0), si = Math.sin(poi.gateYaw || 0);
         obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
-          (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y);
+          (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y,
+          poi.through);
         break;
+      }
       default: return null;
     }
     if (!obj) return null;
@@ -2731,7 +2739,8 @@ export class Game {
         if (Math.abs(x - px) < reach && Math.abs(z - pz) < reach) {
           for (const b of boxes) {
             const bx = px + b.x, bz = pz + b.z;
-            const c = Math.cos(-b.rot), si = Math.sin(-b.rot);
+            // into the box's own frame: the inverse of rotation.y = rot
+            const c = Math.cos(b.rot), si = Math.sin(b.rot);
             const dx = x - bx, dz = z - bz;
             const lx = dx * c - dz * si, lz = dx * si + dz * c;
             const ex = b.hw + r, ez = b.hd + r;
@@ -2739,9 +2748,8 @@ export class Game {
             let ox = lx, oz = lz;
             if (ex - Math.abs(lx) < ez - Math.abs(lz)) ox = (lx < 0 ? -1 : 1) * ex;
             else oz = (lz < 0 ? -1 : 1) * ez;
-            const cc = Math.cos(b.rot), ss = Math.sin(b.rot);
-            x = bx + (ox * cc - oz * ss);
-            z = bz + (ox * ss + oz * cc);
+            x = bx + (ox * c + oz * si);
+            z = bz + (oz * c - ox * si);
           }
         }
       }

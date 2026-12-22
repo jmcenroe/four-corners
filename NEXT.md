@@ -100,7 +100,7 @@ and the road extended east through Anilin and Atur. Atur is a built
 town; Tinue was one for a day and is not (see below); the rest are
 entries in `PLACES`, which is names and positions with nothing
 standing on them yet. The greystone list was **not** reordered — a
-waystone's `region` is its index and saves hold it — so the two that
+waystone's `region` is its index — so the two that
 were on the wrong side of the world kept their places in the list and
 only changed coordinates.
 
@@ -162,9 +162,16 @@ of 11.6 and 10.2 m between street and floor. Ending it 140 m short,
 outside the flattened region, gives steps of -0.4, -0.1, -0.7 and
 -2.5 m and the pad back on three seeds of four.
 
-Tarbean has the same trench and always has, being a terminus too:
-steps of 2.8, -2.0, -4.2 and 7.8 m. It is older than this work and was
-left alone rather than fixed blind.
+Tarbean had the same trench, being a terminus too: the floor stood
+2.8, -2.0, -4.3 and 8.6 m off the street on seeds 20261204, 12345, 777
+and 20260101. **Fixed** by grading the road to meet the pad
+(`meetsRoad` in `world.js`): 0.2 m or less on all four. Ending the road
+at the gate was tried first and only moved the step outside it.
+
+**Severen still has that slope outside its gate.** Between the road's
+end and the town floor the ground falls 40 m on the default seed, at up
+to 61 degrees. The same fix there damages Atur, so it needs its own
+answer.
 
 **`WORLD.maxHeight` is gone.** Nothing read it — its only occurrence
 in the repository was its own definition — and it claimed 260 m where
