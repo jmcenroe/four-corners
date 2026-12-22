@@ -373,6 +373,19 @@ it playable on a phone.
 - The page can save its own versions. If a publish is refused, read the live
   version and merge onto it rather than forcing.
 
+- **A shop has a counter, not a door.** `shopfront()` projects a counter
+  into the street under an awning; the keeper stands behind it and you
+  stand in front. This is deliberate — it sidesteps the doorway problem
+  entirely, because a blocker box never has to leave a hole in a wall.
+- **The town plan owns where its shops are.** `makeTown` returns
+  `userData.shops`, those spots rotate with the plan like the blockers,
+  and `updateTownsfolk` plants one keeper each. Planted people are run
+  through `pushOutOfSolids` at spawn: the plan knows where a counter is
+  but not that a shrub seeded itself there, and hand-tuning offsets
+  against a procedural world is a losing game.
+- **The crowd belongs to one town.** `_folkTown` clears the list when
+  you arrive somewhere else — every shopkeeper is `fixed` and never
+  walks home, so without it they follow you down the road.
 - **Money is two integers, never a float.** `money.js` holds each
   coinage as a whole number of its smallest coin (`drabs`, `bits`) and
   formats on the way out. The moment a talent is 0.1 of something you

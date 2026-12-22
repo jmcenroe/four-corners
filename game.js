@@ -62,6 +62,88 @@ const roleFrom = t => t[(Math.random() * t.length) | 0];
 /* Each person keeps their own shuffled hand of these, so two travellers
    on one stretch of road do not say the same thing and talking to someone
    twice is not an echo. */
+/* ---------------- named people ----------------
+   Four figures the books put somewhere specific, standing where they
+   belong. A named person is a role with a fixed script rather than a
+   shuffled deck — they say the same thing twice because they are the
+   same person twice, which is the whole difference between somebody
+   worth finding and another body in the square.
+
+   dx/dz are offsets from the town centre, in world metres. */
+const NAMED = [
+  {
+    key: 'kote', town: 'NEWARRE', dx: -4, dz: -34, yaw: 0.4, model: 2,
+    name: 'THE INNKEEPER',
+    note: '<b>KEEPS THE WAYSTONE</b>',
+    lines: [
+      'There is bread, there is a bed, and there is nothing worth telling '
+      + 'you about either.',
+      'You have the look of someone collecting things. I used to collect '
+      + 'things. It is a habit worth losing.',
+      'Ask Bast. Bast likes being asked.',
+    ],
+  },
+  {
+    key: 'trapis', town: 'TARBEAN', dx: 18, dz: 26, yaw: -1.2, model: 3,
+    name: 'TRAPIS',
+    note: '<b>TENDS THE SICK</b> · <b>TAKES NOTHING</b>',
+    lines: [
+      'There is water in the barrel and room on the floor. Take what you '
+      + 'need and no more than that.',
+      'The children here know everything that happens in this city and '
+      + 'nobody ever thinks to ask them.',
+      'I have no coin for you, and you have nothing I would take.',
+    ],
+  },
+  {
+    key: 'bredon', town: 'SEVEREN', dx: -14, dz: -46, yaw: 2.6, model: 1, noble: true,
+    name: 'BREDON',
+    note: '<b>PLAYS A BEAUTIFUL GAME</b>',
+    lines: [
+      'Most people play to win. It is a waste of a perfectly good board.',
+      'Watch how a man plays and you will know what he is afraid of.',
+      'The court here is a long game with no stones and no board, and '
+      + 'everyone in it is losing badly.',
+    ],
+  },
+  {
+    key: 'deoch', town: 'SEVEREN', dx: 22, dz: 30, yaw: -2.2, model: 4,
+    name: 'DEOCH',
+    note: '<b>KNOWS EVERY HOUSE WORTH ENTERING</b>',
+    lines: [
+      'I have thrown bigger men than you out of better places than this.',
+      'Pay what you owe, drink what you buy, and we will get on.',
+      'There is music east of here, if you can afford the door.',
+    ],
+  },
+];
+const NAMED_BY_KEY = Object.fromEntries(NAMED.map(n => [n.key, n]));
+
+/* What a counter says when you walk up to it, and what it says when you
+   cannot pay. The trade keys match the signs in props.js. */
+const SHOPS = {
+  smith: {
+    who: 'A SMITH',
+    greet: 'Steel, and the grinding of steel. I do not haggle and I do not take promises.',
+    broke: 'Come back with the coin and the steel will still be here.',
+  },
+  apothecary: {
+    who: 'AN APOTHECARY',
+    greet: 'Measured, stoppered and honest. What is wrong with you?',
+    broke: 'I have nothing that cures an empty purse.',
+  },
+  provisioner: {
+    who: 'A PROVISIONER',
+    greet: 'Everything a road eats. Arrows, powder, and something hot.',
+    broke: 'No coin, no sack. That is the whole of the arrangement.',
+  },
+  changer: {
+    who: 'A MONEY-CHANGER',
+    greet: 'Cealdish, Vintish. I take a cut and I say so.',
+    broke: 'There is nothing in your purse for me to work with.',
+  },
+};
+
 const FOLK_LINES = {
   traveller: [
     'Long way yet. The stones hold, at least.',
@@ -1017,11 +1099,17 @@ export class Game {
     }
     const live = this.townsfolk;
 
-    if (!town || best > town.r + 150) {
+    /* The crowd belongs to one town. Walking out of range clears it,
+       and so does arriving somewhere else — without the second test a
+       town's shopkeepers and named people follow you down the road,
+       because every one of them is `fixed` and never walks home. */
+    const here = town && best <= town.r + 150 ? town.name : null;
+    if (this._folkTown !== here) {
       for (const f of live) this.scene.remove(f.obj);
       live.length = 0;
-      return;
+      this._folkTown = here;
     }
+    if (!here) return;
 
     const pp = this._pp || (this._pp = [0, 0]);
     const pick = () => {
@@ -1038,6 +1126,56 @@ export class Game {
       }
       return { x: town.x, z: town.z };
     };
+
+    /* ---- the people who stand still ----
+       Shopkeepers and named figures are the same shape as everyone
+       else, with `fixed` set so they never wander off their post and a
+       `script` so they say their own things rather than drawing from
+       the common deck. */
+    const planted = (person, x, z, yaw, build, extra = {}) => {
+      if (live.some(f => f.person === person && f.spot === extra.spot)) return;
+      /* Nudge them out of whatever they would otherwise be standing in.
+         The plan knows where a counter is; it does not know that a
+         shrub seeded itself there, and hand-tuning offsets against a
+         procedural world is a losing game. The push is small by
+         construction — it only moves them clear of the thing they
+         overlap — so they stay at their own shopfront. */
+      const spot = this._pp || (this._pp = [0, 0]);
+      this.pushOutOfSolids(x, z, 0.46, spot);
+      x = spot[0]; z = spot[1];
+      const obj = build();
+      addOutline(obj, 0.024);
+      obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      this.scene.add(obj);
+      live.push({
+        obj, x, z, y: heightAt(x, z), target: { x, z }, fixed: true,
+        speed: 0, phase: 0, wait: 1e9, yaw,
+        spook: 0, ...FOLK(person), ...extra,
+      });
+    };
+
+    /* One keeper per shopfront the town plan laid out. The plan is the
+       authority on where they stand; nothing here guesses. */
+    const node = this.townNode(town);
+    const shops = node && node.obj.userData.shops;
+    if (shops) {
+      for (let i = 0; i < shops.length; i++) {
+        const sh = shops[i];
+        const x = node.obj.position.x + sh.x, z = node.obj.position.z + sh.z;
+        planted('keeper', x, z, sh.yaw,
+          () => makeTraveller((i + 2) % 5),
+          { spot: town.name + ':' + i, trade: sh.kind });
+      }
+    }
+
+    /* Named people, where the books put them. A named figure is a role
+       with a fixed script, not a new system. */
+    for (const n of NAMED) {
+      if (n.town !== town.name) continue;
+      planted(n.key, town.x + n.dx, town.z + n.dz, n.yaw || 0,
+        () => (n.noble ? makeNoble(n.model || 0) : makeTraveller(n.model || 0)),
+        { spot: n.key, named: n.key });
+    }
 
     /* Bast keeps the inn's yard in Newarre and does not go anywhere.
        He is the only person in the Four Corners who will trade you
@@ -1367,6 +1505,17 @@ export class Game {
     }
   }
 
+  /* The live prop node for a town, or null if we have not walked close
+     enough for it to be built yet. The town plan is the only thing that
+     knows where its shopfronts are. */
+  townNode(town) {
+    for (const node of this.propNodes.values()) {
+      if (node.poi.kind !== POI.TOWN) continue;
+      if (Math.hypot(node.poi.x - town.x, node.poi.z - town.z) < 4) return node;
+    }
+    return null;
+  }
+
   buildProp(poi) {
     let obj = null, extra = {};
     switch (poi.kind) {
@@ -1430,12 +1579,17 @@ export class Game {
     obj.position.set(poi.x, poi.y, poi.z);
     obj.rotation.y = obj.userData.town ? (poi.gateYaw || 0)
       : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
-    if (obj.userData.blockers && obj.rotation.y) {
+    if (obj.rotation.y) {
       // the boxes are authored in plan space, so they turn with the plan
       const c = Math.cos(obj.rotation.y), si = Math.sin(obj.rotation.y);
-      for (const b of obj.userData.blockers) {
+      for (const b of obj.userData.blockers || []) {
         const x = b.x * c + b.z * si, z = -b.x * si + b.z * c;
         b.x = x; b.z = z; b.rot += obj.rotation.y;
+      }
+      // and so are the places the shopkeepers stand
+      for (const sh of obj.userData.shops || []) {
+        const x = sh.x * c + sh.z * si, z = -sh.x * si + sh.z * c;
+        sh.x = x; sh.z = z; sh.yaw += obj.rotation.y;
       }
     }
     obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -1626,6 +1780,7 @@ export class Game {
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
     this.updateTownsfolk(sdt);
+    this.updateTownEvents(sdt);
     this.updateFolkReactions(sdt);
     this.updateSigns(sdt);
     this.updateProjectiles(sdt);
@@ -3447,6 +3602,12 @@ export class Game {
 
   /** A line from this person's own shuffled hand, refilled when spent. */
   pickLine(rec, kind) {
+    // a named person has their own short script and no shuffled deck
+    if (rec.named && kind !== 'bump') {
+      const lines = NAMED_BY_KEY[rec.named].lines;
+      rec.namedAt = ((rec.namedAt || 0) + 1) % lines.length;
+      return lines[rec.namedAt];
+    }
     const table = kind === 'bump' ? BUMP_LINES : FOLK_LINES;
     const pool = table[rec.person] || table.traveller;
     const key = kind === 'bump' ? 'bumpDeck' : 'talkDeck';
@@ -3482,6 +3643,8 @@ export class Game {
   }
 
   folkName(rec) {
+    if (rec.named) return NAMED_BY_KEY[rec.named].name;
+    if (rec.trade) return SHOPS[rec.trade].who;
     return ({
       bast: 'BAST',
       townsfolk: 'A TOWNSFOLK',
@@ -3492,6 +3655,7 @@ export class Game {
       trouper: 'ONE OF THE EDEMA RUH',
       tinker: 'A TINKER',
       changer: 'A MONEY-CHANGER',
+      keeper: 'A SHOPKEEPER',
       adem: 'AN ADEM MERCENARY',
     })[rec.person] || 'A TRAVELLER';
   }
@@ -3504,6 +3668,7 @@ export class Game {
      student knows where the University is, an Adem knows what is
      waiting up ahead. */
   folkNote(rec) {
+    if (rec.named) return NAMED_BY_KEY[rec.named].note;
     const bits = [];
     const place = (name, x, z) => {
       const d = Math.hypot(x - this.p.x, z - this.p.z);
@@ -3580,6 +3745,198 @@ export class Game {
     return best;
   }
 
+  /* ---------------- things that happen ----------------
+     A town that only reacts to you is a set of buildings with opinions.
+     This is a slow clock that fires while you are inside a town and
+     does something small and real — not a toast pretending to be an
+     event. Each one either costs you, pays you, or tells you
+     something you could not otherwise know. */
+  updateTownEvents(dt) {
+    if (this.state !== 'play' || this.mode === 'delve') return;
+    const town = this.nearestTown();
+    if (!town) { this._eventT = 0; return; }
+    const inside = Math.hypot(town.x - this.p.x, town.z - this.p.z) < town.r;
+    if (!inside) { this._eventT = 0; return; }
+
+    // a market lasts the day it started and not a minute past dusk
+    if (this.f.marketDay && this.sky.isNight) {
+      this.f.marketDay = 0;
+      this.ui.toast('THE MARKET PACKS UP');
+    }
+
+    this._eventT = (this._eventT || 0) + dt;
+    if (this._eventT < 26 + Math.random() * 34) return;
+    this._eventT = 0;
+    this.townEvent(town);
+  }
+
+  /** Somebody in the square, close enough to be worth looking at. */
+  _anyFolk() {
+    const pool = this.townsfolk.filter(f => f.obj && f.obj.parent && !f.gone
+      && Math.hypot(f.x - this.p.x, f.z - this.p.z) < 26);
+    return pool.length ? pool[(Math.random() * pool.length) | 0] : null;
+  }
+
+  townEvent(town) {
+    const coinage = this.coinage;
+    const who = this._anyFolk();
+    const roll = Math.random();
+
+    /* A cutpurse. The only event that takes something, and it takes it
+       from whichever purse you are actually carrying in, so it stings
+       exactly as much as the coin is worth here. */
+    if (roll < 0.17 && this.localPurse > 20) {
+      const took = Math.max(4, Math.round(this.localPurse * (0.04 + Math.random() * 0.08)));
+      this.paysFor(took, coinage);
+      this.audio.sfx('error');
+      this.ui.toast('A HAND IN YOUR PURSE  ·  −' + Money.short(took, coinage));
+      if (who) this.ui.bark(who, 'Mind your pockets in this square.');
+      this.save();
+      return;
+    }
+
+    // market day: everything is cheaper until the sun goes down
+    if (roll < 0.3 && !this.f.marketDay) {
+      this.f.marketDay = 1;
+      this.ui.bigTitle('MARKET DAY', 'EVERY COUNTER IN ' + town.name + ' IS CHEAPER');
+      this.save();
+      return;
+    }
+
+    // a stranger pays you for news of the road
+    if (roll < 0.44) {
+      const paid = 12 + Math.round(Math.random() * 30);
+      this.takeCoin(paid, coinage);
+      if (who) this.ui.bark(who, 'You came down the road? What did you see?');
+      this.save();
+      return;
+    }
+
+    // somebody tells you where something is, and the map remembers
+    if (roll < 0.62) {
+      const w = this.nearestWaystone();
+      if (w) {
+        this.revealAround(w.x, w.z, 5);
+        this.ui.toast('WORD OF A WAYSTONE  ·  ' + Math.round(
+          Math.hypot(w.x - this.p.x, w.z - this.p.z)) + 'M '
+          + this.compass(w.x - this.p.x, w.z - this.p.z));
+        if (who) this.ui.bark(who, 'There are old stones out that way. Nobody goes.');
+        this.save();
+        return;
+      }
+    }
+
+    // a brawl: two people who have had enough of each other
+    if (roll < 0.8 && who) {
+      this.ui.bark(who, ['Say that again.', 'That is my cart you are leaning on.',
+        'Put it down and we will talk about it.'][(Math.random() * 3) | 0]);
+      this.audio.sfx('menu');
+      return;
+    }
+
+    // the watch, or the weather, or a bell
+    if (who) {
+      this.ui.bark(who, this.sky.isNight
+        ? 'Gate shuts at the bell. After that you are outside it.'
+        : 'Make way, make way.');
+    }
+  }
+
+  /* Rub the fog off the map around a point, the way a woken waystone
+     does. The cell key is x/128 rounded, same as everywhere else that
+     writes to `f.seen`; `r` is in those cells, not metres. */
+  revealAround(x, z, r) {
+    const cx = Math.round(x / 128), cz = Math.round(z / 128);
+    for (let j = -r; j <= r; j++) {
+      for (let i = -r; i <= r; i++) {
+        if (Math.hypot(i, j) > r) continue;
+        this.f.seen[(cx + i) + ',' + (cz + j)] = 1;
+      }
+    }
+    this.ui.mapDirty = true;
+  }
+
+  /* ---------------- shops ----------------
+     Each trade sells a short list, priced in the coin of the ground it
+     stands on. A village marks everything up because it can; a city
+     has competition. The smith is the only place a weapon can be
+     bought, which is the thing the purse was missing a sink for. */
+  shopStock(trade) {
+    const town = this.nearestTown();
+    const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
+    const vint = this.coinage === Money.VINT ? 0.75 : 1;
+    const market = this.f.marketDay ? 0.78 : 1;
+    const p = n => Math.max(1, Math.round(n * mul * vint * market));
+    const f = this.f;
+    switch (trade) {
+      case 'smith': {
+        const out = [];
+        // one rung at a time, and only upward
+        const next = f.weapon + 1;
+        if (WEAPONS[next]) {
+          out.push({
+            label: WEAPONS[next].name, cost: p([0, 90, 240, 520, 900][next] || 900),
+            run: () => {
+              f.weapon = next;
+              this.ui.bigTitle(WEAPONS[next].name, 'BOUGHT AND PAID FOR');
+            },
+          });
+        }
+        out.push({ label: 'ARROWS  ×20', cost: p(24), run: () => { f.arrows += 20; } });
+        out.push({
+          label: 'HAVE THE BLADE GROUND', cost: p(40),
+          run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); },
+        });
+        return out;
+      }
+      case 'apothecary':
+        return [
+          { label: 'A MEDICA TONIC', cost: p(20),
+            run: () => { f.tonics = Math.min(9, (f.tonics || 0) + 1); } },
+          { label: 'TONICS  ×3', cost: p(54),
+            run: () => { f.tonics = Math.min(9, (f.tonics || 0) + 3); } },
+          { label: 'A DRAUGHT OF ALAR', cost: p(50),
+            run: () => { f.draughts = Math.min(9, (f.draughts || 0) + 1); } },
+        ];
+      case 'provisioner':
+        return [
+          { label: 'ARROWS  ×20', cost: p(26), run: () => { f.arrows += 20; } },
+          { label: 'BOMBS  ×5', cost: p(46), run: () => { f.bombs += 5; } },
+          { label: 'A NIGHT\'S FOOD', cost: p(12),
+            run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); } },
+        ];
+      default:
+        return [];
+    }
+  }
+
+  /* One counter, one list, one purse. The changer is its own thing and
+     goes through changeMoney instead. */
+  shopWith(rec) {
+    const trade = rec.trade;
+    if (trade === 'changer') { this.changeMoney(rec); return; }
+    const coinage = this.coinage;
+    const stock = this.shopStock(trade);
+    const opts = stock.map(it => ({
+      label: it.label + '  ·  ' + Money.short(it.cost, coinage),
+      run: () => {
+        if (!this.paysFor(it.cost, coinage)) {
+          this.audio.sfx('error');
+          this.ui.speech(rec, this.folkName(rec), SHOPS[trade].broke, this.folkNote(rec));
+          return;
+        }
+        it.run();
+        this.audio.sfx('talent');
+        this.ui.toast(it.label);
+        this.save();
+      },
+    }));
+    opts.push({ label: 'NOTHING TODAY', run: () => {} });
+    this.ui.choice(SHOPS[trade].who,
+      SHOPS[trade].greet + '\n\nYou are carrying '
+      + Money.long(this.localPurse, coinage) + '.', opts);
+  }
+
   /* ---------------- the people who take your money ----------------
      A tinker sells what a traveller runs out of. Prices are in the
      local coin and move with the town: a city tinker has competition,
@@ -3587,7 +3944,7 @@ export class Game {
   tinkerStock() {
     const town = this.nearestTown();
     const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
-    const p = n => Math.max(1, Math.round(n * mul
+    const p = n => Math.max(1, Math.round(n * mul * (this.f.marketDay ? 0.78 : 1)
       * (this.coinage === Money.VINT ? 0.75 : 1)));
     return [
       { label: 'ARROWS  ×10', cost: p(14), run: () => { this.f.arrows += 10; } },
@@ -3679,6 +4036,7 @@ export class Game {
 
   speakTo(rec) {
     if (rec.person === 'bast') { this.bastTrade(); return; }
+    if (rec.trade) { this.shopWith(rec); return; }
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
     this.audio.sfx('text');

@@ -57,6 +57,7 @@ export const BLANK = () => ({
   trail: [],            // x,z pairs of the route actually taken
   folkSlain: 0,         // travellers and townsfolk struck down; the towns thin out
   signsSeen: 0,         // how often the world has gone wrong near you
+  marketDay: 0,         // a town's counters are cheap until dusk
   nameLost: 0,          // dying costs your name; a greystone gives it back
   box: 0,               // the Lackless box — carried, never opened
   doorOpened: 0,        // the four-plate door, and what it was holding

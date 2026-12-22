@@ -341,6 +341,37 @@ export function makeInn() {
    stitched to the land segment by segment instead of floating at a
    single height.
    ============================================================ */
+/* What each trade hangs over its door. The mark is a handful of boxes
+   on the sign board — [x, y, w, h] — because a carved silhouette reads
+   at forty metres and a word does not. */
+const SHOP = {
+  smith: {
+    cloth: 0x6a3f33, ink: 0x2b2b2e, trade: 'A SMITH',
+    mark: [[0, -0.2, 0.14, 0.6], [0, 0.22, 0.8, 0.22]],          // a hammer
+    goods: i => i % 2
+      ? new THREE.BoxGeometry(0.1, 0.6, 0.1)
+      : new THREE.BoxGeometry(0.42, 0.16, 0.3),
+  },
+  apothecary: {
+    cloth: 0x3f6a5a, ink: 0x2e4a44, trade: 'AN APOTHECARY',
+    mark: [[0, -0.12, 0.44, 0.44], [0, 0.22, 0.16, 0.22]],        // a flask
+    goods: () => new THREE.CylinderGeometry(0.1, 0.12, 0.34, 7),
+  },
+  provisioner: {
+    cloth: 0x7a6a3c, ink: 0x4a3f28, trade: 'A PROVISIONER',
+    mark: [[0, -0.1, 0.56, 0.5], [0, 0.26, 0.3, 0.16]],           // a sack
+    goods: i => i % 2
+      ? new THREE.CylinderGeometry(0.18, 0.2, 0.36, 8)
+      : new THREE.BoxGeometry(0.34, 0.3, 0.28),
+  },
+  changer: {
+    cloth: 0x4a4a6a, ink: 0xb09a52, trade: 'A MONEY-CHANGER',
+    mark: [[0, 0.28, 0.06, 0.4], [0, 0.08, 0.9, 0.06],            // a balance
+           [-0.36, -0.08, 0.32, 0.06], [0.36, -0.08, 0.32, 0.06]],
+    goods: () => new THREE.CylinderGeometry(0.14, 0.14, 0.06, 10),
+  },
+};
+
 export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
   const rnd = (() => {
     let s = seed >>> 0 || 7;
@@ -351,6 +382,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
   const g = new THREE.Group();
   const blockers = [];
   const lights = [];
+  const shops = [];
   const WALL = toon(0xa39b86), TIMBER = toon(0x5b4630), THATCH = toon(0x9a8043);
   const SLATE = toon(0x4b5159), DIRT = toon(0x7d7058), PLASTER = toon(0xbdb49c);
   const CITYSTONE = toon(0x938b7c);
@@ -506,6 +538,66 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
     block(x, z, 1.2, 1.2, 0);
   };
 
+  /* ---- a shopfront ----
+     A shop is a house with its shutter down: a counter projecting into
+     the street under an awning, goods on the sill, and a sign on a
+     bracket. The keeper stands behind the counter and you stand in
+     front of it, which is how a medieval shop actually worked and also
+     sidesteps the doorway problem entirely — there is no door to stand
+     in, so the blocker boxes never have to leave a hole in a wall.
+
+     `face` points out of the shopfront, into the street. */
+  const shopfront = (x, z, face, kind) => {
+    const b = house(x, z, face, 7.5, 6.5, 5.0, { plaster: true });
+    const c = Math.cos(face), si = Math.sin(face);
+    // a point `out` metres in front of the shop, in plan space
+    const ahead = out => ({ x: x + si * out, z: z + c * out });
+
+    // the counter: a board on two posts, standing clear of the wall
+    const sill = ahead(4.1);
+    const ct = new THREE.Group();
+    ct.position.set(sill.x, at(sill.x, sill.z), sill.z);
+    ct.rotation.y = face;
+    g.add(ct);
+    mesh(ct, new THREE.BoxGeometry(5.0, 0.18, 1.0), TIMBER, 0, 1.0, 0);
+    mesh(ct, new THREE.BoxGeometry(4.6, 0.9, 0.12), toon(0x4a3a28), 0, 0.5, -0.4);
+    for (const sx of [-1, 1]) mesh(ct, new THREE.BoxGeometry(0.16, 1.0, 0.16), TIMBER, sx * 2.3, 0.5, 0.35);
+    block(sill.x, sill.z, 2.5, 0.5, face);
+
+    // the awning over it, sloping out from the wall
+    const aw = ahead(2.6);
+    const am = mesh(g, new THREE.BoxGeometry(6.2, 0.1, 3.6),
+      toon(SHOP[kind].cloth), aw.x, at(aw.x, aw.z) + 3.2, aw.z);
+    am.rotation.y = face;
+    am.rotateX(-0.34);
+    am.castShadow = false;
+
+    // the sign: a bracket off the wall and a board hanging from it with
+    // the trade's mark cut into it, because nobody out here reads
+    const sg = ahead(3.4);
+    const gy = at(sg.x, sg.z);
+    const sgn = new THREE.Group();
+    sgn.position.set(sg.x, gy, sg.z);
+    sgn.rotation.y = face;
+    g.add(sgn);
+    mesh(sgn, new THREE.BoxGeometry(0.12, 0.12, 1.8), TIMBER, -2.6, 4.3, -0.6);
+    mesh(sgn, new THREE.BoxGeometry(0.1, 0.1, 0.1), TIMBER, -2.6, 4.0, 0.2);
+    const board = mesh(sgn, new THREE.BoxGeometry(1.5, 1.1, 0.08), toon(0x4a3a28), -2.6, 3.4, 0.2);
+    for (const m of SHOP[kind].mark) {
+      mesh(board, new THREE.BoxGeometry(m[2], m[3], 0.06), toon(SHOP[kind].ink), m[0], m[1], 0.07);
+    }
+
+    // goods on the sill, so the counter reads as a shop at a glance
+    for (let i = 0; i < 4; i++) {
+      const ox = -1.7 + i * 1.15;
+      mesh(ct, SHOP[kind].goods(i), toon(SHOP[kind].ink), ox, 1.25, -0.05);
+    }
+
+    const stand = ahead(5.2);          // where the keeper waits, street side
+    shops.push({ kind, x: stand.x, z: stand.z, yaw: face + Math.PI });
+    return b;
+  };
+
   const stall = (x, z, rot, i) => {
     const gy = at(x, z);
     const st = new THREE.Group();
@@ -531,13 +623,26 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
        start. Nothing here is defended because nothing here is worth it. */
     const L = radius * 1.5;
     paving(0, 0, 9, L);
+    /* Two of these are shops. Converting a building the plan already
+       laid out, rather than adding one beside it, is the only way to
+       be sure a shopfront never lands inside a house — the row is
+       placed with a seeded jitter and its exact gaps are not knowable
+       from out here. A village supports a smith and somebody who sells
+       string; it does not support a money-changer, which is why
+       carrying the wrong coin out here is a real problem. */
     for (let i = 0; i < 5; i++) {
       const z = -L * 0.34 + i * (L * 0.17);
-      house(-9.5 - rnd() * 2, z + rnd() * 3, Math.PI / 2,
-        5.0 + rnd() * 2, 5.0 + rnd() * 1.6, 3.2 + rnd() * 1.1, { thatch: true });
+      if (i === 1) shopfront(-11.0, z + 1.5, Math.PI / 2, 'smith');
+      else {
+        house(-9.5 - rnd() * 2, z + rnd() * 3, Math.PI / 2,
+          5.0 + rnd() * 2, 5.0 + rnd() * 1.6, 3.2 + rnd() * 1.1, { thatch: true });
+      }
       if (i < 4) {
-        house(9.5 + rnd() * 2, z + 5 + rnd() * 3, -Math.PI / 2,
-          5.0 + rnd() * 2, 5.0 + rnd() * 1.6, 3.2 + rnd() * 1.0, { thatch: true });
+        if (i === 2) shopfront(11.0, z + 6.5, -Math.PI / 2, 'provisioner');
+        else {
+          house(9.5 + rnd() * 2, z + 5 + rnd() * 3, -Math.PI / 2,
+            5.0 + rnd() * 2, 5.0 + rnd() * 1.6, 3.2 + rnd() * 1.0, { thatch: true });
+        }
       }
     }
     // the inn: two storeys, a yard, and a bracket with no sign on it
@@ -571,6 +676,13 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
         7 + rnd() * 2, 6 + rnd() * 2, 5.5 + rnd() * 2, { plaster: true });
     }
     for (let i = 0; i < 5; i++) stall(-W * 0.12 + i * (W * 0.06), D * 0.3, 0.3, i);
+    /* The lower town is where trade is allowed to happen. The house
+       rows above run out to about z = D*0.3 and the perimeter stands
+       at D*0.58, so these two ranks sit in the clear band between. */
+    shopfront(-W * 0.3, D * 0.40, Math.PI / 2, 'smith');
+    shopfront(W * 0.3, D * 0.40, -Math.PI / 2, 'apothecary');
+    shopfront(-W * 0.3, D * 0.50, Math.PI / 2, 'provisioner');
+    shopfront(W * 0.3, D * 0.50, -Math.PI / 2, 'changer');
     well(W * 0.1, D * 0.26);
 
     // the retaining wall, and a stair up through the middle of it
@@ -635,6 +747,15 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
       }
     }
     well(W * 0.14, D * 0.1);
+    /* A port changes money whether the crown likes it or not, so
+       Tarbean gets the full set, facing the north-south street. The
+       housing blocks are centred on z = 0 and +-D*0.38 and reach about
+       seven metres either side of their centre, so z = +-18 is the one
+       band with room for a counter. */
+    shopfront(-12.5, -18, Math.PI / 2, 'smith');
+    shopfront(12.5, -18, -Math.PI / 2, 'changer');
+    shopfront(-12.5, 18, Math.PI / 2, 'apothecary');
+    shopfront(12.5, 18, -Math.PI / 2, 'provisioner');
     for (let i = 0; i < 5; i++) stall(-W * 0.2 + i * (W * 0.1), 4.6, 0.2, i);
     lamp(-W * 0.3, 0); lamp(W * 0.3, 0); lamp(0, -D * 0.34);
 
@@ -657,7 +778,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null) {
     }
   }
 
-  g.userData = { town: true, lights, blockers, collide: 0, footprint: 0 };
+  g.userData = { town: true, lights, blockers, shops, collide: 0, footprint: 0 };
   return g;
 }
 

@@ -4,7 +4,7 @@ Seven things, in the user's words, with what exists today and where
 each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
-Items 2-6 are not started. Item 7 has had a first pass; what is
+Items 2-4 and 6 are not started. Item 7 has had a first pass; what is
 left is listed there. Everything else described as "today" is in
 `47524c7`.
 
@@ -123,26 +123,52 @@ field after erosion, the way `gradeRoad` carves the road), `props.js`
 
 ---
 
-## 5. Towns worth stopping in — shops, people, events
+## 5. Towns worth stopping in — first pass done
 
-**Today:** three plans (`grid`, `terrace`, `ribbon`), townsfolk who
-wander and speak from a shuffled deck, Bast in Newarre who trades the
-Lackless box. No shops. No reason to enter a town except the inn.
+**Shops.** `shopfront()` in `props.js` builds a trade as a house with its
+shutter down: a counter projecting into the street under an awning,
+goods on the sill, and a sign on a bracket carrying the trade's mark in
+cut boxes, because a silhouette reads at forty metres and a word does
+not. The keeper stands behind the counter and you stand in front, which
+is how a medieval shop worked and also sidesteps the doorway problem
+entirely — there is no door to stand in, so the blocker boxes never
+have to leave a hole in a wall.
 
-**Wanted:** shops you can buy from, named people worth finding, and
-things that happen without you causing them.
+Four trades: a smith (the only place a weapon can be bought, which is
+the sink the purse was missing), an apothecary, a provisioner, and the
+money-changer, who now has premises instead of wandering. Tarbean and
+Severen get all four; Newarre gets a smith and a provisioner, and no
+changer — which is why carrying the wrong coin out there is a real
+problem rather than an errand.
 
-**Where it lands:** `props.js` (shopfronts in the town plans),
-`game.js` (`updateTownsfolk`, `folkInteraction`, `speakTo`), and the
-economy from item 1 — a shop with one currency is not a shop.
+The plan is the authority on where a shopfront is: `makeTown` returns
+`shops: [{kind, x, z, yaw}]` in `userData`, those positions turn with
+the plan the way the blockers do, and `updateTownsfolk` plants one
+keeper per entry. In Newarre the shops *replace* two of the row's own
+buildings rather than being added beside them, because that row is
+placed with a seeded jitter and its gaps are not knowable from outside.
 
-**Worth knowing:**
-- `folkInteraction` and `pickLine` already give every person a role and
-  a private deck of lines. A named NPC is a role with a fixed script
-  rather than a new system.
-- Town plans carry `userData.blockers`; a shop needs a door you can
-  stand in, which the blocker boxes will currently refuse.
-- Random events want a clock. `f.playtime` and `sky.dayLength` exist.
+**Named people.** `NAMED` in `game.js`: Kote in Newarre, Trapis in
+Tarbean, Bredon and Deoch in Severen. A named figure is a role with a
+fixed short script instead of a shuffled deck, and its own footer —
+they say the same thing twice because they are the same person twice.
+
+**Events.** `updateTownEvents` is a slow clock that fires every 26-60
+seconds while you are inside a town, and every outcome does something
+real rather than printing a line: a cutpurse takes a percentage of
+whichever purse is local, a stranger pays for news of the road, word of
+a waystone rubs the fog off the map around it, market day takes 22% off
+every counter until dusk, and the rest are barks that make the square
+sound inhabited.
+
+**Still open:**
+
+- Nothing sells armour, because there is no armour.
+- The Iron Wheel still deals only in Alar.
+- Events are town-wide; none of them are attached to a particular
+  person or place, so the same cutpurse works everywhere.
+- No shop has stock that runs out, and no price moves with what you
+  have already bought.
 
 ---
 
