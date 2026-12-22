@@ -7,7 +7,7 @@
    ============================================================ */
 
 import { heightAt, colorAt, WORLD } from './world.js';
-import { surface } from './look.js';
+import { surface, AIR, AIR_GLSL } from './look.js';
 
 const THREE = window.THREE;
 
@@ -18,19 +18,28 @@ const LEVELS = [
   { size: 768, segs: 20 },
 ];
 const SPAN = 6;        // chunks per side at each level
+const RIM = 3;         // samples taken past the edge of a chunk
 const SKIRT = 26;      // metres the skirt drops below the edge
 
 function buildChunkGeometry(ox, oz, size, segs) {
   const n = segs + 1;
   const step = size / segs;
-  // sample one ring wider than the chunk so edge normals are correct
-  const hs = new Float32Array((n + 2) * (n + 2));
-  for (let j = -1; j <= n; j++) {
-    for (let i = -1; i <= n; i++) {
-      hs[(j + 1) * (n + 2) + (i + 1)] = heightAt(ox + i * step, oz + j * step);
+  // sample wider than the chunk, so its edges are shaded like its middle
+  const wide = n + 2 * RIM;
+  const hs = new Float32Array(wide * wide);
+  for (let j = -RIM; j < n + RIM; j++) {
+    for (let i = -RIM; i < n + RIM; i++) {
+      hs[(j + RIM) * wide + (i + RIM)] = heightAt(ox + i * step, oz + j * step);
     }
   }
-  const H = (i, j) => hs[(j + 1) * (n + 2) + (i + 1)];
+  const H = (i, j) => hs[(j + RIM) * wide + (i + RIM)];
+  /* How much sky a place sees, near enough: a fold in the land is lower
+     than what stands round it and a brow is higher. Worked out once, while
+     the chunk is made, and it costs nothing to draw. */
+  const sky = (i, j, y) => {
+    const round = (H(i - RIM, j) + H(i + RIM, j) + H(i, j - RIM) + H(i, j + RIM)) / 4;
+    return Math.max(0.62, Math.min(1.12, 1 - (round - y) / (step * RIM) * 1.5));
+  };
 
   const vCount = n * n + segs * 4 * 2;            // grid + four skirt strips
   const pos = new Float32Array(vCount * 3);
@@ -40,11 +49,11 @@ function buildChunkGeometry(ox, oz, size, segs) {
   const c = new THREE.Color();
   let v = 0;
 
-  const put = (x, y, z, nx, ny, nz, hex) => {
+  const put = (x, y, z, nx, ny, nz, hex, lit = 1) => {
     pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
     nor[v * 3] = nx; nor[v * 3 + 1] = ny; nor[v * 3 + 2] = nz;
     c.setHex(hex);
-    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+    col[v * 3] = c.r * lit; col[v * 3 + 1] = c.g * lit; col[v * 3 + 2] = c.b * lit;
     return v++;
   };
 
@@ -56,7 +65,7 @@ function buildChunkGeometry(ox, oz, size, segs) {
       const len = Math.hypot(nx, 1, nz);
       nx /= len; nz /= len;
       const ny = 1 / len;
-      put(x, y, z, nx, ny, nz, colorAt(x, z, y, 1 - ny));
+      put(x, y, z, nx, ny, nz, colorAt(x, z, y, 1 - ny), sky(i, j, y));
     }
   }
   for (let j = 0; j < segs; j++) {
@@ -210,8 +219,9 @@ varying vec2 vUv2;
 uniform sampler2D uHeight;
 uniform float uTime, uHalf, uRange, uRain, uSea;
 uniform vec3 uShallow, uDeep, uFoam, uSunDir, uSunCol, uFogColor, uZenith;
-uniform float uFogNear, uFogFar;
+uniform float uFogNear, uFogFar, uTexel;
 uniform vec3 uCam;
+${AIR_GLSL}
 uniform vec4 uBody;        // x, z, how much of him is in it, how fast he goes
 uniform vec2 uBodyDir;
 uniform vec4 uRing[RINGS]; // x, z, seconds old, strength
@@ -275,7 +285,9 @@ float waveCrest(vec2 p, float t) {
 }
 
 void main() {
-  vec2 uv = (vUv2 + uHalf) / uRange;
+  // half a texel in: a sample sits at the middle of its texel, and without
+  // this the sea bed lay four metres off to one side of the shore
+  vec2 uv = (vUv2 + uHalf) / uRange + uTexel * 0.5;
   float terrain = texture2D(uHeight, uv).r;
   float depth = max(0.0, uSea - terrain);
 
@@ -285,7 +297,7 @@ void main() {
      shelf this world's sea actually sits on — everything between the
      waterline and half a metre under it rendered as dry land you could
      walk across. The shoreline is crisp enough at this depth. */
-  if (depth <= 0.06) discard;
+  if (depth <= 0.015) discard;
 
   float t = uTime;
   /* Fine ripples have to fade with distance. Past a few hundred metres
@@ -380,10 +392,10 @@ void main() {
   alpha = mix(alpha, min(alpha, 0.55), thin);
   alpha = mix(alpha, 1.0, fres * 0.7);
   alpha = max(alpha, clamp(foam, 0.0, 1.0));
+  // and it thins away to nothing up the sand, rather than stopping at a cut edge
+  alpha *= smoothstep(0.015, 0.32, depth);
 
-  float d = dist;
-  float fogF = clamp((d - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
-  col = mix(col, uFogColor, fogF);
+  col = throughAir(col, vWorld - uCam, uCam.y, uFogColor, uFogNear, uFogFar);
 
   gl_FragColor = vec4(col, alpha);
 }`;
@@ -468,7 +480,9 @@ export class Sea {
       uHeight: { value: tex },
       uTime: { value: 0 },
       uHalf: { value: heightmap.half },
-      uRange: { value: heightmap.half * 2 },
+      uRange: { value: heightmap.step * size },
+      uTexel: { value: 1 / size },
+      ...AIR,
       uSea: { value: WORLD.seaLevel },
       uRain: { value: 0 },
       uShallow: { value: new THREE.Color(0x2f7f93) },

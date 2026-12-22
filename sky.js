@@ -5,23 +5,26 @@
    rig that the whole world is lit by.
    ============================================================ */
 
-import { isInk } from './look.js';
+import { isInk, AIR } from './look.js';
+import { WORLD } from './world.js';
 
 const THREE = window.THREE;
 
 /* keyframes around a full day: [hour, zenith, horizon, sunCol, lightCol, ambCol, fogMix] */
 const DAY = [
-  { t: 0.00, zen: 0x05070f, hor: 0x121a2e, sun: 0x9fb4e0, light: 0x5d6f9e, amb: 0x1b2340, strength: 0.22 },
-  { t: 0.20, zen: 0x101a33, hor: 0x2b3352, sun: 0xb6c3e8, light: 0x6b7ca8, amb: 0x222c4a, strength: 0.28 },
-  { t: 0.26, zen: 0x2e4a78, hor: 0xd98a5c, sun: 0xffb070, light: 0xffa868, amb: 0x4a4668, strength: 0.70 },
-  { t: 0.31, zen: 0x6ea0d8, hor: 0xf0c08c, sun: 0xffd9a0, light: 0xffd2a4, amb: 0x7d8cab, strength: 1.05 },
-  { t: 0.37, zen: 0x4a90dc, hor: 0xcfe3f4, sun: 0xfff2dc, light: 0xffeeda, amb: 0x9ab6d2, strength: 1.06 },
-  { t: 0.50, zen: 0x3f86d6, hor: 0xc8e0f4, sun: 0xfff6e2, light: 0xfff4e0, amb: 0x9fbbd6, strength: 1.12 },
-  { t: 0.70, zen: 0x4a8cd2, hor: 0xcfdff0, sun: 0xfff0d6, light: 0xffeccd, amb: 0x8fabc9, strength: 1.04 },
-  { t: 0.78, zen: 0x3d6aa8, hor: 0xf0a868, sun: 0xffb878, light: 0xffab6c, amb: 0x6c6a8c, strength: 0.80 },
-  { t: 0.84, zen: 0x1d2c52, hor: 0x9a5a62, sun: 0xdd8a7a, light: 0xa5708a, amb: 0x37365c, strength: 0.42 },
-  { t: 0.92, zen: 0x080c1a, hor: 0x1a2138, sun: 0x9fb4e0, light: 0x60729f, amb: 0x1d2544, strength: 0.24 },
-  { t: 1.00, zen: 0x05070f, hor: 0x121a2e, sun: 0x9fb4e0, light: 0x5d6f9e, amb: 0x1b2340, strength: 0.22 },
+  { t: 0.00, zen: 0x070b1a, hor: 0x18233c, sun: 0x9fb4e0, light: 0x6c82b8, amb: 0x26345c, strength: 0.50 },
+  { t: 0.19, zen: 0x0d1630, hor: 0x2a3558, sun: 0xb6c3e8, light: 0x7488ba, amb: 0x2b3862, strength: 0.50 },
+  { t: 0.235, zen: 0x26406f, hor: 0x8c6a80, sun: 0xff9a5c, light: 0xd98a78, amb: 0x4c5078, strength: 0.46 },
+  { t: 0.27, zen: 0x3d68a4, hor: 0xd99a78, sun: 0xffa45c, light: 0xffa35e, amb: 0x66698e, strength: 0.86 },
+  { t: 0.31, zen: 0x5a90cc, hor: 0xe6c09c, sun: 0xffcb8c, light: 0xffc68e, amb: 0x7d8cab, strength: 1.10 },
+  { t: 0.37, zen: 0x3a86dc, hor: 0xbcd6ee, sun: 0xffeccc, light: 0xffe9cc, amb: 0x9ab6d2, strength: 1.14 },
+  { t: 0.50, zen: 0x2f7cd8, hor: 0xaecdec, sun: 0xfff6e2, light: 0xfff2da, amb: 0x9fbbd6, strength: 1.16 },
+  { t: 0.66, zen: 0x377cd0, hor: 0xbfd3e8, sun: 0xffecc8, light: 0xffe6c0, amb: 0x8fabc9, strength: 1.12 },
+  { t: 0.73, zen: 0x4472b2, hor: 0xe8b88a, sun: 0xffb468, light: 0xffb676, amb: 0x7c7c9c, strength: 1.00 },
+  { t: 0.77, zen: 0x32528e, hor: 0xd8805c, sun: 0xff8a48, light: 0xff8c54, amb: 0x666088, strength: 0.74 },
+  { t: 0.82, zen: 0x1d2c56, hor: 0x74506e, sun: 0xdd8a7a, light: 0x8c78a4, amb: 0x3c4068, strength: 0.42 },
+  { t: 0.90, zen: 0x0a1024, hor: 0x1e2946, sun: 0x9fb4e0, light: 0x6c82b8, amb: 0x283660, strength: 0.50 },
+  { t: 1.00, zen: 0x070b1a, hor: 0x18233c, sun: 0x9fb4e0, light: 0x6c82b8, amb: 0x26345c, strength: 0.50 },
 ];
 
 const VERT = `
@@ -38,6 +41,7 @@ precision highp float;
 varying vec3 vDir;
 uniform vec3 uZenith, uHorizon, uSunCol, uSunDir, uMoonDir;
 uniform float uTime, uNight, uCloudAmt, uRain;
+uniform vec3 uAirSun, uAirGlow;
 
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
 
@@ -112,6 +116,9 @@ void main() {
 
   // a touch of filmic rolloff so the sun does not clip to a flat white disc
   col = col / (col + vec3(0.9)) * 1.9;
+  // the same glow the haze on the land carries, so a far ridge melts into it
+  float toward = max(dot(dir, uAirSun), 0.0);
+  col += uAirGlow * (toward * toward * 0.35 + pow(toward, 8.0) * 0.65) * pow(1.0 - clamp(up, 0.0, 1.0), 4.0);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -120,7 +127,8 @@ const lerpC = (a, b, t, out) => { out.setHex(a); out.lerp(new THREE.Color(b), t)
 /* Under the natural pipeline the environment probe already supplies the
    sky and bounce light, so the fill lights have to come most of the way
    down or everything flattens into milk. */
-function fill() { return isInk() ? 1 : 0.22; }
+function fill() { return isInk() ? 1 : FILL; }
+const FILL = 0.46;
 
 export class Sky {
   constructor(scene) {
@@ -141,6 +149,8 @@ export class Sky {
       uNight: { value: 0 },
       uCloudAmt: { value: 0.42 },
       uRain: { value: 0 },
+      uAirSun: AIR.uAirSun,
+      uAirGlow: AIR.uAirGlow,
     };
 
     const geo = new THREE.SphereGeometry(1, 40, 24);
@@ -176,7 +186,7 @@ export class Sky {
 
     this._c1 = new THREE.Color(); this._c2 = new THREE.Color();
     this._c3 = new THREE.Color(); this._c4 = new THREE.Color();
-    this._key = DAY[4];
+    this._key = DAY[5];
   }
 
   /* How far from the player the sun actually casts.
@@ -243,16 +253,24 @@ export class Sky {
     this.sun.position.set(camPos.x + lightDir.x * 160, camPos.y + Math.abs(lightDir.y) * 160 + 40, camPos.z + lightDir.z * 160);
     this.sun.target.position.copy(camPos);
     this.sun.color.copy(lightCol);
-    this.sun.intensity = strength * dim * (isInk() ? 1 : 0.72);
+    this.sun.intensity = strength * dim * (isInk() ? 1 : 0.60);
 
     this.hemi.color.copy(this.uniforms.uHorizon.value);
     this.hemi.groundColor.copy(this._c3.setHex(0x4a5a3a)).multiplyScalar(0.5 + strength * 0.4);
-    this.hemi.intensity = (0.44 + strength * 0.30) * dim * fill();
+    this.hemi.intensity = (0.44 + strength * 0.30) * dim * fill() * (1 + night * (isInk() ? 0 : 2.4));   // the moon's sky is dim but it is all there is
     this.amb.color.copy(ambCol);
-    this.amb.intensity = (0.24 + (1 - strength) * 0.22) * fill();
+    this.amb.intensity = (0.24 + (1 - strength) * 0.22) * fill() * (1 + night * (isInk() ? 0 : 2.4));
 
-    // fog takes the horizon colour, so distance reads as air rather than haze
-    this.fog.color.copy(this.uniforms.uHorizon.value).lerp(this._c4.setHex(0xffffff), 0.06);
+    /* The air. It has to come out the colour the sky does at the horizon,
+       which is not the horizon colour: the dome rolls its highlights off,
+       and unless the haze does the same every ridge has an edge to it. */
+    const low = Math.max(0, 1 - Math.abs(sy) / 0.42) * (1 - this.rain);
+    const c = this.fog.color.copy(this.uniforms.uHorizon.value);
+    for (const k of ['r', 'g', 'b']) c[k] = c[k] / (c[k] + 0.9) * 1.9;
+    AIR.uAirSun.value.copy(lightDir);
+    AIR.uAirGlow.value.copy(this.uniforms.uSunCol.value).multiplyScalar((0.07 + low * 0.36) * (1 - night * 0.85) * dim);
+    // thickest with the sun low, when the cold air is still lying in the valleys
+    AIR.uAirHaze.value.set((1 + low * 0.9 + this.rain * 2.2) / 1200, 1 / 70, WORLD.seaLevel, 0.94);
     this.fog.near = 260 - this.rain * 140;
     this.fog.far = 1600 - this.rain * 820;
 
