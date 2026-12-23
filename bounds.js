@@ -172,7 +172,7 @@ export const Bounds = {
   /** The surface a foot meets at (x, z): the land as it is drawn, or
       whatever has been built or lies on top of it. */
   footAt(x, z, from = Infinity) {
-    if (this.mode === 'delve') return this.delveFloor(x, z);
+    if (this.mode === 'delve') return this.delveFloor(x, z, from, true);
     let y = drawnAt(x, z);
     for (const node of this.paved) y = Math.max(y, node.treads.top(x, z, -1e9, node.span ? from + STEP_UP : 1e9));
     const bump = (scatter, sx, sy) => {
@@ -185,6 +185,14 @@ export const Bounds = {
     };
     bump(this.kerbs, 1.5, 0.95); bump(this.rocks, 1, 0.72);
     return y;
+  },
+
+  /** Underground it is flat. A room above ground may have three floors one
+      over the other, and answers for itself; nobody saying how high they are
+      means as high as he is. */
+  delveFloor(x, z, from, foot) {
+    const { floor } = this.delveRoom.userData;
+    return floor ? floor(x, z, Number.isFinite(from) ? from : this.p.y, foot) : 0;
   },
 
   /** The slope of whatever is underfoot, which on a bridge is not the slope
@@ -200,7 +208,7 @@ export const Bounds = {
       up a flight along the noses of the steps, and begins to rise a
       little before it comes to the edge of a slab. */
   standAt(x, z, from = Infinity) {
-    if (this.mode === 'delve') return this.delveFloor(x, z);
+    if (this.mode === 'delve') return this.delveFloor(x, z, from);
     const flight = flightAt(x, z);
     if (flight !== null) return flight;
     let y = this.footAt(x, z, from);
@@ -225,8 +233,11 @@ export const Bounds = {
     let drag = 0;
     if (this.mode === 'delve') {
       const u = this.delveRoom.userData;
-      for (const q of u.rounds) if (!q[3] || q[3].visible) _rounds.push(q);
-      for (const b of u.bars) if ((!b.mesh || b.mesh.visible) && Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
+      /* In a room of several floors a thing is only in the way of whoever is
+         level with it, and what comes no higher than his knee is a step. */
+      const y = u.indoors ? from ?? this.p.y : null, level = (lo, hi) => y === null || lo === undefined || (y < hi - 0.35 && y + 1.7 > lo);
+      for (const q of u.rounds) if ((!q[3] || q[3].visible) && level(q[4], q[5])) _rounds.push(q);
+      for (const b of u.bars) if ((!b.mesh || b.mesh.visible) && level(b.lo, b.hi) && Math.hypot(b.x - x, b.z - z) < near + b.hw + b.hd) _boxes.push(b);
     } else {
       for (const t of this.trees.near(x, z, near)) _rounds.push([t.x, t.z, t.r, null]);
       /* Shrubs: some stop you, some only cost you. A tall holly or gorse is
@@ -273,7 +284,12 @@ export const Bounds = {
       let hit = false;
       for (const b of _boxes) hit = pushFromBox(b, b.x, b.z, r, out) || hit;
       for (const q of _rounds) hit = pushFromRound(q[0], q[1], q[2] + r, out) || hit;
-      if (this.mode === 'delve') {
+      if (this.indoors) {
+        for (const [nx, nz, d] of this.delveRoom.userData.sides) {
+          const over = out[0] * nx + out[1] * nz - (d - r - 0.05);
+          if (over > 1e-6) { out[0] -= nx * over; out[1] -= nz * over; hit = true; }
+        }
+      } else if (this.mode === 'delve') {
         const lim = halfOf(this.delveRoom.userData) - r - 0.1, a = clamp(out[0], -lim, lim), b = clamp(out[1], -lim, lim);
         if (a !== out[0] || b !== out[1]) { out[0] = a; out[1] = b; hit = true; }
       }
@@ -308,7 +324,7 @@ export const Bounds = {
     for (const q of _rounds) if (Math.hypot(q[0] - p.x, q[1] - p.z) < q[2] + 1.5) k.rounds.push(q);
     k.x = p.x; k.z = p.z;
     for (let i = 0; i < 9; i++) k.floor[i] = this.standAt(p.x + (i % 3 - 1) * k.span, p.z + ((i / 3 | 0) - 1) * k.span, p.y);
-    k.wall = this.mode === 'delve' && !this.delveRoom.userData.own ? ROOM.half : 0;
+    k.wall = this.mode === 'delve' && !this.indoors && !this.delveRoom.userData.own ? ROOM.half : 0;
     return k;
   },
 
@@ -317,8 +333,8 @@ export const Bounds = {
   eachBody(self, fn) {
     const p = this.p, below = this.mode === 'delve';
     if (self !== p) fn(p.x, p.z, 0.42, null, p);
-    if (!below) this.eachPerson(rec => {
-      if (rec === self || rec.rides) return;
+    this.eachPerson(rec => {
+      if (rec === self || rec.rides || (below && Math.abs(rec.y - (self === p ? p.y : self.y)) > 1.2)) return;
       if (rec.box) {
         const [hw, back, front] = rec.box, mid = (front + back) / 2;
         _box.hw = hw; _box.hd = (front - back) / 2; _box.rot = rec.heading || 0;
@@ -361,6 +377,11 @@ export const Bounds = {
     L.hulls.length = L.towns.length = L.rounds.length = L.rocks.length = 0;
     if (this.mode === 'delve') {
       const u = this.delveRoom.userData;
+      if (u.indoors) {                       // it was built with everything in it the lens has to miss
+        L.hulls.push(u.hull);
+        for (const [x, y, z, q] of u.lamps) L.rocks.push({ x, y, z, rx: q, ry: q, slight: true });
+        return L;
+      }
       if (!u.hull) u.hull = new Hull(trianglesOf(u.altar, u.fixed || seen));
       L.hulls.push(u.hull);
       for (const b of this.delveRoom.userData.pieces.balls) L.rocks.push({ x: b.mesh.position.x, y: 1, z: b.mesh.position.z, rx: 1, ry: 1 });
@@ -403,6 +424,10 @@ export const Bounds = {
     for (const h of L.hulls) if (h.touch(x, y, z, r)) return true;
     for (const t of L.rounds) if (Math.hypot(x - t.x, z - t.z) < t.r + r) return true;
     for (const q of L.rocks) if (Math.hypot((x - q.x) / (q.rx + r), (y - q.y) / (q.ry + r), (z - q.z) / (q.rx + r)) < 1) return true;
+    if (this.indoors) {
+      const { sides, high } = this.delveRoom.userData;
+      return y > high - r || y < r || sides.some(([nx, nz, d]) => x * nx + z * nz > d - r);
+    }
     if (this.mode === 'delve') {
       const u = this.delveRoom.userData;
       if (u.own) return L.towns.some(b => y > b.lo - r && y < b.hi + r && nearestOn(b, x, z).d < r);     // a door on the move
@@ -428,7 +453,12 @@ export const Bounds = {
       if (along > 0 && side < t.r) d = Math.min(d, Math.max(0, along - Math.sqrt(t.r * t.r - side * side)) / flat);
     }
     for (const q of L.rocks) if (!q.slight) d = Math.min(d, alongRock(q, o, v, d));
-    if (this.mode === 'delve') {
+    if (this.indoors) {
+      const { sides, high } = this.delveRoom.userData;
+      for (const [nx, nz, w] of sides) { const on = v.x * nx + v.z * nz; if (on > 1e-6) d = Math.min(d, Math.max(0, w - o.x * nx - o.z * nz) / on); }
+      if (v.y > 1e-6) d = Math.min(d, (high - o.y) / v.y);
+      if (v.y < -1e-6) d = Math.min(d, o.y / -v.y);
+    } else if (this.mode === 'delve') {
       const u = this.delveRoom.userData, half = halfOf(u), high = highOf(u);
       for (const k of ['x', 'z']) if (Math.abs(v[k]) > 1e-6) d = Math.min(d, (half - Math.sign(v[k]) * o[k]) / Math.abs(v[k]));
       if (v.y > 1e-6) d = Math.min(d, (high - o.y) / v.y);
@@ -469,7 +499,7 @@ export const Bounds = {
       const y = c.y - this.standAt(rec.wx, rec.wz);
       show(rec.obj, y > -m && y < 1.85 + m && Math.hypot(c.x - rec.wx, c.z - rec.wz) < 0.4 + m);
     }
-    else this.eachPerson(rec => {
+    this.eachPerson(rec => {
       if (rec.rides) return;
       const y = c.y - rec.obj.position.y;
       let hit = y > -m && y < (rec.box ? 2.4 : rec.beast ? 2.3 : 1.85) + m;

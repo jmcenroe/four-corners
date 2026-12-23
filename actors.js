@@ -426,7 +426,7 @@ const NOBLE_COAT = [0x6d2338, 0x23385e, 0x2d5240, 0x4a2a5e, 0x7a4a1c];
 const NOBLE_TRIM = [0xd4b05a, 0xc9c2a8, 0xd8c070, 0xbfa6d0, 0xe0c080];
 
 /** Someone with money on the road: deep dyes, trimmed collar, no pack. */
-export function makeNoble(kind = 0) {
+export function makeNoble(kind = 0, indoors = false) {
   const coat = NOBLE_COAT[kind % NOBLE_COAT.length];
   const trim = NOBLE_TRIM[kind % NOBLE_TRIM.length];
   const rig = enemyBody(coat, {
@@ -436,6 +436,7 @@ export function makeNoble(kind = 0) {
     hair: HAIRS[(kind + 2) % 5], hairStyle: 'long', beard: kind % 2 ? 0 : HAIRS[(kind + 2) % 5],
   });
   const u = rig.userData;
+  if (indoors) return rig;
   // a brimmed hat with a band
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.024, 28), toon(coat, 'cloth'));
   brim.position.y = 0.13;
@@ -526,8 +527,27 @@ export function makeThrepe() {
   });
 }
 
-/* A lute slung across the back, bowl outward, neck up over the shoulder. */
-function luteOnBack(rig) {
+/** Stanchion, who has the music end of the Eolian: a round, bearded man in
+    green and black, with something of a stomach. */
+export function makeStanchion() {
+  return enemyBody(0x1f4a38, {
+    ...FOLK_FRAME, hipY: 0.83, torso: 0.53, thigh: 0.42, shin: 0.37, height: 1.70, waist: 0.206, chest: 0.202, shoulderX: 0.196, armR: 0.068,
+    skirt: 0.30, skinTone: 0xe0a884, eyeIris: 0x4a5a3a, hair: 0x5a2418, hairStyle: 'short', beard: 0x6a2c1c, browColor: 0x5a2418,
+    sleeve: 0x181a1c, cuff: 0xd0b060, pants: 0x1c1c20, belt: 0x141214, boot: 0x141214, trim: 0x181a1c,
+  });
+}
+
+/** Skarpi: old, white-bearded and brown as a boot, on a stool with a drink. */
+export function makeSkarpi() {
+  return enemyBody(0x5d5a52, {
+    ...FOLK_FRAME, height: 1.64, waist: 0.160, chest: 0.182, skirt: 0.40, skinTone: 0xa8714c, eyeIris: 0x5f8fc0,
+    hair: 0xe8e4da, hairStyle: 'short', beard: 0xf0ece2, beardLong: true, browColor: 0xe8e4da,
+    sleeve: 0x8a8272, pants: 0x4a463e, belt: 0x3a2a1c, boot: 0x33281e, trim: 0x8a8272,
+  });
+}
+
+/* A lute, with the middle of its bowl at the origin and its face to -z. */
+export function makeLute() {
   const lute = new THREE.Group(), bowl = new THREE.SphereGeometry(0.17, 18, 12);
   bowl.scale(1, 1.28, 0.55);
   const back = new THREE.Mesh(bowl, toon(0x9a6236, 'wood')), neck = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.40, 0.034), toon(0x4a3020, 'wood'));
@@ -535,12 +555,46 @@ function luteOnBack(rig) {
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.03), toon(0x4a3020, 'wood'));
   head.position.set(0, 0.62, -0.03); head.rotation.x = -0.9;
   lute.add(back, neck, head);
+  return lute;
+}
+
+/** A fiddle and its bow, the fiddle's chin end at the origin and the
+    scroll out along +y. */
+export function makeFiddle() {
+  const g = new THREE.Group(), wood = toon(0x7a3a1e, 'wood'), dark = toon(0x1e1614, 'wood');
+  for (const [y, r] of [[0.09, 0.095], [0.25, 0.078]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.045, 18), wood); b.rotation.x = Math.PI / 2; b.position.set(0, y, 0); g.add(b); }
+  const waist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.044), wood); waist.position.y = 0.17;
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.36, 0.022), dark); neck.position.set(0, 0.40, 0.022);
+  const scroll = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), dark); scroll.position.set(0, 0.59, 0.016);
+  g.add(waist, neck, scroll);
+  const bow = new THREE.Group(), stick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.66, 6), dark), hair = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.62, 0.008), toon(0xe8e0cc, 'cloth'));
+  hair.position.z = 0.03; bow.add(stick, hair);
+  return { fiddle: g, bow };
+}
+
+/** A wooden pipe held across the mouth, along x. */
+export function makePipe() {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.62, 10), toon(0x5a3a24, 'wood'));
+  p.rotation.z = Math.PI / 2;
+  const g = new THREE.Group(); g.add(p); return g;
+}
+
+/** Something to drink out of. */
+export function makeMug() {
+  const g = new THREE.Group(), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.04, 0.11, 12), toon(0x8a6a48, 'wood'));
+  g.add(cup); return g;
+}
+
+/* The same lute slung across the back, bowl outward, neck up over the shoulder. */
+function luteOnBack(rig) {
+  const lute = makeLute();
   lute.position.set(0, 0.04, -0.27); lute.rotation.z = 0.62;
   rig.userData.chest.add(lute);
 }
 
-/** `lute` makes a musician of them, and leaves the pack and staff at home. */
-export function makeTraveller(kind = 0, lute = false) {
+/** `lute` makes a musician of them, and leaves the pack and staff at home.
+    `indoors` leaves those by the door, and the hat with them. */
+export function makeTraveller(kind = 0, lute = false, indoors = false) {
   const coat = TRAVEL_COAT[kind % TRAVEL_COAT.length];
   const rig = enemyBody(coat, {
     ...FOLK_FRAME, height: 1.62, skirt: [0.46, 0.38, 0.62, 0.80, 0.44][kind % 5],
@@ -549,11 +603,12 @@ export function makeTraveller(kind = 0, lute = false) {
     pants: [0x4c4436, 0x5a5348, 0x3a352e, 0x4a3f38, 0x55503f][kind % 5], belt: 0x3a2a1c, boot: 0x3c2b1e, trim: 0xcfc4a8,
     hair: HAIRS[kind % 5], hairStyle: kind % 5 === 3 ? 'long' : 'short',
     beard: kind % 5 === 0 || kind % 5 === 2 ? HAIRS[kind % 5] : 0, beardLong: kind % 5 === 2,
-    hood: kind % 5 === 4 ? 0x5a5442 : 0,
+    hood: kind % 5 === 4 && !indoors ? 0x5a5442 : 0,
   });
   const u = rig.userData;
   const cloth = TRAVEL_CLOTH[kind % TRAVEL_CLOTH.length];
 
+  if (indoors) return rig;
   // a hat or a hood, so they are not all bareheaded
   if (kind % 3 === 0 && kind % 5 !== 3) {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.026, 28), toon(cloth, 'cloth'));
@@ -1166,7 +1221,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
    the last frame would feed back on itself. */
 const FIGURE = ['body', 'hips', 'chest', 'neck', 'armL', 'armR', 'elbowL', 'elbowR', 'handL', 'handR',
   'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'];
-function rest(u) {
+export function rest(u) {
   for (const j of FIGURE) if (u[j]) u[j].rotation.set(0, 0, 0);
   u.body.position.set(0, 0, 0);
 }

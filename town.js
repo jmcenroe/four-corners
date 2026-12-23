@@ -117,6 +117,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     for (const b of blockers.slice(from)) b.of = f;
     if (f.spans.length && blockers.length > from) frails.push(f);
   };
+  /* Doors that open. A venue is where one is, which way it looks and what is
+     behind it: `indoors.js` has the rooms. */
+  const homes = [], venues = [];
+  const opens = (x, z, yaw, kind, name) => venues.push({ x, z, yaw, kind, name });
   const SILL = 0.15;                      // sills, shutters and doorsteps stand proud of a wall
 
   /* Is this plot free? `way` is a second road through the town, a ray from
@@ -550,6 +554,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       if (o.extra) o.extra({ S, eave, top, wall, tint, dx });
     });
     block(x, z, w / 2 + SILL, d / 2 + SILL, face, lo - 1, floor + eave + (top - eave) * 0.5);
+    if (!o.shop) homes.push({ x, z, face, floor, dx, w, front: d / 2, jet, up: fh[0] });
     return { x, z, floor, eave, top, dx };
   };
 
@@ -1142,6 +1147,38 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     });
   };
 
+  /* An ordinary house of the town with a sign over its door and a lamp by
+     it: the one nearest (px, pz) whose door has nothing standing in front.
+     It takes a house that was going to be there anyway and rolls no dice, so
+     a town with a tavern is the same town. */
+  const tavern = (px, pz, kind, name, [ground, ink, mark]) => {
+    const front = (h, out) => { const c = Math.cos(h.face), si = Math.sin(h.face), b = h.front + out; return [h.x + h.dx * c + b * si, h.z - h.dx * si + b * c]; };
+    const open = h => [0.7, 1.5, 2.3].every(out => {
+      const [x, z] = front(h, out);
+      return !blockers.some(b => { const c = Math.cos(b.rot), si = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * si) < b.hw + 0.5 && Math.abs(dx * si + dz * c) < b.hd + 0.5; });
+    });
+    const h = homes.filter(open).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz))[0];
+    if (!h) return;
+    const q = h.dx > 0 ? -1 : 1, zf = h.front + h.jet;
+    m.place(h.x, h.z);
+    m.at(h.x, h.floor, h.z, h.face, () => {
+      m.as('trim', () => {
+        m.at(h.dx + q * 1.05, h.up + 0.62, zf, 0, () => {
+          m.box(0, 0.62, 0.62, 0.07, 0.07, 1.3, L.IRON, IRON); m.box(0, 0.3, 0.3, 0.05, 0.05, 0.85, L.IRON, IRON, { tip: 0.8 });
+          for (const e of [0.42, 1.0]) m.box(0, 0.5, e, 0.03, 0.2, 0.03, L.IRON, IRON);
+          m.box(0, 0, 0.71, 0.07, 0.84, 0.98, L.PLANK, ground); m.box(0, 0.45, 0.71, 0.1, 0.08, 1.06, L.BEAM, DARK_OAK); m.box(0, -0.44, 0.71, 0.1, 0.06, 1.06, L.BEAM, DARK_OAK);
+          for (const [mz, my, w, hh] of mark) m.box(0, my, 0.71 + mz, 0.1, hh, w, L.PLASTER, ink);
+        });
+        // and a brighter door than its neighbours have
+        m.box(h.dx, 0.08, h.front + 0.42, 1.5, 0.12, 0.7, L.FLAG, 0x9a9284);
+      });
+      lantern(h.dx + q * 0.86, 1.95, h.front + 0.3, true);
+    });
+    const [lx, lz] = front(h, 1.0), [x, z] = front(h, 0.3);
+    light(lx, h.floor + 2.3, lz, 1.3, 20);
+    opens(x, z, h.face, kind, name);
+  };
+
   /* ============================================================
      The floor of the place
 
@@ -1235,6 +1272,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     } });
     block(-2.1, iz + 5.7, 0.15, 0.15, 0, at(-2.1, iz + 5.7), at(0, iz) + 3); block(2.1, iz + 5.7, 0.15, 0.15, 0, at(2.1, iz + 5.7), at(0, iz) + 3);
     block(-7.4, iz, 0.6, 1.05, 0, at(-7.4, iz) - 1, at(0, iz) + 9);
+    opens(0, iz + 4.3, 0, 'newarre', 'THE WAYSTONE INN');
     bench(-4.6, iz + 4.7, 0); bench(4.0, iz + 4.7, 0);
     lamp(6.8, iz + 6.6, PI); lamp(-6, -6, PI / 2);
     trough(9.4, iz + 5.2, PI / 2, 0x9a907c);
@@ -1288,6 +1326,40 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       const rut = Math.exp(-Math.pow((Math.abs(x) - 0.95) / 0.5, 2));
       return { edge: e, stone: -1, lay: L.COBBLE, tint: mix(0xc8b490, 0x9a8464, rut * 0.5) };
     });
+
+  } else if (plan === 'wayside') {
+    /* AN INN ON THE ROAD, by itself, with a stable lean-to at one end: stone
+       below and timber above, like Newarre's, for a third of the custom. */
+    const S = { ...STYLES.cot, floors: [2, 2], frame: 'full', storey: 2.7, jetty: 0.3, base: [L.RUBBLE, 0xb4a890], pitch: 1, lit: 1, box: 0.5, tone: 0x5f7d5a };
+    const roofs = [0xc6a468, 0xb89a68, 0xa99270], tint = pick(roofs), wall = [L.PLASTER, pick([0xe8dcc0, 0xe6d2ac, 0xefe6cf])];
+    house(0, 0, 0, 9.4, 6.4, S, { wall, back: 'open', gable: false, doorX: 0, roofTint: tint, hip: 1.1, extra: ({ eave }) => {
+      m.at(0, 0, 3.2, 0, () => {
+        lantern(-0.95, 1.95, 0.3, true); lantern(0.95, 1.95, 0.3, true);
+        m.as('trim', () => { m.box(0, 0.02, 0.5, 2.2, 0.16, 0.9, L.FLAG, 0x9a907a);
+          // the board, and a jug on it
+          m.box(3.0, 4.1, 1.05, 0.09, 0.09, 1.5, L.IRON, IRON); m.box(3.0, 3.72, 0.72, 0.05, 0.05, 0.9, L.IRON, IRON, { tip: 0.8 });
+          m.box(3.0, 3.5, 1.15, 0.08, 0.92, 0.95, L.PLANK, 0x6a4a34); m.box(3.0, 3.42, 1.1, 0.12, 0.46, 0.34, L.PLASTER, 0xe8d8b0); m.box(3.0, 3.48, 1.36, 0.12, 0.22, 0.08, L.PLASTER, 0xe8d8b0); m.box(3.0, 3.7, 1.1, 0.12, 0.08, 0.42, L.PLASTER, 0xe8d8b0);
+        });
+      });
+      m.at(-4.7, 0, 0, -PI / 2, () => chimney({ stack: [L.RUBBLE, 0xb0a48c] }, 0, 0.35, -1, eave + 3.2, 1.5, 0.9));
+      m.at(4.7, 0, -0.5, PI / 2, () => {                     // the stable: three walls, a manger and a lean of thatch
+        const D = 2.7, W = 4.8;
+        for (const q of [-1, 1]) m.box(q * (W / 2 - 0.1), 1.15, D - 0.1, 0.18, 2.6, 0.18, L.BEAM, OAK);
+        m.box(0, 2.42, D - 0.1, W, 0.16, 0.18, L.BEAM, OAK);
+        m.box(-W / 2 + 0.05, 1.0, D / 2, 0.1, 2.5, D, L.PLANK, 0x8a7862);
+        const e = [-W / 2 - 0.25, 2.42, D + 0.35], f = [W / 2 + 0.25, 2.42, D + 0.35], h = [W / 2 + 0.25, 3.7, 0], k = [-W / 2 - 0.25, 3.7, 0];
+        m.quad(e, f, h, k, L.THATCH, tint); m.quad(f, e, k, h, L.PLANK, 0x5a4a3a, { sh: 0.5 });
+        m.quad([e[0], 2.26, e[2]], [f[0], 2.26, f[2]], f, e, L.THATCH, tint, { sh: 0.7 });
+        m.as('trim', () => { m.box(0, 0.75, 0.32, W - 0.6, 0.1, 0.5, L.PLANK, 0x94836a); m.box(0, 0.95, 0.56, W - 0.6, 0.3, 0.06, L.PLANK, 0x94836a); });
+      });
+    } });
+    block(-5.1, 0, 0.42, 0.85, 0, -1, 9);
+    block(4.7 + 1.35, -0.5 + 2.35, 1.35, 0.12, 0, -1, 2.6);         // the stable's side,
+    block(4.7 + 0.35, -0.5, 0.35, 2.2, 0, -1, 1.2);                  // its manger
+    block(4.7 + 2.6, -0.5 - 2.3, 0.16, 0.16, 0, -1, 2.6); block(4.7 + 2.6, -0.5 + 2.3, 0.16, 0.16, 0, -1, 2.6);
+    bench(-2.9, 3.85, 0); stand(2.6, 3.7, 0, () => barrel(0, 0)); block(2.6, 3.7, 0.33, 0.33, 0, 0, 1);
+    light(0, 2.6, 4.4, 1.6, 26);
+    opens(0, 3.5, 0, 'wayside', null);
 
   } else if (plan === 'terrace') {
     /* SEVEREN. Two tiers on a hillside, split by the Sheer with a stair
@@ -1398,6 +1470,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     }) });
     for (const x of [-3.1, -2.2, 2.2, 3.1]) block(x, pz + 5.2, 0.3, 0.3, 0, at(x, pz + 5.2), at(x, pz + 5.2) + 5);
     for (const q of [-1, 1]) tower(q * 14.6, pz + 2.6, 2.5, 14.5, { wall: [L.ASHLAR, 0xe4ded0], roof: 0x5a6880 }, { round: true, cone: 7, flag: q > 0 ? SAPPHIRE : IVORY });
+    tavern(-14, 24, 'severen', 'THE UNDER STAIR', [0xe9e2d0, 0x3a5cae, [[-0.27, -0.24, 0.18, 0.14], [-0.09, -0.16, 0.18, 0.3], [0.09, -0.08, 0.18, 0.46], [0.27, 0, 0.18, 0.62]]]);
     for (const [x, z] of [[-7.4, -20], [7.4, -20], [-7.4, -40], [7.4, -40]]) if (clear(x, z, 0.4)) lamp(x, z, x < 0 ? PI / 2 : -PI / 2);
 
     // the wall round it: a rectangle with the corners cut, gate at the low end
@@ -1453,8 +1526,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     block(-17.05, -28.6, 0.6, 3.35, 0, at(-17, -28.6) - 1, at(-17, -28.6) + 4.4);
 
     musicHall(0, -29.4, 9.4);
+    opens(0, -29.4 + 9.4 + 0.45, 0, 'eolian', 'THE EOLIAN');
 
     playhouse(27.6, -7, 7.6, 6);
+    opens(27.6 - 7.6 - 0.3, -7, -PI / 2, 'playhouse', 'THE PLAYHOUSE');
     // the court itself
     chase(0, -5);
     for (const [x, z] of [[-11, -13], [11, -13], [-11, 3.5], [11, 3.5], [16.2, -15.5], [16.2, 2.2]]) lime(x, z);
@@ -1477,6 +1552,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       block(px, pz, 0.62, 0.62, 0, at(px, pz) - 1, at(px, pz) + 3.4);
     }
     light(6.2, at(6.2, H2 + 1.4) + 3.3, H2 + 2.2, 1.5, 26);
+    tavern(-10, 28, 'imre', 'THE SPARE STRING', [0x3c4f6a, 0xe8dcb8, [[-0.12, 0, 0.03, 0.62], [0, 0, 0.03, 0.62], [0.12, 0, 0.03, 0.62], [0.25, -0.12, 0.03, 0.38]]]);
 
     floorOf(74, (x, z) => {
       const street = (1 - ramp(6.2, 8.4, Math.abs(x))) * inside(x, z, -9, 6, 9, 61, 2), yard = inside(x, z, -18.5, -21.5, 20.5, 12, 1.6);
@@ -1589,6 +1665,12 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     for (const a of [-1, 1]) for (const b of [-1, 1]) tower(a * w2, b * d2, 2.7, 10.5, M, { cap: g2.cap, capLay: g2.capLay });
     for (const a of [-1, 1]) if (!way || way.side !== (a < 0 ? 'left' : 'right') || Math.abs(way.z) > 12) tower(a * w2, 0, 2.1, 8.4, M, {});
 
+    if (site && site.name === 'ATUR') tavern(-9, 13, 'atur', 'THE THIRD BELL', [0x7a3a2c, 0xe2c078, [[0, 0.05, 0.34, 0.3], [0, -0.14, 0.48, 0.08], [0, -0.23, 0.1, 0.1], [0, 0.25, 0.1, 0.1]]]);
+    else {
+      tavern(-10, -36, 'dock', 'THE HALF-MAST', [0x4a5a62, 0xe6dcc0, [[0, 0, 0.06, 0.68], [0.17, -0.06, 0.28, 0.2]]]);
+      tavern(10, 34, 'hill', 'THE TALLOW WICK', [0x8a6a34, 0xf4e6c0, [[0, -0.12, 0.16, 0.46], [0, 0.2, 0.08, 0.16]]]);
+    }
+
     const reach = Math.hypot(w2, d2) + 4;
     floorOf(reach, (x, z) => {
       const e = Math.max(ramp(-0.2, 3.5, Math.min(w2 - Math.abs(x), d2 - Math.abs(z))), (1 - ramp(3.2, 6, Math.abs(x))) * inside(x, z, -9, d2 - 6, 9, d2 + 5, 2), way ? (1 - ramp(3.4, 6.5, offWay(x, z))) * (1 - ramp(Math.hypot(way.x, way.z) + 3, Math.hypot(way.x, way.z) + 7, x * way.dx + z * way.dz)) : 0);
@@ -1611,6 +1693,6 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   m.finish(g);
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
-  g.userData = { town: true, lights, blockers, shops, frails, collide: 0, treads: new Float32Array(m.treads) };
+  g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, frails, collide: 0, treads: new Float32Array(m.treads) };
   return g;
 }

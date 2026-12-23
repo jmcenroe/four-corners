@@ -93,7 +93,7 @@ function lightAt(lamps, base, x, y, z, nx, ny, nz) {
     const out = 1 - d / q.reach;
     e += q.power * (0.25 + 0.75 * face) * out * out / (0.35 + dd * 0.06);
   }
-  return Math.min(e, 1.15);
+  return e < 0.6 ? e : 0.6 + (1 - Math.exp(-(e - 0.6) / 0.4)) * 0.4;       // bright is not white
 }
 
 /* ------------------------------------------------------------
@@ -114,7 +114,7 @@ function spines() {
     for (let at = 0; at < c.width;) {
       if (rnd() < 0.045) { at += 8 + rnd() * 26; continue; }           // somebody has it out
       const w = Math.min(7 + rnd() * rnd() * 20, c.width - at), h = deep * (0.50 + rnd() * 0.30);
-      const hue = [16, 24, 32, 40, 100, 212, 352][rnd() * 7 | 0], light = 20 + rnd() * 24, sat = 16 + rnd() * 28;
+      const hue = [16, 24, 32, 40, 100, 212, 352][rnd() * 7 | 0], light = 38 + rnd() * 34, sat = 18 + rnd() * 30;
       const g = x.createLinearGradient(at, 0, at + w, 0);              // a spine is round
       g.addColorStop(0, `hsl(${hue} ${sat}% ${light * 0.45}%)`);
       g.addColorStop(0.4, `hsl(${hue} ${sat}% ${light * 1.15}%)`);
@@ -262,7 +262,7 @@ export function stoneLeaf(g, w, h, side) {
 /* ------------------------------------------------------------
    The building
    ------------------------------------------------------------ */
-const STONE = 0xb3aea6, DARKER = 0x98938b, FLAGS = 0x9d978e, OAK = 0x9a6f48, DARK_OAK = 0x6f4d32;
+const STONE = 0xe2dfda, DARKER = 0xcbc8c4, FLAGS = 0xcfcac4, OAK = 0xc08e60, DARK_OAK = 0x96694a;
 const box = (x, z, hw, hd, lo, hi) => ({ x, z, hw, hd, rot: 0, lo, hi });
 
 export function makeArchive(open) {
@@ -306,9 +306,13 @@ export function makeArchive(open) {
       lump(from, at - w / 2, y0, y1, true);
       lump(at - w / 2, at + w / 2, y0 + h, y1, false);
       from = at + w / 2;
+      // and the floor goes through under it
+      const sill = (b0 + b1) / 2, deep = b1 - b0 + 0.1;
+      if (along === 'x') m.box(at, y0 - 0.302, sill, w, 0.6, deep, L.FLAG, FLAGS, { skip: 'dlrfb' });
+      else m.box(sill, y0 - 0.302, at, deep, 0.6, w, L.FLAG, FLAGS, { skip: 'dlrfb' });
       // a dressed frame, proud of the wall on both sides
       const t = b1 - b0 + 0.24, far = (b0 + b1) / 2;
-      const post = (p, y, l, hh) => along === 'x' ? m.box(p, y, far, l, hh, t, L.ASHLAR, 0xc6c0b4) : m.box(far, y, p, t, hh, l, L.ASHLAR, 0xc6c0b4);
+      const post = (p, y, l, hh) => along === 'x' ? m.box(p, y, far, l, hh, t, L.ASHLAR, 0xf2eee8) : m.box(far, y, p, t, hh, l, L.ASHLAR, 0xf2eee8);
       m.as('trim', () => {
         for (const s of [-1, 1]) post(at + s * (w / 2 + 0.17), y0 + h / 2, 0.34, h);
         post(at, y0 + h + 0.32, w + 0.9, 0.64);
@@ -416,16 +420,16 @@ export function makeArchive(open) {
   for (const z of [-20, -26, -32, -38, -44]) {
     for (const s of [-1, 1]) {
       const x = s < 0 ? 1.3 : 26.7;
-      m.box(x, 4.1, z, 0.6, 8.2, 0.9, L.ASHLAR, 0xc0baae);
-      m.as('trim', () => m.box(x, 8.3, z, 0.8, 0.3, 1.1, L.ASHLAR, 0xc8c2b6));
+      m.box(x, 4.1, z, 0.6, 8.2, 0.9, L.ASHLAR, 0xeeeae4);
+      m.as('trim', () => m.box(x, 8.3, z, 0.8, 0.3, 1.1, L.ASHLAR, 0xf4f0ea));
       bars.push(box(x, z, 0.3, 0.45, 0, 8));
     }
     const N = 14, rib = i => { const a = PI * i / N; return [14 - Math.cos(a) * 12.4, 8.3 + Math.sin(a) * 2.7]; };
     for (let i = 0; i < N; i++) {
       const [x0, y0] = rib(i), [x1, y1] = rib(i + 1);
-      m.quad([x0, y0, z + 0.35], [x1, y1, z + 0.35], [x1, 11.05, z + 0.35], [x0, 11.05, z + 0.35], L.ASHLAR, 0xb9b3a8);
-      m.quad([x1, y1, z - 0.35], [x0, y0, z - 0.35], [x0, 11.05, z - 0.35], [x1, 11.05, z - 0.35], L.ASHLAR, 0xb9b3a8);
-      m.quad([x0, y0, z - 0.35], [x1, y1, z - 0.35], [x1, y1, z + 0.35], [x0, y0, z + 0.35], L.ASHLAR, 0xaaa499);
+      m.quad([x0, y0, z + 0.35], [x1, y1, z + 0.35], [x1, 11.05, z + 0.35], [x0, 11.05, z + 0.35], L.ASHLAR, 0xe6e2dc);
+      m.quad([x1, y1, z - 0.35], [x0, y0, z - 0.35], [x0, 11.05, z - 0.35], [x1, 11.05, z - 0.35], L.ASHLAR, 0xe6e2dc);
+      m.quad([x0, y0, z - 0.35], [x1, y1, z - 0.35], [x1, y1, z + 0.35], [x0, y0, z + 0.35], L.ASHLAR, 0xd8d4ce);
     }
   }
   // the long tables, a bench down each side, lamps over them in pairs
@@ -490,7 +494,7 @@ export function makeArchive(open) {
   const { x0, x1 } = R.stair, mid = (x0 + x1) / 2, wide = x1 - x0;
   m.box(mid, -0.3, -51.1, wide + 0.4, 0.6, 0.62, L.FLAG, FLAGS, { skip: 'd' });
   for (let i = 0; i < FLIGHT.steps; i++) {
-    m.box(mid, -rise * (i + 1) - 0.25, FLIGHT.top - run * (i + 0.5), wide + 0.2, 0.5, run, L.FLAG, 0xaca69c, { skip: 'dlr', head: i % 2 ? 1 : 0.95 });
+    m.box(mid, -rise * (i + 1) - 0.25, FLIGHT.top - run * (i + 0.5), wide + 0.2, 0.5, run, L.FLAG, 0xd6d2cc, { skip: 'dlr', head: i % 2 ? 1 : 0.95 });
   }
   m.box(mid, DEEP - 0.3, -63.4, wide + 0.4, 0.6, 1.3, L.FLAG, FLAGS, { skip: 'd' });
   wall('z', -64, -50.4, x0 - 0.8, x0, DEEP - 0.4, 4.4); wall('z', -64, -50.4, x1, x1 + 0.8, DEEP - 0.4, 4.4);
@@ -517,8 +521,8 @@ export function makeArchive(open) {
   const door = new THREE.Group();
   door.position.set(PLATES.x, D, PLATES.z);
   g.add(door);
-  const trim = solid(0x77726a, 'rock'), grey = solid(0x66686a, 'rock'), dark = glow(0x050403);
-  const copper = new THREE.MeshLambertMaterial({ color: 0x80523c, emissive: 0x140a06 });
+  const trim = solid(0x4c4a46, 'rock'), grey = solid(0x484a4c, 'rock'), dark = glow(0x050403);
+  const copper = new THREE.MeshLambertMaterial({ color: 0x6e412c, emissive: 0x100804 });
   for (const s of [-1, 1]) part(door, new THREE.BoxGeometry(0.9, 6, 1.3), trim, s * 2.35, 3, -0.1);
   part(door, new THREE.BoxGeometry(5.6, 0.9, 1.3), trim, 0, 6.2, -0.1);
   part(door, new THREE.BoxGeometry(3.8, 5.8, 0.9), grey, 0, 2.9, -0.2);
@@ -543,22 +547,21 @@ export function makeArchive(open) {
   m.finish(g);
   const pages = books.mesh();
   g.add(pages);
-  const base = { porch: 0.20, front: 0.20, tomes: 0.24, stacks: 0.09, stair: 0.10, old: 0.08, last: 0.10 };
+  const base = { porch: 0.30, front: 0.32, tomes: 0.36, stacks: 0.27, stair: 0.24, old: 0.21, last: 0.20 };
   const rooms = Object.entries(R).map(([k, r]) => ({ r, base: base[k], lamps: lamps.filter(q => q.room === r) }));
   const roomOf = (x, y, z) => rooms.find(({ r }) => x > r.x0 - 0.45 && x < r.x1 + 0.45 && z > r.z0 - 0.45 && z < r.z1 + 0.45);
-  const shine = (mesh, white) => {
+  const shine = mesh => {
     const { position: P, normal: N, color: C } = mesh.geometry.attributes;
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
       const at = roomOf(x + nx * 0.5, y, z + nz * 0.5) || roomOf(x, y, z);
       const e = at ? lightAt(at.lamps, at.base, x, y, z, nx, ny, nz) : 0.05;
       // toward red as it fades: the last of the light from such a lamp is the colour of embers
-      C.setXYZ(i, C.getX(i) * Math.min(1, e * 1.04), C.getY(i) * Math.min(1, e * (0.80 + e * 0.10)), C.getZ(i) * Math.min(1, e * (0.62 + e * 0.16)));
+      C.setXYZ(i, C.getX(i) * Math.min(1, e), C.getY(i) * Math.min(1, e * (0.80 + e * 0.10)), C.getZ(i) * Math.min(1, e * (0.64 + e * 0.16)));
     }
-    if (white) mesh.castShadow = false;
   };
   g.traverse(o => { if (o.isMesh && o.geometry.attributes.aTile) shine(o); });
-  shine(pages, true);
+  shine(pages);
 
   // one shape for every bulb: given back with the rest when he leaves
   const one = new THREE.SphereGeometry(1, 10, 7), P = [], ix = [];
@@ -570,7 +573,7 @@ export function makeArchive(open) {
   const balls = new THREE.BufferGeometry();
   balls.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   balls.setIndex(ix);
-  const ball = new THREE.Mesh(balls, glow(0xffd2a0));
+  const ball = new THREE.Mesh(balls, glow(0xffc490));
   ball.userData.noOutline = true;
   g.add(ball);
 
@@ -596,7 +599,9 @@ export function makeArchive(open) {
     archive: true, pieces: { walls: [], plates: [], balls: [], crackedWall: null }, altar: g, seam,
     lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, frails: [],
     // what a room has that is not the size of a delve: its own floor, and its own walls
-    floor: archiveFloor, own: true, fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door,
+    floor: archiveFloor, own: true,
+    amb: [0xffeedd, 0.92], key: [0xffe0c0, 0.42, [5, 14, 9]], fog: [0x100c0a, 18, 90],
+    fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door,
   };
   return g;
 }
@@ -719,7 +724,7 @@ export const Archive = {
     });
     for (const d of inner) {
       const name = d.label === 'WOOD' ? 'THE DOORS' : d.label;
-      offer(d.x, d.z, 2.7, (d.open ? 'CLOSE  ·  ' : 'OPEN  ·  ') + name, () => { d.push(p.x, p.z); this.audio.sfx('door'); });
+      offer(d.x, d.z, 2.7, (d.open ? 'CLOSE  ·  ' : 'OPEN  ·  ') + name, () => { d.push(p.x, p.z); this.audio.sfx('door_oak'); });
     }
     offer(PLATES.x, PLATES.z, 4, 'THE FOUR-PLATE DOOR', () => this.fourPlateDoor());
     for (const z of u.reading.spots) offer(u.reading.x, z, 2.1, 'TAKE DOWN A BOOK', () => {
@@ -727,7 +732,7 @@ export const Archive = {
       this.ui.dialog(...VOLUMES[i]);
     });
     if (!this.ui.say) for (const rec of u.people) {
-      offer(rec.wx, rec.wz, rec.role === 'scriv' ? 3 : 1.9, rec.role === 'reader' ? 'WHISPER' : 'TALK', () => {
+      offer(rec.wx, rec.wz, rec.role === 'scriv' ? 3.4 : 1.9, rec.role === 'reader' ? 'WHISPER' : 'TALK', () => {
         const pool = SAYS[rec.role];
         rec.said = ((rec.said ?? (rec.role === 'reader' ? rec.kind * 3 : -1)) + 1) % pool.length;
         rec.look = 5;

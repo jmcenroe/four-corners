@@ -71,6 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the five towns: houses, walls, shops, street things, plans |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
+| `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |
@@ -277,11 +278,23 @@ it playable on a phone.
   out a hair inside half the time, so it was pushed again for ever and
   `pushOutOfSolids` said there was no room: he stuck fast to round things.
   That is what `TOUCH` is for.
-- **The Four-Plate Door is a thing you can see**, in `makeArchive`, a room the
-  size of a delve's under the Archives and entered like one (`inArchive`). For
-  a long time it was only a prompt on the University. The way in is the porch
-  at the foot of the terrace, turned to face the bridge; `outsideDoors` keeps
-  trees and shrubs off the ride up to it. The plates have keyholes: the book.
+- **The Archives are a building, in `archives.js`.** J's picture, from the
+  book: stone doors under a carved motto, a small porch room, ordinary wooden
+  doors, a front room with a desk and a scriv, then STACKS and TOMES. Beyond
+  the Stacks (Claude's own) a stair goes down 7.2 m to older rooms and the
+  Four-Plate Door, whose plates have keyholes: the book. `ROOMS` is the plan;
+  no room lies over another, so `archiveFloor` needs only x and z. The way in
+  is the porch at the foot of the terrace, turned to face the bridge;
+  `outsideDoors` keeps trees and shrubs off the ride up to it.
+- **A room with `userData.own` has its own walls.** `ROOM.half` does not apply;
+  the hull and `bars` stop everything. A bar with no `mesh` never moves.
+- **`Doors` is a pair of leaves and the boxes that stop you**, turned
+  together. They open away from whoever pushes, and one closing on him pushes
+  him out of the way. Bars with a mesh are what the lens asks about.
+- **The Archives' lamps are baked.** `shine` works out the light at each corner
+  from every lamp in that room; `Fine` cuts the stone small enough to hold it.
+  Five real lights follow him (`lendLamps`) for the people. What is not
+  `Mason` work is not baked, so it is given a darker colour by hand.
 - **Nobody follows him underground.** `leaveAbove` sets the enemies and
   arrows of the surface aside until `exitDelve`. Left in `game.enemies` they
   were clamped inside the room's walls, undrawn, and killed him unseen.
