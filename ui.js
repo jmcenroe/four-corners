@@ -535,7 +535,7 @@ export class UI {
     // this is the one guaranteed user gesture, so it is where a phone's
     // audio has to be unlocked; armWake keeps it awake afterwards
     g.audio.init(); g.audio.resume(); g.audio.armWake(g.canvas);
-    const nm = ($('nameInput').value || 'KESTREL').trim() || 'KESTREL';
+    const nm = ($('nameInput').value || 'KVOTHE').trim() || 'KVOTHE';
     Promise.resolve(g.startFile(this.selFile, nm)).then(() => {
       g.lockPointer();
       g.input.focusCanvas();   // so WASD and J work before the first click
@@ -592,11 +592,11 @@ export class UI {
            <span>${icon('rune', 15)}<b>${f.rune || 0}</b></span>
            <span>${icon('clock', 15)}<b>${mins}m</b></span>`
         : '<span>empty slot</span>';
-      b.innerHTML = `<span class="cur">◆</span><span class="nm">${f.used ? esc(f.name || 'KESTREL') : 'NEW ADVENTURE'}</span><span class="meta">${meta}</span>`;
+      b.innerHTML = `<span class="cur">◆</span><span class="nm">${f.used ? esc(f.name || 'KVOTHE') : 'NEW ADVENTURE'}</span><span class="meta">${meta}</span>`;
       b.onclick = () => {
         this.selFile = i;
         this.disarmErase();
-        if (f.used) $('nameInput').value = f.name || 'KESTREL';
+        if (f.used) $('nameInput').value = f.name || 'KVOTHE';
         this.setFiles(files);
       };
       b.ondblclick = () => this.begin();

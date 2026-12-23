@@ -866,8 +866,11 @@ it playable on a phone.
   `Money.pay` and ask `Money.good`, never `spend` and `amount`, or a man
   with a talent in his pocket is turned away in Severen. The purse field
   `bits` counts shims: it is in people's saves.
-- **Named people have their own bodies** (`makeKote`, `makeBast`,
-  `makeTrapis`, `makeDeoch`). In `NAMED`, `stone` stands somebody by the
+- **The player is Kvothe** (J's choice), with the red hair and green eyes.
+  So Kote is nowhere in the game, Bast minds the inn at Newarre, and no
+  line may treat Kvothe or the innkeeper there as somebody else.
+- **Named people have their own bodies** (`makeBast`, `makeTrapis`,
+  `makeDeoch`). In `NAMED`, `stone` stands somebody by the
   greystone of a place not built yet, as Deoch is at Imre.
 - **Saving at an inn is free; the bed is not.** A thin purse must never
   lock a player out of their own progress, so `restAtInn` offers

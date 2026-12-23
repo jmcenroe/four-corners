@@ -36,7 +36,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeKote, makeBast, makeTrapis, makeDeoch, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -87,7 +87,7 @@ const roleFrom = t => t[(Math.random() * t.length) | 0];
    on one stretch of road do not say the same thing and talking to someone
    twice is not an echo. */
 /* ---------------- named people ----------------
-   Four figures the books put somewhere specific, standing where they
+   Three figures the books put somewhere specific, standing where they
    belong, each with a body of their own. A named person is a role with a fixed script rather than a
    shuffled deck — they say the same thing twice because they are the
    same person twice, which is the whole difference between somebody
@@ -98,18 +98,6 @@ const roleFrom = t => t[(Math.random() * t.length) | 0];
    `stone` instead of a `town` keeps to the greystone of a place that is
    not built yet, on the flattest ground beside it. */
 const NAMED = [
-  {
-    key: 'kote', town: 'NEWARRE', dx: -4, dz: -30.2, yaw: 0.4, build: makeKote,
-    name: 'THE INNKEEPER',
-    note: '<b>KEEPS THE WAYSTONE</b>',
-    lines: [
-      'There is bread, there is a bed, and there is nothing worth telling '
-      + 'you about either.',
-      'You have the look of someone collecting things. I used to collect '
-      + 'things. It is a habit worth losing.',
-      'Ask Bast. Bast likes being asked.',
-    ],
-  },
   {
     key: 'trapis', town: 'TARBEAN', plan: [4, -45], yaw: -1.2, build: makeTrapis,
     name: 'TRAPIS',
@@ -1739,7 +1727,7 @@ export class Game {
     }
     resettleWaystones(this.f, this.pois);
     if (!this.f.used) {
-      this.f.name = (name || 'KESTREL').toUpperCase().slice(0, 10);
+      this.f.name = (name || 'KVOTHE').toUpperCase().slice(0, 10);
       this.f.used = true;
       this.f.pos = [PLATEAU.x, PLATEAU.z + 40];
     }
@@ -4942,8 +4930,8 @@ export class Game {
   }
 
   /* He deals in secrets, favours and bargains, and he is bored enough
-     to want yours. What he gives up for it is a box his master keeps in
-     a chest with three locks on it. */
+     to want yours. You are Kvothe, so what he gives up for it is your own:
+     a box you once had him lock in a chest and not hand back too soon. */
   bastTrade() {
     this.audio.sfx('text');
     if (this.f.box) {
@@ -4964,8 +4952,8 @@ export class Game {
     this.ui.choice('BAST',
       'Three times now you have watched the world go wrong and said '
       + 'nothing to anybody. I can see it on you.\n\nTell me, and I will '
-      + 'give you a thing my master keeps in a chest with three locks on '
-      + 'it. He will not miss it tonight.', [
+      + 'give you back a thing of yours. You had me put it in a chest with '
+      + 'three locks, and told me not to listen when you asked for it.', [
       {
         label: 'TELL HIM WHAT YOU SAW', run: () => {
           this.f.box = 1;
@@ -5309,9 +5297,12 @@ export class Game {
      just do not get the bed, the morning, or the mending. */
   restAtInn() {
     const coinage = this.coinage;
+    // the inn at Newarre is Bast's to mind: its keeper is you, one day
+    const home = this.nearestTown();
+    const host = home && home.safe && Math.hypot(home.x - this.p.x, home.z - this.p.z) < 90 ? 'BAST' : 'THE INNKEEPER';
     const price = this.roomPrice(coinage);
     if (this.localPurse < price) {
-      this.ui.dialog('THE INNKEEPER',
+      this.ui.dialog(host,
         'A room is ' + Money.long(price, coinage) + ', and you have '
         + Money.carrying(this.f.purse, coinage) + '.\n\nThe bench by the '
         + 'door is free, and you are welcome to it, but you will not wake '
@@ -5319,7 +5310,7 @@ export class Game {
       this.save();
       return;
     }
-    this.ui.choice('THE INNKEEPER',
+    this.ui.choice(host,
       'A room, a wash and a breakfast: ' + Money.long(price, coinage) + '.', [
         {
           label: 'TAKE IT  ·  ' + Money.short(price, coinage),

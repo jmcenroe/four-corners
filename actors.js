@@ -118,13 +118,13 @@ function limb(parent, r, len, color, x, y, z) {
 }
 
 /* ============================================================
-   The hero
+   The hero: Kvothe, with true red hair and green eyes
    ============================================================ */
 /* Picked for value separation first, hue second: every part that touches
    another sits at a clearly different brightness, which is what makes a small
    figure legible at distance. */
 const TUNIC = 0x414c59, TUNIC_DK = 0x2a323c, SKIN = 0xf2bd92;
-const HAIR = 0xa8502a, HAIR_DK = 0x76331a;
+const HAIR = 0xa8340f, HAIR_DK = 0x6e220a;
 const BOOT = 0x4a3318, BOOT_CUFF = 0x7d5729;
 const BELT = 0x53391e, BUCKLE = 0xe0bc57;
 const PANT = 0xb9ae92, LINEN = 0xe7dec8;
@@ -163,9 +163,9 @@ export function makePlayer() {
     shoulderX: 0.196, upper: 0.30, fore: 0.28, armR: 0.062,
     stance: 0.098, thigh: 0.44, shin: 0.40, legR: 0.098,
     skirt: 0.42, head: 'human', ink: 0.021,
-    hair: HAIR, hairStyle: 'long', browColor: 0x7a3a1e,
+    hair: HAIR, hairStyle: 'long', browColor: 0x7c2c14,
     sleeve: LINEN, cuff: BOOT_CUFF,
-    eyeIris: 0x3f7d55,
+    eyeIris: 0x35a04c,
     palette: {
       body: TUNIC, bodyDark: TUNIC_DK, limb: PANT, skin: SKIN,
       belt: BELT, boot: BOOT, accent: BOOT_CUFF, trim: LINEN,
@@ -452,7 +452,7 @@ export function makeNoble(kind = 0) {
 
 /* ---------------- people the books describe ----------------
    Anyone with a description gets their own body rather than the nearest
-   traveller. Chapter one for the first two, 21 for Trapis, 54 for Deoch. */
+   traveller. Chapter one for Bast, 21 for Trapis, 54 for Deoch. */
 const TALL = {
   ...FOLK_FRAME, hipY: 0.86, torso: 0.57, neckLen: 0.19, headR: 0.142, waist: 0.150, chest: 0.186,
   shoulderX: 0.190, upper: 0.29, fore: 0.28, thigh: 0.44, shin: 0.38, height: 1.78,
@@ -465,22 +465,6 @@ const cloth = (w, cols, rows, at) => ({
     return [Math.sin(phi) * rx, y, Math.cos(phi) * rz, c];
   } },
 });
-
-/** The innkeeper: true red hair, green eyes, not yet thirty, in an apron. */
-export function makeKote() {
-  const LINEN_W = 0xe9e3d2, w = TALL.waist, c = TALL.chest;
-  return enemyBody(0x5b5148, {
-    ...TALL, skinTone: 0xf0c4a0, eyeIris: 0x35a04c, hair: 0xa8340f, hairStyle: 'short', browColor: 0x7c2c14,
-    sleeve: 0xd9cfb8, cuff: 0xc9bfa6, pants: 0x3b3630, belt: 0x33291f, boot: 0x2b221b, trim: 0xd9cfb8, skirt: 0.74, skirtC: LINEN_W,
-    extra: y => {
-      const T = TALL.torso, by = k => y.yHips + T * k;
-      return [
-        cloth([['spine', 0.4], ['chest', 0.6]], 12, 5, t => [lerp(by(0.74), by(0.14), t), lerp(0.62, 0.95, t), lerp(c, w, t) * 1.06, lerp(c * 0.82, w * 0.82, t) + 0.014, LINEN_W]),
-        cloth([['hips', 0.85], ['spine', 0.15]], 22, 1, t => [lerp(by(0.15), by(0.04), t), 3.05, 0.178, 0.150, 0xcfc8b4]),
-      ];
-    },
-  });
-}
 
 /** Bast: dark, slight and far too good-looking, in soft black boots. */
 export function makeBast() {

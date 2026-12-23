@@ -209,6 +209,8 @@ something shut inside it.
 
 The reading above is not decoration. It is the game's spine.
 
+- **You are Kvothe**, before the inn. Kote is what he would become, so
+  Kote is never met; Bast minds the inn at Newarre.
 - **Waystones are doors, and waking one opens it a crack.** The existing
   "wake the waystone" is now the central act of the game rather than a
   save point. Each one you wake reveals map and gives you the wind — and
