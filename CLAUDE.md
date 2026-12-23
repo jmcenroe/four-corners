@@ -67,7 +67,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
 | `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
-| `town.js` | the four towns: houses, walls, shops, street things, plans |
+| `town.js` | the five towns: houses, walls, shops, street things, plans |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
@@ -234,9 +234,20 @@ it playable on a phone.
 - **Settlements are authored, not generated.** `makeTown` takes a plan
   name — `grid` (Tarbean, a port in blocks behind a rectangular wall),
   `terrace` (Severen, two tiers split by a retaining wall and a stair)
-  or `ribbon` (Newarre, one road and an inn). Nothing is a ring of
-  houses on a disc, and the levelling pad under a town is a rounded
+  `ribbon` (Newarre, one road and an inn)
+  or `court` (Imre, a street up from the road into a cobbled court). Nothing
+  is a ring of houses on a disc, and the levelling pad under a town is a rounded
   rectangle (`townEdge`) rather than a circle.
+- **Imre has no wall and stands off the road.** Its court is 67 m north of
+  the Great Stone Road, just over the bridge, so the road stays straight and
+  the Archives still first show from the crest. `front` is how much of the
+  road a town holds level when that is less than `r`. Its greystone is
+  between the bridge and the town, and small places keep 14 m from any
+  greystone. `LAMPS` gives the court its reddish sympathy lamps, `CROWDS` its
+  players. The Eolian and the playhouse have no inside yet, and the outside
+  stair at the butcher's is solid, not climbed.
+- **Marble figures are one lathe each, with round arms rooted in the shoulder.** Put
+  together out of parts, heads and arms came away from the body.
 - **Everything is solid, for everyone.** `pushOutOfSolids` in `bounds.js`
   is the one answer for walls, posts, trees, boulders and tall shrubs, and
   `settleStep` adds other bodies to it for anybody but the player. Props
@@ -914,8 +925,8 @@ it playable on a phone.
   So Kote is nowhere in the game, Bast minds the inn at Newarre, and no
   line may treat Kvothe or the innkeeper there as somebody else.
 - **Named people have their own bodies** (`makeBast`, `makeTrapis`,
-  `makeDeoch`). In `NAMED`, `stone` stands somebody by the
-  greystone of a place not built yet, as Deoch is at Imre.
+  `makeDeoch`, `makeThrepe`). `plan` in `NAMED` is their place in the town's
+  own plan, which turns with it.
 - **Saving at an inn is free; the bed is not.** A thin purse must never
   lock a player out of their own progress, so `restAtInn` offers
   "sleep rough — save only" and still writes the file.

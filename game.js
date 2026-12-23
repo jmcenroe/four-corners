@@ -36,7 +36,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -81,22 +81,23 @@ const ROAD_ROLES = ['traveller', 'traveller', 'traveller', 'traveller',
   'student', 'trouper', 'tinker', 'adem'];
 const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
   'townsfolk', 'student', 'trouper', 'tinker', 'changer'];
+/* Imre lives by its players, so a third of the people in it are carrying
+   something to play. */
+const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musician', 'musician', 'musician', 'student', 'changer'] };
 const roleFrom = t => t[(Math.random() * t.length) | 0];
 
 /* Each person keeps their own shuffled hand of these, so two travellers
    on one stretch of road do not say the same thing and talking to someone
    twice is not an echo. */
 /* ---------------- named people ----------------
-   Three figures the books put somewhere specific, standing where they
+   Figures the books put somewhere specific, standing where they
    belong, each with a body of their own. A named person is a role with a fixed script rather than a
    shuffled deck — they say the same thing twice because they are the
    same person twice, which is the whole difference between somebody
    worth finding and another body in the square.
 
    dx/dz are offsets from the town centre, in world metres. `plan` is the
-   same in the town's own plan, which turns to face its road. One with a
-   `stone` instead of a `town` keeps to the greystone of a place that is
-   not built yet, on the flattest ground beside it. */
+   same in the town's own plan, which turns to face its road. */
 const NAMED = [
   {
     key: 'trapis', town: 'TARBEAN', plan: [4, -45], yaw: -1.2, build: makeTrapis,
@@ -122,13 +123,23 @@ const NAMED = [
     ],
   },
   {
-    key: 'deoch', stone: 'IMRE', yaw: 0.6, build: makeDeoch,
+    key: 'deoch', town: 'IMRE', plan: [3.1, -16.9], yaw: -0.15, build: makeDeoch,
     name: 'DEOCH',
     note: '<b>KEEPS THE DOOR OF THE EOLIAN</b>',
     lines: [
       'I have thrown bigger men than you out of better places than this.',
       'Pay what you owe, drink what you buy, and we will get on.',
       'Half of the Eolian is mine, and I still stand at the door. The door is where the people are.',
+    ],
+  },
+  {
+    key: 'threpe', town: 'IMRE', plan: [-8.6, -8.2], yaw: 0.9, build: makeThrepe,
+    name: 'COUNT THREPE',
+    note: '<b>PATRON OF THE ARTS</b>',
+    lines: [
+      'I play badly and often. Everyone is very kind about it, so I have never had to improve.',
+      'Find somebody with talent and no supper, and see to the supper. That is all a patron is for.',
+      'I know every good player in this city, and most of the bad ones are friends of mine.',
     ],
   },
 ];
@@ -259,6 +270,28 @@ const FOLK_LINES = {
     'In Haert we would not have this conversation. We would both be working.',
     'A sword with a name has a history. Yours does not have either.',
   ],
+  imrefolk: [
+    'There are three plays on tonight and I have promised to be at all of them.',
+    'The lamps came from across the river. We do not ask what makes them burn.',
+    'Clever people over that bridge. I would not want one for a neighbour.',
+    'When the drains fail we send to the University. When they are bored they come to us.',
+    'My nephew writes poetry. We tell people he is unwell.',
+    'That fountain cost more than my street. Worth it, on a warm evening.',
+    'You can hear the Eolian from my window. I pay extra for that window.',
+    'I have sat for two painters and a sculptor. None of them got the nose.',
+    'If somebody here says they are resting, they are out of work.',
+    'Half the city arrived with an instrument and one good shirt.',
+  ],
+  musician: [
+    'One jot on the door at the Eolian, and that is before anybody has listened to you.',
+    'I am going to try for my pipes. Not tonight. Soon.',
+    'I broke a string in the middle of the best thing I have ever played.',
+    'They clapped. It was the polite kind. I know the polite kind.',
+    'A patron, a warm room and a full set of strings. I would settle for two.',
+    'Anyone can play for people who are listening. Try it at a market.',
+    'The stage on the green is free, if you can stand what gets shouted at you.',
+    'I know a man with silver pipes. He says it is only a pin. He never takes it off.',
+  ],
   townsfolk: [
     'Mind the well. The rope is older than I am.',
     'Everything costs talents. Even the asking.',
@@ -314,6 +347,16 @@ const BUMP_LINES = {
     'You will pay for anything you break, friend.',
     'That is an instrument, not a doorpost.',
     'Careful. We are poorer than we look.',
+  ],
+  musician: [
+    'Mind the neck! Not mine. The lute\'s.',
+    'I have a performance tonight and only the two elbows.',
+    'If that is out of tune now, I will find you.',
+  ],
+  imrefolk: [
+    'Oh! You have quite spoiled my entrance.',
+    'This coat has been painted, you know. In oils.',
+    'Do look where you are going. Everybody else does.',
   ],
   changer: [
     'The scales, man, mind the scales.',
@@ -1273,11 +1316,7 @@ export class Game {
        and so does arriving somewhere else — without the second test a
        town's shopkeepers and named people follow you down the road,
        because every one of them is `fixed` and never walks home. */
-    if (!town || best > town.r + 150) {
-      const q = this.pois.find(q => q.kind === POI.WAYSTONE && Math.hypot(q.x - p.x, q.z - p.z) < 150
-        && NAMED.some(n => n.stone === q.name));
-      town = q ? { name: q.name, x: q.x, z: q.z, r: 20, bare: true } : null;
-    }
+    if (best > town.r + 150) town = null;
     const here = town ? town.name : null;
     if (this._folkTown !== here) {
       for (const f of live) this.clearAway(f.obj);
@@ -1347,19 +1386,12 @@ export class Game {
     /* Named people, where the books put them. A named figure is a role
        with a fixed script, not a new system. */
     for (const n of NAMED) {
-      if ((n.stone || n.town) !== town.name) continue;
-      if (n.town && !node) continue;      // no walls yet, so nobody would know he was inside one
+      if (n.town !== town.name) continue;
+      if (!node) continue;      // no walls yet, so nobody would know he was inside one
       let nx = town.x + (n.dx || 0), nz = town.z + (n.dz || 0);
       if (n.plan) {
         const a = node.poi.gateYaw || 0, s = Math.sin(a), c = Math.cos(a), [px, pz] = n.plan;
         nx = town.x + px * c + pz * s; nz = town.z - px * s + pz * c;
-      }
-      if (n.stone) {        // greystones stand on hills: find him the flattest few feet beside it
-        for (let k = 0, best = Infinity; k < 24; k++) {
-          const a = k * 2.4, r = 5 + k * 0.4, x = town.x + Math.sin(a) * r, z = town.z + Math.cos(a) * r;
-          const flat = slopeAt(x, z, 2).ny;
-          if (1 - flat < best) { best = 1 - flat; nx = x; nz = z; }
-        }
       }
       planted(n.key, nx, nz, n.yaw || 0,
         n.build,
@@ -1387,10 +1419,11 @@ export class Game {
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    if (!arrived && !town.bare && live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
+    if (!arrived && live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
       const kind = (Math.random() * 5) | 0;
       const noble = Math.random() < 0.25;
-      const obj = noble ? makeNoble(kind) : makeTraveller(kind);
+      const role = roleFrom(CROWDS[town.name] || TOWN_ROLES);
+      const obj = role === 'musician' ? makeTraveller(kind, true) : noble ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
@@ -1400,7 +1433,7 @@ export class Game {
         speed: 1.1 + Math.random() * 0.8,
         phase: Math.random() * 6.28, wait: Math.random() * 3,
         yaw: Math.random() * 6.28,
-        spook: 0, ...FOLK(roleFrom(TOWN_ROLES)),
+        spook: 0, ...FOLK(role),
       });
     }
 
@@ -1695,7 +1728,7 @@ export class Game {
       addOutline(o, 0.024);
       o.traverse(m => { if (m.isMesh) m.castShadow = true; });
     }
-    // towns are standing by already, and one will do for the four
+    // towns are standing by already, and one will do for them all
     const town = [...this.towns.values()].find(n => !n.obj.parent);
     if (town) all.push(town.obj);
     this.sky.update(0, this.camera.position, this.time);
@@ -4500,6 +4533,8 @@ export class Game {
     return ({
       bast: 'BAST',
       townsfolk: 'A TOWNSFOLK',
+      imrefolk: 'A TOWNSFOLK',
+      musician: 'A MUSICIAN',
       noble: 'A RIDER IN GOOD CLOTH',
       farmer: 'A CARTER',
       driver: 'A COACHMAN',
