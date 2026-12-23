@@ -42,9 +42,11 @@ import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
-  makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES,
+  makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
+import { pushFromRound } from './solids.js';
+import { Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
@@ -71,7 +73,7 @@ const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if
 const FOLK = (role = 'traveller') => ({
   person: role, hp: role === 'adem' ? 34 : 12, bulk: 0.46,
 });
-const BEAST = () => ({ beast: true, hp: 20, bulk: 0.95 });
+const BEAST = () => ({ beast: true, hp: 20, bulk: 0.95, box: [0.34, -1.0, 1.25] });
 
 /* Who is actually on the Great Stone Road: mostly people going about
    their business, and now and then somebody worth stopping for. */
@@ -94,7 +96,7 @@ const roleFrom = t => t[(Math.random() * t.length) | 0];
    dx/dz are offsets from the town centre, in world metres. */
 const NAMED = [
   {
-    key: 'kote', town: 'NEWARRE', dx: -4, dz: -34, yaw: 0.4, model: 2,
+    key: 'kote', town: 'NEWARRE', dx: -4, dz: -30.2, yaw: 0.4, model: 2,
     name: 'THE INNKEEPER',
     note: '<b>KEEPS THE WAYSTONE</b>',
     lines: [
@@ -442,7 +444,7 @@ const ENEMY_STATS = {
      through buildings. `scale` multiplies the model; `height` and
      `reach` have to follow it or you end up standing inside its chest
      to be bitten, and the damage numbers float at its knee. */
-  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, reach: 5.6, windup: 0.55, talent: 3, height: 6.4, scale: 2.2, boss: true },
+  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, reach: 6.4, windup: 0.55, talent: 3, height: 6.4, scale: 2.2, boss: true },
 };
 
 /* ============================================================
@@ -1000,8 +1002,9 @@ export class Game {
     this.labels = [];
 
     // camera rig
-    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, height: 1.68, shake: 0, manualT: 9, combat: 0 };
+    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, boom: 6.8, lift: 0, height: 1.68, shake: 0, manualT: 9, combat: 0 };
     this.lockTarget = null;
+    this.paved = [];           // props with something to stand on
 
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -1124,33 +1127,29 @@ export class Game {
         const ahead = Math.random() < 0.5 ? 1 : -1;
         const s = near.s + ahead * (80 + Math.random() * 210);
         if (s < 14 || s > ROAD_LENGTH - 14) break;
+        // asked before they are built: the longest party, facing either way, and a stride
+        if (live.some(b => this.roadGap({ s, dir: 1, fore: 6, aft: -6 }, b) < 3)) break;
         const party = this.makeRoadParty(s);
         if (!party) break;
         live.push(party);
       }
     }
 
-    /* Same-side traffic still has to not occupy the same stretch of
-       road: ease overlapping parties apart and hold the one behind. */
-    for (let i = 0; i < live.length; i++) {
-      const a = live[i];
+    /* Whoever is behind on the same side falls in behind, at the pace of
+       the one in front, and never closer than a stride. The two sides of
+       the road have room for each other, so nobody has to swerve. */
+    for (const a of live) {
       a.hold = 1;
-      for (let j = 0; j < live.length; j++) {
-        if (i === j) continue;
-        const b = live[j];
-        /* A party is several metres long — horses run three or four in
-           front of the shafts — so the window has to be wider than the
-           gap between two centres, or they interleave. */
-        const ds = a.s - b.s;
-        if (Math.abs(ds) > 12 || Math.abs(a.lane - b.lane) > 3.2) continue;
-        const push = (a.lane >= b.lane ? 1 : -1) * dt * 4.0;
-        a.lane = clamp(a.lane + push, -3.4, 3.4);
-        // whoever is behind in their own direction gives way
-        if (a.dir * ds < 0 && Math.abs(ds) < 9) a.hold = 0.3;
+      for (const b of live) {
+        if (a === b || a.dir !== b.dir || (b.s - a.s) * a.dir <= 0) continue;
+        const gap = this.roadGap(a, b);
+        if (gap < 7) a.hold = Math.min(a.hold, clamp((gap - 1.2) / 5.8, 0, 1));
       }
     }
 
     for (const tr of live) {
+      const folk = this.inTheWay(tr);
+      if (folk) { tr.hold = 0; if (folk.target && !folk.fixed) { folk.wait = 0; folk.speed = Math.max(folk.speed, 1.6); } }
       // frightened parties put their heads down and make distance
       if (tr.spook > 0) tr.spook -= dt;
       /* Even a graded road has grades on it, and a loaded cart feels
@@ -1158,11 +1157,23 @@ export class Game {
       const here = roadPointAt(tr.s);
       const sl = slopeAt(here.x, here.z, 1.2);
       const grade = gradeMul(sl, here.dx * tr.dir, here.dz * tr.dir, tr.load || 1);
-      const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * (tr.hold || 1) * grade;
+      const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * tr.hold * grade;
       // what the road is doing underfoot, for the pitch below
       tr.pitch = Math.atan(-(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
       tr.s += tr.dir * pace * dt;
-      if (tr.s < 10 || tr.s > ROAD_LENGTH - 10) tr.dir *= -1;
+      /* The road runs out at a town. They stand there until nobody is
+         looking and the other side is clear, and then they are on their
+         way back: a coach cannot turn round in its own length. */
+      const end = clamp(tr.s, 14, ROAD_LENGTH - 14);
+      if (tr.s !== end) {
+        tr.s = end;
+        const c = this.camera.position, at = roadPointAt(end), dx = at.x - c.x, dz = at.z - c.z;
+        const seen = Math.hypot(dx, dz) < 90 && dx * Math.sin(this.cam.yaw) + dz * Math.cos(this.cam.yaw) < 14;
+        if (!seen) {
+          tr.dir *= -1; tr.lane *= -1;
+          if (live.some(b => b !== tr && b.dir === tr.dir && this.roadGap(tr, b) < 1.5)) { tr.dir *= -1; tr.lane *= -1; }
+        }
+      }
       tr.phase += pace * dt * 2.6;
 
       for (const part of tr.parts) {
@@ -1187,7 +1198,7 @@ export class Game {
         // a shoulder knocks them off their line, and they drift back
         const x = pt.x + nx * (tr.lane + part.lat) + (part.shoveX || 0);
         const z = pt.z + nz * (tr.lane + part.lat) + (part.shoveZ || 0);
-        const y = heightAt(x, z);
+        const y = this.standAt(x, z);
         part.obj.position.set(x, y + (part.lift || 0), z);
         const heading = part.look > 0 && part.person
           ? Math.atan2(p.x - x, p.z - z)          // turned to see who that was
@@ -1201,7 +1212,7 @@ export class Game {
           part.obj.rotation.order = 'YXZ';
           part.obj.rotation.set(-tr.pitch, heading, 0);
         }
-        part.wx = x; part.wz = z;
+        part.wx = x; part.wz = z; part.heading = heading;
 
         if (part.wheels) {
           for (const w of part.wheels) {
@@ -1219,6 +1230,30 @@ export class Game {
         }
       }
     }
+  }
+
+  /** Clear road between two parties, end to end. Under nothing if they
+      are alongside each other. */
+  roadGap(a, b) {
+    const span = t => t.dir > 0 ? [t.s + t.aft, t.s + t.fore] : [t.s - t.fore, t.s - t.aft];
+    const [a0, a1] = span(a), [b0, b1] = span(b);
+    return Math.max(b0 - a1, a0 - b1);
+  }
+
+  /** Is anybody standing in the road in front of them? They pull up, rather
+      than push him along it or go through him. Says who. */
+  inTheWay(tr) {
+    const at = roadPointAt(tr.s + tr.fore * tr.dir), fx = at.dx * tr.dir, fz = at.dz * tr.dir;
+    const x = at.x - at.dz * tr.lane, z = at.z + at.dx * tr.lane;
+    const by = (px, pz) => {
+      const dx = px - x, dz = pz - z, ahead = dx * fx + dz * fz;
+      return ahead > -0.6 && ahead < 2.4 && Math.abs(dx * fz - dz * fx) < tr.wide + 0.5;
+    };
+    const p = this.p;
+    if (by(p.x, p.z)) return p;
+    for (const f of this.townsfolk) if (!f.gone && by(f.x, f.z)) return f;
+    for (const e of this.enemies) if (e.alive && by(e.x, e.z)) return e;
+    return null;
   }
 
   /* ---------------- people in the towns ----------------
@@ -1258,8 +1293,8 @@ export class Game {
         const r = Math.random() < 0.55 ? Math.random() * town.r * 0.3
                                        : town.r * (0.4 + Math.random() * 0.5);
         const x = town.x + Math.cos(a) * r, z = town.z + Math.sin(a) * r;
-        this.pushOutOfSolids(x, z, 0.46, pp);
-        if (Math.hypot(pp[0] - x, pp[1] - z) < 0.02) return { x, z };
+        // it can end where it began and still have found no room, in a crack between two houses
+        if (this.pushOutOfSolids(x, z, 0.46, pp) && Math.hypot(pp[0] - x, pp[1] - z) < 0.02) return { x, z };
       }
       return { x: town.x, z: town.z };
     };
@@ -1280,14 +1315,13 @@ export class Game {
          construction — it only moves them clear of the thing they
          overlap — so they stay at their own shopfront. */
       const spot = this._pp || (this._pp = [0, 0]);
-      this.pushOutOfSolids(x, z, 0.46, spot);
-      x = spot[0]; z = spot[1];
+      [x, z] = this.pushOutOfSolids(x, z, 0.46, spot) ? spot : this.standingGround(x, z);
       const obj = build();
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
       live.push({
-        obj, x, z, y: heightAt(x, z), target: { x, z }, fixed: true,
+        obj, x, z, y: this.standAt(x, z), target: { x, z }, fixed: true,
         speed: 0, phase: 0, wait: 1e9, yaw,
         spook: 0, ...FOLK(person), ...extra,
       });
@@ -1388,20 +1422,11 @@ export class Game {
         const step = pace * gradeMul(slopeAt(f.x, f.z, 1.2), ax, az) * dt;
         let tx = f.x + ax * step, tz = f.z + az * step;
 
-        // walls and houses stop them the way they stop you
-        this.pushOutOfSolids(tx, tz, 0.46, pp);
+        // walls and houses stop them the way they stop you, and so does
+        // anyone else standing in the way
+        pp[0] = tx; pp[1] = tz;
+        this.settleStep(f, f.x, f.z, 0.46, pp);
         tx = pp[0]; tz = pp[1];
-
-        // and so does anyone else standing in the way, the player included
-        for (const o of live) {
-          if (o === f) continue;
-          const ox = tx - o.x, oz = tz - o.z;
-          const od = Math.hypot(ox, oz);
-          if (od < 0.92 && od > 0.0001) { tx = o.x + ox / od * 0.92; tz = o.z + oz / od * 0.92; }
-        }
-        const px2 = tx - p.x, pz2 = tz - p.z;
-        const pd = Math.hypot(px2, pz2);
-        if (pd < 0.88 && pd > 0.0001) { tx = p.x + px2 / pd * 0.88; tz = p.z + pz2 / pd * 0.88; }
 
         /* If all that left them barely moving they are wedged, so give
            them somewhere else to be rather than grinding on a corner. */
@@ -1415,8 +1440,11 @@ export class Game {
         moving = step / dt;
         f.phase += moving * dt * 2.8;
       }
-      const sx = f.x + (f.shoveX || 0), sz = f.z + (f.shoveZ || 0);
-      const y = heightAt(sx, sz);
+      let sx = f.x + (f.shoveX || 0), sz = f.z + (f.shoveZ || 0);
+      if (f.shoveX || f.shoveZ) {            // shoved, but not into the wall behind them
+        if (this.pushOutOfSolids(sx, sz, 0.42, pp)) { sx = pp[0]; sz = pp[1]; } else { sx = f.x; sz = f.z; }
+      }
+      const y = this.standAt(sx, sz);
       f.obj.position.set(sx, y, sz);
       const face = f.look > 0 ? Math.atan2(p.x - sx, p.z - sz) : f.yaw;
       f.face = f.face === undefined ? face : f.face + angDiff(f.face, face) * (1 - Math.exp(-7 * dt));
@@ -1461,12 +1489,10 @@ export class Game {
       this.scene.add(obj);
       return { obj, offs, lat, ...extra };
     };
-    /* Traffic keeps to its own side. Random lanes put a coach and a
-       farm cart through each other every time they met head-on. */
     const dir = Math.random() < 0.5 ? 1 : -1;
     const base = {
       s, dir,
-      lane: dir * 1.6 + (Math.random() - 0.5) * 0.8,
+      lane: 0,
       phase: Math.random() * 6.28, parts: [],
     };
     const kind = (Math.random() * 5) | 0;
@@ -1499,7 +1525,7 @@ export class Game {
       base.speed = 2.1 + Math.random() * 0.7;
       base.load = 2.1;                       // one horse, and a full bed
       const cart = makeCart(kind);
-      base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels, bulk: 1.5 }));
+      base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels, bulk: 1.5, box: [0.9, -1.1, 2.4] }));
       base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true, ...BEAST() }));
       const farmer = makeTraveller((kind + 3) % 5);
       farmer.position.set(0, 0.38, 0.70);       // hips on the plank
@@ -1510,7 +1536,7 @@ export class Game {
       base.speed = 3.4 + Math.random() * 1.0;
       base.load = 1.7;                       // heavier, but a pair to pull it
       const coach = makeCoach(kind);
-      base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels, bulk: 1.9 }));
+      base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels, bulk: 1.9, box: [0.98, -1.6, 3.4] }));
       base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true, ...BEAST() }));
       base.parts.push(add(makeHorse((kind + 2) % 5), 4.4, 0.55, { pose: true, phase: 2.1, ...BEAST() }));
       const driver = makeTraveller((kind + 1) % 5);
@@ -1518,6 +1544,15 @@ export class Game {
       coach.add(driver);
       base.parts.push({ obj: driver, rides: true, mounted: true, ...FOLK('driver') });
     }
+    /* How long and how wide they are, and so how far over they keep. */
+    base.fore = base.aft = base.wide = 0;
+    for (const q of base.parts) {
+      if (q.rides) continue;
+      const [hw, back, front] = q.box || [0.4, -0.4, 0.4];
+      base.fore = Math.max(base.fore, q.offs + front); base.aft = Math.min(base.aft, q.offs + back);
+      base.wide = Math.max(base.wide, Math.abs(q.lat) + hw);
+    }
+    base.lane = dir * (base.wide + 0.25 + Math.random() * 0.35);
     return base;
   }
 
@@ -1690,7 +1725,7 @@ export class Game {
     this.p.y = heightAt(this.p.x, this.p.z) + 0.2;
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.p.yaw = this.f.yaw || 0;
-    this.cam.yaw = this.p.yaw + Math.PI;
+    this.aimCamera(this.p.yaw + Math.PI);
     this.sky.setTime(this.f.timeOfDay ?? 0.34);
     this.sky.day = this.f.day || 0;
     this._season = this.sky.season;
@@ -1733,7 +1768,7 @@ export class Game {
     if (!dying) {
       // underground, p.x and p.z are places in the room, not in the world
       const out = this.mode === 'delve' && this.savedOverworldPos;
-      this.f.pos = out ? [out[0], out[1] + 5] : [this.p.x, this.p.z];
+      this.f.pos = out ? [out[0], out[1]] : [this.p.x, this.p.z];
       this.f.yaw = this.p.yaw;
     }
     this.f.timeOfDay = this.sky.time;
@@ -1777,6 +1812,7 @@ export class Game {
     for (const [id, node] of this.propNodes) {
       if (!wanted.has(id)) { this.clearProp(node); this.propNodes.delete(id); }
     }
+    this.paved = [...this.propNodes.values()].filter(node => node.treads);
   }
 
   /* What the land put inside a town before the town was laid out: a
@@ -1861,6 +1897,9 @@ export class Game {
           obj.userData.loose = [r];
           extra.cover = r;
         }
+        // what hides it is solid until it is lifted
+        const lies = poi.style === 1 ? RUNE_RING : [[0, 0, poi.style ? 0.7 : 1.0]];
+        obj.userData.rounds = lies.map(([x, z, r]) => [x, z, r * 1.15, extra.cover]);
         break;
       }
       case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
@@ -1948,23 +1987,17 @@ export class Game {
         o.position.y -= lo + tall * 0.5 + Math.min(here - rim, tall * 0.3);
       }
     }
-    if (obj.rotation.y) {
-      // the boxes are authored in plan space, so they turn with the plan
-      const c = Math.cos(obj.rotation.y), si = Math.sin(obj.rotation.y);
-      for (const b of obj.userData.blockers || []) {
-        const x = b.x * c + b.z * si, z = -b.x * si + b.z * c;
-        b.x = x; b.z = z; b.rot += obj.rotation.y;
-      }
-      // and so are the places the shopkeepers stand
-      for (const sh of obj.userData.shops || []) {
-        const x = sh.x * c + sh.z * si, z = -sh.x * si + sh.z * c;
-        sh.x = x; sh.z = z; sh.yaw += obj.rotation.y;
-      }
+    const yaw = this.yawOf(poi), node = { poi, obj, ...extra };
+    // the places the shopkeepers stand are authored in plan space, and turn with it
+    const c = Math.cos(yaw), si = Math.sin(yaw);
+    for (const sh of obj.userData.shops || []) {
+      const x = sh.x * c + sh.z * si, z = -sh.x * si + sh.z * c;
+      sh.x = x; sh.z = z; sh.yaw += yaw;
     }
+    measureProp(node, yaw);
     // a town has settled for itself what is worth a shadow
     if (!obj.userData.town) obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
-    const node = { poi, obj, ...extra };
     // apply remembered state
     if (poi.kind === POI.WAYSTONE && this.f.waystones[poi.id]) this.litWaystone(node);
     if (poi.kind === POI.DELVE && this.f.delves[poi.id]) this.litDelve(node);
@@ -2245,6 +2278,7 @@ export class Game {
       this.markTrail();
     }
     this.f.playtime += dt;
+    this.hideFromLens();
     this.renderWorld(dt, sdt);
     this.ui.tick(this, dt);
   }
@@ -2450,29 +2484,6 @@ export class Game {
   /* ============================================================
      Camera
      ============================================================ */
-  /* How far the boom can run from `org` along `dir` before it meets one of
-     a town's boxes. The slab test, in each box's own frame, with a hand's
-     breadth to spare so the lens does not end up inside the plaster. */
-  boomPastBoxes(poi, boxes, org, dir, dist) {
-    for (const b of boxes) {
-      const dx = org.x - poi.x - b.x, dz = org.z - poi.z - b.z;
-      if (Math.abs(dx) > dist + b.hw + b.hd || Math.abs(dz) > dist + b.hw + b.hd) continue;
-      if (b.hi - b.lo < 1.6) continue;                    // a barrel is not worth a lurch
-      const c = Math.cos(b.rot), s = Math.sin(b.rot);
-      const O = [dx * c - dz * s, org.y - poi.y - (b.lo + b.hi) / 2, dx * s + dz * c];
-      const V = [dir.x * c - dir.z * s, dir.y, dir.x * s + dir.z * c];
-      const E = [b.hw + 0.2, (b.hi - b.lo) / 2, b.hd + 0.2];
-      let t0 = 0, t1 = dist;
-      for (let k = 0; k < 3 && t0 <= t1; k++) {
-        if (Math.abs(V[k]) < 1e-6) { if (Math.abs(O[k]) > E[k]) { t0 = 1; t1 = 0; } continue; }
-        const a = (-E[k] - O[k]) / V[k], e = (E[k] - O[k]) / V[k];
-        t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
-      }
-      if (t0 <= t1 && t0 > 0 && t0 < dist) dist = Math.max(0.9, t0 - 0.1);
-    }
-    return dist;
-  }
-
   updateCamera(dt) {
     const inp = this.input, cam = this.cam, p = this.p;
 
@@ -2571,99 +2582,61 @@ export class Game {
     // down at the water with him, and following his body rather than his feet
     cam.low = damp(cam.low || 0, p.state === 'swim' ? 0.95 : 0, 3, dt);
     const focusY = p.y + p.rise + cam.height - cam.low + (p.aim > 0.5 ? 0.3 : 0);
-    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    const ox = Math.sin(cam.yaw) * cp, oz = Math.cos(cam.yaw) * cp, oy = sp;
-    let dist = cam.dist;
+    /* Where he would like the lens to be, and how much of the way there it
+       can go. Nothing is allowed to be in the lens or in the way, so the
+       boom comes in at once and only goes back out gently.
 
-    // never let the ground come between the camera and the hero
-    if (this.mode !== 'delve') {
-      for (let st = 0.25; st <= 1.0; st += 0.125) {
-        const d = dist * st;
-        const y = focusY + oy * d;
-        if (y < heightAt(p.x + ox * d, p.z + oz * d) + 0.6) { dist = d * 0.92; break; }
-      }
-    }
-
-    // nor let a building. Cast from the hero's head out along the boom and
-    // stop short of whatever it hits first
-    if (this.propNodes && this.propNodes.size) {
-      const ray = this._camRay || (this._camRay = new THREE.Raycaster());
-      const dir = this._camDir || (this._camDir = new THREE.Vector3());
-      const org = this._camOrg || (this._camOrg = new THREE.Vector3());
-      dir.set(ox, oy, oz).normalize();
-      org.set(p.x, focusY, p.z);
-      ray.set(org, dir);
-      ray.far = dist;
-      const hits = this._camHits || (this._camHits = []);
-      hits.length = 0;
-      for (const [, node] of this.propNodes) {
-        const poi = node.poi;
-        /* A town is a list of boxes already, and asking them is exact and
-           costs nothing: its meshes are a hundred thousand triangles, and
-           the distance test below would only ever have tried the square. */
-        const boxes = node.obj.userData.town && node.obj.userData.blockers;
-        if (boxes) { dist = this.boomPastBoxes(poi, boxes, org, dir, dist); continue; }
-        const reach = (poi.kind === POI.UNIVERSITY ? 70 : 14) + dist;
-        if (Math.hypot(poi.x - p.x, poi.z - p.z) > reach) continue;
-        hits.push(node.obj);
-      }
-      if (hits.length) {
-        const found = ray.intersectObjects(hits, true);
-        for (const h of found) {
-          // ignore anything you can see through, and the glow bars
-          if (h.object.userData && h.object.userData.noOutline) continue;
-          if (h.object.material && h.object.material.transparent) continue;
-          if (h.distance < dist) dist = Math.max(0.9, h.distance - 0.35);
-          break;
-        }
-      }
-    }
-
-    /* Nor let a tree. Trunks are instanced, so a raycast would have to
-       walk every instance — but a trunk is a vertical cylinder, which
-       is a 2D problem: pull the boom in to clear any trunk whose
-       circle the sightline passes through. */
-    if (this.mode !== 'delve' && this.trees) {
-      const fx = ox, fz = oz;
-      const flen = Math.hypot(fx, fz) || 1;
-      const ux = fx / flen, uz = fz / flen;
-      for (const t of this.trees.near(p.x, p.z, dist + 2)) {
-        const rx = t.x - p.x, rz = t.z - p.z;
-        const along = rx * ux + rz * uz;              // toward the camera
-        if (along < 0.4) continue;                    // behind the hero
-        const side = Math.abs(rx * uz - rz * ux);
-        const clear = t.r + 0.55;
-        if (side > clear) continue;
-        // where the sightline first enters the trunk's circle
-        const back = Math.sqrt(Math.max(0, clear * clear - side * side));
-        const hit = (along - back) * (flen / (Math.hypot(ox, oy, oz) || 1));
-        if (hit > 0.9 && hit < dist) dist = hit;
-      }
-    }
-
-    let shakeX = 0, shakeY = 0;
-    if (cam.shake > 0) {
-      cam.shake = Math.max(0, cam.shake - dt * 2.4);
-      shakeX = (Math.random() - 0.5) * cam.shake * 0.5;
-      shakeY = (Math.random() - 0.5) * cam.shake * 0.5;
-    }
-
+       With his back to a wall there is no room behind him at any distance.
+       Then it goes up and looks down over his shoulder, as far as it needs
+       to and no further. */
     const side = p.aim > 0.5 ? 0.75 : 0;
     const rightX = Math.cos(cam.yaw), rightZ = -Math.sin(cam.yaw);
-    const camY = focusY + oy * dist + shakeY;
-    const floor = this.mode === 'delve' ? -99 : heightAt(p.x + ox * dist, p.z + oz * dist) + 0.5;
-    this.camera.position.set(
-      p.x + ox * dist + rightX * side + shakeX,
-      Math.max(camY, floor),
-      p.z + oz * dist + rightZ * side,
-    );
-    const look = new THREE.Vector3(p.x + rightX * side, focusY, p.z + rightZ * side);
+    const org = this._camOrg || (this._camOrg = new THREE.Vector3());
+    const dir = this._camDir || (this._camDir = new THREE.Vector3());
+    org.set(p.x, this.mode === 'delve' ? focusY : Math.max(focusY, this.underLens(p.x, p.z) + 0.45), p.z);
+    const lens = this.gatherForLens(p.x, p.z, cam.dist + 1.5);
+    let far = 0;
+    const point = lift => {
+      const a = Math.min(1.35, cam.pitch + lift), c = Math.cos(a);
+      dir.set(Math.sin(cam.yaw) * c * cam.dist + rightX * side, Math.sin(a) * cam.dist, Math.cos(cam.yaw) * c * cam.dist + rightZ * side);
+      far = dir.length();
+      dir.divideScalar(far);
+      return this.clearBoom(lens, org, dir, far);
+    };
+    const room = Math.min(cam.dist * 0.95, cam.lift > 0.03 ? 2.9 : 2.5);
+    let lift = 0;
+    if (point(0) < room) {
+      let best = -1;
+      for (const k of [0, 0.25, 0.5, 0.75, 1.0, 1.25]) {
+        const d = point(k);
+        if (d > best + 0.15) { best = d; lift = k; }
+        if (d >= room) break;
+      }
+    }
+    cam.lift = damp(cam.lift, lift, lift > cam.lift ? 7 : 2.5, dt);
+    if (cam.lift < 0.004) cam.lift = 0;
+    const free = point(cam.lift);
+    cam.boom = free < cam.boom ? free : this.backOff(lens, org, dir, damp(cam.boom, free, 5, dt));
+
+    const at = this.camera.position;
+    at.copy(org).addScaledVector(dir, cam.boom);
+    if (cam.shake > 0) {
+      cam.shake = Math.max(0, cam.shake - dt * 2.4);
+      // a blow shakes the picture, but not through a wall
+      const k = cam.shake * 0.5 * clamp((cam.boom - 1) / 2, 0, 1);
+      const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k;
+      at.x += sx; at.y += sy;
+      const v = at.clone().sub(org), l = v.length();
+      if (this.lensHits(lens, org, v.divideScalar(l), l)) at.copy(org).addScaledVector(dir, cam.boom);
+    }
+    const look = new THREE.Vector3(p.x + rightX * side, org.y, p.z + rightZ * side);
     if (this.lockTarget) {
       const t = this.lockTarget;
       const sep = Math.hypot(t.x - p.x, t.z - p.z);
       look.lerp(new THREE.Vector3(t.x, t.y + t.stats.height * 0.5, t.z), clamp(0.22 + sep * 0.018, 0.22, 0.45));
     }
     this.camera.lookAt(look);
+    this.camera.near = this.lensAt(cam.boom).near;
     this.camera.fov = damp(this.camera.fov,
       62 + (p.speed > RUN ? 7 : 0) + cam.combat * 3 - (p.aim > 0.5 ? 16 : 0), 5, dt);
     this.camera.updateProjectionMatrix();
@@ -2724,7 +2697,7 @@ export class Game {
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.wetT = Math.max(0, p.wetT - dt);
 
-    const gy = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
+    const gy = this.standAt(p.x, p.z);
     const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : slopeAt(p.x, p.z, 1.2);
     /* Depth below the waterline, which is WORLD.seaLevel and not zero.
        Measuring from zero meant the swim test could never fire: inside
@@ -2801,8 +2774,8 @@ export class Game {
           p.y += clamp(climbUp, -1, 1) * CLIMB_SPEED * dt;
           const sideX = -slope.nz, sideZ = slope.nx;
           const sideAmt = (dir.x * sideX + dir.z * sideZ);
-          p.x += sideX * sideAmt * CLIMB_SPEED * dt;
-          p.z += sideZ * sideAmt * CLIMB_SPEED * dt;
+          p.vx = sideX * sideAmt * CLIMB_SPEED; p.vz = sideZ * sideAmt * CLIMB_SPEED;
+          this.moveWithCollision(dt);
           p.phase += dt * 5;
         }
         p.yaw = Math.atan2(-slope.nx, -slope.nz);
@@ -2814,7 +2787,7 @@ export class Game {
           p.y += 1.5; p.vy = 4.2;
           this.audio.sfx('jump');
         }
-        const nowGround = heightAt(p.x, p.z);
+        const nowGround = this.standAt(p.x, p.z);
         if (p.y <= nowGround + 0.05) { p.state = 'idle'; p.y = nowGround; }
         if (slopeAt(p.x, p.z, 1.2).steep < 0.5 && p.y > nowGround + 0.3) {
           // reached the lip: step over
@@ -3067,7 +3040,7 @@ export class Game {
     p.y += p.vy * dt - 0.5 * g * dt * dt;
     p.vy -= g * dt;
 
-    const groundNow = this.mode === 'delve' ? this.delveFloor(p.x, p.z) : heightAt(p.x, p.z);
+    const groundNow = this.standAt(p.x, p.z);
 
     /* Ground snapping. Running downhill, the land drops away about ten
        times faster than gravity can pull you into it over the first
@@ -3202,8 +3175,13 @@ export class Game {
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
 
     // the land under each foot, relative to the land under the body
-    const land = (x, z) => this.mode === 'delve' ? this.delveFloor(x, z) : heightAt(x, z);
-    const lift = (fx, fz) => land(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy) - p.y;
+    const under = (fx, fz) => this.footAt(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy) - p.y;
+    /* A foot is as long as a step is deep. Where the ground breaks under it,
+       toe, heel and sole all have to clear the highest of it. */
+    const lift = (fx, fz) => {
+      const y = under(fx, fz), toe = under(fx, fz + 0.15), heel = under(fx, fz - 0.10), top = Math.max(y, toe, heel);
+      return top - Math.min(y, toe, heel) > 0.09 ? Math.min(top, y + 0.3) : y;
+    };
     const plant = p.grounded && !['swim', 'climb', 'glide', 'air', 'dodge'].includes(p.state);
 
     /* Which way he is going against the way he faces, for walking sideways
@@ -3222,7 +3200,7 @@ export class Game {
       attackT: p.state === 'dodge' ? (p.dodgeK || 0) : p.attackT,
       drawn: p.state !== 'swim' && (p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin'),
       weapon: p.aim > 0.5 || p.weapon === 'bow' ? 'bow' : 'sword',
-      hasSword: this.f.weapon > 0, ground: p.grounded,
+      hasSword: this.f.weapon > 0, ground: p.grounded, near: this.roundHisCloak(),
     });
 
     if (this.f.hearts <= 1 && this.f.hearts > 0) {
@@ -3231,80 +3209,14 @@ export class Game {
     }
   }
 
-  /* Push a circle out of everything solid in the world: buildings and
-     walls, trees, and props with a collide radius. The player is not
-     the only thing that should be stopped by a wall — townsfolk walked
-     straight through their own houses before this existed.
-     Writes the resolved position into `out` and returns it. */
-  pushOutOfSolids(x, z, r, out) {
-    for (const t of this.trees.near(x, z, r + 1.2)) {
-      const dx = x - t.x, dz = z - t.z;
-      const d = Math.hypot(dx, dz), min = r + t.r;
-      if (d < min && d > 0.0001) { x = t.x + dx / d * min; z = t.z + dz / d * min; }
-    }
-    /* Shrubs: some stop you, some only cost you. Holly and gorse are
-       walls; heather is a mat you walk over; a bramble is the one you
-       remember crossing. The worst drag you are standing in is handed
-       to the controller as `p.brush`. */
-    let brush = 0;
-    if (this.bushes && this.bushes.scatters) {
-      for (const sc of this.bushes.scatters) {
-        if (!sc.block && !sc.drag) continue;
-        for (const it of sc.items) {
-          const dx = x - it.x, dz = z - it.z;
-          if (Math.abs(dx) > 2.6 || Math.abs(dz) > 2.6) continue;
-          const d = Math.hypot(dx, dz);
-          if (sc.block) {
-            const min = r + it.scale * sc.block;
-            if (d < min && d > 0.0001) { x = it.x + dx / d * min; z = it.z + dz / d * min; }
-          } else {
-            const reach = it.scale * 0.6;
-            if (d < reach) brush = Math.max(brush, sc.drag * (1 - d / reach));
-          }
-        }
-      }
-    }
-    this.p.brush = brush;
-    for (const [, node] of this.propNodes) {
-      const boxes = node.obj.userData.blockers;
-      if (boxes) {
-        const px = node.poi.x, pz = node.poi.z, reach = node.poi.radius * 2.2;
-        if (Math.abs(x - px) < reach && Math.abs(z - pz) < reach) {
-          for (const b of boxes) {
-            const bx = px + b.x, bz = pz + b.z;
-            // into the box's own frame: the inverse of rotation.y = rot
-            const c = Math.cos(b.rot), si = Math.sin(b.rot);
-            const dx = x - bx, dz = z - bz;
-            const lx = dx * c - dz * si, lz = dx * si + dz * c;
-            const ex = b.hw + r, ez = b.hd + r;
-            if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) continue;
-            let ox = lx, oz = lz;
-            if (ex - Math.abs(lx) < ez - Math.abs(lz)) ox = (lx < 0 ? -1 : 1) * ex;
-            else oz = (lz < 0 ? -1 : 1) * ez;
-            x = bx + (ox * c + oz * si);
-            z = bz + (oz * c - ox * si);
-          }
-        }
-      }
-      const cr = node.obj.userData.collide;
-      if (!cr) continue;
-      const dx = x - node.poi.x, dz = z - node.poi.z;
-      const d = Math.hypot(dx, dz), min = r + cr;
-      if (d < min && d > 0.0001) { x = node.poi.x + dx / d * min; z = node.poi.z + dz / d * min; }
-    }
-    out[0] = x; out[1] = z;
-    return out;
-  }
-
   /** The nearest place to (x, z) a person can stand: out of the water, clear
       of anything solid, and not on a face he would slide off. Where he
       already is counts however steep it is. */
   standingGround(x, z) {
-    const spot = [0, 0], lim = WORLD.extent * 0.48, brush = this.p.brush;
+    const spot = [0, 0], lim = WORLD.extent * 0.48;
     const clear = (px, pz) => {
       if (heightAt(px, pz) < WORLD.seaLevel - 0.3) return false;
-      this.pushOutOfSolids(px, pz, PLAYER_R, spot);
-      return Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
+      return this.pushOutOfSolids(px, pz, PLAYER_R, spot) && Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
     };
     let found = clear(x, z) ? [x, z] : null;
     for (let r = 2; !found && r < 2000; r += r < 60 ? 2 : 6) {
@@ -3316,56 +3228,53 @@ export class Game {
         if (clear(px, pz)) found = [px, pz];
       }
     }
-    this.p.brush = brush;
     return found || [x, z];
   }
 
   /** Put him down somewhere else, with the land there to receive him. */
   setDownAt(x, z) {
     const p = this.p, far = Math.hypot(x - p.x, z - p.z) > 40;
-    p.x = x; p.z = z; p.y = heightAt(x, z) + 0.2;
+    p.x = x; p.z = z; p.y = this.standAt(x, z) + 0.05;
     p.vx = p.vy = p.vz = 0; p.rise = p.riseV = 0;
     if (far) this.terrain.prime(x, z);
   }
 
   moveWithCollision(dt) {
-    const p = this.p;
-    let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
-    if (this.mode === 'delve') {
-      const lim = 11.6;
-      nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
-      const walls = this.delveRoom && this.delveRoom.userData.pieces;
-      if (walls && walls.barrier && walls.barrier.visible && nz < -5.2 && Math.abs(nx) < 3.6) nz = -5.2;
-      if (walls && walls.crackedWall && walls.crackedWall.visible && nz < -5.2 && Math.abs(nx) < 3.6) nz = -5.2;
-      p.x = nx; p.z = nz;
-      return;
+    const p = this.p, at = this._pp || (this._pp = [0, 0]);
+    const dx = p.vx * dt, dz = p.vz * dt, lim = WORLD.extent * 0.48;
+    /* A swing needs room. The blade reaches a metre and a half and would go
+       through the wall he is facing, so he gives ground as he starts one. */
+    const swinging = p.state === 'attack' || p.state === 'spin' || p.state === 'charge';
+    p.room = damp(p.room || PLAYER_R, swinging ? 1.3 : p.drawn ? 0.55 : PLAYER_R, swinging ? 12 : 6, dt);
+    // short steps, or a sprint lands him on the far side of a fence
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.3));
+    let x = p.x, z = p.z, drag = 0;
+    for (let i = 0; i < n; i++) {
+      at[0] = x + dx / n; at[1] = z + dz / n;
+      const [ax, az] = at;
+      let ok = this.pushOutOfSolids(ax, az, p.room, at);
+      if (!ok) ok = this.pushOutOfSolids(ax, az, PLAYER_R, at);
+      drag = this.drag;
+      if (!ok) break;                       // no room there: he stays where he was
+      /* People and animals take up room. Walking clean through a traveller
+         is the one thing that most makes a road read as wallpaper. */
+      const bx = at[0], bz = at[1];
+      this.pushOutOfBodies(p, PLAYER_R, at, (who, mx, mz) => {
+        const d = Math.hypot(mx, mz);
+        if (d > 1e-4 && who.bulk && !who.box) this.jostle(who, -mx / d, -mz / d);
+      });
+      if ((at[0] !== bx || at[1] !== bz) && !this.pushOutOfSolids(at[0], at[1], PLAYER_R, at)) break;
+      x = clamp(at[0], -lim, lim); z = clamp(at[1], -lim, lim);
     }
-    // trees, buildings and walls push you around
-    const pp = this._pp || (this._pp = [0, 0]);
-    this.pushOutOfSolids(nx, nz, PLAYER_R, pp);
-    nx = pp[0]; nz = pp[1];
-    /* People and animals take up room. Walking clean through a traveller
-       is the one thing that most makes a road read as wallpaper. */
-    this.eachPerson(rec => {
-      const r = rec.bulk;
-      if (!r) return;
-      const dx = nx - rec.wx, dz = nz - rec.wz;
-      const d = Math.hypot(dx, dz), min = PLAYER_R + r;
-      if (d < min && d > 0.0001) {
-        nx = rec.wx + dx / d * min; nz = rec.wz + dz / d * min;
-        this.jostle(rec, -dx / d, -dz / d);
-      }
-    });
-    const lim = WORLD.extent * 0.48;
-    nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
+    p.brush = drag;
     /* Whatever stopped you took that much of your speed. Now that speed
        takes time to turn round, keeping it would glue you to the wall you
        ran into until you had braked. */
     if (dt > 0) {
-      const gx = (nx - p.x) / dt, gz = (nz - p.z) / dt;
+      const gx = (x - p.x) / dt, gz = (z - p.z) / dt;
       if (Math.hypot(gx, gz) < Math.hypot(p.vx, p.vz) - 0.01) { p.vx = gx; p.vz = gz; }
     }
-    p.x = nx; p.z = nz;
+    p.x = x; p.z = z;
   }
 
   checkPerfectDodge() {
@@ -3392,10 +3301,12 @@ export class Game {
       if (!e.alive) continue;
       const dx = e.x - p.x, dz = e.z - p.z;
       const d = Math.hypot(dx, dz);
-      if (d > reach + e.radius) continue;
+      // something fifteen metres long is hit where it is nearest
+      const long = girthOf(e).length > 1;
+      if (long ? gapTo(e, p.x, p.z) > reach : d > reach + e.radius) continue;
       if (!all) {
         const dot = (dx * fx + dz * fz) / (d || 1);
-        if (dot < 0.25) continue;
+        if (dot < 0.25 && !(long && gapTo(e, p.x + fx * 1.4, p.z + fz * 1.4) < 0.6)) continue;
       }
       this.hurtEnemy(e, Math.round(weapon.dmg * mult * (p.combo === 2 ? 1.4 : 1)), fx, fz);
       any = true;
@@ -3797,6 +3708,10 @@ export class Game {
       home: opts.home || [x, z], wander: rnd(0, TAU), wanderT: 0, sleep: false,
     };
     obj.scale.setScalar(tierScale * (stats.scale || 1));
+    const at = [x, z];
+    // not in the campfire, nor in a crack he would never get out of
+    const room = this.pushOutOfSolids(x, z, girthOf(e)[0][1], at) || scene === this.delveScene;
+    [e.x, e.z] = room ? at : this.standingGround(x, z);
     this.enemies.push(e);
     return e;
   }
@@ -3913,8 +3828,11 @@ export class Game {
         if (target > 0) e.yaw += angDiff(e.yaw, a) * Math.min(1, dt * 3);
       }
 
-      e.x += e.vx * dt; e.z += e.vz * dt;
-      const gy = e.scene === this.delveScene ? 0 : heightAt(e.x, e.z);
+      const to = this._to || (this._to = [0, 0]);
+      to[0] = e.x + e.vx * dt; to[1] = e.z + e.vz * dt;
+      this.settleEnemy(e, to);
+      e.x = to[0]; e.z = to[1];
+      const gy = this.standAt(e.x, e.z);
       if (s.fly) {
         e.y = damp(e.y, gy + (e.type === 'nightwing' ? 2.2 + Math.sin(this.time * 2 + e.phase) * 0.7 : 1.1), 4, dt);
       } else {
@@ -3958,6 +3876,20 @@ export class Game {
     }
   }
 
+  /** Walls stop them, and so do you and each other. A long body is kept out
+      of things all along its length. */
+  settleEnemy(e, to) {
+    const hide = girthOf(e);
+    if (hide.length === 1) { this.settleStep(e, e.x, e.z, hide[0][1], to); return; }
+    const s = Math.sin(e.yaw), c = Math.cos(e.yaw), q = [0, 0];
+    for (const [a, r] of hide) {
+      q[0] = to[0] + s * a; q[1] = to[1] + c * a;
+      const x = q[0], z = q[1];
+      this.settleStep(e, x, z, r, q);
+      to[0] += q[0] - x; to[1] += q[1] - z;
+    }
+  }
+
   enemyShoot(e) {
     const p = this.p;
     const scene = e.scene;
@@ -3983,12 +3915,33 @@ export class Game {
   }
 
   /* ---------------- projectiles ---------------- */
+
+  /** Does it meet a wall in this frame? A bomb comes back off one, and
+      everything else is spent on it. */
+  wallAhead(pr, dt) {
+    const o = pr.obj.position, l = pr.v.length() * dt;
+    if (l < 1e-5) return false;
+    const v = pr.v.clone().normalize(), far = l + 0.3;
+    let met = false;
+    if (pr.scene === this.delveScene) {
+      const x = o.x + v.x * far, z = o.z + v.z * far, u = this.delveRoom && this.delveRoom.userData;
+      met = Math.max(Math.abs(x), Math.abs(z)) > ROOM.half || o.y + v.y * far > ROOM.high
+        || !!u && u.bars.some(b => b.mesh.visible && Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd + 0.1 && o.y < b.hi);
+    } else for (const node of this.propNodes.values()) {
+      if (node.obj.visible && node.hull && node.hull.cast(o, v, far) < far) { met = true; break; }
+    }
+    if (!met || pr.kind !== 'bomb') return met;
+    pr.v.x *= -0.3; pr.v.z *= -0.3;
+    return false;
+  }
+
   updateProjectiles(dt) {
     const p = this.p;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.t += dt;
       if (pr.kind !== 'beam') pr.v.y -= (pr.kind === 'bomb' ? GRAVITY : GRAVITY * 0.35) * dt;
+      const wall = this.wallAhead(pr, dt);
       pr.obj.position.addScaledVector(pr.v, dt);
       if (pr.kind === 'arrow') pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
       if (pr.kind === 'beam') {
@@ -4003,8 +3956,8 @@ export class Game {
       }
 
       const pos = pr.obj.position;
-      const gy = pr.scene === this.delveScene ? 0 : heightAt(pos.x, pos.z);
-      let dead = pr.t > pr.life;
+      const gy = this.standAt(pos.x, pos.z);
+      let dead = pr.t > pr.life || wall;
 
       if (pr.kind === 'bomb') {
         if (pos.y <= gy + 0.3) {
@@ -4044,13 +3997,14 @@ export class Game {
             /* It bursts on whatever it touches. Measured as a post rather
                than a ball round the chest, or one rolling along the ground
                goes under anything tall. */
-            if (Math.hypot(pos.x - e.x, pos.z - e.z) > e.radius + 0.3
+            if ((girthOf(e).length > 1 ? gapTo(e, pos.x, pos.z) > 0.3 : Math.hypot(pos.x - e.x, pos.z - e.z) > e.radius + 0.3)
               || pos.y < e.y - 0.3 || pos.y > e.y + e.stats.height + 0.3) continue;
             this.explode(pos.x, pos.y, pos.z, e);
             dead = true;
             break;
           }
-          if (pos.distanceTo(new THREE.Vector3(e.x, e.y + e.stats.height * 0.6, e.z)) > e.radius + 0.5) continue;
+          if (girthOf(e).length > 1 ? gapTo(e, pos.x, pos.z) > 0.2 || pos.y > e.y + e.stats.height
+            : pos.distanceTo(new THREE.Vector3(e.x, e.y + e.stats.height * 0.6, e.z)) > e.radius + 0.5) continue;
           const head = pos.y > e.y + e.stats.height * 0.78;
           this.hurtEnemy(e, Math.round(pr.dmg * (head ? 2.4 : 1)), pr.v.x * 0.1, pr.v.z * 0.1);
           if (head) this.ui.toast('HEADSHOT');
@@ -4137,6 +4091,9 @@ export class Game {
     else if (kind === 'seed') obj = makeRuneSeed();
     else if (kind === 'chestLoot') obj = makeChest(false);
     else obj = makeTalent(0);
+    // not inside the wall he died against
+    const clear = [x, z];
+    if (this.pushOutOfSolids(x, z, 0.3, clear)) [x, z] = clear;
     obj.position.set(x, y, z);
     const scene = this.mode === 'delve' ? this.delveScene : this.scene;
     scene.add(obj);
@@ -4154,7 +4111,7 @@ export class Game {
          loot you never find. Float it clear of the blade line and let
          it turn — the convention costs nothing and reads instantly. */
       const lift = it.kind === 'chestLoot' ? 0.4 : 1.05;
-      const gy = it.scene === this.delveScene ? 0.3 : heightAt(it.x, it.z) + lift;
+      const gy = it.scene === this.delveScene ? 0.3 : this.standAt(it.x, it.z) + lift;
       if (it.magnet) {
         it.vy -= GRAVITY * dt;
         it.y += it.vy * dt;
@@ -5382,12 +5339,13 @@ export class Game {
 
     this.scene.remove(this.player);
     this.delveScene.add(this.player);
-    this.p.x = 0; this.p.z = 10; this.p.y = 0;
+    this.p.x = 0; this.p.z = ROOM.start; this.p.y = 0;
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.p.yaw = Math.PI;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
-    this.cam.yaw = 0;
+    this.p.aim = 0; this.p.bowDraw = 0;
+    this.aimCamera(0);
     this.lockTarget = null;
 
     const pieces = this.delveRoom.userData.pieces;
@@ -5403,6 +5361,14 @@ export class Game {
     }
     this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
       UNDERTHING[poi.variant % UNDERTHING.length][1]);
+  }
+
+  /** Put the camera at `yaw` round him now, level and at its full distance,
+      rather than letting it swing there. */
+  aimCamera(yaw) {
+    const c = this.cam;
+    c.yaw = yaw; c.pitch = 0.17; c.lift = 0; c.low = 0;
+    c.dist = c.boom = c.want;
   }
 
   delveFloor(x, z) { return 0; }
@@ -5421,8 +5387,19 @@ export class Game {
         b.vz += (dz / d) * this.p.speed * dt * 4;
       }
       b.vx *= 1 - dt * 1.2; b.vz *= 1 - dt * 1.2;
-      m.position.x = clamp(m.position.x + b.vx * dt, -11, 11);
-      m.position.z = clamp(m.position.z + b.vz * dt, -11, 11);
+      // it rolls off the walls and the altar, and he cannot walk into it
+      const at = [m.position.x + b.vx * dt, m.position.z + b.vz * dt];
+      pushFromRound(this.p.x, this.p.z, 1.02 + PLAYER_R, at);
+      const [wx, wz] = at;
+      this.pushOutOfSolids(wx, wz, 1.02, at);
+      if (Math.abs(at[0] - wx) > 1e-4) b.vx *= -0.4;
+      if (Math.abs(at[1] - wz) > 1e-4) b.vz *= -0.4;
+      m.position.x = at[0]; m.position.z = at[1];
+      at[0] = this.p.x; at[1] = this.p.z;
+      if (pushFromRound(m.position.x, m.position.z, 1 + PLAYER_R, at)) {      // pinned against a wall, it stops him
+        this.pushOutOfSolids(at[0], at[1], PLAYER_R, at);
+        this.p.x = at[0]; this.p.z = at[1];
+      }
       m.rotation.x += b.vz * dt * 1.2;
       m.rotation.z -= b.vx * dt * 1.2;
       for (const pl of pieces.plates) {
@@ -5446,7 +5423,7 @@ export class Game {
   delveInteractions(dt) {
     const p = this.p, inp = this.input;
     const altarD = Math.hypot(p.x - 0, p.z + 9.5);
-    if (altarD < 3.4 && this.delvePuzzleDone) {
+    if (altarD < 4.2 && this.delvePuzzleDone) {
       if (this.f.delves[this.delveId]) {
         this.ui.setPrompt('CLIMB OUT', 'KeyE');
         if (inp.hit('KeyE', 'Pad_a')) this.exitDelve();
@@ -5481,14 +5458,17 @@ export class Game {
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
     const [x, z] = this.savedOverworldPos || [PLATEAU.x, PLATEAU.z];
-    this.p.x = x; this.p.z = z + 5;
-    this.p.y = heightAt(this.p.x, this.p.z) + 0.2;
+    // where he was standing when he went down, with the way in behind him
+    [this.p.x, this.p.z] = this.standingGround(x, z);
+    this.p.y = this.standAt(this.p.x, this.p.z);
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
     if (!silent) { this.audio.sfx('warp'); this.ui.flash('#e8c89a', 0.7); }
     this.audio.setMood(this.sky.isNight ? 'night' : 'field');
     this.terrain.prime(this.p.x, this.p.z);
+    if (node) this.p.yaw = Math.atan2(this.p.x - node.poi.x, this.p.z - node.poi.z);
+    this.aimCamera(this.p.yaw + Math.PI);
   }
 
   /** Capture the pointer only under the mouse scheme; trackpads never need it,
@@ -5520,5 +5500,7 @@ export class Game {
     return best ? best.name : 'THE FOUR CORNERS';
   }
 }
+
+Object.assign(Game.prototype, Bounds);
 
 export { WEAPONS, ENEMY_STATS };

@@ -347,7 +347,7 @@ export class Mason {
     this.chunk = chunk; this.heaps = new Map(); this.stack = [];
     this.o = [0, 0, 0]; this.c = 1; this.s = 0;
     this.grade = 'body'; this.ck = '0,0';
-    this.u = 0; this.v = 0;
+    this.u = 0; this.v = 0; this.treads = [];
   }
   /* Which stretch of the town this belongs to, so the half behind you is
      thrown out whole. */
@@ -359,6 +359,12 @@ export class Mason {
     this.c = c * cy - s * sy; this.s = s * cy + c * sy;
     fn();
     this.o = o; this.c = c; this.s = s;
+  }
+  /* Something to stand on, for the feet of whoever crosses it. It draws
+     nothing. The corners go round as they do in `quad`. */
+  tread(a, b, c, d) {
+    const { o, c: cc, s } = this;
+    for (const p of [a, b, c, a, c, d]) this.treads.push(o[0] + p[0] * cc + p[2] * s, o[1] + p[1], o[2] - p[0] * s + p[2] * cc);
   }
   as(grade, fn) { const g = this.grade; this.grade = grade; fn(); this.grade = g; }
   heap(leaf) {
@@ -419,7 +425,7 @@ export class Mason {
     };
     const wood = lay === L.BEAM || lay === L.PLANK, big = Math.max(w, hh, d);
     const lo = o.foot ?? 1, hi = o.head ?? 1, wall = [lo, lo, hi, hi];
-    const opt = (along, sh) => ({ turn: wood && along, sh, u0: o.u0, v0: o.v0 });
+    const opt = (along, sh) => ({ turn: wood && along, sh, u0: o.u0, v0: o.v0, glow: o.glow });
     if (!skip.includes('f')) this.quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), lay, tint, opt(w === big, wall));
     if (!skip.includes('b')) this.quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), lay, tint, opt(w === big, wall));
     if (!skip.includes('r')) this.quad(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), lay, tint, opt(d === big, wall));

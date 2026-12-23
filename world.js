@@ -47,6 +47,7 @@ let SEED = 20261204;
 
 /* the baked, eroded land — declared up here because reseed() clears it */
 let FIELD = null;      // eroded heights
+let FLIGHT = null;      // the two ends of Severen's stair, see flightEnds
 let FLOW = null;       // how much water passes through each cell
 let FLOW_MAX = 1;
 let ROADW = null;      // 0..255 — how much a cell belongs to the graded road
@@ -97,7 +98,7 @@ let n1, n2, n3, n4;
     reads the land — heights, biomes, POI placement — goes through these. */
 export function reseed(seed) {
   SEED = (seed >>> 0) || 1;
-  FIELD = null; FLOW = null; ROADW = null; ROAD_PROF = null;
+  FIELD = null; FLOW = null; ROADW = null; ROAD_PROF = null; FLIGHT = null;
   WORLD.seed = SEED;
   n1 = makeNoise(SEED);
   n2 = makeNoise(SEED ^ 0x9e3779b9);
@@ -371,6 +372,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
 
   FIELD = f; FLOW = flow; FLOW_MAX = fmax;
   tick('the land has settled');
+  FLIGHT = null;
 }
 
 /* ============================================================
@@ -448,6 +450,7 @@ export function levelSites(sites) {
       }
     }
   }
+  FLIGHT = null;
 }
 
 /* The oriented-rectangle case of levelSites. Same median-of-the-ground
@@ -678,16 +681,20 @@ export function roadHeightAt(s) {
    step is worked out here from the plan: up behind the wall, up the stair
    through the middle of it, and running out into the hill beyond the walls.
    RISE is the height of it, STAIR the half width of the stair, RUN how far
-   the stair reaches to either side of the wall. */
-export const SHEER = { RISE: 5, BACK: 6.4, STAIR: 5, RUN: 4.4 };
+   the stair reaches to either side of the wall, and WALK how far the paving
+   along the top of it lies over the land. */
+export const SHEER = { RISE: 5, BACK: 6.4, STAIR: 5, RUN: 4.4, STEPS: 20, WALK: 0.11 };
 let TIER = null;
-function tierLift(x, z, back) {
+function tierAt() {
   if (!TIER) {
     const t = TOWNS.find(q => q.tier), r = t.r;
     const yaw = townGate(t).gateYaw;
     TIER = { x: t.x, z: t.z, c: Math.cos(yaw), s: Math.sin(yaw), at: -r * 1.5 * 0.06, w: r * 1.25 * 0.6, d: r * 1.5 * 0.58 };
   }
-  const T = TIER, dx = x - T.x, dz = z - T.z;
+  return TIER;
+}
+function tierLift(x, z, back) {
+  const T = tierAt(), dx = x - T.x, dz = z - T.z;
   if (Math.abs(dx) > 135 || Math.abs(dz) > 135) return 0;
   const px = Math.abs(dx * T.c - dz * T.s), up = T.at - (dx * T.s + dz * T.c);     // metres behind the face
   const out = Math.max(0, px - T.w), S = SHEER;
@@ -696,8 +703,37 @@ function tierLift(x, z, back) {
   return S.RISE * smooth(0, 1, (up - back + 0.15 + out * 0.6) / wide) * smooth(34, 2, out) * smooth(34, 2, up + T.at - T.d);
 }
 
+/** The height of the street at the foot of the stair and of the one at its
+    head. The steps are cut between these two and nothing else, and a man on
+    them walks the line over their noses: the stair was once built from a
+    height read partway up it, stood a metre and a quarter proud of the
+    slope he was walking, and swallowed him to the shoulders. */
+export function flightEnds() {
+  if (!FLIGHT) {
+    const T = tierAt(), S = SHEER;
+    const street = v => { const z = T.at - v; return groundAt(T.x + z * T.s, T.z + z * T.c); };
+    FLIGHT = { foot: street(-S.RUN - 0.6), head: street(S.RUN + 0.6) + S.RISE + S.WALK };
+  }
+  return FLIGHT;
+}
+
+/** The slope of the stair at (x, z), or null off it. */
+export function flightAt(x, z) {
+  const T = tierAt(), dx = x - T.x, dz = z - T.z, S = SHEER;
+  if (Math.abs(dx * T.c - dz * T.s) > S.STAIR + 0.35) return null;
+  const up = T.at - (dx * T.s + dz * T.c);
+  if (Math.abs(up) > S.RUN) return null;
+  const { foot, head } = flightEnds();
+  return foot + (head - foot) * (up + S.RUN) / (2 * S.RUN);
+}
+
 /** The ground the game runs on: eroded rock plus a breath of fine detail. */
 export function heightAt(x, z) {
+  if (FIELD) { const y = flightAt(x, z); if (y !== null) return y; }
+  return groundAt(x, z) + (FIELD ? tierLift(x, z, 0) : 0);
+}
+
+function groundAt(x, z) {
   if (!FIELD) return rawHeight(x, z);
   const h = sampleField(FIELD, x, z);
   if (h === null) return rawHeight(x, z);
@@ -709,7 +745,7 @@ export function heightAt(x, z) {
   const nearSea = Math.min(1, Math.abs(h) / 2.2);
   // ...and off the road, which was graded flat on purpose
   const paved = 1 - roadWeight(x, z);
-  return h + fbm(n4, x, z, 2, 0.055) * 0.5 * nearSea * nearSea * paved + tierLift(x, z, 0);
+  return h + fbm(n4, x, z, 2, 0.055) * 0.5 * nearSea * nearSea * paved;
 }
 
 /* The land as it is drawn, which is the land as it is walked except along
@@ -718,7 +754,7 @@ export function heightAt(x, z) {
    face of the wall. So the drawn step stands back behind it, and the town
    lays a stone walk over the difference. */
 export function landAt(x, z) {
-  return heightAt(x, z) - tierLift(x, z, 0) + tierLift(x, z, SHEER.BACK);
+  return groundAt(x, z) + (FIELD ? tierLift(x, z, SHEER.BACK) : 0);
 }
 
 /** 0 at a ridge, 1 in a channel that carries real water. */

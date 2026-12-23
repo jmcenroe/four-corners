@@ -64,6 +64,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `humanoid.js` | the parametric body every biped is built from |
 | `cloth.js` | the hero's cloak, simulated |
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
+| `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |
+| `bounds.js` | what is underfoot, what stops a body, where the lens may be |
 | `town.js` | the four towns: houses, walls, shops, street things, plans |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
@@ -111,11 +113,11 @@ it playable on a phone.
   noise off over a surface that was graded flat on purpose. Pairwise
   relaxation is *not* enough here — it diffuses about ten stations per
   ninety passes and leaves 30 % gradients standing.
-- **Road traffic keeps its side.** A party's lane is set by its
-  direction, and overlapping parties ease apart while the one behind
-  holds back. The window has to be wider than the gap between two
-  centres — a coach and pair is several metres long — or they
-  interleave instead of passing.
+- **Road traffic keeps its side.** A party's lane is its own half-width
+  plus a little, so the two sides always have room to pass. `fore`, `aft`
+  and `wide` are measured from its parts; `roadGap` is the clear road
+  between two, and the one behind slows to nothing at 1.2 m. They stop for
+  anybody `inTheWay`. At the end of the road they turn when nobody looks.
 - **People are solid, speakable and mortal.** Travellers, their horses
   and townsfolk all carry `bulk`, `hp` and (for people) a `person` role.
   `eachPerson` walks them; `moveWithCollision`, `swingHit`, the arrow
@@ -223,13 +225,22 @@ it playable on a phone.
   or `ribbon` (Newarre, one road and an inn). Nothing is a ring of
   houses on a disc, and the levelling pad under a town is a rounded
   rectangle (`townEdge`) rather than a circle.
-- **Everything in a town is solid, for everyone.** Each house, wall
-  length, tower and gate pier pushes an oriented box into
-  `userData.blockers`. `pushOutOfSolids` is the one resolve — trees,
-  blocker boxes and `collide` radii — and the player *and* the
-  townsfolk both go through it. Townsfolk also separate from each other
-  and from you, re-pick a target that is not inside a wall, and give up
-  on one they have been grinding against for 0.8 s.
+- **Everything is solid, for everyone.** `pushOutOfSolids` in `bounds.js`
+  is the one answer for walls, posts, trees, boulders and tall shrubs, and
+  `settleStep` adds other bodies to it for anybody but the player. Props
+  say what they are in `userData.blockers` (boxes) and `userData.rounds`.
+  Whatever sticks out of a wall (a sill, an awning post, a cart's shafts)
+  has to be inside a box, or shoulders go through it. Stones under 0.34 m
+  are trodden on. Bodies move in steps of 0.3 m, or a sprint skips a post.
+  It returns false where there is no room, and can then leave `out` where it
+  began: ask for the answer, not the distance, or people get placed in the
+  crack between two houses.
+- **`footAt` is where a foot goes, `standAt` is where the body rides.** The
+  first is the top of whatever is there. The second is smooth: it goes up a
+  stair along the noses of the steps and starts up before the edge of a
+  slab. Ask one of these, not `heightAt`, for anything that stands.
+  Things you walk on that are not the land say so: `m.tread` in a town,
+  `userData.tread` on a prop.
 - **The plan turns to face the road.** A town is authored with its gate
   on the plan's +z side; `poi.gateYaw` points that at the road, and
   `makeProp` rotates the blocker boxes to match (they are authored in
@@ -390,11 +401,12 @@ it playable on a phone.
   what a cliff actually shows: strata as warped level bands, joints as
   the edges of a cell pattern squashed so blocks are wider than tall,
   at two scales so they group into masses instead of an even honeycomb.
-- **Shrubs block or drag, never both.** Each entry in `SHRUBS` carries
-  `block` (a radius you cannot pass — holly, gorse) or `drag` (a cost
-  to push through — bramble 0.62, raspberry 0.40, sage 0.26, heather
-  0.14). The worst drag you are standing in reaches the controller as
-  `p.brush`. Trees and rocks are always solid.
+- **Shrubs block or drag, never both.** Holly and gorse carry `block` and
+  stop you once they stand as high as you do (1.8 m); J asked for small
+  ones to be passable, so under that they cost what a bramble does. The
+  rest carry `drag` (bramble 0.62 down to selas 0.12). The worst you are
+  standing in reaches the controller as `p.brush`. Trees and rocks are
+  always solid.
 - **The Eld is its own place.** `eldDepth(x, z)` is 0 outside and 1 at
   its heart; it forces FOREST in `biomeAt` (without that the old wood
   only existed on seeds whose noise happened to put forest there — one
@@ -462,9 +474,8 @@ it playable on a phone.
   floating apart. Keep a fixed frame for when there is no lean to take
   one from.
 - **Tree trunks are circles, not meshes, to the camera.** Instanced
-  trunks would cost a raycast per instance; `updateCamera` instead
-  pulls the boom in wherever the sightline passes inside a trunk's
-  radius, using `trees.near`.
+  trunks would cost a raycast per instance; `gatherForLens` lists them
+  from `trees.near`, and boulders as eggs.
 - **A Scatter rebuild is all-or-nothing.** `update` re-buckets every
   item and rewrites every instance matrix whenever the player crosses a
   cell boundary. Two consequences: cell size is a performance setting,
@@ -531,14 +542,28 @@ it playable on a phone.
 - **Town lamps are lit at dusk.** `userData.full` is a lamp's night power;
   `lightTowns` scales it, and the glow in the windows, by the sky.
 - **Severen's upper town is really 5 m up.** `tierLift` adds the step to
-  `heightAt`, with a ramp under the stair. The drawn land cannot turn that
-  sharply, so `landAt` (terrain mesh and paving only) sets the step back
-  behind the wall and `walk` paves over the gap. Things stand on `heightAt`.
+  `heightAt`. The drawn land cannot turn that sharply, so `landAt`
+  (terrain mesh and paving only) sets the step back behind the wall and
+  `walk` paves over the gap. The stair is built between the two ends
+  `flightEnds` measures, and `flightAt` is the slope along its noses. Built
+  from a fixed rise it stood up to a metre over the street it led to and
+  swallowed whoever climbed it.
 - **Plans build round what the land put there.** `standingIn` hands a town
   the greystones, inns and runes inside it; ask `fits` or `clear` before
   standing anything new. `offWay` keeps Atur's second road open.
-- **The camera asks a town's boxes, not its triangles** (`boomPastBoxes`).
-  So every blocker has `lo` and `hi`, and anything tall needs a real one.
+- **The camera asks the triangles.** Each prop's are filed once in a
+  `Hull`, which makes it cheap (0.1 to 0.25 ms a frame in a town, in the
+  software browser). `clearBoom` stops short of the first thing over half a
+  square metre in the way; `lensHits` then makes sure nothing at all is in
+  the near plane. It comes in at once and goes out gently. With no room
+  behind him (`cam.lift`) it goes up and looks down instead. `camera.near`
+  shrinks with the boom, and `post.js` has to be told.
+- **A delve opens with room behind him.** You come in at `ROOM.start`, not
+  at the door: 6.8 m of boom behind a man at the door was behind the wall.
+- **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`
+  the boxes and posts beside him and the floor at nine points.
+- **`Mason.box` must pass `glow` on.** It did not, and every lantern in
+  every town cast light from dark glass.
 - **No implicit derivatives inside a branch in the ground shader.**
   `triSample` takes explicit gradients and skips projections, turf, cliff
   and relief that contribute nothing. An implicit `texture2D` or `dFdx`
@@ -601,7 +626,8 @@ it playable on a phone.
 
 - **`node --test checks/*.test.mjs` before pushing** (about 15 s, no
   install). GitHub runs the same on every pull request. It covers syntax,
-  imports, the land on the four seeds, greystones, the road and saves. It
+  imports, the land on the four seeds, greystones, the road, the stair,
+  `solids.js` and saves. It
   never opens a browser, so it says nothing about how the game looks or
   plays. New towns, greystones or save fields belong in it.
 - Verify in the browser preview before publishing; drive frames manually
