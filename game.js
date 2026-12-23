@@ -4556,7 +4556,7 @@ export class Game {
      putting something into the purse. */
   /** Where he is on the map, which underground or indoors is not where he
       stands: there p.x and p.z are places in the room. */
-  get here() { return (this.mode === 'delve' && this.savedOverworldPos) || [this.p.x, this.p.z]; }
+  get here() { return this.mode === 'delve' && this.savedOverworldPos ? this.savedOverworldPos.slice(0, 2) : [this.p.x, this.p.z]; }
   get coinage() { return Money.coinageAt(...this.here); }
   get localPurse() { return Money.good(this.f.purse, this.coinage); }
 
