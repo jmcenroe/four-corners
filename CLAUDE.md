@@ -637,11 +637,29 @@ it playable on a phone.
 - **Unsurveyed country is bare paper, not black.** A cartographer
   leaves what he never saw empty.
 - **Lettering is one pass at the end, strongest first.** Built places,
-  then greystones, then countries; anything overlapping a name already
-  down is dropped, and the dot or glyph stays so you can still see
-  something is there. Countries hunt *up and down* their own length
-  for clear paper — sideways they would end up written over the
-  neighbour, which is how ADEMRE once came to sit on the Eld.
+  then greystones, then countries, then named dots. A name takes the
+  cheapest spot, counting symbols crossed and distance strayed, and
+  never crosses another name; one with no room is dropped and its dot
+  stays. Symbols are drawn over names. Countries hunt mostly *up and
+  down* — sideways they would end up written over the neighbour, which
+  is how ADEMRE once came to sit on the Eld.
+- **The map opens close, on you.** Fitted whole into the window it came
+  out near 400 px on a laptop and could not be read. `mapView` is
+  `{x, z, side}`: a world position and the sheet's size in CSS pixels.
+  It opens at 75% of the browser's width, never under 1000 px. ALL shows
+  the whole sheet. Names are laid out again on a zoom, only moved on a pan.
+- **On a touchpad every swipe on the map pans**, whatever its size; a
+  fast swipe looks just like a wheel notch. Pinch zooms about the cursor.
+- **The map and its key draw from one table, `MARK`.** The old key used
+  the menu icons, and none of them matched the map.
+- **Small places are named by `nameSites` in `world.js`**: delves, camps,
+  inns and iron wheels, from the ground they stand on and their own
+  position, no two alike on a map. The name is `poi.title`; `poi.name`
+  stays for places the world knows. Changing the word lists renames
+  places in existing files. The map prints a name only on clean paper;
+  pointing or tapping gives the name and `mapNote`'s one line for all.
+- **Map canvases are kept per heightmap**, not once per page. A second
+  file with another seed used to open on the first one's map.
 - **A boss says what it will do to you, and is not scaled to you.**
   `warnOfBoss` fires once within 120 m and prints the real arithmetic
   in blows (damage lands as `hearts -= amount / 4`). Scaling boss

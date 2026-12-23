@@ -10,6 +10,62 @@ const $ = id => document.getElementById(id);
 const BARK_AT = new window.THREE.Vector3();
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/* The marks on the big map, each drawn about its own origin. The map
+   and its key both draw from here, so the key cannot show a symbol the
+   map does not use — which is what the old one did: it borrowed the
+   menu icons, and not one of them matched. */
+const MARK = {
+  stoneWoken: `<path d="M0 -11 L7 6 L-7 6 Z" fill="#c8852a" stroke="#3a2b1e" stroke-width="1.4"/>`,
+  stoneAsleep: `<path d="M0 -11 L7 6 L-7 6 Z" fill="rgba(58,43,30,.22)" stroke="#3a2b1e" stroke-width="1.4"/>`,
+  delveDone: `<circle r="5" fill="#c8852a" stroke="#3a2b1e" stroke-width="1.4"/>`,
+  delve: `<circle r="5" fill="#8d7f66" stroke="#3a2b1e" stroke-width="1.4"/>`,
+  camp: `<circle r="3.4" fill="#9e3426" stroke="#3a2b1e" stroke-width="1.2"/>`,
+  inn: `<rect x="-4" y="-4" width="8" height="8" fill="#c8852a" stroke="#3a2b1e" stroke-width="1.2"/>`,
+  // walls seen from above, with the square in the middle
+  town: `<g stroke="#3a2b1e" stroke-width="1.5" fill="#e8dcc0"><rect x="-5.5" y="-5.5" width="11" height="11"/>
+    <rect x="-2" y="-2" width="4" height="4" fill="#3a2b1e" stroke="none"/></g>`,
+  wheel: `<circle r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`,
+  university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
+  place: `<circle r="2.6" fill="#3a2b1e"/>`,
+  you: `<path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/>`,
+  road: `<path d="M-11 0H11" stroke="#e8dcc2" stroke-width="4.2"/><path d="M-11 0H11" stroke="#3e2e20" stroke-width="1.5"/>
+    <path d="M-10 0H11" stroke="#3e2e20" stroke-opacity=".5" stroke-width="4" stroke-dasharray="1 4"/>`,
+  route: `<path d="M-11 5 Q-5 -7 2 -1 T11 -5" stroke="#8a4a22" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  blank: `<rect x="-10" y="-7" width="20" height="14" fill="#e0d1b2" stroke="#3a2b1e" stroke-width=".8" stroke-dasharray="2 2"/>`,
+};
+const MAP_KEY = [
+  ['you', 'You'],
+  ['stoneWoken', 'Waystone, woken'],
+  ['stoneAsleep', 'Waystone, asleep'],
+  ['delveDone', 'Delve, finished'],
+  ['delve', 'Delve, not finished'],
+  ['camp', 'Hostile camp'],
+  ['inn', 'Inn'],
+  ['wheel', 'Iron wheel'],
+  ['town', 'Town'],
+  ['university', 'The University'],
+  ['place', 'Named place'],
+  ['road', 'Great Stone Road'],
+  ['route', 'Your route'],
+  ['blank', 'Not surveyed yet'],
+];
+
+/** What a place on the map is, in one short line, as things stand in this file. */
+function mapNote(poi, f) {
+  switch (poi.kind) {
+    case POI.WAYSTONE: return f.waystones[poi.id] ? 'Waystone, woken'
+      : 'Waystone, asleep. Wake it to fill in the map around it';
+    case POI.DELVE: return f.delves[poi.id] ? 'Delve, finished' : 'Delve. A measure of Alar waits below';
+    case POI.CAMP: return `Hostile camp, ${poi.size} fighters`
+      + (poi.size >= 4 && poi.y > 110 ? ' and a draccus' : '');
+    case POI.INN: return 'Inn. Sleep, heal and save';
+    case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
+    case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
+    case POI.UNIVERSITY: return 'The four-plate door is here';
+  }
+  return '';
+}
+
 const MAP_BIOME = {
   [BIOME.OCEAN]: [28, 62, 112],
   [BIOME.BEACH]: [214, 198, 148],
@@ -291,6 +347,7 @@ export class UI {
 
     game.input.onLockChange = locked => this.renderHint();
     this.armDialogTap();
+    this.armMap(game);
     this.setScheme(this.detectScheme(), false);
     this.renderAllControls();
   }
@@ -883,8 +940,8 @@ export class UI {
 
   /* ---------------- minimap ---------------- */
   ensureBaseMap(game) {
-    if (this.baseMap) return this.baseMap;
     const hm = game.heightmap;
+    if (this.baseMap && this.baseMapOf === hm) return this.baseMap;
     const n = hm.size;
     const cv = document.createElement('canvas');
     cv.width = n; cv.height = n;
@@ -914,7 +971,7 @@ export class UI {
       }
     }
     ctx.putImageData(img, 0, 0);
-    this.baseMap = cv;
+    this.baseMap = cv; this.baseMapOf = hm;
     return cv;
   }
 
@@ -1105,22 +1162,194 @@ export class UI {
     const f = game.f;
     $('mapSub').textContent =
       `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
-    $('mapLegend').innerHTML = [
-      ['waystone', 'waystone'], ['delve', 'delve'], ['camp', 'camp'],
-      ['inn', 'inn'], ['university', 'the University'], ['you', 'you'],
-    ].map(([k, label]) => `<span>${icon(k, 17)}${label}</span>`).join('')
-      + '<span><svg width="17" height="17"><path d="M2 13 Q7 4 15 6" stroke="#8a4a22" stroke-width="2.2" fill="none"/></svg>your route</span>'
-      + '<span class="note">Paper stays blank until you walk it or wake its waystone</span>';
-    this.drawBigMap(game);
+    $('mapLegend').innerHTML = MAP_KEY.map(([k, label]) =>
+      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${MARK[k]}</svg>${label}</span>`).join('');
+    $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom · tap a symbol for its name'
+      : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom · point at a symbol for its name'
+        : 'Drag to move · wheel to zoom · point at a symbol for its name';
+    this.mapSheet = this.makeSheet(game);
+    this.mapView = null;
+    this.layoutMap();
   }
-  closeMap() { $('map').classList.remove('on'); }
+  closeMap() {
+    $('map').classList.remove('on');
+    this.mapView = null; this.mapPoint = null; this.mapPins = null;
+    $('mapTip').classList.remove('on');
+  }
+
+  /* ---------------- moving about the map ----------------
+     The sheet is `side` CSS pixels square and the view is a window onto
+     it, centred on a world position. Fitting the whole sheet into the
+     window was tidy and could not be read: on a laptop it came out near
+     five hundred pixels, with ten-unit lettering drawn at eight. So it
+     opens close, on you, and the whole sheet is one button away. */
+  layoutMap() {
+    if (!$('map').classList.contains('on')) return;
+    const wrap = $('mapwrap'), cv = $('mapcanvas');
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    $('mapmarks').setAttribute('viewBox', `0 0 ${w} ${h}`);
+    this.mapSize = { w, h, dpr };
+    const p = this.game.p;
+    if (!this.mapView) this.mapView = { x: p.x, z: p.z, side: this.mapSides().open };
+    this.zoomMap(1);
+  }
+
+  /** The three sizes that matter: the whole sheet, how it opens, and how close it goes. */
+  mapSides() {
+    const { w, h } = this.mapSize;
+    const all = Math.min(w, h);
+    const open = Math.max(all, 1000, innerWidth * 0.75);
+    return { all, open, max: open * 2.5 };
+  }
+
+  /** Zoom by a factor, holding still whatever is under (ax, ay) in the window. */
+  zoomMap(by, ax, ay) {
+    const v = this.mapView;
+    if (!v) return;
+    const { w, h } = this.mapSize, s = this.mapSides();
+    const world = this.game.heightmap.half * 2;
+    const next = Math.max(s.all, Math.min(s.max, v.side * by));
+    if (ax !== undefined) {
+      const k = world / v.side - world / next;
+      v.x += (ax - w / 2) * k; v.z += (ay - h / 2) * k;
+    }
+    v.side = next;
+    this._mapMarksDirty = true;
+    this.panMap(0, 0);
+  }
+
+  /** Slide the window by CSS pixels, and never off the edge of the paper. */
+  panMap(dx, dy) {
+    const v = this.mapView;
+    if (!v) return;
+    const { w, h } = this.mapSize, half = this.game.heightmap.half;
+    const per = half * 2 / v.side;
+    const hold = (at, span) => {
+      const room = half - (span / 2) * per;
+      return room <= 0 ? 0 : Math.max(-room, Math.min(room, at));
+    };
+    v.x = hold(v.x + dx * per, w); v.z = hold(v.z + dy * per, h);
+    this.mapMovedAt = performance.now();
+    if (this._mapFrame) return;
+    this._mapFrame = requestAnimationFrame(() => {
+      this._mapFrame = 0;
+      if (this.mapView) this.drawBigMap(this.game);
+    });
+  }
+
+  centreMap() {
+    const v = this.mapView, p = this.game.p;
+    if (!v) return;
+    v.x = p.x; v.z = p.z; v.side = this.mapSides().open;
+    this.zoomMap(1);
+  }
+
+  /** Held keys and a pad's sticks, once a frame while the map is up. */
+  steerMap(inp, dt) {
+    const pad = inp.pad || {};
+    const on = (...c) => inp.down(...c) ? 1 : 0;
+    const x = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA') + (pad.lx || 0);
+    const y = on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW') + (pad.ly || 0);
+    const z = on('Equal', 'NumpadAdd') - on('Minus', 'NumpadSubtract') - (pad.ry || 0);
+    if (z) this.zoomMap(Math.exp(z * dt * 1.8));
+    if (x || y) this.panMap(x * dt * 700, y * dt * 700);
+  }
+
+  armMap(game) {
+    const root = $('map'), wrap = $('mapwrap');
+    const at = e => {
+      const r = wrap.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+    $('mapIn').onclick = () => this.zoomMap(1.4);
+    $('mapOut').onclick = () => this.zoomMap(1 / 1.4);
+    $('mapAll').onclick = () => this.zoomMap(0);
+    $('mapMe').onclick = () => this.centreMap();
+    $('mapKeyBtn').onclick = () => root.classList.toggle('key');
+    addEventListener('resize', () => this.layoutMap());
+
+    /* The whole overlay listens, not just the paper: a pinch that lands
+       on the key would otherwise zoom the browser page instead. */
+    root.addEventListener('wheel', e => {
+      const onPaper = wrap.contains(e.target);
+      if (!e.ctrlKey && !onPaper) return;       // the key may need to scroll
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      const [ax, ay] = at(e);
+      const about = onPaper ? [ax, ay] : [];
+      if (e.ctrlKey) {
+        const d = Math.max(-40, Math.min(40, e.deltaY * unit));
+        this.zoomMap(Math.exp(-d * 0.01), ...about);
+        return;
+      }
+      game.input.sniffDevice(e);
+      /* On a touchpad every swipe moves the paper, however hard: a fast
+         one looks exactly like a wheel notch. It scrolls the way any
+         page does on that machine. */
+      const notch = !game.input.usingTrackpad && e.deltaX === 0
+        && (e.deltaMode === 1 || Math.abs(e.deltaY) >= 60);
+      if (notch) this.zoomMap(e.deltaY < 0 ? 1.2 : 1 / 1.2, ax, ay);
+      else this.panMap(e.deltaX * unit, e.deltaY * unit);
+    }, { passive: false });
+
+    // Safari reports a trackpad pinch as gesture events; on a phone the pointers below do it
+    let scale = 1;
+    root.addEventListener('gesturestart', e => { e.preventDefault(); scale = e.scale; });
+    root.addEventListener('gesturechange', e => {
+      e.preventDefault();
+      if (game.input.touch) return;
+      this.zoomMap(e.scale / scale, ...(wrap.contains(e.target) ? at(e) : []));
+      scale = e.scale;
+    });
+
+    /* Pointing shows a name; so does a tap, for a finger that cannot hover.
+       The point is kept so a pan or a zoom under a still pointer is right. */
+    const point = (e, reach) => {
+      const on = e && !e.target.closest('button');
+      this.mapPoint = on ? { x: at(e)[0], y: at(e)[1], reach } : null;
+      if (this.mapAt) this.showMapTip();
+    };
+    wrap.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') point(e, 13); });
+    wrap.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') point(null); });
+    wrap.addEventListener('click', e => point(e, this.game.input.touch ? 26 : 13));
+    const held = new Map();
+    wrap.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      held.set(e.pointerId, at(e));
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* a nicety */ }
+    });
+    wrap.addEventListener('pointermove', e => {
+      const was = held.get(e.pointerId);
+      if (!was) return;
+      const now = at(e);
+      if (held.size === 1) this.panMap(was[0] - now[0], was[1] - now[1]);
+      else {
+        const other = [...held].find(([id]) => id !== e.pointerId)[1];
+        const gap = q => Math.max(20, Math.hypot(q[0] - other[0], q[1] - other[1]));
+        const mid = q => [(q[0] + other[0]) / 2, (q[1] + other[1]) / 2];
+        const a = mid(was), b = mid(now);
+        this.panMap(a[0] - b[0], a[1] - b[1]);
+        this.zoomMap(gap(now) / gap(was), b[0], b[1]);
+      }
+      held.set(e.pointerId, now);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      wrap.addEventListener(ev, e => held.delete(e.pointerId));
+    }
+    wrap.addEventListener('dblclick', e => {
+      if (!e.target.closest('button')) this.zoomMap(1.6, ...at(e));
+    });
+  }
 
   /* The engraved land, baked once per world. Separate from the minimap's
      base: the dial wants colour you can read in a glance out of the
      corner of your eye, and this wants ink. */
   ensureParchment(game) {
-    if (this.parchment) return this.parchment;
     const hm = game.heightmap;
+    if (this.parchment && this.parchmentOf === hm) return this.parchment;
     const n = hm.size;
     const cv = document.createElement('canvas');
     cv.width = n; cv.height = n;
@@ -1222,45 +1451,60 @@ export class UI {
       }
     }
     ctx.putImageData(img, 0, 0);
-    this.parchment = cv;
+    this.parchment = cv; this.parchmentOf = hm;
     return cv;
   }
 
-  drawBigMap(game) {
+  /** The land with unsurveyed country papered over, made once per opening. */
+  makeSheet(game) {
     const base = this.ensureParchment(game);
-    const cv = $('mapcanvas');
+    const hm = game.heightmap, S = 1024;
+    const cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
     const c = cv.getContext('2d');
-    const S = cv.width;
-    const hm = game.heightmap;
-    c.clearRect(0, 0, S, S);
-    c.fillStyle = '#e2d3b4';
-    c.fillRect(0, 0, S, S);
     c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
     c.drawImage(base, 0, 0, S, S);
 
     /* Unsurveyed country goes back to bare paper rather than black.
        A map does not darken what the cartographer never saw — it just
        has nothing on it there, and the few marks that are there read
-       all the louder for the space around them. */
-    const img = c.getImageData(0, 0, S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) {
-      const cz = Math.round(((y / S) * (hm.half * 2) - hm.half) / 128);
-      for (let x = 0; x < S; x++) {
-        const cx = Math.round(((x / S) * (hm.half * 2) - hm.half) / 128);
+       all the louder for the space around them. Whole pixels only, or
+       the translucent squares show a seam where they meet. */
+    c.fillStyle = 'rgba(224,209,178,.86)';
+    const px = cell => Math.round(((cell - 0.5) * 128 + hm.half) / (hm.half * 2) * S);
+    const reach = Math.ceil(hm.half / 128) + 1;
+    for (let cz = -reach; cz <= reach; cz++) {
+      for (let cx = -reach; cx <= reach; cx++) {
         let lit = false;
         for (let j = -1; j <= 1 && !lit; j++) for (let i = -1; i <= 1; i++) {
           if (game.f.seen[(cx + i) + ',' + (cz + j)]) { lit = true; break; }
         }
-        if (!lit) {
-          const k = (y * S + x) * 4;
-          d[k] = d[k] * 0.14 + 193; d[k + 1] = d[k + 1] * 0.14 + 180; d[k + 2] = d[k + 2] * 0.14 + 153;
-        }
+        if (!lit) c.fillRect(px(cx), px(cz), px(cx + 1) - px(cx), px(cz + 1) - px(cz));
       }
     }
-    c.putImageData(img, 0, 0);
+    return cv;
+  }
 
+  /* Everything on the sheet is placed in sheet pixels, 0 to `side`, and
+     the window slides over that. Marks and lettering are laid out again
+     only when the zoom changes; a pan just moves them. */
+  drawBigMap(game) {
+    const { w, h, dpr } = this.mapSize;
+    const v = this.mapView, S = v.side;
+    const hm = game.heightmap;
     const toX = x => ((x + hm.half) / (hm.half * 2)) * S;
+    const ox = w / 2 - toX(v.x), oy = h / 2 - toX(v.z);
+    // ink and lettering grow with the sheet, but only between legible and loud
+    const u = Math.max(1.15, Math.min(w < 600 ? 1.3 : 1.6, S / 640));
+
+    const c = $('mapcanvas').getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, w * dpr, h * dpr);
+    c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(this.mapSheet, 0, 0, S, S);
 
     // the Great Stone Road, drawn as a surveyed line: a pale bed under ink
     if (game.roadPoints) {
@@ -1268,9 +1512,9 @@ export class UI {
       c.beginPath();
       game.roadPoints.forEach(([rx, rz], i) =>
         i ? c.lineTo(toX(rx), toX(rz)) : c.moveTo(toX(rx), toX(rz)));
-      c.lineWidth = 4.2; c.strokeStyle = 'rgba(232,220,194,.85)'; c.stroke();
-      c.lineWidth = 1.5; c.strokeStyle = 'rgba(62,46,32,.75)'; c.stroke();
-      c.setLineDash([1, 5]); c.lineWidth = 3.4;
+      c.lineWidth = 4.2 * u; c.strokeStyle = 'rgba(232,220,194,.85)'; c.stroke();
+      c.lineWidth = 1.5 * u; c.strokeStyle = 'rgba(62,46,32,.75)'; c.stroke();
+      c.setLineDash([u, 5 * u]); c.lineWidth = 3.4 * u;
       c.strokeStyle = 'rgba(62,46,32,.45)'; c.stroke();
       c.setLineDash([]);
     }
@@ -1279,7 +1523,7 @@ export class UI {
        printed road — this part of the map is yours */
     const tr = game.f.trail;
     if (tr && tr.length > 3) {
-      c.lineWidth = 2.1; c.strokeStyle = 'rgba(138,74,34,.8)';
+      c.lineWidth = 2.1 * u; c.strokeStyle = 'rgba(138,74,34,.8)';
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
       for (let i = 0; i < tr.length; i += 2) {
@@ -1294,11 +1538,51 @@ export class UI {
     c.lineWidth = 2.4; c.strokeRect(7, 7, S - 14, S - 14);
     c.lineWidth = 0.9; c.strokeRect(14, 14, S - 28, S - 28);
 
+    if (this._mapMarksDirty) {
+      this._mapMarksDirty = false;
+      this.letterMap(game, S, u);
+    }
+    $('mapWorld').setAttribute('transform', `translate(${ox} ${oy})`);
+    this.mapAt = { ox, oy };
+    this.showMapTip();
+    $('mapNorth').setAttribute('transform', `translate(${w - 44} ${h - 42})`);
+  }
+
+  /** The name and one line about whatever is under the pointer, or was tapped. */
+  showMapTip() {
+    const tip = $('mapTip'), q = this.mapPoint;
+    let near = null;
+    if (q && this.mapView && this.mapPins) {
+      let best = Infinity;
+      for (const pin of this.mapPins) {
+        const d = Math.hypot(pin.x + this.mapAt.ox - q.x, pin.y + this.mapAt.oy - q.y);
+        if (d < best && d < Math.max(pin.r + 5, q.reach)) { best = d; near = pin; }
+      }
+    }
+    tip.classList.toggle('on', !!near);
+    if (!near) return;
+    if (this._tipFor !== near) {
+      this._tipFor = near;
+      tip.firstElementChild.textContent = near.name;
+      tip.lastElementChild.textContent = near.note;
+    }
+    const { w } = this.mapSize, tw = tip.offsetWidth, th = tip.offsetHeight;
+    const x = near.x + this.mapAt.ox, y = near.y + this.mapAt.oy;
+    const above = y - near.r - 8 - th;
+    tip.style.left = Math.max(6, Math.min(w - tw - 6, x - tw / 2)) + 'px';
+    tip.style.top = (above > 6 ? above : y + near.r + 8) + 'px';
+  }
+
+  letterMap(game, S, u) {
+    const tips = this.mapPins = [];
+    const hm = game.heightmap;
     // markers and lettering
-    const marks = $('mapmarks');
-    marks.innerHTML = '';
+    const marks = $('mapWorld');
     const toPx = (x, z) => [((x + hm.half) / (hm.half * 2)) * S, ((z + hm.half) / (hm.half * 2)) * S];
-    const add = (html) => marks.insertAdjacentHTML('beforeend', html);
+    let marked = '', written = '';      // lettering goes under the symbols
+    const add = html => { marked += html; };
+    const mark = (k, x, y, turn = 0) =>
+      `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${u})">${MARK[k]}</g>`;
 
     /* Lettering is laid down in one pass at the end, not as each thing
        is drawn, because a map that lets its names overlap is unreadable
@@ -1308,24 +1592,41 @@ export class UI {
        cartographer does, and why small places lose their labels on a
        crowded sheet and keep their dots. */
     const placed = [];
-    const widthOf = (t, size, sp) => t.length * (size * 0.58 + sp * 0.9);
-    const fits = (bx, by, bw, bh) => {
-      for (const q of placed) {
-        if (bx < q[0] + q[2] && bx + bw > q[0] && by < q[1] + q[3] && by + bh > q[1]) return false;
-      }
-      return true;
+    /* A name printed over a symbol hides the thing it was meant to point
+       at, so symbols hold their ground too: each spot costs what it
+       crosses plus how far it strays, the cheapest wins, and symbols are
+       drawn on top. Straying has to cost: without it THE ATURAN EMPIRE
+       left Atur for the empty middle of the map. Names never cross. */
+    const pins = [];
+    const pin = (x, y, r) => pins.push([x - r * u, y - r * u, r * 2 * u, r * 2 * u]);
+    const pen = document.createElement('canvas').getContext('2d');
+    const widthOf = (text, st) => {
+      pen.font = `${st.size * u}px "${st.family}"`;
+      return pen.measureText(text).width + text.length * st.sp * u;
     };
-    const letter = (x, y, text, st, anchor, dot) => {
-      const w = widthOf(text, st.size, st.sp), h = st.size * 1.5;
-      const bx = anchor === 'middle' ? x - w / 2 : x;
-      if (bx < 10 || bx + w > S - 10 || y < 20 || y > S - 14) return false;
-      if (!fits(bx, y - h * 0.75, w, h)) return false;
-      placed.push([bx, y - h * 0.75, w, h]);
-      add(`<g opacity="${st.op}">${dot || ''}<text x="${x}" y="${y}" text-anchor="${anchor}"
-        fill="${st.fill}" font-size="${st.size}" font-family="${st.family}"
-        letter-spacing="${st.sp}" stroke="#e4d6b8" stroke-width="2.6"
-        paint-order="stroke">${esc(text)}</text></g>`);
-      return true;
+    const crossed = (list, [bx, by, bw, bh]) => list.filter(q =>
+      bx < q[0] + q[2] && bx + bw > q[0] && by < q[1] + q[3] && by + bh > q[1]).length;
+    /** `spots` gives left-hand baselines to try, each as [x, y, cost of being there]. */
+    const letter = (text, st, spots, most = Infinity) => {
+      const w = widthOf(text, st), size = st.size * u, gap = 3 * u;
+      const boxes = spots(w, size).map(([x, y, far = 0]) => ({ x, y, far, box: [x - gap, y - size * 0.8 - gap, w + gap * 2, size + gap * 2] }))
+        .filter(({ x, y, box }) => x > 18 && x + w < S - 18 && y - size > 16 && y < S - 20 && !crossed(placed, box));
+      let to = null, least = most;
+      for (const b of boxes) {
+        const n = crossed(pins, b.box) + b.far;
+        if (n < least) { least = n; to = b; }
+      }
+      if (!to) return;
+      placed.push(to.box);
+      written += `<text x="${to.x}" y="${to.y}" opacity="${st.op}" fill="${st.fill}" font-size="${size}"
+        font-family="${st.family}" letter-spacing="${st.sp * u}" stroke="#e4d6b8" stroke-width="${2.8 * u}"
+        paint-order="stroke">${esc(text)}</text>`;
+    };
+    // a name beside a symbol of radius r: right of it, left, then under and over
+    const beside = (x, y, r) => (w, size) => {
+      const g = (r + 5) * u, mid = y + size * 0.35;
+      return [[x + g, mid], [x - g - w, mid], [x - w / 2, y + g + size * 0.8], [x - w / 2, y - g],
+        [x + g, mid + size], [x + g, mid - size], [x - g - w, mid + size], [x - g - w, mid - size]].map((q, i) => [...q, i * 0.1]);
     };
 
     /* The names of countries are common knowledge — a map you buy in
@@ -1339,45 +1640,52 @@ export class UI {
       city: { size: 10, family: 'Barlow Semi Condensed', sp: 1.6, fill: '#3a2b1e', op: 1 },
       town: { size: 9.5, family: 'Barlow Semi Condensed', sp: 1.5, fill: '#3a2b1e', op: 1 },
       poi: { size: 10, family: 'Barlow Semi Condensed', sp: 1.6, fill: '#3a2b1e', op: 1 },
+      spot: { size: 8, family: 'Barlow Semi Condensed', sp: 0.3, fill: '#3a2b1e', op: 1 },
       univ: { size: 11, family: 'Cinzel', sp: 1.8, fill: '#3a2b1e', op: 1 },
     };
 
     /* Symbols first, and all of them: a dropped label still leaves a
        mark on the map, so you can see there is something there. */
     const named = [];        // waystones: the spine of the game
+    const small = [];        // everything else, by the names in `title`
+    const RANK = [POI.INN, POI.STATUE, POI.DELVE, POI.CAMP];
     const built = [];        // towns and the University: where people are
     for (const poi of game.pois) {
       const [mx, my] = toPx(poi.x, poi.z);
       const cx = Math.round(poi.x / 128), cz = Math.round(poi.z / 128);
       if (!game.f.seen[cx + ',' + cz] && poi.kind !== POI.UNIVERSITY) continue;
+      const put = (k, r) => {
+        add(mark(k, mx, my)); pin(mx, my, r);
+        if (poi.title) small.push([mx, my, poi.title, r, RANK.indexOf(poi.kind)]);
+        tips.push({ x: mx, y: my, r: r * u, name: poi.title || poi.name, note: mapNote(poi, game.f) });
+      };
       if (poi.kind === POI.WAYSTONE) {
-        const lit = game.f.waystones[poi.id];
-        add(`<path d="M${mx} ${my - 11} L${mx + 7} ${my + 6} L${mx - 7} ${my + 6} Z"
-             fill="${lit ? '#c8852a' : 'rgba(58,43,30,.22)'}" stroke="#3a2b1e" stroke-width="1.4"/>`);
-        named.push([mx + 11, my + 4, poi.name, LABEL.poi]);
-      } else if (poi.kind === POI.DELVE) {
-        add(`<circle cx="${mx}" cy="${my}" r="5" fill="${game.f.delves[poi.id] ? '#c8852a' : '#8d7f66'}" stroke="#3a2b1e" stroke-width="1.4"/>`);
-      } else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) {
-        add(`<circle cx="${mx}" cy="${my}" r="3.4" fill="#9e3426" stroke="#3a2b1e" stroke-width="1.2"/>`);
-      } else if (poi.kind === POI.INN) {
-        add(`<rect x="${mx - 4}" y="${my - 4}" width="8" height="8" fill="#c8852a" stroke="#3a2b1e" stroke-width="1.2"/>`);
-      } else if (poi.kind === POI.TOWN) {
-        /* A town is the loudest thing on a map that is mostly empty
-           country, and it had no mark on this one at all. Walls seen
-           from above: a square with its gate open on one side. */
-        add(`<g stroke="#3a2b1e" stroke-width="1.5" fill="#e8dcc0">
-             <rect x="${mx - 5.5}" y="${my - 5.5}" width="11" height="11"/>
-             <rect x="${mx - 2}" y="${my - 2}" width="4" height="4" fill="#3a2b1e" stroke="none"/></g>`);
-        built.push([mx + 10, my + 4, poi.name, LABEL.univ]);
-      } else if (poi.kind === POI.STATUE) {
-        add(`<circle cx="${mx}" cy="${my}" r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`);
+        put(game.f.waystones[poi.id] ? 'stoneWoken' : 'stoneAsleep', 9);
+        named.push([mx, my, poi.name, LABEL.poi, 7]);
+      } else if (poi.kind === POI.DELVE) put(game.f.delves[poi.id] ? 'delveDone' : 'delve', 6);
+      else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) put('camp', 4);
+      else if (poi.kind === POI.INN) put('inn', 5);
+      else if (poi.kind === POI.STATUE) put('wheel', 4);
+      else if (poi.kind === POI.TOWN) {
+        put('town', 7);
+        built.push([mx, my, poi.name, LABEL.univ, 6]);
       } else if (poi.kind === POI.UNIVERSITY) {
-        add(`<circle cx="${mx}" cy="${my}" r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`);
-        built.push([mx + 14, my + 4, 'THE UNIVERSITY', LABEL.univ]);
+        put('university', 10);
+        built.push([mx, my, 'THE UNIVERSITY', LABEL.univ, 10]);
       }
     }
+    const [px, py] = toPx(game.p.x, game.p.z);
+    pin(px, py, 10);
+    // every dot has to be down before the first name goes looking for room
+    const dots = PLACES.filter(pl => (pl.kind === 'city' || pl.kind === 'town')
+      && !named.concat(built).some(l => l[2] === pl.name)
+      && game.f.seen[Math.round(pl.x / 128) + ',' + Math.round(pl.z / 128)]);
+    for (const pl of dots) {
+      const [x, y] = toPx(pl.x, pl.z);
+      add(mark('place', x, y)); pin(x, y, 3);
+      tips.push({ x, y, r: 3 * u, name: pl.name, note: 'Named place. Nothing to visit yet' });
+    }
 
-    const seen = (x, z) => !!game.f.seen[Math.round(x / 128) + ',' + Math.round(z / 128)];
     const builtNames = new Set(built.map(l => l[2]));
     const taken = new Set([...named, ...built].map(l => l[2]));
 
@@ -1393,53 +1701,50 @@ export class UI {
        middle is busy it hunts outward for clear paper. Putting it
        last without that had Ademre and the Stormwal vanish off a map
        that had plenty of room for both. */
-    for (const l of built) letter(l[0], l[1], l[2], l[3], 'start');
+    for (const l of built) letter(l[2], l[3], beside(l[0], l[1], l[4]));
     // a greystone standing in a town does not need the name written twice
-    for (const l of named) if (!builtNames.has(l[2])) letter(l[0], l[1], l[2], l[3], 'start');
+    for (const l of named) if (!builtNames.has(l[2])) letter(l[2], l[3], beside(l[0], l[1], l[4]));
     /* The hunt is mostly up and down the page on purpose. A country
        can be lettered anywhere along its own length without lying,
        but slide one sideways far enough and it ends up written over
        its neighbour — the first version let ADEMRE wander seven
        hundred metres west and sit on the Eld. */
-    const HUNT = [[0, 0], [0, -28], [0, 28], [0, -56], [0, 56], [-42, 0], [42, 0],
-      [-42, -44], [42, -44], [-42, 44], [42, 44], [0, -86], [0, 86]];
+    const HUNT = [];
+    for (let d = 0; d <= 98; d += 14) {
+      for (const oy of d ? [-d, d] : [0]) for (const ox of [0, -21, 21, -42, 42]) HUNT.push([ox, oy]);
+    }
+    const k = S / 640;                  // the hunt is over ground, not over paper
     for (const pl of PLACES) {
       if (pl.kind === 'city' || pl.kind === 'town') continue;
       if (taken.has(pl.name)) continue;
       const [lx, ly] = toPx(pl.x, pl.z);
-      for (const [ox, oy] of HUNT) {
-        if (letter(lx + ox, ly + oy, pl.name, LABEL[pl.kind] || LABEL.nation, 'middle')) break;
-      }
+      letter(pl.name, LABEL[pl.kind] || LABEL.nation, (w, size) =>
+        HUNT.map(([ox, oy]) => [lx + ox * k - w / 2, ly + oy * k + size * 0.35, Math.hypot(ox * 1.6, oy) / 24]));
     }
     // and last, the names with nothing standing on them yet
-    for (const pl of PLACES) {
-      if (pl.kind !== 'city' && pl.kind !== 'town') continue;
-      if (taken.has(pl.name) || !seen(pl.x, pl.z)) continue;
+    for (const pl of dots) {
       const [lx, ly] = toPx(pl.x, pl.z);
-      add(`<circle cx="${lx}" cy="${ly}" r="2.6" fill="#3a2b1e"/>`);
-      letter(lx + 6, ly + 3.4, pl.name, LABEL[pl.kind], 'start');
+      letter(pl.name, LABEL[pl.kind], beside(lx, ly, 2));
+    }
+
+    /* The small places take what room is left, and only clean paper: a
+       name crossing a symbol is worse than none when pointing at the
+       symbol gives you the name anyway. Zoomed right in there is ground
+       enough that the last few are let through regardless. */
+    const most = S > this.mapSides().open * 2 ? Infinity : 1;
+    for (const [x, y, text, r] of small.sort((a, b) => a[4] - b[4])) {
+      letter(text, LABEL.spot, beside(x, y, r - 2), most);
     }
 
     /* The map is drawn north-up and unrotated, so world +x runs right and
        world +z runs down the page. The glyph points up at zero rotation,
        and SVG rotates clockwise, so a heading h wants 180deg - h — not h
        itself, which is the mirrored version the arrow used to show. */
-    const [px, py] = toPx(game.p.x, game.p.z);
     const moving = Math.hypot(game.p.vx, game.p.vz) > 0.6;
     const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
     const a = 180 - head * 180 / Math.PI;
-    add(`<g transform="translate(${px} ${py}) rotate(${a})">
-      <path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/></g>`);
-
-    // north, bottom right, drawn rather than written
-    const nx = S - 52, ny = S - 52;
-    add(`<g opacity=".72" fill="none" stroke="#3a2b1e" stroke-width="1.3">
-      <circle cx="${nx}" cy="${ny}" r="19"/>
-      <path d="M${nx} ${ny - 26} L${nx + 5} ${ny} L${nx} ${ny + 26} L${nx - 5} ${ny} Z" fill="#3a2b1e" stroke="none"/>
-      <path d="M${nx - 26} ${ny} L${nx} ${ny - 4} L${nx + 26} ${ny} L${nx} ${ny + 4} Z" fill="rgba(58,43,30,.35)" stroke="none"/>
-      <path d="M${nx} ${ny - 26} L${nx + 5} ${ny} L${nx} ${ny - 7} Z" fill="#9e3426" stroke="none"/>
-      </g><text x="${nx}" y="${ny - 31}" text-anchor="middle" fill="#3a2b1e" font-size="11"
-      font-family="Cinzel" letter-spacing="1" stroke="#e4d6b8" stroke-width="2.4" paint-order="stroke">N</text>`);
+    add(mark('you', px, py, a));
+    marks.innerHTML = written + marked;
   }
 
   /* ---------------- game over ---------------- */

@@ -1953,7 +1953,10 @@ export class Game {
 
     if (this.state === 'map') {
       if (inp.hit('Escape') || inp.hit('Tab') || inp.hit('Pad_select')) this.closeMap();
-      this.renderWorld(dt, 0);
+      else this.ui.steerMap(inp, dt);
+      /* The world is only a blur behind the paper. Leave its last frame up
+         while the map is moving, so a slow machine has that time for the map. */
+      if (performance.now() - (this.ui.mapMovedAt || 0) > 250) this.renderWorld(dt, 0);
       return;
     }
 
@@ -3149,7 +3152,8 @@ export class Game {
       const camp = this.enemies.filter(x => x.campId === e.campId && x.alive);
       if (!camp.length) {
         this.f.camps[e.campId] = 1;
-        this.ui.toast('THE CAMP IS QUIET');
+        const where = this.pois.find(q => q.id === e.campId);
+        this.ui.toast((where && where.title ? where.title.toUpperCase() : 'THE CAMP') + ' IS QUIET');
         this.audio.sfx('discover');
         const node = this.propNodes.get(e.campId);
         if (node) this.dropPickup('chestLoot', node.poi.x, node.poi.y + 1.2, node.poi.z + 2.5);
@@ -3863,7 +3867,7 @@ export class Game {
       } else if (poi.kind === POI.DELVE) {
         if (d < 6) {
           const done = this.f.delves[id];
-          this.ui.setPrompt('GO DOWN', 'KeyE');
+          this.ui.setPrompt('GO DOWN  ·  ' + poi.title.toUpperCase(), 'KeyE');
           if (inp.hit('KeyE', 'Pad_a')) this.enterDelve(node);
         }
       } else if (poi.kind === POI.CHEST) {

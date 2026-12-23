@@ -1120,6 +1120,54 @@ export function roadDist(x, z) {
 }
 
 /** All POIs, built once at load. */
+/* ============================================================
+   What the small places are called
+
+   A map of seventy unnamed dots gives you nothing to say about where
+   you were. Every delve, camp, inn and iron wheel gets a name made of
+   the ground it stands on, picked by its own position so a file keeps
+   the same names every time it is opened, and never used twice on one
+   map. They are this game's own names, not the books'. They go in
+   `title`, not `name`: `name` is for places the world knows about.
+   ============================================================ */
+const GROUND_WORDS = {
+  [BIOME.BEACH]: ['Saltwind', 'Gull', 'Driftwood', 'Shingle', 'Wrack', 'Tidemark', 'Cockle'],
+  [BIOME.FIELD]: ['Barley', 'Larkfield', 'Haycart', 'Clover', 'Stubble', 'Meadowsweet', 'Furrow', 'Thistle', 'Hedgerow', 'Plover'],
+  [BIOME.FOREST]: ['Bracken', 'Rootbound', 'Foxfire', 'Hollow Oak', 'Mossback', 'Deadfall', 'Birchbark', 'Owlwood', 'Ivy', 'Badger'],
+  [BIOME.HIGHLAND]: ['Slate', 'Windgap', 'Ravenstone', 'Scree', 'Goatspath', 'Cairn', 'Heather', 'Flint', 'Highstone', 'Kestrel'],
+  [BIOME.SNOW]: ['Hoarfrost', 'Whitecap', 'Icemelt', 'Snowblind', 'Coldwater', 'Rime', 'Drift'],
+  [BIOME.DESERT]: ['Dustbowl', 'Dry Gulch', 'Sunstruck', 'Redsand', 'Bleached Bone', 'Scorpion', 'Parched'],
+  [BIOME.MARSH]: ['Reedbed', 'Heron', 'Mire', 'Peat', 'Bogwater', 'Willow', 'Midge'],
+  [BIOME.VOLCANO]: ['Cinderfall', 'Black Glass', 'Ashbed', 'Smokehole', 'Clinker', 'Scorch', 'Soot'],
+};
+const SITE_WORDS = {
+  [POI.DELVE]: ['Stair', 'Sink', 'Cistern', 'Undercroft', 'Drain', 'Well', 'Cellar'],
+  [POI.CAMP]: ['Camp', 'Hideout', 'Lookout', 'Den', 'Roost', 'Burrow'],
+  [POI.STATUE]: ['Wheel'],
+};
+const INN_NAMES = ['The Lame Heron', 'The Copper Ladle', 'The Wet Boot', 'The Second Helping',
+  'The Mended Kettle', 'The Sleeping Mule', 'The Crooked Chimney', 'The Warm Side',
+  'The Three Spoons', 'The Honest Pint', 'The Last Lamp', 'The Dry Cloak'];
+
+function nameSites(list) {
+  const used = new Set();
+  for (const poi of list) {
+    let from;
+    if (poi.kind === POI.INN) from = INN_NAMES;
+    else if (SITE_WORDS[poi.kind]) {
+      const ground = GROUND_WORDS[biomeAt(poi.x, poi.z, poi.y, 0)] || GROUND_WORDS[BIOME.FIELD];
+      from = ground.flatMap(g => SITE_WORDS[poi.kind].map(s => g + ' ' + s));
+    } else continue;
+    const at = Math.floor(hash2(Math.round(poi.x), Math.round(poi.z), 83) * from.length);
+    for (let i = 0; i < from.length && !poi.title; i++) {
+      const t = from[(at + i) % from.length];
+      if (!used.has(t)) poi.title = t;
+    }
+    if (!poi.title) poi.title = from[at];       // more sites than names: repeat one
+    used.add(poi.title);
+  }
+}
+
 export function buildPOIs() {
   const list = [];
   const push = (kind, x, z, extra) => {
@@ -1235,6 +1283,7 @@ export function buildPOIs() {
       }
     }
   }
+  nameSites(list);
   return list;
 }
 

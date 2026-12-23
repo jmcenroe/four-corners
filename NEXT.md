@@ -446,8 +446,9 @@ draw calls and 445k triangles — nowhere near geometry-bound.
   slightly wrong on a phone.
 - Landscape is untested. The button grid is 190 px square and the stick
   136 px; at 375 px wide in portrait they just clear each other.
-- The pause and map panels are desktop panels. They open and they are
-  usable, but nothing about them was designed for a thumb.
+- The pause panel is a desktop panel. It opens and is usable, but
+  nothing about it was designed for a thumb. (The map is done: drag,
+  pinch, and a KEY button.)
 
 ---
 
