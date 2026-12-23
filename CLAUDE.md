@@ -627,8 +627,7 @@ it playable on a phone.
   built into it, the same arch held level reads as dropped on it.
   Those props are deliberately excluded from the dig: a flat pad under
   a pitched slab only fights the pitch.
-- **Buildings get the ground cut to fit; the apron only covers the
-  rim.** `levelSites()` digs a flat pad into the baked field after
+- **Buildings get the ground cut to fit.** `levelSites()` digs a flat pad into the baked field after
   `buildPOIs`, taking the **median** of the ground it covers so cut and
   fill are about equal and the terrace reads as dug rather than dropped
   on. It must run after `bakeTerrain` (sites are chosen from eroded
@@ -643,17 +642,25 @@ it playable on a phone.
 - **A building is sited at its own scale.** `slopeAt(x, z)` samples at
   1.4 m; anything with a flat base is tested with `slopeAt(x, z, 5.5)`
   as well, or it gets placed on ground it does not stand on.
-- **`collide` and `footprint` are not the same number.** `collide` is
-  how far you are pushed back; `footprint` is how much hillside the
-  ground apron has to cover. A delve has a small collision radius
-  because you walk onto its slab, and a five-metre slab to hold up.
-  Reading one for the other left buildings in the air — the inn
-  (`collide: 0`) got no apron at all. `buildProp` now measures the
-  base off the geometry with `baseFootprint()` and treats a declared
-  `footprint` as a *floor*, not a ceiling; a declared **0** still
-  means "I ground myself" and is honoured exactly (towns, fae ring).
-  The buried depth scales with the relief across the footprint, since
-  a fixed 2.6 m is plenty on a meadow and nothing on a hillside.
+- **Nothing is propped up on a slab.** An apron used to be fitted round
+  every prop to hide the gap under it, and on a slope it stood out as a
+  black shelf. Now a building has `FOOTING` metres of its own foundation
+  in the hill; loose pieces go in `userData.loose` and each is put on the
+  ground beneath it; `userData.lie` pitches a chest or a stair to the
+  slope and digs in whatever the clamp leaves over.
+- **Ask for the ground where a piece ends up after its prop is turned.**
+  Asked for before the turn, a ring of stones was seated on the far side
+  of the hill and hung in the air on this one.
+- **A stone is bedded in the ground you can see.** The mesh is a 2.4 m
+  lattice, up to 0.36 m under `heightAt` in a dip, so `heightAt` alone
+  leaves things hovering: use the lower of it and `drawnAt`. A piece with
+  `userData.bed` (its radius) goes half its height into the lowest ground
+  under its rim. Check floating against `drawnAt`, never `heightAt`.
+- **Grass grows up against what stands in it.** `footOf` lists the feet,
+  `growRound` hands them to `flora.js`, which plants tufts and a low
+  shrub there. A new kind of standing thing goes in `footOf`.
+- **A grass sector must hold all that is sown in it.** `perSector` was
+  1400 against 2080 sown, and the overflow was bare squares of field.
 - **One km of map is two hundred km of world.** The compression is
   deliberate and stated once at the top of `world.js`. Places are
   positioned for the relationships between them, never for distance.

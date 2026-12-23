@@ -1271,6 +1271,6 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   }
 
   m.finish(g);
-  g.userData = { town: true, lights, blockers, shops, collide: 0, footprint: 0 };
+  g.userData = { town: true, lights, blockers, shops, collide: 0 };
   return g;
 }

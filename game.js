@@ -32,17 +32,17 @@ const facesDownhill = (() => {
   };
 })();
 import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
-import { Terrain, Sea, makeToonGradient } from './terrain.js';
+import { Terrain, Sea, makeToonGradient, drawnAt } from './terrain.js';
 import { Sky, Rain } from './sky.js';
-import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear } from './flora.js';
+import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
-  setPropGradient, groundSkirt, baseFootprint, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
+  setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
-  makeDraught, makeBladeDrop, stoneGeometry,
+  makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES,
 } from './props.js';
 import { makeTown } from './town.js';
 import { TOWNLIGHT } from './masonry.js';
@@ -1480,7 +1480,7 @@ export class Game {
     this.pois = await stage('setting the waystones', () => buildPOIs());
 
     /* Dig the building sites. A prop with a flat base needs flat
-       ground, not an apron pretending there is some — so the land is
+       ground, not a slab pretending there is some — so the land is
        cut to fit before anything is built on it. Which props get a pad
        and how wide is the prop's own business, measured off its
        geometry once and cached. Waystones, chests, camps and runes are
@@ -1544,6 +1544,7 @@ export class Game {
     });
 
     await stage('sowing the fields', () => {
+      growRound(this.pois.flatMap(poi => this.footOf(poi)));
       if (!this.grass) {
         this.grass = makeGrass(this.scene, this.gradient);
         this.trees = makeTrees(this.scene, this.gradient);
@@ -1704,6 +1705,23 @@ export class Game {
     return null;
   }
 
+  /* What the grass grows up against at a place: [x, z, radius, brush], and
+     whether a low shrub or two should be growing beside it. */
+  footOf(poi) {
+    const stones = poi.kind === POI.WAYSTONE ? [...KERB_STONES, [0, 0, 1.5]]
+      : poi.kind === POI.RUNE ? (poi.style === 1 ? RUNE_RING : [[0, 0, poi.style ? 0.7 : 1.0]])
+      : poi.kind === POI.CHEST ? [[0, 0, 0.6]] : [];
+    const yaw = this.yawOf(poi), c = Math.cos(yaw), si = Math.sin(yaw);
+    return stones.map(([x, z, r], i) =>
+      [poi.x + x * c + z * si, poi.z - x * si + z * c, r, i === 0 && poi.kind !== POI.CHEST]);
+  }
+
+  /** Most props are turned by a hash, which is as good as any other answer. */
+  yawOf(poi) {
+    if (poi.kind === POI.TOWN) return poi.gateYaw || 0;
+    return poi.yaw !== undefined ? poi.yaw : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+  }
+
   buildProp(poi) {
     let obj = null, extra = {};
     switch (poi.kind) {
@@ -1720,27 +1738,31 @@ export class Game {
         if (poi.style === 0) {
           const r = new THREE.Mesh(stoneGeometry(1.0),
             solid(0x8d8676, 'rock'));
-          r.position.y = 0.6; r.castShadow = true;
+          r.userData.bed = 1.0; r.castShadow = true;
           obj.add(r);
+          obj.userData.loose = [r];
           extra.cover = r;
         } else if (poi.style === 1) {
           const ring = new THREE.Group();
-          for (let i = 0; i < 7; i++) {
-            const a = i / 8 * TAU;
-            const s = new THREE.Mesh(stoneGeometry(0.4),
+          for (const [x, z, r] of RUNE_RING) {
+            const s = new THREE.Mesh(stoneGeometry(r),
               solid(0x8d8676, 'rock'));
-            s.position.set(Math.cos(a) * 2.4, heightAt(poi.x + Math.cos(a) * 2.4, poi.z + Math.sin(a) * 2.4) - poi.y + 0.2, Math.sin(a) * 2.4);
+            s.position.set(x, 0, z);
+            s.rotation.y = x * 5;
+            s.userData.bed = r;
             s.castShadow = true;
             ring.add(s);
           }
           obj.add(ring);
+          obj.userData.loose = ring.children.slice();
           extra.ring = ring;
           extra.gapAngle = 7 / 8 * TAU;
         } else {
           const r = new THREE.Mesh(stoneGeometry(0.7),
             solid(0x8d8676, 'rock'));
-          r.position.y = 0.45; r.castShadow = true;
+          r.userData.bed = 0.7; r.castShadow = true;
           obj.add(r);
+          obj.userData.loose = [r];
           extra.cover = r;
         }
         break;
@@ -1764,49 +1786,14 @@ export class Game {
       default: return null;
     }
     if (!obj) return null;
-    /* Sit it into the hillside rather than on top of a bump.
-
-       The footprint is measured off the geometry unless the prop names
-       one, because the alternative — reading `collide` when `footprint`
-       is missing — silently skirted a nine-metre inn with nothing at
-       all (its `collide` is 0, since you can walk under it) and a
-       five-metre delve slab with a two-metre apron. A declared
-       `footprint`, 0 included, still wins: the towns and the fae ring
-       ground themselves and must not get one. */
-    const ud = obj.userData || {};
-    /* A declared 0 means "I ground myself" — the towns and the fae ring
-       do — and is honoured exactly. Any other declared value is a floor
-       rather than a ceiling: the waystone asked for 3.1 against a base
-       that measures 4.97, and the difference was the daylight under its
-       corners. */
-    const foot = ud.footprint === 0 ? 0
-      : Math.max(ud.footprint || 0, baseFootprint(obj));
-    if (foot > 0.6 && foot < 60) {
-      const ground = (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y;
-      /* How far the land moves under the thing. A fixed 2.6 m of
-         buried apron is plenty on a meadow and nowhere near enough on
-         a hillside, which is the other half of why these floated. */
-      let lo = 0, hi = 0;
-      for (let i = 0; i < 12; i++) {
-        const a = i / 12 * TAU;
-        const g2 = ground(Math.cos(a) * foot, Math.sin(a) * foot);
-        if (g2 < lo) lo = g2;
-        if (g2 > hi) hi = g2;
-      }
-      const drop = (foot > 20 ? 10 : 2.6) + (hi - lo);
-      obj.add(groundSkirt(foot, ground, ud.terraceColor || 0x3b372f, 0, drop, 0.12));
-    }
     obj.position.set(poi.x, poi.y, poi.z);
-    /* Most props are turned by a hash, which is as good as any other
-       answer. A few are not free to be: a stair into a hillside has to
+    /* A few props are not free to face anywhere: a stair into a hillside has to
        face out of it, or the arch stands in the air on the downhill
        side and the steps climb into solid ground on the other. The
        surface normal's horizontal part points downhill, and the mouth
        is built along local +z. On flat ground there is no downhill, so
        it falls back to the hash rather than snapping to noise. */
-    if (obj.userData.town) obj.rotation.y = poi.gateYaw || 0;
-    else if (poi.yaw !== undefined) obj.rotation.y = poi.yaw;
-    else obj.rotation.y = hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+    obj.rotation.y = this.yawOf(poi);
 
     /* Lie it on the ground rather than insisting the ground lie flat.
 
@@ -1819,28 +1806,50 @@ export class Game {
 
        So the slab takes the pitch of the hill instead. A stone arch
        set into a slope at eight degrees reads as built into it; the
-       same arch held level reads as dropped on it. Clamped, because
-       past a point it stops being a doorway and starts being a
-       landslide. */
-    if (obj.userData.faceDownhill) {
-      const n = slopeAt(poi.x, poi.z, 5);
-      /* Clamp the angle, not the normal. Scaling the normal's
-         horizontal part looks like a clamp and is not one — it let
-         the pitch reach thirty degrees, which reads as stonework
-         sliding down the hill rather than set into it. Delves are
-         only sited on ground gentler than this anyway, so the clamp
-         is a guard rather than a compromise. */
-      // just above the steepest ground a delve is allowed to sit on, so
-      // the clamp is a guard against a freak sample rather than a cap
-      // that bites on ordinary sites
-      const MAX = 21 * Math.PI / 180;
-      const tilt = Math.min(Math.acos(Math.max(-1, Math.min(1, n.ny))), MAX);
+       same arch held level reads as dropped on it. The angle is
+       clamped, not the normal: scaling the normal's horizontal part
+       looks like a clamp and let the pitch reach thirty degrees. What
+       the clamp leaves over is dug in, or the downhill edge hangs. */
+    const { lie, loose } = obj.userData;
+    if (lie) {
+      const n = slopeAt(poi.x, poi.z, lie.over);
+      const angle = Math.acos(Math.max(-1, Math.min(1, n.ny)));
+      const tilt = Math.min(angle, lie.max * Math.PI / 180);
       const m = Math.hypot(n.nx, n.nz);
       if (m > 1e-4 && tilt > 1e-3) {
         const sn = Math.sin(tilt);
         const normal = new THREE.Vector3(n.nx / m * sn, Math.cos(tilt), n.nz / m * sn);
         obj.quaternion.premultiply(
           new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal));
+        obj.position.y -= lie.half * (Math.tan(angle) - Math.tan(tilt));
+      }
+    }
+    /* Each loose piece goes on the ground beneath it, asked for where it
+       ends up once the prop is turned. Asked for before the turn, a ring
+       of stones was seated on the other side of the hill and hung in the
+       air on this one.
+
+       A stone is bedded, not set down: into the lowest ground under its
+       rim, so the downhill side is not left hanging, and to half
+       its height, past the widest part, or it perches like an egg. */
+    if (loose) {
+      const ground = (x, z) => Math.min(heightAt(x, z), drawnAt(x, z));
+      const c = Math.cos(obj.rotation.y), si = Math.sin(obj.rotation.y);
+      for (const o of loose) {
+        const wx = poi.x + o.position.x * c + o.position.z * si;
+        const wz = poi.z - o.position.x * si + o.position.z * c;
+        const here = ground(wx, wz);
+        o.position.y += here - poi.y;
+        const r = o.userData.bed;
+        if (!r) continue;
+        const box = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+        const lo = box.min.y * o.scale.y, tall = (box.max.y - box.min.y) * o.scale.y;
+        let rim = here;
+        for (let i = 0; i < 6; i++) {
+          rim = Math.min(rim, ground(wx + Math.cos(i * TAU / 6) * r * 0.8 * o.scale.x, wz + Math.sin(i * TAU / 6) * r * 0.8 * o.scale.x));
+        }
+        // on a cliff the rim is far below, and would take the stone with it
+        o.position.y -= lo + tall * 0.5 + Math.min(here - rim, tall * 0.3);
       }
     }
     if (obj.rotation.y) {

@@ -17,6 +17,21 @@ const LEVELS = [
   { size: 384, segs: 26 },
   { size: 768, segs: 20 },
 ];
+
+/** The land as the finest mesh draws it: flat triangles 2.4 m wide, up to
+    0.36 m under `heightAt` in a dip. What has to look planted sits on
+    whichever of the two is lower. */
+export function drawnAt(x, z) {
+  const s = LEVELS[0].size / LEVELS[0].segs;
+  const i = Math.floor(x / s), j = Math.floor(z / s);
+  const u = x / s - i, v = z / s - j;
+  const h = (a, b) => landAt((i + a) * s, (j + b) * s);
+  const b = h(1, 0), d = h(0, 1);
+  if (u + v < 1) { const a = h(0, 0); return a + (b - a) * u + (d - a) * v; }
+  const e = h(1, 1);
+  return e + (d - e) * (1 - u) + (b - e) * (1 - v);
+}
+
 const SPAN = 6;        // chunks per side at each level
 const RIM = 3;         // samples taken past the edge of a chunk
 const SKIRT = 26;      // metres the skirt drops below the edge

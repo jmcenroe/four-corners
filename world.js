@@ -376,16 +376,12 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
 /* ============================================================
    Levelling a building site
 
-   The ground apron under a prop hides a gap; it does not close one.
-   A building on a hillside with a collar of earth around it is a
-   building on a hillside with a collar of earth around it — which is
-   a buttress, and nothing in the world has one.
-
-   What people actually do before they build is dig. So this cuts a
-   flat pad into the baked field, the way `carveLandmarks` already
-   levels the ground under a town, and the apron goes back to being
-   what it should always have been: cover for the few centimetres left
-   over at the rim.
+   A building on a hillside with a collar around it to hide the gap is a
+   building with a buttress, and nothing in the world has one. What
+   people actually do before they build is dig. So this cuts a flat pad
+   into the baked field, the way `carveLandmarks` already levels the
+   ground under a town, and the building's own foundation covers the few
+   centimetres left over at the rim.
 
    The pad takes the **median** of the ground it covers, not the
    highest or the lowest, so the cut and the fill are about equal and
@@ -1354,6 +1350,7 @@ export function buildPOIs() {
         const kz = cz * CELL + (hash2(cx, cz + k, 59) - 0.5) * CELL;
         if (Math.hypot(kx, kz) > WORLD.radius * 0.97) continue;
         if (heightAt(kx, kz) < 2) continue;
+        if (roadDist(kx, kz) < 9) continue;     // nobody hides a thing in the road
         push(POI.RUNE, kx, kz, { style: Math.floor(hash2(cx + k, cz + k, 61) * 3) });
       }
     }

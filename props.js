@@ -11,57 +11,19 @@ const THREE = window.THREE;
 let GRADIENT = null;
 export function setPropGradient(g) { GRADIENT = g; }
 
-/* Buildings do not float. A skirt of masonry is fitted around each
-   footprint: the top ring sits level with the structure, the bottom ring
-   follows whatever the ground is doing underneath it, so the join is
-   buried instead of hanging in the air. */
-export function groundSkirt(radius, sample, color = 0x3b372f, sides = 0, drop = 2.6, top = 0.12) {
-  const pos = [], idx = [];
-  const r = radius * 0.94;
-  if (!sides) sides = Math.max(18, Math.min(48, Math.round(radius * 1.4)));
-  let lowest = 0;
-  for (let i = 0; i < sides; i++) {
-    const a = i / sides * Math.PI * 2;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const gy = sample(x, z);                 // ground, relative to the prop
-    if (gy < lowest) lowest = gy;
-    pos.push(x, top, z);                     // top, level with the structure
-    pos.push(x, gy - drop, z);               // bottom, into the hillside
-  }
-  for (let i = 0; i < sides; i++) {
-    const n = (i + 1) % sides;
-    const a0 = i * 2, b0 = i * 2 + 1, a1 = n * 2, b1 = n * 2 + 1;
-    idx.push(a0, b0, a1, a1, b0, b1);
-  }
-  // a lid so the inside of the skirt is never visible from above
-  const centre = pos.length / 3;
-  pos.push(0, top, 0);
-  for (let i = 0; i < sides; i++) {
-    const a = i * 2, b = ((i + 1) % sides) * 2;
-    idx.push(centre, a, b, centre, b, a);   // both windings: the lid is seen from either side
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, toon(color, { kind: 'leather' }));
-  m.receiveShadow = true;
-  m.castShadow = true;
-  return m;
-}
+/* Nothing out here floats, and nothing is propped up on a slab either. A
+   building carries its own foundation, cut from the same stone and running
+   down into the hill. Loose things (kerb stones, a ring of rocks, a pole)
+   go in `userData.loose`, and each is put on the ground beneath it. A chest
+   or a stair takes the pitch of the hill: that is `userData.lie`. */
+const FOOTING = 4;                       // metres of foundation under a floor
 
 /* How wide a prop actually meets the ground, measured rather than
-   declared. The two numbers a prop carries are not interchangeable:
-   `collide` is how far you are pushed back from it, `footprint` is how
-   much hillside has to be covered underneath it — a delve has a small
-   collision radius because you walk onto its slab, and a five-metre
-   slab to hold up. Using one for the other is what left buildings
-   standing in the air with daylight under one corner.
+   declared: `collide` is how far you are pushed back from it, which is
+   not the same number.
 
    Only geometry that starts low counts. An inn's roof cone is wider
-   than its floor and sits four metres up; skirting to the roof would
-   spread an apron of earth out past the eaves. */
+   than its floor and sits four metres up. */
 export function baseExtent(obj, maxY = 1.3) {
   const box = new THREE.Box3();
   let ex = 0, ez = 0, found = false;
@@ -76,17 +38,9 @@ export function baseExtent(obj, maxY = 1.3) {
   return found ? { ex, ez } : null;
 }
 
-/* The radius the ground apron has to reach: the half-diagonal, because
-   the apron's job is to leave no corner showing daylight. */
-export function baseFootprint(obj, maxY = 1.3) {
-  const e = baseExtent(obj, maxY);
-  return e ? Math.hypot(e.ex, e.ez) : 0;
-}
-
-/* The radius worth *levelling*, which is a different and smaller
-   number. Covering a rectangle needs the circle around its corners;
-   standing on one only needs the circle inside them, and the corners
-   can sit in the blend where the apron picks them up. Using the
+/* The radius worth *levelling*: the circle inside the corners, not the
+   one around them. The corners can sit in the blend, where the
+   foundation runs down past the ground. Using the
    diagonal here dug a twenty-six metre terrace for a five-metre
    doorway. */
 export function basePad(obj, maxY = 1.3) {
@@ -105,6 +59,18 @@ let CUT = 0;
 export function stoneGeometry(r) {
   return boulderGeometry(STONES[CUT++ % STONES.length], 2).scale(r * 1.15, r * 1.45, r * 1.15);
 }
+
+/* Where loose stones lie round a thing, as [x, z, size] before it is turned.
+   The grass needs to know as well, so it can grow up against them. No two
+   the same size or distance: a ring set out by hand, long ago. */
+export const RUNE_RING = [
+  [2.45, 0.1, 0.46], [1.6, 1.75, 0.34], [-0.1, 2.3, 0.52], [-1.85, 1.6, 0.38],
+  [-2.35, -0.15, 0.44], [-1.55, -1.85, 0.56], [0.15, -2.5, 0.36],
+];
+export const KERB_STONES = [0, 1, 2, 3, 4].map(i => {
+  const a = i / 5 * Math.PI * 2 + 0.4;
+  return [Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0.6];
+});
 
 const RUNE_COLD = 0x6a6256;   // carved channels, unlit
 const RUNE_LIT = 0xffb44a;    // the warm glow of a worked sygaldry rune
@@ -137,14 +103,13 @@ export function makeWaystone() {
   // road beside it. Carved channels run its height and take a warm light once
   // the stone is woken.
   const g = new THREE.Group();
-  const lights = [];
+  const lights = [], loose = [];
 
-
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * Math.PI * 2 + 0.4;
-    const kerb = mesh(g, stoneGeometry(0.6), toon(STONE_DK),
-      Math.cos(a) * 3.0, 0.3, Math.sin(a) * 3.0);
-    kerb.scale.set(1, 0.6, 1);
+  for (const [x, z, r] of KERB_STONES) {
+    const kerb = mesh(g, stoneGeometry(r), toon(STONE_DK), x, 0, z);
+    kerb.scale.set(1, 0.7, 1);
+    kerb.userData.bed = r;
+    loose.push(kerb);
   }
 
   // the shaft: a rough slab, wider at the base, leaning a little off true
@@ -155,7 +120,7 @@ export function makeWaystone() {
   // the shaft starts below the ground line, so the cut end of the lowest
   // block is buried however the hillside falls away around it
   const seg = [
-    [-3.2, 1.66, 1.16], [0.0, 1.5, 1.05], [3.4, 1.34, 0.95], [6.8, 1.18, 0.84],
+    [-7, 1.66, 1.16], [0.0, 1.5, 1.05], [3.4, 1.34, 0.95], [6.8, 1.18, 0.84],
     [9.6, 1.0, 0.72], [11.8, 0.78, 0.58],
   ];
   for (let i = 0; i < seg.length - 1; i++) {
@@ -185,7 +150,7 @@ export function makeWaystone() {
   const crownGlow = mesh(shaft, new THREE.SphereGeometry(0.34, 12, 10), glow(RUNE_COLD), 0, 12.9);
   lights.push(crownGlow);
 
-  g.userData = { lights, eye: crownGlow, crownY: 13.2, collide: 1.7, footprint: 3.1 };
+  g.userData = { lights, eye: crownGlow, crownY: 13.2, collide: 1.7, loose };
   return g;
 }
 
@@ -198,7 +163,7 @@ export function makeDelve() {
   const g = new THREE.Group();
   const lights = [];
 
-  mesh(g, new THREE.BoxGeometry(5.4, 0.5, 5.0), toon(STONE_DK), 0, 0.25, 0);
+  mesh(g, new THREE.BoxGeometry(5.4, 0.5 + FOOTING, 5.0), toon(STONE_DK), 0, 0.25 - FOOTING / 2, 0);
   for (const sx of [-1, 1]) {
     const jamb = mesh(g, new THREE.BoxGeometry(0.8, 3.4, 1.1), toon(STONE), sx * 1.5, 1.95, 1.0);
     jamb.rotation.z = sx * 0.02;
@@ -229,7 +194,7 @@ export function makeDelve() {
      looks downhill and the arch backs into the slope. */
   g.userData = {
     lights, eye: lamp, padOffset: new THREE.Vector3(0, 0, 2.6),
-    collide: 2.1, faceDownhill: true,
+    collide: 2.1, faceDownhill: true, lie: { over: 5, max: 21, half: 0 },
   };
   return g;
 }
@@ -241,7 +206,7 @@ export function makeChest(ornate) {
   const g = new THREE.Group();
   const wood = ornate ? 0x3b4a6e : 0x6b4a2e;
   const trim = ornate ? 0xd8b64a : 0x9a8458;
-  mesh(g, new THREE.BoxGeometry(1.1, 0.6, 0.76), toon(wood), 0, 0.3);
+  mesh(g, new THREE.BoxGeometry(1.1, 0.8, 0.76), toon(wood), 0, 0.2);
   const lid = new THREE.Group();
   lid.position.set(0, 0.6, -0.38);
   g.add(lid);
@@ -250,7 +215,7 @@ export function makeChest(ornate) {
   mesh(lid, new THREE.BoxGeometry(1.14, 0.1, 0.1), toon(trim), 0, 0.36, 0.38);
   mesh(g, new THREE.BoxGeometry(1.14, 0.1, 0.8), toon(trim), 0, 0.12);
   mesh(g, new THREE.BoxGeometry(0.22, 0.26, 0.1), toon(trim), 0, 0.5, 0.4);
-  g.userData = { lid, open: false, collide: 0.7 };
+  g.userData = { lid, open: false, collide: 0.7, lie: { over: 1, max: 35, half: 0.6 } };
   return g;
 }
 
@@ -289,7 +254,7 @@ export function makeStatue() {
   // A Tehlin iron wheel on a roadside plinth, for travellers who want a word
   // with something larger than themselves.
   const g = new THREE.Group();
-  mesh(g, new THREE.BoxGeometry(2.6, 0.5, 2.6), toon(0x6f6a5e), 0, 0.25);
+  mesh(g, new THREE.BoxGeometry(2.6, 0.5 + FOOTING, 2.6), toon(0x6f6a5e), 0, 0.25 - FOOTING / 2);
   mesh(g, new THREE.BoxGeometry(1.5, 2.2, 1.5), toon(0x807a6c), 0, 1.5);
   mesh(g, new THREE.BoxGeometry(1.9, 0.3, 1.9), toon(0x6f6a5e), 0, 2.7);
 
@@ -318,7 +283,8 @@ export function makeCamp() {
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * Math.PI * 2;
     const r = mesh(ring, stoneGeometry(0.28), toon(0x7d7668),
-      Math.cos(a) * 1.1, 0.12, Math.sin(a) * 1.1);
+      Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1);
+    r.userData.bed = 0.28;
     r.scale.setScalar(0.7 + (i % 3) * 0.2);
   }
   for (let i = 0; i < 5; i++) {
@@ -345,13 +311,13 @@ export function makeCamp() {
   skull.scale.set(1, 0.9, 1.15);
   const cloth = mesh(pole, new THREE.PlaneGeometry(1.3, 1.6), toon(0x8a3a2e, { side: THREE.DoubleSide }), 0.7, 2.3);
 
-  g.userData = { flame, f1, f2, light, cloth, collide: 0 };
+  g.userData = { flame, f1, f2, light, cloth, collide: 0, loose: [...ring.children, pole] };
   return g;
 }
 
 export function makeInn() {
   const g = new THREE.Group();
-  mesh(g, new THREE.BoxGeometry(9, 0.3, 7), toon(0x8a7a5c), 0, 0.15);
+  mesh(g, new THREE.BoxGeometry(9, 0.3 + FOOTING, 7), toon(0x8a7a5c), 0, 0.15 - FOOTING / 2);
   for (const [x, z] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) {
     mesh(g, new THREE.CylinderGeometry(0.22, 0.26, 4.2, 6), toon(0x6b4a2e), x, 2.1, z);
   }
@@ -397,7 +363,7 @@ export function makeFaeRing(radius = 11) {
   const l = new THREE.PointLight(0x7fd8c8, 0.9, radius * 3.4, 1.8);
   l.position.set(0, 1.2, 0);
   g.add(l); lights.push(l);
-  g.userData = { faering: true, lights, collide: 0, footprint: 0, radius };
+  g.userData = { faering: true, lights, collide: 0, radius };
   return g;
 }
 
@@ -446,7 +412,7 @@ export function makeUniversity() {
     beacons.push(l);
   }
 
-  g.userData = { malice: [], beam: lamp, beacons, collide: 40, footprint: 52, terraceColor: 0x5a5349 };
+  g.userData = { malice: [], beam: lamp, beacons, collide: 40 };
   return g;
 }
 
