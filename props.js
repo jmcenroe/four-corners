@@ -353,28 +353,6 @@ export function makeCamp() {
   return g;
 }
 
-export function makeInn() {
-  const g = new THREE.Group();
-  mesh(g, new THREE.BoxGeometry(9, 0.3 + FOOTING, 7), toon(0x8a7a5c), 0, 0.15 - FOOTING / 2).userData.tread = true;
-  for (const [x, z] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) {
-    mesh(g, new THREE.CylinderGeometry(0.22, 0.26, 4.2, 6), toon(0x6b4a2e), x, 2.1, z);
-  }
-  const roof = mesh(g, new THREE.ConeGeometry(7.4, 3.6, 4), toon(0xa0623c), 0, 5.8);
-  roof.rotation.y = Math.PI / 4;
-  const head = mesh(g, new THREE.SphereGeometry(1.1, 12, 10), toon(0x8a5a34), 0, 7.6, 0);
-  head.scale.set(1, 1.3, 1.5);
-  mesh(g, new THREE.CylinderGeometry(0.3, 0.4, 1.4, 6), toon(0x8a5a34), 0, 8.6, -0.6).rotation.x = -0.5;
-  for (const s of [-1, 1]) {
-    const ear = mesh(g, new THREE.ConeGeometry(0.22, 0.6, 5), toon(0x8a5a34), s * 0.5, 8.9, 0.1);
-    ear.rotation.z = s * 0.3;
-  }
-  const fire = new THREE.PointLight(0xffc070, 1.6, 20, 1.6);
-  fire.position.set(0, 2.2, 0);
-  g.add(fire);
-  g.userData = { collide: 0, rounds: [[-4, -3, 0.26], [4, -3, 0.26], [-4, 3, 0.26], [4, 3, 0.26]] };
-  return g;
-}
-
 /* ============================================================
    the Four Corners University — the thing on the horizon you keep looking at
    ============================================================ */

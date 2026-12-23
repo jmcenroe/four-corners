@@ -177,6 +177,17 @@ sound inhabited.
   the model; `height` and `reach` follow it, or you stand inside its
   chest to be bitten and the damage numbers float at its knee.
 
+**Done since:** every inn, tavern and music hall can be gone into, wayside
+inns included (`rooms.js`, `indoors.js`).
+
+**Still open indoors:**
+
+- The rooms upstairs are a stair with a door at the top. Nobody sees a bed.
+- He plays one tune. It is judged on when, not on what.
+- Deoch and Threpe stay outside in the court, whatever is on.
+- Atur asks for its own look only when a road runs through it, and none does,
+  so it is built in Tarbean's styles (`old` in `town.js`). Found, not changed.
+
 ---
 
 ## 6. Seasons

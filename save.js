@@ -127,6 +127,12 @@ export const BLANK = () => ({
   nameLost: 0,          // dying costs your name; a greystone gives it back
   box: 0,               // the Lackless box — carried, never opened
   doorOpened: 0,        // the four-plate door, and what it was holding
+  pipes: 0,             // the silver pipes of the Eolian
+  eolianDay: 0,         // the day after the one he last paid at its door on, and
+  playedDay: 0,         //   last played there on: 0 is never
+  storyDay: 0,          // the same, for a story from Skarpi
+  stories: 0,           // how many he has heard
+  news: {},             // inn -> the same, for what the keeper had heard
   tonics: 0,            // Medica glass: mends you
   draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld

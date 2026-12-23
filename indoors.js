@@ -1,0 +1,672 @@
+/* ============================================================
+   INDOORS — going into places, and who is in them
+
+   A door outside is a `venue`, which a town or an inn says it has: where it
+   is, which way it looks, and the kind of room behind it. Going in builds
+   the room (`rooms.js`), puts it where the delves go, and fills it with
+   people a body a frame. Coming out puts him on the step.
+
+   `this.indoors` is the venue he is in, or null. `mode` is 'delve' in
+   there as well, because to the rest of the game it is the same thing: he
+   is out of the world, and the world waits.
+   ============================================================ */
+
+import { makeRoom, makeShade } from './rooms.js';
+import { TOWNLIGHT } from './masonry.js';
+import { lengthOf } from './audio.js';
+import { reachHand, settle } from './motion.js';
+import {
+  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeLute, makeFiddle, makePipe, makeMug,
+} from './actors.js';
+import * as Money from './money.js';
+
+const THREE = window.THREE;
+const PI = Math.PI, TAU = PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
+const pick = a => a[(Math.random() * a.length) | 0];
+const MOST = 48;            // people in a room, at the very most
+const DRABS_JOT = 10, DRABS_TALENT = 100;
+
+/* ------------------------------------------------------------
+   What is said in there
+   ------------------------------------------------------------ */
+export const ROOM_LINES = {
+  patron: [
+    'Sit anywhere. That one wobbles. That one also wobbles.',
+    'Roads are dry, beer is wet. I have no complaints.',
+    'I only came in to get out of the wind. That was at noon.',
+    'They water it. Everybody waters it. Here they do it kindly.',
+    'My brother says he saw a man walk into a grey stone. My brother drinks here too.',
+    'Do not play corners with the one by the fire. She never loses and never smiles.',
+    'You have the look of somebody with a long road behind him.',
+    'If the stair creaks at night, it is the stair. Mostly it is the stair.',
+    'Half the stories told in here are true. Nobody will tell you which half.',
+    'There is stew. There has always been stew. I think it is the same stew.',
+  ],
+  quiet: [
+    'Quiet tonight. It is always quiet tonight.',
+    'Best kept inn for thirty miles, and four of us to sit in it.',
+    'We had a man through last span who said there was fighting. There is always fighting.',
+    'Iron in the pocket, that is all I say. Costs you nothing.',
+    'Too many rooms, this place. He must have thought there would be more road.',
+  ],
+  listener: [
+    'Hush. Wait for the end, then talk.',
+    'I come every night, and one night in ten I hear something I take home with me.',
+    'Watch their hands if you like. I watch the door. You can see who stops talking when they come in.',
+    'You pay to try. That keeps out the ones who are only curious.',
+    'I saw a man win his pipes here. He forgot to put his lute down. Slept with it, they say.',
+    'Third gallery is for people who want to be alone. It is always full.',
+    'The boy with the bad boots is the best fiddler in the city. Do not tell him.',
+    'A string went on her in the middle of the hard part, and she never looked down.',
+  ],
+  playgoer: [
+    'It is the one with the duke. It is always the one with the duke.',
+    'If you stand at the rail you can see them waiting behind the curtain.',
+    'She dies at the end. I have seen it nine times and I still think she might not.',
+    'The villain is a baker by day. Lovely bread.',
+    'Mind your purse in the yard. The other thieves are on the stage.',
+    'He forgot his words last night and made up better ones.',
+  ],
+};
+const HOSTS = {
+  wayside: { who: 'THE INNKEEPER', hi: 'Come in, shut the wind out. What will it be?' },
+  dock: { who: 'THE KEEPER OF THE HALF-MAST', hi: 'Wipe the salt off and mind the nets. What are you having?' },
+  hill: { who: 'THE KEEPER OF THE TALLOW WICK', hi: 'We burn more candles than we sell beer. Sit where it is bright. What can I get you?' },
+  atur: { who: 'THE KEEPER OF THE THIRD BELL', hi: 'You have until the third bell. Then the Church would like us to be quiet. What will you have?' },
+  severen: { who: 'THE KEEPER OF THE UNDER STAIR', hi: 'Up the stair they drink wine and say nothing. Down here it is the other way about. What will you have?' },
+  imre: { who: 'THE KEEPER OF THE SPARE STRING', hi: 'If you play, there is a corner. If you do not, there is a bar. What will it be?' },
+  newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out in the yard, and would tell you to help yourself.' },
+  eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
+  playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
+};
+/* People inside with a name. The same shape as `NAMED` in game.js, which
+   takes these in as well. */
+export const INSIDE = {
+  stanchion: { key: 'stanchion', name: 'STANCHION', note: '<b>HAS THE MUSIC OF THE EOLIAN</b>', lines: ['Find a seat before the next one starts. I stop the drinks for nobody, but I do stop the talk.'] },
+  skarpi: {
+    key: 'skarpi', name: 'SKARPI', note: '<b>TELLS STORIES</b> · <b>ONE A DAY, FOR A DRINK</b>',
+    lines: [
+      'You want one with a king in it? They all have a king in them, if you go back far enough.',
+      'There was a city once that kept its gates open for three hundred years. Ask me who shut them.',
+      'More stories than one can be true. It is only the tellers who cannot all be right.',
+      'A man may lose his name and keep his shadow, or the other way about. I would keep the name.',
+      'Seven cities, and one that remembered. I have been thirsty in the ruins of all of them.',
+      'The old roads had stones along them before they had people. Think about who that was for.',
+    ],
+  },
+  houseplayer: { key: 'houseplayer', name: 'WHOEVER IS PLAYING', note: '<b>PLAYS FOR SUPPER</b>', lines: ['I will take requests when I know more than six songs.', 'One more, and then the soup, and then one more.', 'If you know the words, keep them to yourself. Everybody knows different ones.'] },
+};
+/* The plays. Each is a few lines to and fro, and nobody ever sees the end. */
+const PLAYS = [
+  { name: 'THE DUKE WHO SOLD HIS NAME', lines: [
+    [0, 'Who knocks so late, and wears my face to do it?'], [1, 'The man you sold, my lord. I have come about the price.'], [0, 'I had a fair one! Ten good years and rain in each of them.'],
+    [1, 'And now the rain has stopped, and nobody can call you in from it.'], [0, 'Then tell me what I was. You have it there. Say it.'], [1, 'I would, but I have grown so fond of being somebody.'] ] },
+  { name: 'THREE SONS AND A FERRY', lines: [
+    [1, 'One coin, one crossing. That is all the law I have.'], [0, 'My brother paid you with a ring.'], [1, 'He did, and he is over there, and see how small he looks.'],
+    [0, 'And if I gave you nothing but a song?'], [1, 'Then I would hear it twice, and row you halfway.'], [0, 'Halfway! What does a man do halfway?'], [1, 'Most of them learn to swim.'] ] },
+  { name: 'THE MOON IN THE MILLER\'S BUCKET', lines: [
+    [0, 'I have her! Wife, come look! I have her in the bucket!'], [1, 'You have a bucket. She has you.'], [0, 'I shall be rich. I shall charge the tide.'],
+    [1, 'And who will grind the corn, with you up all night guarding water?'], [0, 'Hush. She moved.'], [1, 'You breathed on her, you great fool.'] ] },
+];
+
+/* ------------------------------------------------------------
+   How people hold themselves indoors
+   ------------------------------------------------------------ */
+const _at = new THREE.Vector3(), _pole = new THREE.Vector3();
+/** Sit, lean, drink, clap, or watch. Every joint is written every frame. */
+function poseGuest(rig, s) {
+  const u = rig.userData, { t, own } = s, slow = Math.sin(t * 0.9 + own * 7), sway = Math.sin(t * 0.43 + own * 5);
+  rest(u); if (u.spine) u.spine.rotation.set(0, 0, 0);
+  const look = clamp(s.look, -1.5, 1.5);
+  if (s.sit) {
+    const drop = 0.10;
+    u.legL.rotation.set(-PI / 2 + drop + 0.02 * slow, 0, -0.13 - own * 0.08); u.legR.rotation.set(-PI / 2 + drop, 0, 0.11 + own * 0.1);
+    const tuck = own > 0.6 ? 0.28 : own > 0.3 ? -0.12 : 0.05;
+    u.kneeL.rotation.x = PI / 2 - drop + tuck; u.kneeR.rotation.x = PI / 2 - drop + tuck * 0.4; u.footL.rotation.x = -tuck * 0.8; u.footR.rotation.x = -tuck * 0.3;
+    u.chest.rotation.set((s.table ? 0.13 : 0.05) + slow * 0.015, look * 0.32, sway * 0.03); u.hips.rotation.set(0.04, 0, 0);
+    // forearms on the table, or on the knees
+    const f = s.table ? 0 : 1;
+    u.armL.rotation.set(-0.50 - f * 0.05, 0.15, -0.16); u.elbowL.rotation.x = -1.18 + f * 0.45; u.armR.rotation.set(-0.44 + 0.05 * sway, -0.2, 0.18); u.elbowR.rotation.x = -1.22 + f * 0.45;
+  } else {
+    // at a rail: elbows on it, weight on one leg
+    const b = 0.10;
+    u.hips.rotation.set(0.20, 0, 0.05 * (own > 0.5 ? 1 : -1)); u.body.position.z = -0.06; u.chest.rotation.set(0.24 + slow * 0.012, look * 0.3, 0);
+    u.legL.rotation.set(-0.26 + b * own, 0, -0.05); u.kneeL.rotation.x = 0.10 + own * 0.25; u.legR.rotation.set(-0.16, 0, 0.05); u.kneeR.rotation.x = 0.04; u.footL.rotation.x = 0.02; u.footR.rotation.x = -0.06;
+    u.armL.rotation.set(-0.70, 0.2, -0.20); u.elbowL.rotation.x = -1.30; u.armR.rotation.set(-0.72, -0.2, 0.22); u.elbowR.rotation.x = -1.26;
+  }
+  u.neck.rotation.set(-u.chest.rotation.x * 0.8 - 0.02 - (s.up || 0), look * 0.55, sway * 0.04);
+  if (s.clap > 0) {
+    const k = 0.5 + 0.5 * Math.sin(t * (17 + own * 5) + own * 9), g = s.clap;
+    for (const [arm, elbow, q] of [[u.armL, u.elbowL, -1], [u.armR, u.elbowR, 1]]) { arm.rotation.set(lerp(arm.rotation.x, -0.72, g), lerp(arm.rotation.y, -q * (0.38 - k * 0.24), g), lerp(arm.rotation.z, q * 0.02, g)); elbow.rotation.x = lerp(elbow.rotation.x, -1.35, g); }
+  } else if (s.drink > 0) {
+    const g = Math.sin(clamp(s.drink, 0, 1) * PI), e = g * g * (3 - 2 * g);
+    u.armR.rotation.x = lerp(u.armR.rotation.x, -1.02, e); u.armR.rotation.y = lerp(u.armR.rotation.y, -0.50, e); u.elbowR.rotation.x = lerp(u.elbowR.rotation.x, -2.02, e); u.handR.rotation.x = -0.5 * e; u.neck.rotation.x -= 0.14 * e;
+  }
+  settle(u, s.sit ? 'sat' : 'leaning', 0.3, s.dt);
+}
+
+/* Hands on an instrument. The body is posed first by whatever carries it;
+   then the arms are solved to where the strings are. A person's left hand
+   is on the +x side. */
+const HELD = {
+  lute(u, k, beat, busy) {
+    const y = u.armL.position.y;
+    k.position.set(-0.03, y - 0.25, 0.235); k.rotation.set(0.12, PI, 1.12);
+    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.07 + Math.sin(beat * TAU * 2) * 0.016 * busy, y - 0.19 + Math.cos(beat * TAU * 2) * 0.045 * busy, 0.36), _pole.set(-0.9, -0.5, -0.4));
+    reachHand(u.armR, u.elbowR, u.handR, _at.set(0.33 - 0.05 * Math.sin(beat * 1.7) * busy, y - 0.055 + 0.02 * Math.sin(beat * 1.7), 0.27), _pole.set(0.5, -1, -0.2));
+    u.handL.rotation.set(-0.35, 0, 0.5); u.handR.rotation.set(-0.5, 0, -0.3);
+  },
+  fiddle(u, k, beat, busy) {
+    const y = u.armL.position.y;
+    k.position.set(0.085, y + 0.075, 0.10); k.rotation.set(1.42, 0.28, -0.52);
+    u.neck.rotation.z = -0.24; u.neck.rotation.y = 0.34;
+    reachHand(u.armR, u.elbowR, u.handR, _at.set(0.33, y + 0.035 + Math.sin(beat * 3) * 0.006, 0.44), _pole.set(0.1, -1, -0.1));
+    u.handR.rotation.set(-0.7, 0, -0.4);
+    const d = Math.sin(beat * PI) * 0.15 * busy;
+    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.13 - d, y + 0.02 - Math.abs(d) * 0.3, 0.34 + d * 0.35), _pole.set(-1, -0.35, 0));
+    u.handL.rotation.set(-0.4, 0, 0);
+    // the bow is laid on the strings from where his hand has come to
+    const b = k.userData.bow;
+    b.position.set(-0.13 - d + 0.22, y + 0.115, 0.36 + d * 0.3); b.rotation.set(0.3, 0, PI / 2 - 0.12);
+  },
+  flute(u, k, beat, busy) {
+    const y = u.neck.position.y + u.head.position.y;
+    k.position.set(-0.20, y - 0.075, 0.15); k.rotation.set(0, 0, 0.05);
+    u.neck.rotation.y = 0.12;
+    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.36, y - 0.13 + 0.004 * Math.sin(beat * 9) * busy, 0.17), _pole.set(-0.7, -1, 0));
+    reachHand(u.armR, u.elbowR, u.handR, _at.set(-0.12, y - 0.125 + 0.004 * Math.cos(beat * 8) * busy, 0.20), _pole.set(0.6, -1, 0.3));
+    u.handL.rotation.set(-0.5, 0, 0); u.handR.rotation.set(-0.5, 0, 0);
+  },
+};
+function arm(obj, what) {
+  const u = obj.userData;
+  let k;
+  if (what === 'lute') k = makeLute();
+  else if (what === 'fiddle') { const f = makeFiddle(); k = f.fiddle; k.userData.bow = f.bow; u.chest.add(f.bow); } else k = makePipe();
+  u.chest.add(k); u.plays = what; u.tool = k;
+}
+
+export const Indoors = {
+  /* ---------------- in and out ---------------- */
+
+  /** The doors of a prop, in the world: [venue, x, z]. */
+  eachVenue(node, fn) { for (const v of node.obj.userData.venues || []) fn(v, node.poi.x + v.x, node.poi.z + v.z); },
+
+  /** Ask at every door near him. True if he is at one. */
+  venueInteraction() {
+    const p = this.p;
+    let at = null;
+    for (const node of this.propNodes.values()) {
+      if (!node.obj.userData.venues || Math.hypot(node.poi.x - p.x, node.poi.z - p.z) > 90) continue;
+      this.eachVenue(node, (v, x, z) => {
+        const dx = p.x - x, dz = p.z - z, out = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw), across = Math.abs(dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw));
+        // in front of it, and not on a roof over it
+        if (out > -0.6 && out < 2.1 && across < (v.kind === 'eolian' ? 1.7 : 1.25) && Math.abs(p.y - this.standAt(x + Math.sin(v.yaw) * 0.8, z + Math.cos(v.yaw) * 0.8, p.y)) < 1.6) at = { ...v, x, z, node };
+      });
+    }
+    if (!at) return false;
+    const name = at.name || at.node.poi.title.toUpperCase();
+    this.ui.setPrompt('GO IN  ·  ' + name, 'KeyE');
+    if (this.input.hit('KeyE', 'Pad_a')) this.enterVenue({ ...at, name });
+    return true;
+  },
+
+  /** Put `room` where the delves go and him in it at (x, z), looking `yaw`.
+      Whoever was about outside stays there. The way in of every room there is. */
+  stepInto(room, x, z, yaw, outside) {
+    const p = this.p;
+    this.mode = 'delve';
+    this.savedOverworldPos = outside || [p.x, p.z, p.y];
+    if (this.delveRoom) this.clearAway(this.delveRoom, this.delveScene);
+    this.delveRoom = room;
+    this.delveScene.add(room);
+    this.leaveAbove();
+    this.scene.remove(this.player);
+    this.delveScene.add(this.player);
+    p.x = x; p.z = z; p.y = 0;
+    p.vx = p.vy = p.vz = 0; p.yaw = yaw; p.fallFrom = 0; p.grounded = true;
+    this.cancelSwing();
+    p.dodgeT = 0; p.hurtT = 0; p.state = 'idle'; p.aim = 0; p.bowDraw = 0;
+    this.aimCamera(yaw + PI);
+    this.lockTarget = null;
+  },
+
+  enterVenue(v) {
+    const seed = Math.round(Math.abs(v.x * 7 + v.z * 13)) + 1;
+    if (v.kind === 'eolian' && !this.payTheDoor()) return;
+    const room = makeRoom(v.kind, seed), u = room.userData, out = [v.x + Math.sin(v.yaw) * 1.3, v.z + Math.cos(v.yaw) * 1.3];
+    this.inArchive = false; this.delveId = ''; this.indoors = v;
+    this.stepInto(room, ...u.start, [...out, this.p.y]);
+    if (this.p.drawn) this.p.drawn = false;          // nobody walks into a taproom with a blade out
+    this.dressRoom(u);
+    this.audio.sfx('door');
+    this.ui.flash('#140c06', 0.9);
+    this.guests = []; this.spots = null; this.recital = null;
+    this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
+    this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
+    this.moodIndoors(true);
+    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
+  },
+
+  /** A jot at the door of the Eolian, once a day. Nobody is turned away for
+      want of one: Deoch has a kindness for people with nothing. */
+  payTheDoor() {
+    const f = this.f, day = this.sky.day;
+    if (f.eolianDay === day + 1) return true;
+    f.eolianDay = day + 1;
+    if (this.paysFor(DRABS_JOT, Money.CEALD)) this.ui.toast('A JOT AT THE DOOR');
+    else this.ui.toast('DEOCH LOOKS AT YOUR PURSE, AND THEN AWAY');
+    return true;
+  },
+
+  /** The light a room is seen by, over what the delves have. */
+  dressRoom(u) {
+    const { amb, key, scene } = this.under;
+    if (!this._under) this._under = { a: amb.color.getHex(), ai: amb.intensity, k: key.color.getHex(), ki: key.intensity, at: key.position.toArray(), f: scene.fog.color.getHex(), near: scene.fog.near, far: scene.fog.far };
+    amb.color.setHex(u.amb[0]); amb.intensity = u.amb[1];
+    key.color.setHex(u.key[0]); key.intensity = u.key[1]; key.position.set(...u.key[2]);
+    scene.fog.color.setHex(u.fog[0]); scene.background.setHex(u.fog[0]); scene.fog.near = u.fog[1]; scene.fog.far = u.fog[2];
+  },
+  undressRoom() {
+    const { amb, key, scene } = this.under, w = this._under;
+    if (!w) return;
+    amb.color.setHex(w.a); amb.intensity = w.ai; key.color.setHex(w.k); key.intensity = w.ki; key.position.set(...w.at);
+    scene.fog.color.setHex(w.f); scene.background.setHex(0x05070c); scene.fog.near = w.near; scene.fog.far = w.far;
+    this._under = null;
+  },
+
+  /** Everything a room had in it goes with it. `exitDelve` calls this. */
+  shutRoom() {
+    this.newFaces();
+    this.putDownLute();
+    this.recital = null;
+    this.ui.clearSpeech();
+    this.ui.strip(null);
+    this.undressRoom();
+    this.audio.setRoom(0, 0);
+    this.indoors = null;
+  },
+
+  /** A night has gone by: other people at the tables. */
+  newFaces() {
+    for (const g of this.guests) this.clearAway(g.obj, this.delveScene);
+    this.guests = []; this.spots = null; this.show = { act: 'quiet', t: 0, n: 0, wait: 6 };
+  },
+
+  /* ---------------- while he is in there ---------------- */
+  updateRoom(dt) {
+    const u = this.delveRoom.userData, t = this.time;
+    // daylight in the windows, and the lamps a little up when there is none
+    this.sky.update(dt, this.camera.position, t);
+    const night = this.sky.uniforms.uNight.value;
+    TOWNLIGHT.value = 1;
+    if (u.panes) u.panes.material.color.setHex(0xc4d6e4).lerp(_night, night);
+    if (u.open) { this.under.amb.intensity = u.amb[1] * lerp(1.45, 0.8, night); this.under.key.intensity = u.key[1] * lerp(1.6, 0.3, night); }
+    u.lights.forEach((l, i) => { l.intensity = l.userData.full * (u.fires.length && !i ? 1 + Math.sin(t * 11) * 0.07 + Math.sin(t * 17.3) * 0.06 : 1); });
+    for (const f of u.fires) f.children.forEach((c, i) => {
+      const [x, , z, r] = c.userData.at, k = 0.75 + 0.35 * Math.sin(t * (7 + i) + i * 2) + 0.15 * Math.sin(t * 19 + i);
+      c.position.set(x + Math.sin(t * 5 + i) * 0.015, 0, z); c.scale.set(r, r * (0.35 + k), r); c.rotation.z = Math.sin(t * 3.1 + i * 1.7) * 0.12;
+    });
+    if (u.fires.length && Math.random() < dt * 2.2) this.audio.crackle(clamp(1.3 - Math.hypot(this.p.x - u.fires[0].position.x, this.p.z - u.fires[0].position.z) / 12, 0.15, 1));
+    this.seatGuests();
+    this.runShow(dt);
+    this.moveGuests(dt);
+    this.shadeFeet();
+    if (this.recital) this.runRecital(dt);
+  },
+
+  /** What is to be heard: somebody playing, or only people talking. */
+  moodIndoors(now) {
+    const { kind } = this.indoors, s = this.show, u = this.delveRoom.userData;
+    const on = s.act === 'play' ? 1 : 0;
+    const mood = this.recital ? 'quiet' : kind === 'eolian' ? (on ? s.what : 'quiet') : kind === 'playhouse' ? (on ? 'play' : 'quiet') : kind === 'newarre' || kind === 'dock' ? 'quiet' : 'inn';
+    if (mood !== this._roomMood || now) { this.audio.setMood(mood, true); this._roomMood = mood; }
+    const talk = kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : kind === 'wayside' ? 0.45 : 0.85;
+    this.audio.setRoom(this.recital ? 0.04 : talk, u.fires.length ? 1 : 0);
+  },
+
+  /** Something dark under everybody, him included. */
+  shadeFeet() {
+    const p = this.p, put = this.feet.userData.put;
+    let n = 0;
+    for (const g of this.guests) if (!g.away && n < MOST) put(n++, g.x, g.y, g.z, g.sit ? 0.52 : 0.42, g.sit ? 0.62 : 0.42, g.face);
+    const y = this.standAt(p.x, p.z, p.y), r = 0.44 / (1 + Math.max(0, p.y - y));
+    put(n++, p.x, y, p.z, r, r);
+    this.feet.count = n;
+  },
+
+  /* ---------------- who is there ---------------- */
+  seatGuests() {
+    const u = this.delveRoom.userData, kind = this.indoors.kind;
+    if (!this.spots) {
+      /* More of them in the evening, and as many as the machine can carry.
+         They fill up from all over the room, not from one end. */
+      const eve = this.sky.time > 0.62 || this.sky.time < 0.12 ? 1 : 0.7;
+      const most = Math.round([10, 15, 22, 30, 38][this.perfTier] * (kind === 'eolian' || kind === 'playhouse' ? 1 : 0.55) * eve * (u.few ? 0.35 : 1));
+      const all = u.spots.map(s => ({ s, k: Math.random() + (s.y > 5 ? 0.25 : 0) + (s.bar ? -0.2 : 0) })).sort((a, b) => a.k - b.k).slice(0, most).map(q => q.s);
+      this.spots = [...this.company(u, kind), ...all.map(s => ({ ...s, build: null }))];
+    }
+    const s = this.spots.shift();
+    if (!s) return;
+    const own = Math.random(), look = (Math.random() * 5) | 0;
+    const obj = s.build ? s.build() : own < (kind === 'eolian' ? 0.35 : kind === 'playhouse' ? 0.2 : 0.05) ? makeNoble(look, true) : makeTraveller(look, false, true);
+    addOutline(obj, 0.024);
+    this.delveScene.add(obj);
+    const rec = {
+      obj, x: s.x, y: s.y || 0, z: s.z, wx: s.x, wz: s.z, yaw: s.yaw, face: s.yaw, own, sit: s.sit, lean: s.lean, table: s.table || s.bar, phase: own * 6,
+      person: s.more && s.more.actor !== undefined ? null : s.person || (kind === 'eolian' ? 'listener' : kind === 'playhouse' ? 'playgoer' : u.few ? 'quiet' : 'patron'), hp: 12, bulk: s.sit ? 0.3 : 0.4, room: true, ...s.more,
+    };
+    if (s.plays) arm(obj, s.plays);
+    if (rec.table && own < 0.75 && !s.plays) { const g = makeMug(), h = obj.userData.palm; g.position.copy(h); g.position.z += 0.06; obj.userData.handR.add(g); }
+    if (rec.sit) rec.drop = rec.sit + 0.075 - obj.userData.hips.position.y * obj.scale.y;
+    this.guests.push(rec);
+  },
+
+  /** The people a room always has: whoever minds the bar, and whoever is up. */
+  company(u, kind) {
+    const out = [], still = { fixed: true };
+    if (kind !== 'newarre') { const [x, z, yaw] = u.bar; out.push({ x, z, yaw, build: () => makeTraveller(kind.length % 5, false, true), person: 'patron', more: { ...still, tends: true } }); }
+    const S = u.stage;
+    if (kind === 'eolian') {
+      const [x, z, yaw] = u.host;
+      out.push({ x, z, yaw, build: makeStanchion, more: { ...still, named: 'stanchion' } });
+      const wings = (i, what, build, name) => out.push({ x: S.from[0], z: S.from[1] + (i - 1) * 0.5, y: S.y, yaw: S.yaw, build, plays: what, more: { ...still, actor: i, name } });
+      wings(0, 'lute', () => makeTraveller(3, false, true)); wings(1, 'fiddle', () => makeTraveller(1, false, true)); wings(2, 'flute', () => makeNoble(3, true));
+    } else if (kind === 'playhouse') {
+      out.push({ x: -1, z: S.from[1], y: S.y, yaw: 0, build: () => makeNoble(0), more: { ...still, actor: 0 } }, { x: 1, z: S.from[1], y: S.y, yaw: 0, build: () => makeTraveller(4), more: { ...still, actor: 1 } });
+    } else if (S && S.players === 'teller') out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: makeSkarpi, more: { ...still, named: 'skarpi', table: false } });
+    else if (S) out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: () => makeTraveller(kind === 'atur' ? 0 : 1, false, true), plays: kind === 'severen' ? 'flute' : kind === 'hill' ? 'fiddle' : 'lute', more: { ...still, named: 'houseplayer', band: true } });
+    return out;
+  },
+
+  /* ---------------- what is on ----------------
+     quiet, on, play, clap, off, and round again with somebody else. A play
+     is the same with two people and words. */
+  runShow(dt) {
+    const s = this.show, u = this.delveRoom.userData, S = u.stage;
+    if (!S || !S.from || this.recital) return;
+    const actors = this.guests.filter(g => g.actor !== undefined);
+    if (actors.length < (S.players === 'play' ? 2 : 3)) return;
+    s.t += dt;
+    const next = act => { s.act = act; s.t = 0; this.moodIndoors(); };
+    if (s.act === 'quiet' && s.t > s.wait) {
+      s.turn = s.n % 3; s.n++;
+      if (S.players === 'play') { s.piece = PLAYS[s.turn]; s.up = actors; } else { s.up = [actors.find(a => a.actor === s.turn)]; s.what = ['lute', 'fiddle', 'flute'][s.turn]; }
+      s.line = -1;
+      next('on');
+    } else if (s.act === 'on' && s.t > 2.6) {
+      if (s.piece) this.ui.toast(s.piece.name);
+      next('play');
+    } else if (s.act === 'play') {
+      if (s.piece) {
+        const i = Math.floor((s.t - 1) / 4.4);
+        if (i >= s.piece.lines.length + 0.5) { this.clapFor(0.8); next('clap'); } else if (i > s.line && i >= 0 && s.piece.lines[i]) { s.line = i; const [who, what] = s.piece.lines[i]; s.says = who; this.ui.bark(actors[who], what, 4.2); }
+      } else if (s.t > lengthOf(s.what) + 0.4) { this.clapFor(1); next('clap'); }
+    } else if (s.act === 'clap' && s.t > 4) next('off');
+    else if (s.act === 'off' && s.t > 2.6) { s.up = null; s.wait = 9 + Math.random() * 8; next('quiet'); }
+    // to the front of the stage, and back behind the cloth
+    for (const a of actors) {
+      const on = s.up && s.up.includes(a) && s.act !== 'quiet', pair = S.players === 'play';
+      const tx = on && s.act !== 'off' ? S.x + (pair ? (a.actor ? 1.3 : -1.3) + Math.sin(this.time * 0.35 + a.actor * 2) * 0.5 : 0) : pair ? (a.actor ? 1 : -1) * 0.3 : S.from[0];
+      const tz = on && s.act !== 'off' ? S.z + (pair ? Math.sin(this.time * 0.27 + a.actor) * 0.4 : 0) : pair ? S.from[1] - 1.0 : S.from[1] + (a.actor - 1) * 0.5;
+      const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), go = Math.min(d, dt * 1.6);
+      a.pace = d > 0.02 ? go / Math.max(dt, 1e-4) : 0;
+      if (d > 0.02) { a.x += dx / d * go; a.z += dz / d * go; }
+      a.yaw = a.pace > 0.8 ? Math.atan2(dx, dz) : pair && on ? (a.actor ? -0.75 : 0.75) : S.yaw;
+      a.obj.visible = !!on; a.away = !on;
+    }
+  },
+
+  /** The house shows what it thought. `k` is how much of it liked it. */
+  clapFor(k) { for (const g of this.guests) if (!g.fixed || g.named === 'stanchion') g.clapT = g.own < k ? 2.6 + g.own * 1.6 : 0; if (k > 0) this.audio.applause(k * clamp(this.guests.length / 16, 0.4, 1.2), 3.8); },
+
+  moveGuests(dt) {
+    const s = this.show, u = this.delveRoom.userData, S = u.stage, p = this.p, t = this.time;
+    const front = this.recital ? { x: S.x, z: S.z, y: S.y } : s && s.act !== 'quiet' && S ? S : null;
+    for (const g of this.guests) {
+      if (g.away) continue;
+      g.clapT = Math.max(0, (g.clapT || 0) - dt);
+      const near = g.look > 0, tx = near ? p.x : front ? front.x : g.x + Math.sin(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8), tz = near ? p.z : front ? front.z : g.z + Math.cos(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8);
+      const want = Math.hypot(tx - g.x, tz - g.z) > 0.2 ? wrap(Math.atan2(tx - g.x, tz - g.z) - g.face) : 0;
+      if (g.sit || g.lean) {
+        /* A man on a stool turns on it; one on a bench turns his head. */
+        const turn = g.sit && g.table && front && !near ? clamp(want, -0.9, 0.9) : 0;
+        g.face += wrap(g.yaw + turn - g.face) * (1 - Math.exp(-1.6 * dt));
+        g.eye = (g.eye || 0) + (clamp(want, -1.5, 1.5) - (g.eye || 0)) * (1 - Math.exp(-3 * dt));
+        const cup = (t * 0.09 + g.own * 5) % 1, drink = g.table && !g.clapT && g.own < 0.75 && cup < 0.16 ? cup / 0.16 : 0;
+        const up = front && g.y < 1 ? clamp(Math.atan2(front.y + 1.4 - 1.2, 6), 0, 0.2) : 0;
+        g.obj.position.set(g.x, g.y + (g.sit ? g.drop : 0), g.z); g.obj.rotation.y = g.face;
+        poseGuest(g.obj, { t, dt, own: g.own, sit: g.sit, table: g.table, look: g.eye, up: g.lean && front ? -clamp((g.y - front.y) / 14, 0, 0.35) : up, clap: g.plays ? 0 : clamp(g.clapT * 2, 0, 1), drink });
+      } else {
+        if (g.tends && u.counter) {                    // whoever minds a long bar comes down it to him
+          const c = u.counter, to = p.y < 1 ? this.counterAt(c) : null, a = (Math.atan2(g.x, g.z) + TAU) % TAU, far = to === null ? 0 : clamp(to, c.a0 + 0.08, c.a1 - 0.08) - a;
+          const go = clamp(far, -dt * 0.24, dt * 0.24), b = a + go;
+          g.pace = Math.abs(far) > 0.02 ? Math.abs(go) * 10 / Math.max(dt, 1e-4) : 0;
+          if (g.pace) { g.x = Math.sin(b) * 10; g.z = Math.cos(b) * 10; }
+          g.yaw = g.pace ? b + Math.sign(go) * PI / 2 : b + PI;
+        }
+        const sx = g.x + (g.shoveX || 0), sz = g.z + (g.shoveZ || 0), face = near && !(g.actor !== undefined) ? Math.atan2(p.x - sx, p.z - sz) : g.yaw;
+        g.face += wrap(face - g.face) * (1 - Math.exp(-7 * dt));
+        g.phase += dt * 0.6;
+        g.obj.position.set(sx, g.y, sz); g.obj.rotation.y = g.face; g.wx = sx; g.wz = sz;
+        poseEnemy(g.obj, { t: t + g.own * 9, dt, speed: g.pace || 0, phase: g.phase, yaw: 0, attack: 0, alert: false, squash: 0 });
+        const q = g.obj.userData;
+        if (S && S.players === 'play' && g.actor !== undefined && s.act === 'play') {      // he talks with his arms
+          const mine = s.says === g.actor, k = mine ? 1 : 0.25, w = Math.sin(t * 2.1 + g.actor), v = Math.sin(t * 1.3);
+          q.armL.rotation.set(-0.5 * k - 0.5 * k * w, 0.2, -0.35 * k); q.elbowL.rotation.x = -0.5 - 0.4 * k * v; q.armR.rotation.set(-0.7 * k + 0.4 * k * v, -0.2, 0.4 * k); q.elbowR.rotation.x = -0.5 + 0.3 * k * w; q.neck.rotation.x = mine ? -0.1 + 0.05 * w : 0;
+        }
+      }
+      const q = g.obj.userData;
+      if (q.plays) { const busy = g.band || s.act === 'play' ? 1 : 0; HELD[q.plays](q, q.tool, t * { lute: 1.4, fiddle: 1.2, flute: 1.6 }[q.plays], busy); }
+    }
+  },
+
+  /* ---------------- what he can do there ---------------- */
+  roomInteractions() {
+    const p = this.p, inp = this.input, u = this.delveRoom.userData;
+    if (this.recital) return;
+    const use = (label, fn) => { this.ui.setPrompt(label, 'KeyE'); if (inp.hit('KeyE', 'Pad_a')) fn(); };
+    if (p.y < 0.5 && Math.hypot(p.x - u.out[0], p.z - u.out[1]) < (this.indoors.kind === 'eolian' || this.indoors.kind === 'playhouse' ? 2.3 : 1.5)) { use('STEP OUTSIDE', () => this.exitDelve()); return; }
+    // the bar is wider than a man's reach, and so is whoever stands behind it
+    const [bx, bz] = u.bar, at = this.guests.find(g => g.tends), d = Math.hypot(p.x - bx, p.z - bz);
+    const who = this.nearestPerson(1.6);
+    if (p.y < 1 && (u.counter ? this.counterAt(u.counter) !== null : d < 2.5) && (!who || who.tends)) { use(at ? 'ASK AT THE BAR' : 'THE BAR', () => this.atBar(at)); return; }
+    this.folkInteraction();
+  },
+
+  /** Where along a bent bar he is standing, or null if he is not at it. */
+  counterAt({ r, a0, a1 }) {
+    const { x, z } = this.p, a = (Math.atan2(x, z) + TAU) % TAU, d = r - Math.hypot(x, z);
+    return d > 0 && d < 1.9 && a > a0 && a < a1 ? a : null;
+  },
+
+  atBar(rec) {
+    const { kind, name } = this.indoors, H = HOSTS[kind], coin = this.coinage, f = this.f, inn = kind !== 'eolian' && kind !== 'playhouse';
+    const k = coin === Money.VINT ? 0.75 : 1, cup = Math.max(1, Math.round(4 * k)), dish = Math.max(1, Math.round(9 * k));
+    const buy = (cost, what, run) => ({ label: what + '  ·  ' + Money.short(cost, coin), run: () => {
+      if (!this.paysFor(cost, coin)) { this.audio.sfx('error'); this.ui.toast('NOT WITH WHAT YOU ARE CARRYING'); return; }
+      run(); this.audio.sfx('talent'); this.save();
+    } });
+    const opts = [];
+    if (inn) opts.push({ label: 'A ROOM FOR THE NIGHT', run: () => this.restAtInn(H.who) });
+    opts.push(buy(cup, kind === 'playhouse' ? 'SMALL BEER' : kind === 'eolian' ? 'CINNAMON MEAD' : 'SOMETHING TO DRINK', () => { f.alar = this.alarCap; this.ui.toast('IT WARMS YOU THROUGH'); }));
+    opts.push(buy(dish, kind === 'playhouse' ? 'HOT NUTS' : 'SOMETHING TO EAT', () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); this.ui.toast('BETTER'); }));
+    if (inn && kind !== 'newarre') opts.push({ label: 'WHAT IS THE NEWS?', run: () => this.newsAt(rec, name) });
+    opts.push({ label: 'NOTHING JUST NOW', run: () => {} });
+    this.ui.choice(H.who, H.hi + '\n\nYou are carrying ' + Money.carrying(f.purse, coin) + '.', opts);
+  },
+
+  /** One piece of news from each house a day, and it goes on the map. */
+  newsAt(rec, name) {
+    const f = this.f, day = this.sky.day + 1, heard = f.news || (f.news = {});
+    const say = text => this.ui.speech(rec, HOSTS[this.indoors.kind].who, text, this.folkNote(rec));
+    if (heard[name] === day) { say('You have had all there is today. Ask me tomorrow, when somebody else has been through.'); return; }
+    heard[name] = day;
+    const [x, z] = this.here, known = q => f.seen[Math.round(q.x / 128) + ',' + Math.round(q.z / 128)];
+    const about = this.pois.filter(q => q.title && !known(q) && Math.hypot(q.x - x, q.z - z) < 1600).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    const q = about[(Math.random() * Math.min(4, about.length)) | 0];
+    if (!q) { say('Nothing new under the sun, and precious little under the moon.'); this.save(); return; }
+    this.revealAround(q.x, q.z, 4); this.ui.mapDirty = true;
+    const way = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' }[this.compass(q.x - x, q.z - z)];
+    say(pick(['A carter was in who had come by ', 'Two men were arguing over ', 'Somebody left without paying, and was going to ']) + q.title + ', off to the ' + way + '. I will mark it for you.');
+    this.save();
+  },
+
+  /* ---------------- the Eolian ---------------- */
+  askStanchion(rec) {
+    const f = this.f, s = this.show, today = f.playedDay === this.sky.day + 1, busy = s.act !== 'quiet';
+    const talk = t => this.ui.speech(rec, 'STANCHION', t, INSIDE.stanchion.note);
+    if (busy) { talk('After this one. You do not talk business over somebody\'s music, not in here.'); return; }
+    if (today) { talk(f.pipes ? 'You have given them one tonight. Leave them wanting it.' : 'Once a night, and you have had yours. Come back tomorrow with it mended.'); return; }
+    if (f.pipes) {
+      this.ui.choice('STANCHION', 'There he is, with his pipes on. The house is asking if you will play.\n\nDrinks are mine if you do.', [
+        { label: 'GIVE THEM ONE', run: () => this.startRecital(rec) }, { label: 'NOT TONIGHT', run: () => {} }]);
+      return;
+    }
+    this.ui.choice('STANCHION',
+      'So you want to try for your pipes. A talent to go up, and you do not get it back. That is not for me, it is so you will think about it.\n\n'
+      + 'Play one song, and play it well. If the house and I agree, you have a set of silver pipes and this is your place for life. There is a lute behind the bar if you came without.', [
+        { label: 'PAY THE TALENT AND GO UP', run: () => {
+          if (!this.paysFor(DRABS_TALENT, Money.CEALD)) { this.audio.sfx('error'); talk('That is not a talent. Come back when it is.'); return; }
+          this.audio.sfx('talent'); this.startRecital(rec);
+        } },
+        { label: 'WHAT ARE THEY LIKE, TO PLAY FOR?', run: () => talk('Kind to a player who is nervous. Not kind to one who is bored. Hit your notes as they come to the mark, and if anything goes wrong, do not stop.') },
+        { label: 'ANOTHER NIGHT', run: () => {} }]);
+  },
+
+  /** He plays. A press for each note as it comes to the mark, on whatever
+      he has under his thumb; and two thirds of the way in, a string goes. */
+  startRecital(rec) {
+    const p = this.p, S = this.delveRoom.userData.stage;
+    this.f.playedDay = this.sky.day + 1;
+    const beat = 60 / 92, notes = [];
+    let t = 3.2, snapAt = 0;
+    TUNE.forEach((bar, i) => {
+      if (i === SNAP_BAR) { snapAt = t; t += beat * 3; }
+      for (const [m, b] of bar) { notes.push({ t, m, dur: b * beat, hit: 0 }); t += b * beat; }
+    });
+    this.recital = { t: 0, notes, snapAt, snapped: false, beat, bar: 0, next: 0, strays: 0, end: t + 0.6, rec };
+    this.show.act = 'quiet'; this.show.t = 0; this.show.up = null;
+    for (const g of this.guests) if (g.actor !== undefined) { g.away = true; g.obj.visible = false; }
+    p.x = S.x; p.z = S.z; p.y = S.y; p.vx = p.vy = p.vz = 0; p.yaw = S.yaw; p.drawn = false; p.state = 'idle'; p.grounded = true;
+    arm(this.player, 'lute');
+    this.input.consume('KeyE', 'Pad_a', 'Mouse0', 'Space', 'Enter');
+    this.ui.clearSpeech();
+    this.aimCamera(S.yaw + PI);
+    this.moodIndoors(true);
+    this.ui.bigTitle('THE HOUSE GOES QUIET', 'PLAY EACH NOTE AS IT REACHES THE MARK');
+  },
+
+  runRecital(dt) {
+    const r = this.recital, a = this.audio, inp = this.input, now = a.ctx ? a.ctx.currentTime : 0;
+    r.t += dt;
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    let press = false;
+    for (const c of ['KeyE', 'Space', 'KeyJ', 'Enter', 'Mouse0', 'Pad_a']) if (inp.hit(c)) press = true;
+    inp.consume('KeyJ', 'Mouse0', 'Space');
+    if (!r.snapped && r.t >= r.snapAt) {
+      r.snapped = true; a.sfx('string'); this.cam.shake = 0.2; r.wince = 1;
+      this.ui.toast('A STRING GOES  ·  KEEP PLAYING');
+    }
+    // his thumb goes on by itself, under the tune
+    const first = r.notes[0].t;
+    if (r.t > first && r.t < r.end - 1 && !(r.snapped && r.t < r.snapAt + r.beat * 3)) {
+      const b = Math.floor((r.t - first) / r.beat);
+      if (b !== r.bar) { r.bar = b; if (a.ctx) a._pluck(hz([38, 45, 41, 45, 36, 43, 40, 43][b % 8]), now, 0.9, 0.045, 0.7); }
+    }
+    if (press) {
+      let best = null, bd = 0.2;
+      for (const n of r.notes) if (!n.hit && Math.abs(n.t - r.t) < bd) { bd = Math.abs(n.t - r.t); best = n; }
+      if (best) {
+        best.hit = bd < 0.09 ? 2 : 1; best.at = r.t;
+        if (a.ctx) a.sound('lute', hz(best.m), now, best.dur, best.hit === 2 ? 1.3 : 1, 1);
+      } else if (r.t > first - 0.5) { r.strays++; if (a.ctx) a.sound('lute', hz(56), now, 0.12, 0.4, 0.4); }
+    }
+    for (const n of r.notes) if (!n.hit && r.t > n.t + 0.2) n.hit = -1;
+    r.wince = Math.max(0, (r.wince || 0) - dt);
+    this.ui.strip(r, this);
+    if (r.t > r.end) this.endRecital();
+  },
+
+  endRecital() {
+    const r = this.recital, f = this.f, good = r.notes.filter(n => n.hit > 0).length;
+    const share = clamp((good - r.strays * 0.5) / r.notes.length, 0, 1), won = share >= WINS;
+    this.recital = null;
+    this.ui.strip(null);
+    this.putDownLute();
+    this.moodIndoors(true);
+    this.show.t = 0; this.show.wait = 12;
+    this.clapFor(won ? 1.2 : 0.45);
+    if (!f.pipes) {
+      if (won) {
+        f.pipes = 1;
+        this.audio.sfx('orb'); this.ui.flash('#ffe9a8', 0.5);
+        this.ui.bigTitle('SILVER PIPES', 'YOU HAVE A PLACE HERE FOR LIFE');
+      } else this.ui.bigTitle('NOT TONIGHT', good + ' OF ' + r.notes.length + '. THEY WANTED YOU TO HAVE IT');
+    } else {
+      const pay = Math.round(10 + share * 60);
+      this.takeCoin(pay, Money.CEALD);
+      f.alar = this.alarCap;
+      this.ui.bigTitle(won ? 'THEY WANT ANOTHER' : 'KINDLY RECEIVED', good + ' OF ' + r.notes.length);
+    }
+    this.save();
+  },
+
+  putDownLute() {
+    const u = this.player.userData;
+    if (!u.tool) return;
+    this.clearAway(u.tool, u.chest); u.tool = u.plays = null;
+  },
+
+  /** His own arms, once `posePlayer` has done with the rest of him. */
+  holdLute() {
+    const u = this.player.userData, r = this.recital;
+    HELD.lute(u, u.tool, r.t / r.beat * 0.5, r.t > 2.8 && !r.wince ? 1 : 0);
+    u.neck.rotation.x = r.wince ? 0.35 : 0.16; u.neck.rotation.y = 0.15 * Math.sin(r.t * 0.7);
+  },
+
+  /** He is seen from the house while he plays. */
+  watchRecital(dt) {
+    const { from, at } = this.delveRoom.userData.view, r = this.recital, c = this.camera, w = Math.sin(r.t * 0.11) * 0.9;
+    c.position.set(from[0], from[1], from[2] + w); c.lookAt(at[0], at[1], at[2]);
+    c.updateMatrixWorld();
+  },
+
+  /* ---------------- the Half-Mast ---------------- */
+  askSkarpi(rec) {
+    const f = this.f, day = this.sky.day + 1, coin = this.coinage;
+    if (f.storyDay === day) { this.ui.speech(rec, 'SKARPI', pick(INSIDE.skarpi.lines), INSIDE.skarpi.note); return; }
+    this.ui.choice('SKARPI', 'An old man with a stool, an empty cup, and eyes a good deal younger than the rest of him.\n\nOne story a day. It costs what is not in the cup.', [
+      { label: 'FILL IT  ·  ' + Money.short(4, coin), run: () => {
+        if (!this.paysFor(4, coin)) { this.audio.sfx('error'); this.ui.toast('NOT WITH WHAT YOU ARE CARRYING'); return; }
+        f.storyDay = day;
+        const [title, text] = STORIES[(f.stories = (f.stories || 0) + 1) % STORIES.length], w = this.nearestWaystone();
+        this.ui.dialog(title, text);
+        if (w) { this.revealAround(w.x, w.z, 4); this.ui.mapDirty = true; this.ui.toast('HE DREW IT IN SPILLED BEER  ·  A GREYSTONE ON YOUR MAP'); }
+        this.save();
+      } },
+      { label: 'ANOTHER TIME', run: () => {} }]);
+  },
+};
+
+/* What he plays: a note and how many beats it has. The top string goes
+   before the last bars, which stay below it. */
+const TUNE = [
+  [[62, 1], [65, 1], [69, 1.5], [67, 0.5]], [[65, 1], [64, 0.5], [65, 0.5], [62, 2]],
+  [[69, 1], [70, 0.5], [69, 0.5], [67, 1], [65, 1]], [[64, 1], [67, 1], [69, 2]],
+  [[74, 1], [72, 0.5], [70, 0.5], [69, 1], [65, 1]], [[67, 0.5], [69, 0.5], [70, 1], [69, 1], [67, 1]],
+  [[65, 0.5], [67, 0.5], [69, 0.5], [65, 0.5], [64, 1], [61, 1]], [[62, 1], [65, 1], [69, 1], [74, 1]],
+  [[57, 1], [62, 0.5], [64, 0.5], [65, 1], [62, 1]], [[64, 0.5], [65, 0.5], [67, 0.5], [64, 0.5], [60, 1], [64, 1]],
+  [[65, 0.5], [64, 0.5], [62, 0.5], [57, 0.5], [58, 1], [61, 1]], [[62, 3]],
+];
+const SNAP_BAR = 8, WINS = 0.75;
+
+const STORIES = [
+  ['THE GATEKEEPER WHO COUNTED', 'There was a city with one gate, and a man who counted everybody in and everybody out. Forty years, and the numbers always met at dusk.\n\nThen came an evening with one too many. He counted the beds. He counted the graves. In the end he counted the shadows, and found a man who had brought none.\n\nHe asked him, politely, to step outside. And the man did, and thanked him, and that is the only city of the seven that anybody ever thanked.'],
+  ['WHY THE STONES STAND', 'People will tell you the stones mark the road. Well, look at them. The road goes round.\n\nThey were standing before there was anywhere to go. Someone put a stone wherever the world was thin, the way you would put your hand flat on a door in a wind.\n\nSo when you lean on one and feel a little better, think about which of you is doing the holding.'],
+  ['THE KING WHO WOULD NOT SLEEP', 'A king lost his wife, and swore he would not shut his eyes until he had found the door she went through.\n\nSleep came to him as a beggar, and he turned it away. It came as his mother, and he turned it away. It came as his wife, and that one he followed a good long road before he saw she cast no shadow.\n\nHe is walking yet. If you meet a man at night who asks you the way and does not say to where, tell him you are a stranger here yourself.'],
+];
+const _night = new THREE.Color(0x141c2e);

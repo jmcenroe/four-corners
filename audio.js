@@ -101,6 +101,46 @@ const THEMES = {
     [[0, 0.5], [1, 0.5], [2, 1], [1, 1], [0, 1]],
     [[0, 2], [-1, 2]],
   ],
+  /* What is played on the stage of the Eolian, one instrument at a time. The
+     lute's opens in single notes and fills out; the fiddle's is all long
+     bows and turns; the pipe's is a thing somebody might whistle. */
+  lute: [
+    [[0, 1], [2, 1], [4, 1.5], [3, 0.5]],
+    [[2, 1], [3, 0.5], [2, 0.5], [1, 2]],
+    [[1, 1], [3, 1], [5, 1.5], [4, 0.5]],
+    [[3, 1], [4, 0.5], [3, 0.5], [2, 2]],
+    [[4, 0.5], [5, 0.5], [6, 0.5], [7, 0.5], [6, 1], [4, 1]],
+    [[5, 0.5], [4, 0.5], [3, 0.5], [2, 0.5], [3, 1], [1, 1]],
+    [[0, 0.5], [2, 0.5], [4, 0.5], [2, 0.5], [3, 0.5], [2, 0.5], [1, 1]],
+    [[0, 1.5], [1, 0.5], [0, 2]],
+  ],
+  fiddle: [
+    [[4, 1.5], [3, 0.5], [2, 1], [3, 1]],
+    [[4, 0.5], [5, 0.5], [4, 0.5], [3, 0.5], [2, 2]],
+    [[5, 1.5], [6, 0.5], [7, 1], [6, 1]],
+    [[5, 0.5], [4, 0.5], [3, 1], [4, 2]],
+    [[2, 0.5], [3, 0.5], [4, 1], [6, 0.5], [5, 0.5], [4, 1]],
+    [[3, 0.5], [2, 0.5], [1, 1], [2, 0.5], [3, 0.5], [1, 1]],
+    [[0, 1.5], [2, 0.5], [3, 0.5], [2, 0.5], [1, 1]],
+    [[0, 3], [-1, 1]],
+  ],
+  flute: [
+    [[2, 0.5], [4, 0.5], [5, 1], [4, 1], [2, 1]],
+    [[3, 0.5], [2, 0.5], [1, 1], [2, 2]],
+    [[2, 0.5], [4, 0.5], [5, 0.5], [6, 0.5], [7, 1], [5, 1]],
+    [[4, 1], [3, 0.5], [4, 0.5], [2, 2]],
+    [[6, 1], [5, 0.5], [4, 0.5], [5, 1], [3, 1]],
+    [[4, 0.5], [3, 0.5], [2, 1], [1, 1], [-1, 1]],
+    [[1, 0.5], [2, 0.5], [3, 0.5], [4, 0.5], [3, 1], [1, 1]],
+    [[0, 2], [2, 1], [0, 1]],
+  ],
+  // under a play: a drum, a pipe, and room to hear the words
+  play: [
+    [[0, 0.5], [0, 0.5], [2, 1], [-1, 2]],
+    [[3, 0.5], [2, 0.5], [1, 1], [-1, 2]],
+    [[0, 0.5], [0, 0.5], [4, 1], [3, 1], [-1, 1]],
+    [[2, 0.5], [1, 0.5], [0, 1], [-1, 2]],
+  ],
 };
 
 
@@ -138,7 +178,28 @@ const MOODS = {
     scale: ['C4', 'D#4', 'F4', 'G4', 'G#4', 'C5', 'D#5'],
     harp: 0.34, flute: 0.12, strings: 0.95, bright: 0.42, drums: true,
   },
+  /* `solo` is one player in a room and nothing else: no strings, no bass,
+     only their own instrument. `quiet` is nobody playing. */
+  lute: {
+    bpm: 84, chords: [['D3', 'A3', 'F4'], ['C3', 'G3', 'E4'], ['A#2', 'F3', 'D4'], ['A2', 'E3', 'C#4']],
+    scale: ['D4', 'E4', 'F4', 'G4', 'A4', 'A#4', 'C5', 'D5'], solo: 'lute', harp: 0, strings: 0, bright: 1.0,
+  },
+  fiddle: {
+    bpm: 72, chords: [['A2', 'E3', 'C4'], ['G2', 'D3', 'B3'], ['F2', 'C3', 'A3'], ['E2', 'B2', 'G#3']],
+    scale: ['A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4'], solo: 'fiddle', harp: 0, strings: 0, bright: 0.8,
+  },
+  flute: {
+    bpm: 96, chords: [['G2', 'D3', 'B3'], ['C3', 'G3', 'E4'], ['G2', 'D3', 'B3'], ['D3', 'A3', 'F#4']],
+    scale: ['D5', 'E5', 'F#5', 'G5', 'A5', 'B5', 'D6', 'E6'], solo: 'flute', harp: 0, strings: 0, bright: 0.8,
+  },
+  play: {
+    bpm: 88, chords: [['D2', 'A2', 'F3'], ['D2', 'A2', 'F3'], ['G2', 'D3', 'B3'], ['A2', 'E3', 'C#4']],
+    scale: ['D4', 'E4', 'F4', 'G4', 'A4', 'C5', 'D5'], solo: 'flute', soft: 0.35, tabor: true, harp: 0, strings: 0, bright: 0.6,
+  },
+  quiet: { bpm: 80, chords: [['C3']], scale: ['C4'], quiet: true, harp: 0, strings: 0, bright: 0 },
 };
+/** How long a piece takes to play through, in seconds. */
+export const lengthOf = mood => THEMES[mood].length * 4 * 60 / MOODS[mood].bpm;
 
 
 /* A second of silence as a data URI, built rather than pasted — a
@@ -483,10 +544,66 @@ export class Score {
   }
 
   /* ---------------- the score ---------------- */
-  setMood(name) {
+  setMood(name, now = false) {
     if (!MOODS[name]) return;
     this.pendingMood = name;
     if (!this.mood) this.mood = name;
+    /* Somebody has started playing, or stopped: from the first bar, and not
+       when the tune before it is ready to give way. */
+    if (now && this.ctx) { this.mood = name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
+  }
+
+  /* ---------------- a room with people in it ----------------
+     Talk, with no words in it: noise through three narrow bands about where
+     vowels are, each swelling and falling by itself. */
+  setRoom(talk, fire = 0) {
+    this._fire = fire;
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (!this.talkGain) {
+      this.talkGain = ctx.createGain(); this.talkGain.gain.value = 0; this.talkGain.connect(this.sfxBus);
+      for (const [f, q, rate, pan] of [[310, 3.2, 0.61, -0.5], [560, 4.0, 0.83, 0.45], [1050, 4.5, 1.13, 0]]) {
+        const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+        src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.7 + rate * 0.2;
+        bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+        g.gain.value = f > 1000 ? 0.16 : 0.5; lfo.frequency.value = rate * 2.3; depth.gain.value = g.gain.value * 0.55;
+        lfo.connect(depth); depth.connect(g.gain); src.connect(bp); bp.connect(g);
+        if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.talkGain); } else g.connect(this.talkGain);
+        src.start(0, Math.random()); lfo.start();
+      }
+    }
+    this.talkGain.gain.setTargetAtTime(talk * 0.16, t, 0.7);
+    if (fire > 0 || talk > 0) { this.windGain.gain.setTargetAtTime(0.004, t, 0.6); this.rainGain.gain.setTargetAtTime(0, t, 0.6); }
+  }
+
+  /** A crackle from the hearth, now and then. */
+  crackle(vol = 1) {
+    if (!this.ctx || !vol) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0, n = 1 + Math.random() * 3; i < n; i++) this._noiseHit(t + Math.random() * 0.2, 0.012 + Math.random() * 0.03, { vol: vol * (0.03 + Math.random() * 0.05), hp: 900, lp: 5200 });
+  }
+
+  /** `many` pairs of hands, for `secs` seconds. */
+  applause(many = 1, secs = 3.2) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, n = Math.round(secs * 34 * many);
+    for (let i = 0; i < n; i++) {
+      const f = Math.random(), at = f * secs, k = Math.min(1, at / 0.25) * Math.min(1, (secs - at) / (secs * 0.55));
+      this._noiseHit(t + at, 0.03 + Math.random() * 0.02, { vol: 0.055 * k * (0.5 + Math.random()), hp: 500 + Math.random() * 500, lp: 1900 + Math.random() * 2200 });
+    }
+  }
+
+  /** One note of a tune somebody is playing, on the instrument they have. */
+  sound(what, f, t, dur, vol = 1, bright = 1) {
+    if (what === 'lute') { this._pluck(f, t, Math.min(dur * 1.5, 2.6), 0.10 * vol, bright); return; }
+    if (what === 'fiddle') {
+      for (const [k, a] of [[1, 0.05], [2, 0.014]]) this._voice(f * k, t, dur * 1.03, { type: 'sawtooth', vol: a * vol, attack: 0.07, release: Math.min(0.16, dur * 0.4), filter: 1900, q: 0.8, detune: k * 2, vibrato: dur > 0.5 ? f * 0.006 : 0 });
+      this._noiseHit(t, 0.05, { vol: 0.012 * vol, hp: 1500, lp: 4200, bus: this.musicBus });
+      return;
+    }
+    this._voice(f, t, dur * 0.97, { type: 'sine', vol: 0.085 * vol, attack: 0.05, release: Math.min(0.12, dur * 0.35), vibrato: dur > 0.6 ? f * 0.005 : 0 });
+    this._voice(f * 2, t, dur * 0.95, { type: 'triangle', vol: 0.014 * vol, attack: 0.06, release: 0.1 });
+    this._noiseHit(t, 0.09, { vol: 0.012 * vol, hp: 2400, lp: 6000, bus: this.musicBus });
   }
 
   _startMusic() {
@@ -515,6 +632,9 @@ export class Score {
     const barLen = beat * 4;
     const chord = m.chords[this.bar % m.chords.length];
     const nextChord = m.chords[(this.bar + 1) % m.chords.length];
+    if (m.quiet) { this.bar++; return; }
+    // a piece is played once: the bars after it would be heard under the clapping
+    if (m.solo) { if (m.tabor || this.bar < THEMES[this.mood].length) this._soloBar(t, beat, m, chord); this.bar++; return; }
 
     // strings: a sustained bed with a slow swell
     for (let i = 0; i < chord.length; i++) {
@@ -585,6 +705,23 @@ export class Score {
     this.bar++;
   }
 
+  /* A bar from one player. A lute keeps itself company, a fiddle leans on an
+     open string under the long notes, and a pipe has only itself. */
+  _soloBar(t, beat, m, chord) {
+    const theme = THEMES[this.mood], line = theme[this.bar % theme.length], vol = m.soft || 1;
+    let when = t;
+    for (const [deg, beats] of line) {
+      if (deg >= 0) this.sound(m.solo, N(m.scale[Math.min(deg, m.scale.length - 1)]), when, beat * beats, vol, m.bright);
+      when += beat * beats;
+    }
+    if (m.solo === 'lute') for (let b = 0; b < 4; b++) {
+      this._pluck(N(chord[b % 2 ? 1 + (b >> 1) : 0]) * (b ? 1 : 0.5), t + b * beat, beat * 1.4, 0.042, 0.8);
+      if (this.bar > 3) this._pluck(N(chord[2]), t + (b + 0.5) * beat, beat * 0.7, 0.026, 0.8);
+    }
+    if (m.solo === 'fiddle') this._voice(N(chord[0]) * 2, t, beat * 3.9, { type: 'sawtooth', vol: 0.014, attack: 0.3, release: beat, filter: 900, q: 0.7 });
+    if (m.tabor) for (const b of [0, 1.5, 2, 3]) { this._noiseHit(t + b * beat, 0.09, { vol: 0.05, hp: 120, lp: 900, bus: this.musicBus }); this._voice(130, t + b * beat, 0.12, { type: 'sine', vol: 0.05, attack: 0.002, release: 0.11, slide: 0.7 }); }
+  }
+
   /* ---------------- sound effects ---------------- */
   sfx(kind, opts = {}) {
     this.init();
@@ -634,6 +771,16 @@ export class Score {
       }
       case 'step_grass':
         this._noiseHit(t, 0.13, { vol: 0.05 * v, hp: 1800, lp: 8000 });
+        break;
+      case 'door':                 // a latch, a hinge, and it shuts behind him
+        this._noiseHit(t, 0.03, { vol: 0.16 * v, hp: 900, lp: 5000 });
+        this._voice(240, t + 0.06, 0.34, { type: 'sawtooth', vol: 0.012 * v, attack: 0.05, release: 0.2, slide: 1.35, filter: 1200 });
+        this._noiseHit(t + 0.46, 0.2, { vol: 0.24 * v, hp: 60, lp: 700 });
+        this._voice(88, t + 0.46, 0.2, { type: 'sine', vol: 0.12 * v, attack: 0.002, release: 0.18, slide: 0.6 });
+        break;
+      case 'string':               // a lute string going
+        this._voice(740, t, 0.5, { type: 'sawtooth', vol: 0.10 * v, attack: 0.001, release: 0.48, slide: 0.35, filter: 3000 });
+        this._noiseHit(t, 0.06, { vol: 0.3 * v, hp: 1800, lp: 8000 });
         break;
       case 'step_water':
         this._noiseHit(t, 0.22, { vol: 0.09 * v, hp: 500, lp: 4200 });
