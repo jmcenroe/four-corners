@@ -591,7 +591,8 @@ class Input {
     addEventListener('wheel', e => {
       // menus scroll normally; only the world takes the wheel as a control
       const onWorld = e.target === canvas || e.target === document.body
-        || e.target === document.documentElement;
+        || e.target === document.documentElement
+        || !!e.target.closest?.('#minimapBox');   // a swipe that crosses the dial still looks
       if (!onWorld) return;
       if (e.ctrlKey) {                       // pinch arrives as ctrl+wheel
         this.zoom += e.deltaY * 0.035;
@@ -835,7 +836,6 @@ class Input {
       tbBomb:  { code: 'KeyG', tray: true },
       tbBow:   { code: 'KeyR', hold: true, tray: true },
       tbLock:  { code: 'KeyQ', tray: true },
-      tbMap:   { code: 'Tab' },
       tbMenu:  { code: 'Escape' },
     };
 
