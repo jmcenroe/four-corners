@@ -57,6 +57,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `textures.js` | procedural albedo/normal maps, triplanar application, paving |
 | `look.js` | the material factory; ink vs natural pipelines, env probe |
 | `post.js` | EffectComposer chain: SSAO, bloom, grading, SMAA |
+| `stage.js` | shaders written before they are needed; giving memory back |
 | `flora.js` | grass tufts, grown trees, boulders, bushes, road kerbs |
 | `actors.js` | player, enemies, travellers, horses, carts, coaches, gear |
 | `motion.js` | gaits, sword strokes, bow, swimming, horses, blending between poses |
@@ -580,6 +581,18 @@ it playable on a phone.
   landscape and lay over MAP and MENU.
 - **Thirty frames a second may be a phone saving its battery.** If tier 0
   still runs at exactly thirty, `governQuality` goes back to where it fell from.
+- **Nothing is drawn for the first time in play.** The first bandit, cart or
+  town each stopped the picture while its shader was written, about ten times
+  in a lap of the road. `rehearse` draws one of everything at boot; put a new
+  kind of thing in its list. `game.cast` is kept because its materials keep
+  the programs alive. A change of tier asks for its shaders first
+  (`askForTier`) and happens when they are ready. Delves are not covered.
+- **What leaves the world goes through `clearAway`.** `scene.remove` alone
+  leaves shapes and bones on the graphics card: 183 MB became 401 in three
+  kilometres of road, now 75 and 103. Towns are kept, so `clearProp` spares
+  them.
+- **Bodies are built one to a frame**: `sendFor` for enemies, `arrived` for a
+  town's people. A town at once was 24-70 ms, now 4-11.
 - **The land built at boot is the last file's**, or a new file's own. It used
   to be a guess, thrown away on BEGIN: the whole wait, twice.
 
