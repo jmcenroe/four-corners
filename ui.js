@@ -842,7 +842,7 @@ export class UI {
       const C = 2 * Math.PI * 38;
       const frac = Math.max(0, Math.min(1, f.alar / cap));
       arc.setAttribute('stroke-dasharray', `${C * frac} ${C}`);
-      arc.setAttribute('stroke', f.alar <= 0.001 ? '#e8862a' : full ? '#a8e05a' : '#cfe85a');
+      arc.setAttribute('stroke', game.p.winded || f.alar <= 0.001 ? '#e8862a' : full ? '#a8e05a' : '#cfe85a');
     }
 
     // counters
