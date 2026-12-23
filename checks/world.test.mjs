@@ -32,6 +32,20 @@ for (const seed of SEEDS) {
       assert.ok(land / all > 0.35 && land / all < 0.95, `${(land / all * 100).toFixed(0)}% land`);
     });
 
+    await t.test('it snows wherever the snow lies, and never on the towns', () => {
+      let white = 0;
+      for (let x = -1850; x <= 1850; x += 25) for (let z = -1850; z <= 1850; z += 25) {
+        const h = W.heightAt(x, z), f = W.snowfallAt(x, z, h);
+        assert.ok(f >= 0 && f <= 1, `snowfall ${f} at ${x}, ${z}`);
+        if (W.biomeAt(x, z, h, 0) === W.BIOME.SNOW && Math.hypot(x - W.UNIVERSITY.x, z - W.UNIVERSITY.z) > 300) {
+          white++;
+          assert.equal(f, 1, `${f} of the fall is snow on white ground at ${x}, ${z}`);
+        }
+      }
+      assert.ok(white > 0, 'no snow anywhere');
+      for (const q of [...W.TOWNS, W.UNIVERSITY]) assert.ok(W.snowfallAt(q.x, q.z) < 0.5, `snow at ${q.name}`);
+    });
+
     await t.test('every greystone stands, in the order saves and regions rely on', () => {
       assert.deepEqual(of(W.POI.WAYSTONE).map(p => p.name), STONES);
       of(W.POI.WAYSTONE).forEach((p, i) => assert.equal(p.region, i));

@@ -860,6 +860,21 @@ export function climateAt(x, z) {
   return { temp, moist };
 }
 
+/** How much of what falls here falls as snow, 0 to 1. All of it by the
+    height the ground goes white, and lower down in a cold country. */
+export function snowfallAt(x, z, h = heightAt(x, z)) {
+  const off = Math.hypot(x - UNIVERSITY.x, z - UNIVERSITY.z);
+  if (off < 260) return 0;                    // the hill `biomeAt` keeps green
+  const k = Math.max(0, Math.min(1, (h - Math.max(-0.3, Math.min(0.2, climateAt(x, z).temp)) * 60 - 132) / 24));
+  return k * k * (3 - 2 * k) * Math.min(1, (off - 260) / 40);
+}
+
+/** Whether the ground here is snow you would leave a mark in. */
+export const snowLies = (x, z, h = heightAt(x, z)) => {
+  const { steep } = slopeAt(x, z);
+  return steep < 0.46 && biomeAt(x, z, h, steep) === BIOME.SNOW && roadDist(x, z) > 5;
+};
+
 export function biomeAt(x, z, h, steep) {
   if (h === undefined) h = heightAt(x, z);
   // one waterline, the same one the water sheet and the swim test use

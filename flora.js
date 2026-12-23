@@ -990,7 +990,7 @@ function rowan(far) {
     parts.push(tube(trunk, 0.10, 0.03, far ? 3 : 5, 0x7f756c));
     crown(parts, far, { seed: 0x50a + i * 67, trunk, lo: 1.5, hi: h, clumps: 7, cards: 4, size: 1.2, q: 'spray', barkHex: 0x7f756c, bough: 0.03,
       rise: 0.6, shape: t => 1.15 * Math.sin(Math.PI * (0.2 + t * 0.7)), hexes: [0x6f9446, 0x7c9e4c, 0x648a40] });
-    crown(parts, far, { seed: 0x51a + i * 67, trunk, lo: 1.8, hi: h * 0.96, clumps: far ? 3 : 7, cards: 2, size: 0.55, barkHex: 0, bough: 0,
+    crown(parts, far, { seed: 0x51a + i * 67, trunk, lo: 1.8, hi: h * 0.96, clumps: far ? 3 : 7, cards: 2, size: 0.42, q: 'berry', barkHex: 0, bough: 0,
       shape: () => 1.3, inner: 0.9, fruit: 1, hexes: [0xffffff] });
   });
   return treeOf(parts, 0.60);

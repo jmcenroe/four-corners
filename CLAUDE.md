@@ -438,6 +438,21 @@ it playable on a phone.
   `SPECIES` is the kind's own calendar. Shadows need the same hook on
   their own material, or a bare tree throws a summer shadow. The same hook
   dissolves leaves within 4.6 m of the eye, where the camera rides.
+- **Fruit is cut from the `berry` square, never from leaves.** Rowan berries
+  were leaf cards dyed red, and read as a branch turned early on a green
+  tree. They still come at the end of summer, before the leaves turn: J's
+  choice.
+- **Rain is snow where the ground is white.** `snowfallAt` is the share of
+  the fall that is snow; `sky.rain` is still how hard it is falling. Flakes
+  keep their place in the world and wrap round the eye in the shader, for
+  one draw and no work on the processor.
+- **Footprints go down on real footfalls** and lie on `drawnAt`. One draw
+  for 180, aged by a clock that runs four times as fast while it snows.
+  Only the hero leaves them.
+- **An enemy counts your height.** `off` in `updateEnemies` is distance with
+  height in it, for noticing, striking and giving up. `contends` is what the
+  music and the camera ask: somebody you are gliding over is not a fight
+  until he hurts you or you come down to him.
 - **Ask `onAtlas` where a leaf picture is.** The towns cut their ivy from
   the same sheet, and hard-coded corners break when it grows.
 - **A swept limb needs a fallback frame at its base.** `limbGeo` takes
