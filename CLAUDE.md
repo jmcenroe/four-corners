@@ -73,6 +73,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `props.js` | waystones, delves, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
+| `weather.js` | the systems that cross the map, and the snow they leave lying |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
@@ -487,8 +488,8 @@ it playable on a phone.
   tiles are 156 m because every kind is a draw call a tile.
 - **The year is one number, 0 to 1**, from `yearAt` in `season.js`: four
   days to a season, a new file opening on the first of summer. `f.day`
-  counts midnights, and a night at an inn is one (`sky.wakeAt`). Only the
-  trees read it so far; ground, light and weather should read `sky.year`.
+  counts midnights, and a night at an inn is one (`sky.wakeAt`). The
+  trees and the weather read it; the green of the ground and the light do not.
 - **Leaves are painted in summer colours and the shader turns them.**
   `throughTheYear` works out each leaf's day, colour, fall and bare twig
   from `uYear` in the vertex shader, so a season costs no rebuild. The
@@ -500,8 +501,25 @@ it playable on a phone.
   were leaf cards dyed red, and read as a branch turned early on a green
   tree. They still come at the end of summer, before the leaves turn: J's
   choice.
-- **Rain is snow where the ground is white.** `snowfallAt` is the share of
-  the fall that is snow; `sky.rain` is still how hard it is falling. Flakes
+- **Weather is somewhere, not everywhere.** `weather.js` sends systems 2 to
+  4 km wide over the sheet from the west at about 10 m/s, two or three at a
+  time, and works out where they are from the day and the seed. Nothing is
+  rolled as it goes and nothing is saved. A place is under one 15-25% of the
+  time, for about three minutes. `sky.rain` is the fall where the camera is.
+  One he is not under shows as a dark bank low in the sky (`frontsFrom`).
+- **The cold is a height that comes down.** `snowShare` starts snow at 132 m in
+  summer and brings that below the sea by winter (`coldOf`), later in a warm
+  country. `snowfallAt` is the share of the fall that is snow.
+- **Lying snow is one coarse map**, 128 by 88 for the whole sheet (`Lying`),
+  stepped 48 times a day and rebuilt from the last seven days when a file
+  opens. `addSnow` in `look.js` reads it per vertex and whitens what looks up.
+  It goes in at `emissivemap_fragment` because every other hook is done with
+  the colour by then. It covers `ground`, `rock` and `foliage`; anything else
+  that stands out of doors asks with `outdoors`. `snowOutside(false)`
+  underground, or the delves are white: they share the stone.
+- **Snow's own colour is a mid grey**, 0.7. The sun and the grade bring it to
+  white; painted white it burns out and the ground has no shape.
+- **Falling snow is one draw.** Flakes
   keep their place in the world and wrap round the eye in the shader, for
   one draw and no work on the processor.
 - **Footprints go down on real footfalls** and lie on `drawnAt`. One draw

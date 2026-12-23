@@ -15,6 +15,7 @@
    ============================================================ */
 
 import { triplanar, setTriCamera } from './textures.js';
+import { WORLD } from './world.js';
 
 const THREE = window.THREE;
 
@@ -144,7 +145,7 @@ const CLOUD_GLSL = `
                      mix(ch(i + vec2(0,1)), ch(i + vec2(1,1)), f.x), f.y);
         }
         float cloudShade(vec2 at) {
-          vec2 cp = at * 0.0021 + vec2(uSkyTime * 0.0065, uSkyTime * 0.0032);
+          vec2 cp = at * 0.0021 - vec2(uSkyTime * 0.0065, uSkyTime * 0.0032);
           float c = cn(cp) * 0.6 + cn(cp * 2.3) * 0.3 + cn(cp * 5.1) * 0.1;
           return smoothstep(0.42, 0.72, c) * uCloudAmt * 0.55;
         }`;
@@ -201,6 +202,74 @@ function addLeafLight(mat) {
         ${OUTPUT_CHUNK}`);
   };
   mat.customProgramCacheKey = () => 'leaf' + (key ? key.call(mat) : '');
+}
+
+/* Snow on whatever is out of doors and looks up. How much has settled where
+   is a coarse map of the whole land from `weather.js`, read a corner at a
+   time; the pixel only decides which of its own lumps are still bare. It
+   goes on last, and in at the emissive step, because every other hook has
+   finished with the colour by then. */
+const SNOW = { uSnowMap: { value: null }, uSnowOut: { value: 0 } };
+let snowOut = true;
+export function snowOnTheGround(sheet) {
+  let t = SNOW.uSnowMap.value;
+  if (!t) {
+    t = SNOW.uSnowMap.value = new THREE.DataTexture(sheet.bytes, sheet.w, sheet.h, THREE.RedFormat);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.unpackAlignment = 1;
+  }
+  t.needsUpdate = true;
+  SNOW.any = sheet.any;
+  snowOutside(snowOut);
+}
+/** Under the ground there is none, though the rooms down there share the stone. */
+export function snowOutside(yes) { snowOut = yes; SNOW.uSnowOut.value = yes && SNOW.any ? 1 : 0; }
+
+function addSnow(mat, { kind, sinks, trodden }) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  const ground = kind === 'ground' && MODE !== 'ink', leaves = kind === 'foliage';
+  mat.onBeforeCompile = shader => {
+    if (prev) prev(shader);
+    Object.assign(shader.uniforms, { uSnowMap: SNOW.uSnowMap, uSnowOut: SNOW.uSnowOut });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D uSnowMap; uniform float uSnowOut; varying float vSnow;
+        float snowOn(vec2 at) {
+          return textureLod(uSnowMap, at / vec2(${(WORLD.halfX * 2).toFixed(1)}, ${(WORLD.halfZ * 2).toFixed(1)}) + 0.5, 0.0).r;
+        }`)
+      // blades stand out of it by what is left of them
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${sinks ? `#ifdef USE_INSTANCING
+          if (uSnowOut > 0.0) transformed.y *= 1.0 - 0.62 * snowOn(instanceMatrix[3].xz);
+        #endif` : ''}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        vSnow = 0.0;
+        if (uSnowOut > 0.0) {
+          vec4 at = vec4(transformed, 1.0); vec3 out_ = objectNormal;
+          #ifdef USE_INSTANCING
+            at = instanceMatrix * at; out_ = mat3(instanceMatrix) * out_;
+          #endif
+          at = modelMatrix * at; out_ = normalize(mat3(modelMatrix) * out_);
+          float lies = snowOn(at.xz);
+          // it does not come or go everywhere at once
+          float lee = sin(at.x * 0.11 + sin(at.z * 0.07) * 2.0) * sin(at.z * 0.13 + sin(at.x * 0.05) * 2.0);
+          vSnow = lies * (1.0 + 0.35 * lee * (1.0 - lies)) * ${sinks ? '1.0' : leaves ? 'smoothstep(-0.25, 0.75, out_.y)' : 'smoothstep(0.52, 0.80, out_.y)'};
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSnow;')
+      .replace('#include <emissivemap_fragment>', `
+        if (vSnow > 0.004) {
+          float lump = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
+          float white = smoothstep(0.12, 0.55, vSnow + (lump - 0.35) * 0.5 * (1.0 - vSnow));
+          ${ground ? `// trodden to slush on the road, and washed off the edge of the sea
+          white *= mix(0.42, 1.0, smoothstep(2.6, 5.4, roadDistance(vTriPos.xz)))
+            * smoothstep(${(WORLD.seaLevel + 0.3).toFixed(2)}, ${(WORLD.seaLevel + 1.2).toFixed(2)}, vTriPos.y);` : ''}
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.685, 0.715, 0.755) * (0.88 + 0.26 * lump), white * ${trodden ? '0.55' : leaves && !sinks ? '0.82' : '0.94'});
+          ${ground ? 'normal = normalize(mix(normal, nonPerturbedNormal, white * 0.8));' : ''}
+        }
+        #include <emissivemap_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'snow' + (ground ? 'g' : leaves ? 'l' : '') + (sinks ? 's' : '') + (trodden ? 't' : '') + (key ? key.call(mat) : '');
 }
 
 /* The air between you and a hill. Plain fog is one colour at one depth;
@@ -311,6 +380,7 @@ function build(req) {
     if (MODE !== 'ink') addCloudShadow(m, true);
     addLeafLight(m);
   }
+  if (['ground', 'rock', 'foliage'].includes(req.kind) || req.outdoors) addSnow(m, req);
   if (MODE !== 'ink') addAir(m);
   live.add(m);
   m.addEventListener('dispose', () => live.delete(m));

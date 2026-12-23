@@ -7,6 +7,8 @@ import * as W from '../world.js';
 import { hydraulic, thermal, flowMap } from '../erode.js';
 import { COAST, STONE_ROAD, onSheet } from '../atlas.js';
 import { resettleWaystones } from '../save.js';
+import { coldOf } from '../season.js';
+import { systemsAt, fallAt, Lying } from '../weather.js';
 
 const STONES = ['IMRE', 'THE GREAT STONE ROAD', 'THE ELD', 'THE UNIVERSITY', 'LEVINSHIR',
   'THE STORMWAL', 'TARBEAN', 'SEVEREN', 'HAERT', 'TREBON'];
@@ -32,6 +34,38 @@ export function checkLand(seed) {
         all++; if (h > W.WORLD.seaLevel) land++;
       }
       assert.ok(land / all > 0.55 && land / all < 0.75, `${(land / all * 100).toFixed(0)}% land`);
+    });
+
+    await t.test('in the depth of winter all of it is snow, and none in summer down here', () => {
+      for (const [year, share] of [[0.85, 1], [0.35, 0]]) for (const q of [...W.TOWNS, W.UNIVERSITY]) {
+        assert.equal(W.snowfallAt(q.x, q.z, undefined, coldOf(year)), share, `${q.name} at ${year}`);
+      }
+    });
+
+    await t.test('weather passes over every town, and never over the whole land', () => {
+      const wet = W.TOWNS.map(() => 0);
+      let n = 0;
+      for (let d = 0; d < 32; d += 1 / 60, n++) {
+        const about = systemsAt(d);
+        W.TOWNS.forEach((q, i) => { if (fallAt(q.x, q.z, d, about) > 0.3) wet[i]++; });
+        let under = 0, all = 0;
+        for (let x = -0.9; x < 1; x += 0.2) for (let z = -0.9; z < 1; z += 0.2, all++) {
+          if (fallAt(x * halfX, z * halfZ, d, about) > 0.3) under++;
+        }
+        assert.ok(under / all < 0.65, `${under} of ${all} places under it on day ${d}`);
+      }
+      W.TOWNS.forEach((q, i) => assert.ok(wet[i] / n > 0.08 && wet[i] / n < 0.4, `${q.name} wet ${(wet[i] / n * 100).toFixed(0)}% of the time`));
+    });
+
+    await t.test('snow settles in winter, goes in spring, and is the same for a file opened again', () => {
+      const lived = new Lying(), white = L => { let c = 0; for (const b of L.bytes) if (b > 100) c++; return c / L.bytes.length; };
+      lived.update(5); assert.ok(white(lived) < 0.12, 'white in autumn');
+      for (let d = 5; d < 11.5; d += 0.25) lived.update(d);
+      lived.update(11.5); assert.ok(white(lived) > 0.6, `${white(lived)} white in winter`);
+      const opened = new Lying(); opened.update(11.5);
+      let off = 0; for (let i = 0; i < opened.bytes.length; i++) off = Math.max(off, Math.abs(opened.bytes[i] - lived.bytes[i]));
+      assert.ok(off <= 10, `a file opened again is ${off} out of 255 different`);
+      lived.update(14.5); assert.ok(white(lived) < 0.12, 'still white in spring');
     });
 
     await t.test('it snows wherever the snow lies, and never on the towns', () => {

@@ -22,3 +22,10 @@ export function yearAt(day, time = 0) {
 
 /** Which season that is: 0 spring, 1 summer, 2 autumn, 3 winter. */
 export const seasonOf = year => Math.floor(year * SEASONS.length) % SEASONS.length;
+
+/** How much of a winter it is, 0 to 1: none from late spring to early autumn,
+    all of it through the winter itself, and the hills feel it first. */
+export function coldOf(year) {
+  const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  return Math.max(ease((year - 0.60) / 0.18), 1 - ease(year / 0.13));
+}

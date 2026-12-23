@@ -5,9 +5,10 @@
    rig that the whole world is lit by.
    ============================================================ */
 
-import { isInk, AIR } from './look.js';
+import { isInk, AIR, snowOnTheGround } from './look.js';
 import { WORLD } from './world.js';
-import { yearAt, seasonOf, SEASONS } from './season.js';
+import { yearAt, seasonOf, coldOf, SEASONS } from './season.js';
+import { Lying, systemsAt, fallAt, frontsFrom } from './weather.js';
 
 const THREE = window.THREE;
 
@@ -43,6 +44,7 @@ varying vec3 vDir;
 uniform vec3 uZenith, uHorizon, uSunCol, uSunDir, uMoonDir;
 uniform float uTime, uNight, uCloudAmt, uRain;
 uniform vec3 uAirSun, uAirGlow;
+uniform vec4 uFront[3];
 
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
 
@@ -100,10 +102,11 @@ void main() {
   // cloud deck, projected onto a plane overhead and pushed by the wind
   if (up > 0.012) {
     vec2 cp = dir.xz / up * 0.0016;
-    cp += vec2(uTime * 0.0032, uTime * 0.0014);
+    cp -= vec2(uTime * 0.0032, uTime * 0.0014);     // out of the west, as the weather is
     float d = fbm(cp * 2.2);
     float d2 = fbm(cp * 5.0 + d * 0.7 + 14.0);
     float mask = smoothstep(0.52 - uCloudAmt * 0.33, 0.78, d * 0.68 + d2 * 0.32);
+    mask = max(mask, uRain * (0.35 + d * 0.6));
     mask *= smoothstep(0.012, 0.22, up);
 
     float lit = smoothstep(0.1, 0.8, d2);
@@ -113,6 +116,17 @@ void main() {
     cloud = mix(cloud, cloud * 0.55 + vec3(0.06), uRain * 0.8);
     cloud += uSunCol * pow(max(sd, 0.0), 10.0) * 0.5 * mask;
     col = mix(col, cloud, mask * (0.86 + uRain * 0.12));
+  }
+
+  // weather that is somewhere else: a dark bank low down, and what falls from it
+  if (up < 0.5) {
+    vec2 az = dir.xz / max(length(dir.xz), 0.001);
+    for (int i = 0; i < 3; i++) {
+      float wide = 1.7 * (1.0 - uFront[i].z) + 0.02;
+      float in_ = smoothstep(0.0, 1.0, 1.25 - (1.0 - dot(az, uFront[i].xy) + (vnoise(az * 6.0 + up * 4.0) - 0.5) * wide * 0.5) / wide);
+      float tall = (0.08 + uFront[i].w * 0.20) * (0.35 + 0.65 * in_) * (0.7 + 0.6 * vnoise(az * 7.0 + float(i) * 3.7));
+      col = mix(col, uHorizon * 0.42 + uZenith * 0.10, in_ * uFront[i].w * 0.72 * (1.0 - smoothstep(tall * 0.35, tall * 1.5, up)));
+    }
   }
 
   // a touch of filmic rolloff so the sun does not clip to a flat white disc
@@ -138,7 +152,8 @@ export class Sky {
     this.day = 0;                     // days this file has seen, which is what turns the year
     this.dayLength = 1080;            // seconds of real time per in-game day
     this.rain = 0;
-    this.rainTarget = 0;
+    this.lying = new Lying();
+    this.fronts = [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0));
     this.cold = 0;           // how much of the rain is snow where he stands
     this.cloud = 0.42;
 
@@ -152,6 +167,7 @@ export class Sky {
       uNight: { value: 0 },
       uCloudAmt: { value: 0.42 },
       uRain: { value: 0 },
+      uFront: { value: this.fronts },
       uAirSun: AIR.uAirSun,
       uAirGlow: AIR.uAirGlow,
     };
@@ -223,15 +239,20 @@ export class Sky {
   get year() { return yearAt(this.day, this.time); }
   /** The weather as a word, or null when nothing is falling. */
   get falling() { return this.rain > 0.3 ? (this.cold > 0.5 ? 'SNOW' : 'RAIN') : null; }
+  /** How much of a winter it is, 0 to 1. */
+  get winter() { return coldOf(this.year); }
   get season() { return SEASONS[seasonOf(this.year)]; }
 
   update(dt, camPos, wallTime) {
     this.time += dt / this.dayLength;
     if (this.time >= 1) { this.time %= 1; this.day++; }
 
-    // weather drifts in and out over tens of minutes
-    if (Math.random() < dt * 0.004) this.rainTarget = Math.random() < 0.34 ? 0.8 + Math.random() * 0.2 : 0;
-    this.rain += (this.rainTarget - this.rain) * Math.min(1, dt * 0.12);
+    // whatever is passing over, eased so that a jump across the map is not a switch
+    const t = this.day + this.time, about = systemsAt(t);
+    const fall = fallAt(camPos.x, camPos.z, t, about);
+    this.rain += (fall - this.rain) * (dt > 0 ? Math.min(1, dt * 0.5) : 1);
+    frontsFrom(camPos.x, camPos.z, t, this.fronts, about);
+    if (this.lying.update(t)) snowOnTheGround(this.lying);
 
     // find the surrounding keyframes
     let a = DAY[0], b = DAY[1];
@@ -243,6 +264,11 @@ export class Sky {
     lerpC(a.zen, b.zen, k, this.uniforms.uZenith.value);
     lerpC(a.hor, b.hor, k, this.uniforms.uHorizon.value);
     lerpC(a.sun, b.sun, k, this.uniforms.uSunCol.value);
+    // under a system there is no blue left, and the haze has to agree with the sky
+    for (const [c, dark] of [[this.uniforms.uZenith.value, 0.86], [this.uniforms.uHorizon.value, 0.80]]) {
+      const grey = (c.r * 0.3 + c.g * 0.5 + c.b * 0.2) * dark;
+      c.lerp(this._c4.setRGB(grey * 0.96, grey, grey * 1.07), this.rain * 0.85);
+    }
     const lightCol = lerpC(a.light, b.light, k, this._c1);
     const ambCol = lerpC(a.amb, b.amb, k, this._c2);
     const strength = a.strength + (b.strength - a.strength) * k;
@@ -268,7 +294,7 @@ export class Sky {
     this.sun.intensity = strength * dim * (isInk() ? 1 : 0.60);
 
     this.hemi.color.copy(this.uniforms.uHorizon.value);
-    this.hemi.groundColor.copy(this._c3.setHex(0x4a5a3a)).multiplyScalar(0.5 + strength * 0.4);
+    this.hemi.groundColor.copy(this._c3.setHex(0x4a5a3a).lerp(this._c4.setHex(0xa9b4c4), this.lying.at(camPos.x, camPos.z))).multiplyScalar(0.5 + strength * 0.4);
     this.hemi.intensity = (0.44 + strength * 0.30) * dim * fill() * (1 + night * (isInk() ? 0 : 2.4));   // the moon's sky is dim but it is all there is
     this.amb.color.copy(ambCol);
     this.amb.intensity = (0.24 + (1 - strength) * 0.22) * fill() * (1 + night * (isInk() ? 0 : 2.4));

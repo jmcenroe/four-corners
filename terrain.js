@@ -826,7 +826,7 @@ export class Sea {
     }
     u.uFogNear.value = sky.fog.near;
     u.uFogFar.value = sky.fog.far;
-    u.uRain.value = sky.rain;
+    u.uRain.value = sky.rain * (1 - sky.cold);       // snow leaves no rings
     // every wave is worked out from where it is in the world, so the sheet
     // may slide about under the camera as it likes
     this.mesh.position.set(camPos.x, WORLD.seaLevel, camPos.z);
