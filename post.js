@@ -162,6 +162,19 @@ export async function makeComposer(renderer, scene, camera) {
       if (smaa.setSize) smaa.setSize(w * fx, h * fx);
     },
 
+    /** Something to compile the passes a tier runs with, before it runs them. */
+    shapes(tier) {
+      const mats = [];
+      if (tier >= 2) mats.push(smaa.materialEdges, smaa.materialWeights, smaa.materialBlend);
+      if (tier >= 3) mats.push(bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial, bloom.basic);
+      const shape = new THREE.PlaneGeometry(2, 2);
+      return mats.map(m => {
+        const o = new THREE.Mesh(shape, m);
+        o.userData.alone = true;      // a pass is drawn in no scene, and the fog would show
+        return o;
+      });
+    },
+
     render() { composer.render(); },
   };
   return api;
