@@ -35,10 +35,10 @@ Scale is sacrificed; relative position is kept.
 | **The Stormwal** | The mountain wall at the edge of everything. |
 | **Newarre** | A nowhere village with an inn called the Waystone. The stone bridge it ought to have is not built. |
 
-**Money** is Cealdish nearly everywhere: talents, then jots, then drabs.
-Vintas strikes its own: nobles, then pennies, then bits. The purse holds
-both, each counted in its smallest coin, and a coin is only good where it
-is taken. The Vintish ratios are this project's own.
+**Money** is Cealdish everywhere: ten drabs to a jot, ten jots to a
+talent. Vintas strikes its own as well: nobles, then bits, then pennies,
+then shims, good only in Vintas. The purse holds both, each counted in its
+smallest coin. The Vintish ratios are this project's own.
 
 **Alar** is the will — the riding crop, the believing of two things at
 once. In play it is the meter that sprinting, climbing, calling the wind
@@ -58,8 +58,8 @@ no sword because you begin with hands and a discipline.
 
 | Creature | Source |
 |---|---|
-| **Scrael** | Spider-things of black chitin. They come out of the Fae, and their showing up on the road is the first sign in the frame story that the world has gone wrong. |
-| **Draccus** | Not a dragon. A very large, very stupid lizard that eats trees, and is catastrophic when it eats the wrong plant. |
+| **Scrael** | Spider-things as big as cart wheels, smooth and hard as slate, with no eyes and no mouth. Steel barely marks them; fire does. They come out of the Fae, and their showing up on the road is the first sign in the frame story that the world has gone wrong. |
+| **Draccus** | Not a dragon. A squat black lizard, six feet at the shoulder and fifteen long, that eats trees and breathes blue fire. Shy, until it is hurt or eats the wrong plant. |
 | **Skin dancer** | Wears people. The hardest thing in the open world, and it does not stay dead where you killed it. |
 | **Shamble-man** | Folklore made real at the edges of the map. |
 | **Sympathist** | A ranged caster. Binds heat out of you from across a field. |

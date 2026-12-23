@@ -863,10 +863,9 @@ export class UI {
       $('tbBomb').hidden = !f.bombs;
       $('tbDrink').hidden = !drinks;
     }
-    /* The HUD shows the coin you can actually spend where you stand;
-       what is in the other purse is a problem for a changer. */
+    /* What you can pay where you stand, said in the coin prices are in. */
     const coinage = game.coinage;
-    const here = Money.amount(f.purse, coinage);
+    const here = Money.good(f.purse, coinage);
     $('g-talent').textContent = Money.short(here, coinage, 2);
     const tslot = $('g-talent').parentElement;
     if (tslot) {
@@ -1162,11 +1161,11 @@ export class UI {
       { icon: 'talent', name: 'CEALDISH COIN',
         val: Money.short(Money.amount(f.purse, Money.CEALD), Money.CEALD),
         dim: !Money.amount(f.purse, Money.CEALD),
-        desc: 'Twelve drabs to a jot, ten jots to a talent. Good across the Commonwealth and nowhere east of it' },
+        desc: 'Ten drabs to a jot, ten jots to a talent. Good in every country there is' },
       { icon: 'talent', name: 'VINTISH COIN',
         val: Money.short(Money.amount(f.purse, Money.VINT), Money.VINT),
         dim: !Money.amount(f.purse, Money.VINT),
-        desc: 'Eight bits to a penny, ten pennies to a noble. A changer will turn it into Cealdish and keep a cut for doing it' },
+        desc: 'Four shims to a penny, five pennies to a bit, four bits to a noble. Good in Vintas only; a changer turns it into Cealdish and keeps a cut' },
     ]);
 
     const delves = game.pois.filter(p => p.kind === POI.DELVE).length;

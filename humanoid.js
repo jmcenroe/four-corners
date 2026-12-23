@@ -276,7 +276,8 @@ function humanHead(cfg, C, at) {
      hipY, torso, neckLen, headR, waist, chest, neckR
      shoulderX, upper, fore, armR, stance, thigh, shin, legR
      skirt: 0 none, else how far the coat hangs below the hips, in torsos
-     robe: reaches the ground, and hides the legs
+     robe: reaches the ground and hides the legs; a number stops it that far up
+     skirtC: its colour, if it is not the coat's
      sleeve, cuff, hair, hairStyle ('short' | 'long' | 'bald'), beard
      fine: the hero, who is always close to the camera
      palette: { body, bodyDark, limb, skin, belt, boot, accent, trim }
@@ -359,14 +360,14 @@ export function buildHumanoid(cfg) {
      the middle is shared. Hung off the hips alone it stands still while
      the knees come through it. */
   if (cfg.skirt || cfg.robe) {
-    const hem = cfg.robe ? yHips - 0.03 : T * cfg.skirt, top = yHips + T * 0.05;
+    const hem = cfg.robe ? yHips - (cfg.robe === true ? 0.03 : cfg.robe) : T * cfg.skirt, top = yHips + T * 0.05;
     const hipW = Math.max(wa * 1.08, cfg.stance + cfg.legR * 1.13 + 0.006), flare = (cfg.robe ? 1.55 : 1.18) * hipW, rows = 6, rings = [];
     for (let i = 0; i <= rows; i++) {
       const t = i / rows, y = lerp(top, yHips - hem, t);
       const free = Math.min(cfg.robe ? 0.55 : 0.86, t * 1.7), low = cfg.robe ? step01(0.45, 1, t) * 0.55 : 0;
       const k = lerp(wa * 1.08, hipW, Math.min(1, t * 6)) + (flare - hipW) * Math.pow(t, 0.8);
       rings.push({
-        y, rx: k, rz: k * lerp(0.84, 0.90, t), c: i === rows ? C.bodyDark : C.body, sx: 0, sz: -0.004,
+        y, rx: k, rz: k * lerp(0.84, 0.90, t), c: i === rows ? (cfg.skirtC ? shade(cfg.skirtC, 0.85) : C.bodyDark) : cfg.skirtC || C.body, sx: 0, sz: -0.004,
         lobes: 7, lobeAmp: 0.055 * t, lobePhase: 0.7,
         w: a => {
           const r = 0.5 + 0.5 * Math.max(-1, Math.min(1, Math.cos(a) * 1.5)), h = 1 - free;
@@ -420,7 +421,7 @@ export function buildHumanoid(cfg) {
   const tk = cfg.thigh / (cfg.thigh + cfg.shin), lr = cfg.legR;
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'L' : 'R', x = s * cfg.stance;
-    const seat = cfg.skirt || cfg.robe ? C.body : C.limb;       // what a high knee shows is more coat
+    const seat = (cfg.skirt || cfg.robe) && !cfg.skirtC ? C.body : C.limb;       // what a high knee shows is more coat
     // the calf carries behind the shin, and the knee is the narrow place
     const stops = [
       [-0.03, 0.70, seat, 0], [0.04, 0.98, seat, 0], [0.13, 1.10, seat, 0], [0.28, 1.02, C.limb, 0.004], [tk - 0.12, 0.88, C.limb, 0.006], [tk, 0.82, C.limb, 0.010],

@@ -1,12 +1,11 @@
 /* ============================================================
    MONEY — two coinages, one honest integer behind each
    ============================================================
-   Cealdish coin is what the Commonwealth counts in: iron drabs,
-   copper jots, silver talents. Vintas counts in its own money and
-   will not take yours, which is the whole point of having two —
-   crossing the border costs you a changer's cut, and a cut is the
-   only thing that makes a second currency more than a second
-   counter.
+   Cealdish coin is what everyone counts in: iron drabs, copper jots,
+   silver talents. It is good in every country, Vintas included. Vintas
+   also strikes its own, and that is good nowhere else, so what you
+   earn there has to be spent there or taken to a changer, who keeps a
+   cut.
 
    Everything is stored as a whole number of the smallest coin, one
    per coinage, and formatted on the way out. Keeping a canonical
@@ -14,11 +13,10 @@
    you have rounding error in a purse, and every comparison in the
    codebase becomes a conversion bug.
 
-   The denomination ratios for Cealdish coin are the ones the world
-   already states: twelve drabs to a jot, ten jots to a talent.
-   Vintish ratios are this project's own invention — the books do
-   not pin them down — and are chosen to be clean and to not line up
-   with the Cealdish ones, so the changer's arithmetic is visible.
+   The Cealdish ratios are the book's: ten drabs to a jot, ten jots to
+   a talent. So is the order of the Vintish coins: noble, bit, penny,
+   shim. How many of one make the next is this project's own, because
+   the first book does not say.
    ============================================================ */
 
 import { nationAt, NATION } from './world.js';
@@ -36,11 +34,11 @@ export const COINAGE = {
     where: 'the Commonwealth',
     coins: [
       { key: 'drab', one: 'DRAB', many: 'DRABS', short: 'd', in: 1 },
-      { key: 'jot', one: 'JOT', many: 'JOTS', short: 'j', in: 12 },
+      { key: 'jot', one: 'JOT', many: 'JOTS', short: 'j', in: 10 },
       { key: 'talent', one: 'TALENT', many: 'TALENTS', short: 'T', in: 10 },
     ],
-    /* What one drab is worth against the other coinage. Vintish coin
-       is the heavier metal, so a bit buys more than a drab. */
+    /* What one drab is worth against the other coinage. A shim buys a
+       little more than a drab does. */
     worth: 1,
   },
   [VINT]: {
@@ -48,9 +46,10 @@ export const COINAGE = {
     label: 'Vintish',
     where: 'Vintas',
     coins: [
-      { key: 'bit', one: 'BIT', many: 'BITS', short: 'b', in: 1 },
-      { key: 'penny', one: 'PENNY', many: 'PENNIES', short: 'p', in: 8 },
-      { key: 'noble', one: 'NOBLE', many: 'NOBLES', short: 'N', in: 10 },
+      { key: 'shim', one: 'SHIM', many: 'SHIMS', short: 's', in: 1 },
+      { key: 'penny', one: 'PENNY', many: 'PENNIES', short: 'p', in: 4 },
+      { key: 'bit', one: 'BIT', many: 'BITS', short: 'b', in: 5 },
+      { key: 'noble', one: 'NOBLE', many: 'NOBLES', short: 'N', in: 4 },
     ],
     worth: 1.4,
   },
@@ -61,14 +60,14 @@ for (const c of Object.values(COINAGE)) {
   for (const coin of c.coins) { v *= coin.in; coin.v = v; }
 }
 
-/** The smallest-coin field name in the purse, per coinage. */
+/** The smallest-coin field name in the purse, per coinage. `bits` counts
+    shims: the name is in everybody's saved file, and was right once. */
 export const PURSE_KEY = { [CEALD]: 'drabs', [VINT]: 'bits' };
 
 export const blankPurse = () => ({ drabs: 0, bits: 0 });
 
-/* Which coin they take here. Vintas keeps its own money; everywhere
-   else in the Four Corners settles in Cealdish, because the Cealdish
-   are the ones who lend it. The nation mask in world.js is the
+/* Which coin prices are said in here, and what falls out of a pocket.
+   Vintas counts in its own money and everywhere else in Cealdish. The nation mask in world.js is the
    authority — this used to be `x > 300`, which was a guess standing in
    for a map that did not exist yet. */
 export function coinageAt(x, z) {
@@ -90,6 +89,30 @@ export function spend(purse, coinage, n) {
   if (amount(purse, coinage) < n) return false;
   add(purse, coinage, -n);
   return true;
+}
+
+/** What the purse can pay where prices are in `coinage`, said in that
+    coin. Cealdish is taken in Vintas at its worth; not the other way. */
+export function good(purse, coinage) {
+  const own = amount(purse, coinage);
+  return coinage === CEALD ? own : own + Math.floor(convert(amount(purse, CEALD), CEALD, coinage));
+}
+
+/** Pay a price: the local coin first, then Cealdish for what is left.
+    Returns false and changes nothing if both together fall short. */
+export function pay(purse, coinage, n) {
+  if (good(purse, coinage) < n) return false;
+  const own = Math.min(n, amount(purse, coinage));
+  add(purse, coinage, -own);
+  if (n > own) add(purse, CEALD, -Math.ceil(convert(n - own, coinage, CEALD) - 1e-9));
+  return true;
+}
+
+/** Everything he could put on this counter, purse by purse. */
+export function carrying(purse, coinage) {
+  const own = amount(purse, coinage), ceald = amount(purse, CEALD);
+  if (coinage === CEALD || !ceald) return long(own, coinage);
+  return (own ? long(own, coinage) + ', and in Cealdish coin ' : '') + long(ceald, CEALD);
 }
 
 /* Break a number of the smallest coin into denominations, largest
