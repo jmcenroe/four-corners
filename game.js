@@ -950,6 +950,7 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.post) this.post.resize(w, h);
+    this._resized = true;       // and the canvas is blank until something draws
   }
 
   /* ---------------- boot ---------------- */
@@ -1954,9 +1955,12 @@ export class Game {
     if (this.state === 'map') {
       if (inp.hit('Escape') || inp.hit('Tab') || inp.hit('Pad_select')) this.closeMap();
       else this.ui.steerMap(inp, dt);
-      /* The world is only a blur behind the paper. Leave its last frame up
-         while the map is moving, so a slow machine has that time for the map. */
-      if (performance.now() - (this.ui.mapMovedAt || 0) > 250) this.renderWorld(dt, 0);
+      /* The world is only a blur behind the paper, so its last frame stays
+         up for as long as the map does and the machine has the time for the
+         map. The hour stands still with it. Only a resize, which wipes the
+         canvas, asks for another. */
+      if (this._resized && this.state === 'map') this.renderWorld(0, 0);
+      this._resized = false;
       return;
     }
 

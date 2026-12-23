@@ -1173,7 +1173,7 @@ export class UI {
   }
   closeMap() {
     $('map').classList.remove('on');
-    this.mapView = null; this.mapPoint = null; this.mapPins = null;
+    this.mapView = null; this.mapPoint = null; this.mapPins = null; this.mapSheet = null;
     $('mapTip').classList.remove('on');
   }
 
@@ -1232,7 +1232,6 @@ export class UI {
       return room <= 0 ? 0 : Math.max(-room, Math.min(room, at));
     };
     v.x = hold(v.x + dx * per, w); v.z = hold(v.z + dy * per, h);
-    this.mapMovedAt = performance.now();
     if (this._mapFrame) return;
     this._mapFrame = requestAnimationFrame(() => {
       this._mapFrame = 0;
@@ -1599,7 +1598,7 @@ export class UI {
        left Atur for the empty middle of the map. Names never cross. */
     const pins = [];
     const pin = (x, y, r) => pins.push([x - r * u, y - r * u, r * 2 * u, r * 2 * u]);
-    const pen = document.createElement('canvas').getContext('2d');
+    const pen = this._mapPen || (this._mapPen = document.createElement('canvas').getContext('2d'));
     const widthOf = (text, st) => {
       pen.font = `${st.size * u}px "${st.family}"`;
       return pen.measureText(text).width + text.length * st.sp * u;
