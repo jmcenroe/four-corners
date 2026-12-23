@@ -382,6 +382,9 @@ it playable on a phone.
   light under it (sun down 52%, hemisphere down 34%, eased so walking
   in and out is not a switch). `FAE_RING` sits off-centre in it,
   unmarked on any map, and nothing else generates within three radii.
+- **The Fae ring raises its own ground.** Anything under 3 m is dropped
+  by `buildPOIs`, and the sea had taken the ring on one seed in twelve.
+  `carveLandmarks` lifts a low hollow to 5 m there and nowhere else.
 - **Seven shrubs, not one bush.** `SHRUBS` in `flora.js` carries holly,
   bramble, raspberry, gorse, heather, sagebrush and selas, each built
   from a different structure (mound, arching canes, spined cushion, low
@@ -497,6 +500,11 @@ it playable on a phone.
 
 ## Working style
 
+- **`node --test checks/*.test.mjs` before pushing** (about 15 s, no
+  install). GitHub runs the same on every pull request. It covers syntax,
+  imports, the land on the four seeds, greystones, the road and saves. It
+  never opens a browser, so it says nothing about how the game looks or
+  plays. New towns, greystones or save fields belong in it.
 - Verify in the browser preview before publishing; drive frames manually
   with `g.update(1/60)` when rAF is throttled.
 - **You cannot measure frame rate in this preview. At all.** An empty
