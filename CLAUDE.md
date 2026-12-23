@@ -63,7 +63,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `humanoid.js` | the parametric body every biped is built from |
 | `cloth.js` | the hero's cloak, simulated |
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
-| `props.js` | waystones, delves, towns, the University, chests, effects |
+| `town.js` | the four towns: houses, walls, shops, street things, plans |
+| `masonry.js` | the town surfaces, and the builder that merges them |
+| `props.js` | waystones, delves, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `money.js` | the two coinages, purses, and which coin is good where |
@@ -242,14 +244,10 @@ it playable on a phone.
   be seen at Newarre (0) or Tarbean (177). At Atur (41) over half the
   points inside walls and houses were not solid, at Severen (-151)
   three quarters.
-- **Nothing in a town floats.** Walls build in ~5 m lengths, each
-  sampled against `heightAt` and sunk 4 m; a building seats on its
-  *lowest* corner and sinks a plinth past its highest; streets are
-  tiled, not one slab sampled at the middle; gate piers each take their
-  own level; stair steps are solid blocks from under the ground up to
-  the tread. The test that matters compares an object's whole AABB
-  minimum against the *highest* ground under its footprint — a per-mesh
-  check just flags every roof and lintel.
+- **Nothing in a town floats.** City walls build in short lengths, each
+  sampled against the ground; a house is level with the street at its
+  door, is dug into a hill behind, and its plinth goes down 3 m past the
+  lowest corner; streets are laid on the land's own 2.4 m lattice.
 - **A wall segment's yaw is the run direction, with no right angle
   added.** The box is built long in local z and `rotation.y = yaw` maps
   local +z onto `(sin yaw, cos yaw)`. Adding π/2 lays every length
@@ -477,10 +475,26 @@ it playable on a phone.
   3-8 (by tier) are copied into a fixed pool. So hang the lamp on its
   object *before* adding the object, or pass it to `scene.keepLamps`; a
   lamp nobody noticed is a real light, and recompiles every shader.
-- **A town is baked to one mesh per material** by `bakeStatic` at the end
-  of `makeTown`. Tarbean went from about 1470 draw calls to 215-235 with
-  its people taken out. So nothing in a town can be moved or found as its
-  own object afterwards; per-mesh checks have to run before the bake.
+- **A town is one material and a few merged meshes.** `Mason` in
+  `masonry.js` lays every wall, roof and beam straight into shared buffers;
+  each vertex carries the number of its layer in one array texture (15
+  surfaces, 256 px). They are cut by grade (`body` casts the shadow, `trim`
+  and `fine` are hidden with distance by `lightTowns`) and by 46 m of plan.
+  Nothing in a town can be found as its own object. Add a surface as a
+  layer, never as another material.
+- **Towns are built once, while the world loads**, and kept in `game.towns`.
+  One takes about 0.2 s, which on the road was a stumble.
+- **Town lamps are lit at dusk.** `userData.full` is a lamp's night power;
+  `lightTowns` scales it, and the glow in the windows, by the sky.
+- **Severen's upper town is really 5 m up.** `tierLift` adds the step to
+  `heightAt`, with a ramp under the stair. The drawn land cannot turn that
+  sharply, so `landAt` (terrain mesh and paving only) sets the step back
+  behind the wall and `walk` paves over the gap. Things stand on `heightAt`.
+- **Plans build round what the land put there.** `standingIn` hands a town
+  the greystones, inns and runes inside it; ask `fits` or `clear` before
+  standing anything new. `offWay` keeps Atur's second road open.
+- **The camera asks a town's boxes, not its triangles** (`boomPastBoxes`).
+  So every blocker has `lo` and `hi`, and anything tall needs a real one.
 - **No implicit derivatives inside a branch in the ground shader.**
   `triSample` takes explicit gradients and skips projections, turf, cliff
   and relief that contribute nothing. An implicit `texture2D` or `dFdx`

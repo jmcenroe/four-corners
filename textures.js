@@ -58,7 +58,7 @@ function makeNoise(seed) {
 }
 
 /** Sum octaves of the wrapping noise into a height field. */
-function heightField(size, seed, { octaves = 5, base = 4, gain = 0.5, warp = 0 } = {}) {
+export function heightField(size, seed, { octaves = 5, base = 4, gain = 0.5, warp = 0 } = {}) {
   const n = makeNoise(seed);
   const n2 = makeNoise(seed ^ 0x9e37);
   const out = new Float32Array(size * size);

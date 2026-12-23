@@ -6,7 +6,7 @@
    skirt so LOD seams never show daylight.
    ============================================================ */
 
-import { heightAt, colorAt, WORLD } from './world.js';
+import { landAt, colorAt, WORLD } from './world.js';
 import { surface, AIR, AIR_GLSL } from './look.js';
 
 const THREE = window.THREE;
@@ -29,7 +29,7 @@ function buildChunkGeometry(ox, oz, size, segs) {
   const hs = new Float32Array(wide * wide);
   for (let j = -RIM; j < n + RIM; j++) {
     for (let i = -RIM; i < n + RIM; i++) {
-      hs[(j + RIM) * wide + (i + RIM)] = heightAt(ox + i * step, oz + j * step);
+      hs[(j + RIM) * wide + (i + RIM)] = landAt(ox + i * step, oz + j * step);
     }
   }
   const H = (i, j) => hs[(j + RIM) * wide + (i + RIM)];

@@ -1090,6 +1090,7 @@ export function makeRocks(scene, gradient) {
         const z = cz * c + hash2(cx, cz + i, 911) * c;
         const h = heightAt(x, z);
         if (h < 1.4) continue;
+        if (townDist(x, z) < 2) continue;      // they were cleared for the streets
         const sl = slopeAt(x, z, 3).steep;
         if (sl > 0.62) continue;
         const v = 0.8 + hash2(cx + i, cz - i, 1013) * 0.4;
