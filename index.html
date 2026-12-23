@@ -110,9 +110,15 @@
     font-size: 10px; font-weight: 600; letter-spacing: .14em; color: var(--gold);
   }
   #minimap { width: 100%; height: 100%; display: block; }
+  /* As big as the dial and laid over it. It turns, and the letter rides the rim. */
   #compassN {
-    position: absolute; left: 24px; bottom: 180px; width: 148px; text-align: center;
-    font-size: 11px; letter-spacing: .3em; color: var(--gold);
+    position: absolute; left: 24px; bottom: 24px; width: 148px; height: 148px;
+    z-index: 1; pointer-events: none;
+  }
+  #compassN b {
+    position: absolute; left: calc(50% - 9px); top: -10px; width: 18px; height: 18px;
+    border-radius: 50%; background: #10151d; box-shadow: 0 0 0 1px rgba(216,199,160,.45);
+    font-size: 11px; line-height: 18px; text-align: center; color: var(--gold);
   }
   #minimapPip {
     position: absolute; left: 50%; top: 50%; width: 0; height: 0;
@@ -668,8 +674,8 @@
   body.touch #compassN {
     left: auto; bottom: auto;
     right: calc(10px + env(safe-area-inset-right));
-    top: calc(64px + env(safe-area-inset-top));
-    width: 84px; font-size: 11px;
+    top: calc(78px + env(safe-area-inset-top));
+    width: 84px; height: 84px;
   }
   /* above the thumbs, and the toast above the prompt */
   body.touch #prompt, body.touch #toast { width: max-content; max-width: min(340px, 92vw); font-size: 13px; }
@@ -680,7 +686,7 @@
     /* the dial moves in beside MENU, clear of the right thumb,
        and the prompt drops between the two hands */
     body.touch #minimapBox { right: calc(74px + env(safe-area-inset-right)); top: calc(20px + env(safe-area-inset-top)); }
-    body.touch #compassN { right: calc(74px + env(safe-area-inset-right)); top: calc(5px + env(safe-area-inset-top)); }
+    body.touch #compassN { right: calc(74px + env(safe-area-inset-right)); top: calc(20px + env(safe-area-inset-top)); }
     body.touch #prompt, body.touch #toast { max-width: calc(100vw - 340px); }
     body.touch #prompt { bottom: calc(12px + env(safe-area-inset-bottom)); }
     body.touch #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -724,7 +730,7 @@
     #hearts { grid-template-columns: repeat(10, 19px); }
     .hp { width: 19px; height: 19px; }
     #minimapBox { width: 108px; height: 108px; }
-    #compassN { width: 108px; bottom: 140px; }
+    #compassN { width: 108px; height: 108px; }
     .slot { width: 52px; }
     .slot.wide { width: 100px; }
   }
@@ -764,7 +770,7 @@
     </div>
   </div>
 
-  <div id="compassN">N</div>
+  <div id="compassN"><b>N</b></div>
   <div id="minimapBox" role="button" aria-label="Open the map">
     <canvas id="minimap" width="296" height="296"></canvas>
     <div id="minimapPip"></div>

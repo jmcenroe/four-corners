@@ -89,7 +89,7 @@ it, so it is worth stating properly.
 Everything in the series that is locked, is locked the same way.
 
 1. **The four-plate door** in the Archives, with a word on it and no
-   handle, hinges or keyhole. Copper plates, four of them.
+   handle or hinges. Copper plates, four of them, each with a keyhole.
 2. **The greystones.** Doors between worlds, standing on roads and
    hilltops, and the thing everyone says about them is that the door is
    shut.
@@ -223,7 +223,7 @@ The reading above is not decoration. It is the game's spine.
   campfire, rust on good iron, cold with no wind in it, rot in a tree
   that was sound yesterday. The game never says who is near. It just
   gets colder.
-- **The four-plate door** stands at the University and does not open for
+- **The four-plate door** stands under the Archives and does not open for
   anything you can carry at the start. It is the long thread.
 - **The Lackless box** is the key, and it is the one item in the game you
   can hold but not use.

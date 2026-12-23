@@ -1398,6 +1398,17 @@ function universityWood(x, z) {
   return d > 250 ? 0 : smooth(62, 78, d) * smooth(250, 190, d);
 }
 
+/** 0 on the University's terrace and down the ride cut from the doors of the
+    Archives toward the bridge, so they are seen from where you come in; 1
+    everywhere else. */
+export function outsideDoors(x, z) {
+  const dx = x - UNIVERSITY.x, dz = z - UNIVERSITY.z, d = Math.hypot(dx, dz);
+  if (d > 130) return 1;
+  const bx = BRIDGE.x - UNIVERSITY.x, bz = BRIDGE.z - UNIVERSITY.z, far = Math.hypot(bx, bz);
+  const along = (dx * bx + dz * bz) / far, off = Math.abs(dx * bz - dz * bx) / far;
+  return d < 47 || (along > 0 && off < 9) ? 0 : 1;
+}
+
 export function treeDensity(x, z, h, b) {
   if (h < WORLD.seaLevel + 1.6 || h > 150) return 0;
   let d;
@@ -1418,8 +1429,7 @@ export function treeDensity(x, z, h, b) {
      and the crowns run together into one roof. */
   const eld = eldDepth(x, z);
   if (eld > 0) d = Math.min(1, d + eld * 1.1);
-  d = Math.max(d, universityWood(x, z));
-  return d;
+  return Math.max(d, universityWood(x, z)) * outsideDoors(x, z);
 }
 
 export function grassDensity(x, z, h, b) {

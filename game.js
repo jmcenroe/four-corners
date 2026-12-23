@@ -40,7 +40,7 @@ import {
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
-  makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
+  makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArchive, PLATES, makeArrow, makeBomb, makeSlash,
   makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
@@ -1923,7 +1923,8 @@ export class Game {
       case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
       case POI.CAMP: obj = makeCamp(); break;
       case POI.INN: obj = modelFor('inn') || makeInn(); break;
-      case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(UNIVERSITY.tall); break;
+      case POI.UNIVERSITY: obj = modelFor('university')
+        || makeUniversity(UNIVERSITY.tall, Math.atan2(BRIDGE.x - poi.x, BRIDGE.z - poi.z) - this.yawOf(poi)); break;
       case POI.BRIDGE: obj = makeBridge(BRIDGE, bridgeRise); break;
       case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
       case POI.TOWN: {
@@ -2562,7 +2563,8 @@ export class Game {
          into a spin, three quarters of a turn a second with S held down.
          So it goes by the sine. Bearing off eases it round, running straight
          at it leaves it alone, and standing still it does not move at all. */
-      const off = Math.sin(angDiff(cam.yaw, p.yaw + Math.PI));
+      // going round a tree is not bearing off: the view keeps to the way he is asked to go
+      const off = Math.sin(angDiff(cam.yaw, (p.skirtT > 0 ? p.askYaw : p.yaw) + Math.PI));
       cam.yaw += off * Math.min(1, moving * 1.5) * 0.35 * ease * gain * dt;
 
       // settle the height: lower and flatter at speed, lifted on a wall,
@@ -2733,7 +2735,19 @@ export class Game {
     // on foot in it: how deep, for the drag and the splashing
     p.wade = this.mode !== 'delve' && !inWater ? clamp(SEA - p.y, 0, SWIM_IN) : 0;
 
+    /* Where he is asked to go, and where he goes: round whatever is in the
+       way, and back onto the line he was given once he is past it. */
     const dir = this.moveDir();
+    p.skirtT = Math.max(0, (p.skirtT || 0) - dt);
+    if (dir && p.state !== 'climb') {
+      p.askYaw = Math.atan2(dir.x, dir.z);
+      const m = dir.mag || 1, a = this.pathRound(dir.x / m, dir.z / m);
+      if (a) {
+        const c = Math.cos(a), s = Math.sin(a), { x, z } = dir;
+        dir.x = x * c + z * s; dir.z = z * c - x * s;
+        p.skirt = Math.sign(a); p.skirtT = 0.35;
+      }
+    }
     const askSprint = inp.down('ShiftLeft', 'ShiftRight') || !!(inp.pad && inp.pad.l3);
     /* Once he has run himself out, a held key waits for a full wheel, or he
        would be off again in short bursts. A fresh press need not wait. */
@@ -4356,15 +4370,24 @@ export class Game {
       }
 
       if (poi.kind === POI.UNIVERSITY) {
-        // the halls have a wide footprint and push you out of them, so
-        // the door is reachable from the courtyard rather than the walls
-        if (d < 48) {
-          this.ui.setPrompt('THE FOUR-PLATE DOOR', 'KeyE');
-          if (inp.hit('KeyE', 'Pad_a')) this.fourPlateDoor();
-        }
         const u = node.obj.userData;
         u.malice.forEach((m, i) => { m.rotation.z += dt * (0.1 + i * 0.03); });
         u.beam.intensity = 3.5 + Math.sin(this.time * 1.6) * 1.2;
+        u.night.intensity = 1.6 * this.sky.uniforms.uNight.value;
+        // the doors are at the foot of the terrace, on the side the road comes from
+        const [doorX, doorZ] = this.archiveDoors(node), away = Math.hypot(doorX - p.x, doorZ - p.z);
+        /* Three sides of the terrace are blank wall, so whoever comes up to one
+           of those is told which way round to go, once a visit. */
+        if (d > 130) this._toldDoors = false;
+        else if (d < 85 && away > 30 && !this._toldDoors) {
+          this._toldDoors = true;
+          this.ui.toast('THE DOORS OF THE ARCHIVES ARE TO THE '
+            + [...this.compass(doorX - p.x, doorZ - p.z)].map(c => ({ N: 'NORTH', E: 'EAST', S: 'SOUTH', W: 'WEST' })[c]).join('-'));
+        } else if (away < 30) this._toldDoors = true;
+        if (away < 4.5) {
+          this.ui.setPrompt('GO DOWN  ·  THE ARCHIVES', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.enterDelve(node);
+        }
       }
       if (poi.kind === POI.WAYSTONE && this.f.waystones[id] && node.light) {
         node.light.intensity = 2.6 + Math.sin(this.time * 1.4) * 0.6;
@@ -5102,13 +5125,14 @@ export class Game {
   }
 
   /* Down in the Archives, under everything: copper plates, a word, and
-     no hinge, handle or keyhole anywhere on it. It does not open for
+     no hinge or handle anywhere on it. It does not open for
      anything you are carrying yet. */
   fourPlateDoor() {
     const woken = Object.keys(this.f.waystones || {}).length;
     const total = this.pois.filter(p => p.kind === POI.WAYSTONE).length || 10;
     if (woken >= total && this.f.box) {
       this.f.doorOpened = 1;
+      if (this.delveRoom?.userData.seam) this.delveRoom.userData.seam.visible = true;
       this.audio.sfx('waystone_rise');
       this.ui.flash('#ffffff', 0.9);
       this.ui.bigTitle('THE DOOR IS OPEN', 'IT WAS NEVER KEEPING YOU OUT');
@@ -5116,8 +5140,8 @@ export class Game {
       this.ui.dialog('THE FOUR-PLATE DOOR',
         'Every greystone in the Four Corners stands open a crack. The box '
         + 'is in your hand and it is warm, which it has never been.\n\n'
-        + 'The plates turn. There was no keyhole because there was never '
-        + 'anything to lock — the door was holding, and you have stopped '
+        + 'The plates turn. Not one of the four keyholes ever had a key, '
+        + 'because it was never locked — the door was holding, and you have stopped '
         + 'it holding.\n\nSomething on the other side has been waiting a '
         + 'very long time, and it is not surprised to see you.');
       return;
@@ -5130,7 +5154,7 @@ export class Game {
       return;
     }
     this.ui.dialog('THE FOUR-PLATE DOOR',
-      'Four copper plates. No hinge, no handle, no keyhole, and one word '
+      'Four copper plates, and a keyhole in each. No hinge, no handle, and one word '
       + 'cut into the stone that you can read and cannot say.\n\nYou have '
       + 'woken ' + woken + ' of ' + total + ' greystones. The door is '
       + 'patient about it.');
@@ -5369,17 +5393,17 @@ export class Game {
      Delves
      ============================================================ */
   enterDelve(node) {
-    const poi = node.poi;
+    const poi = node.poi, archive = this.inArchive = poi.kind === POI.UNIVERSITY;
     this.mode = 'delve';
     this.delveId = poi.id;
     this.delveDone = !!this.f.delves[poi.id];
     this.audio.sfx('warp');
-    this.audio.setMood('delve');
+    this.audio.setMood(archive ? 'university' : 'delve');
     this.ui.flash('#e8c89a', 0.8);
 
     this.savedOverworldPos = [this.p.x, this.p.z, this.p.y];
     if (this.delveRoom) this.clearAway(this.delveRoom, this.delveScene);
-    this.delveRoom = makeDelveRoom(poi.variant);
+    this.delveRoom = archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant);
     this.delveScene.add(this.delveRoom);
 
     for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.clearAway(e.obj, e.scene);
@@ -5407,7 +5431,8 @@ export class Game {
     } else {
       this.delvePuzzleDone = !pieces.barrier && !pieces.crackedWall && !pieces.combat;
     }
-    this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
+    if (archive) this.ui.bigTitle('THE ARCHIVES', 'AS FAR DOWN AS THE STAIR GOES');
+    else this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
       UNDERTHING[poi.variant % UNDERTHING.length][1]);
   }
 
@@ -5417,6 +5442,12 @@ export class Game {
     const c = this.cam;
     c.yaw = yaw; c.pitch = 0.17; c.lift = 0; c.low = 0;
     c.dist = c.boom = c.want;
+  }
+
+  /** Where the doors of the Archives are in the world. */
+  archiveDoors({ poi, obj }) {
+    const yaw = this.yawOf(poi), [x, z] = obj.userData.doors, c = Math.cos(yaw), s = Math.sin(yaw);
+    return [poi.x + x * c + z * s, poi.z - x * s + z * c];
   }
 
   delveFloor(x, z) { return 0; }
@@ -5456,7 +5487,7 @@ export class Game {
         if (on && !this.delvePuzzleDone) this.completeDelvePuzzle();
       }
     }
-    room.userData.monkGlow.scale.setScalar(1 + Math.sin(this.time * 2) * 0.08);
+    if (room.userData.monkGlow) room.userData.monkGlow.scale.setScalar(1 + Math.sin(this.time * 2) * 0.08);
   }
 
   completeDelvePuzzle() {
@@ -5470,8 +5501,14 @@ export class Game {
 
   delveInteractions(dt) {
     const p = this.p, inp = this.input;
+    if (this.inArchive) {
+      if (Math.hypot(p.x, p.z - PLATES.z) < 4) {
+        this.ui.setPrompt('THE FOUR-PLATE DOOR', 'KeyE');
+        if (inp.hit('KeyE', 'Pad_a')) this.fourPlateDoor();
+      }
+    }
     const altarD = Math.hypot(p.x - 0, p.z + 9.5);
-    if (altarD < 4.2 && this.delvePuzzleDone) {
+    if (!this.inArchive && altarD < 4.2 && this.delvePuzzleDone) {
       if (this.f.delves[this.delveId]) {
         this.ui.setPrompt('CLIMB OUT', 'KeyE');
         if (inp.hit('KeyE', 'Pad_a')) this.exitDelve();
@@ -5539,6 +5576,7 @@ export class Game {
   }
   get weaponName() { return WEAPONS[this.f.weapon].name; }
   get regionName() {
+    if (this.mode === 'delve' && this.inArchive) return 'THE ARCHIVES';
     let best = null, bd = Infinity;
     for (const poi of this.pois) {
       if (poi.kind !== POI.WAYSTONE) continue;

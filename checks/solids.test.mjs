@@ -2,7 +2,7 @@
    checked against slow ones that are plainly right. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Hull, pushFromBox, pushFromRound } from '../solids.js';
+import { Hull, pushFromBox, pushFromRound, wayRound } from '../solids.js';
 
 let seed = 7;
 const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
@@ -76,4 +76,71 @@ test('nobody is left inside a round thing, even at its middle', () => {
     assert.ok(pushFromRound(0, 0, 1, at));
     assert.ok(Math.hypot(...at) > 1 - 1e-6);
   }
+});
+
+test('standing against a thing is not being in it', () => {
+  for (let n = 0; n < 4000; n++) {
+    const r = rnd(0.3, 3), at = [rnd(-1, 1) * r, rnd(-1, 1) * r];
+    pushFromRound(0, 0, r, at);
+    assert.equal(pushFromRound(0, 0, r, at), false, `pushed again at ${at}`);
+    const b = { hw: rnd(0.1, 4), hd: rnd(0.1, 4), rot: rnd(-3.2, 3.2) }, q = [rnd(-4, 4), rnd(-4, 4)];
+    pushFromBox(b, 0, 0, r, q);
+    assert.equal(pushFromBox(b, 0, 0, r, q), false, `pushed again at ${q}`);
+  }
+});
+
+/* Somebody holding a key down: a tenth of a metre at a time along +z, in a
+   wood `rounds`, going round what he comes to. */
+const walk = (rounds, boxes = [], wild = rounds.length) => {
+  const at = [0, 0];
+  let side = 0, least = Infinity;
+  for (let i = 0; i < 400; i++) {
+    const a = wayRound(at[0], at[1], 0.52, 0, 1, { rounds, boxes, wild, far: 4.6, near: 1.3, side });
+    if (a) side = Math.sign(a);
+    at[0] += Math.sin(a) * 0.1; at[1] += Math.cos(a) * 0.1;
+    for (const q of rounds) { least = Math.min(least, Math.hypot(at[0] - q[0], at[1] - q[1]) - q[2]); pushFromRound(q[0], q[1], q[2] + 0.42, at); }
+    for (const b of boxes) pushFromBox(b, b.x, b.z, 0.42, at);
+  }
+  return { at, least };
+};
+
+test('a tree met square is gone round without touching it', () => {
+  for (const x of [0, 0.01, -0.3, 0.8]) for (const r of [0.3, 0.9, 2]) {
+    const { at, least } = walk([[x, 8, r]]);
+    assert.ok(at[1] > 36, `held up by a ${r} m trunk at ${x}: got ${at[1].toFixed(1)} m`);
+    assert.ok(least > 0.41, `brushed it: ${least.toFixed(2)} m`);
+  }
+});
+
+test('starting with his nose against it, he still gets past', () => {
+  const { at } = walk([[0, 0.42 + 0.6, 0.6]]);
+  assert.ok(at[1] > 34, `got ${at[1].toFixed(1)} m`);
+});
+
+test('two trees too close to pass between are one thing to go round', () => {
+  const { at } = walk([[-0.6, 8, 0.4], [0.6, 8, 0.4]]);
+  assert.ok(at[1] > 35, `got ${at[1].toFixed(1)} m`);
+});
+
+test('he gets through a wood', () => {
+  for (let n = 0; n < 60; n++) {
+    const wood = [];
+    while (wood.length < 60) {
+      const t = [rnd(-15, 15), rnd(3, 40), rnd(0.25, 0.8)];
+      if (wood.every(q => Math.hypot(q[0] - t[0], q[1] - t[1]) > q[2] + t[2] + 1.1)) wood.push(t);
+    }
+    const { at } = walk(wood);
+    assert.ok(at[1] > 28, `wood ${n}: got ${at[1].toFixed(1)} m of 40`);
+  }
+});
+
+test('a wall met square is a wall, and one met at a slant is walked along', () => {
+  const wall = rot => [{ x: 0, z: 8, hw: 30, hd: 0.5, rot }];
+  assert.ok(walk([], wall(0)).at[1] < 7.2, 'he slid off along a wall he was facing');
+  const from = Math.hypot(...walk([], wall(0.9)).at);
+  assert.ok(from > 30, `only ${from.toFixed(1)} m along it`);
+});
+
+test('nothing in the way, nothing changed', () => {
+  assert.equal(wayRound(0, 0, 0.52, 0, 1, { rounds: [[3, 5, 1], [0, -2, 1]], boxes: [], wild: 2, far: 5, near: 1.3, side: 0 }), 0);
 });
