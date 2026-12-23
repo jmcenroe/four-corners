@@ -12,7 +12,7 @@
 
 import { heightAt, slopeAt, flightAt, WORLD, bridgeSlope, roadProject } from './world.js';
 import { drawnAt } from './terrain.js';
-import { Hull, pushFromBox, pushFromRound, wayRound } from './solids.js';
+import { Hull, pushFromBox, pushFromRound, wayRound, nearestOn } from './solids.js';
 import { ROOM } from './props.js';
 import { isFelled } from './flora.js';
 
@@ -130,6 +130,10 @@ export function gapTo(e, x, z) {
   return best;
 }
 
+/** How far a delve goes each way from the middle, and up. One that has walls
+    of `own` is stopped by those, and by nothing else. */
+const halfOf = u => u.own ? Infinity : ROOM.half, highOf = u => u.own ? Infinity : ROOM.high;
+
 const _boxes = [], _rounds = [], _soft = [], _try = [0, 0];
 const _box = { hw: 0, hd: 0, rot: 0 };
 
@@ -233,7 +237,7 @@ export const Bounds = {
          level with it, and what comes no higher than his knee is a step. */
       const y = u.indoors ? from ?? this.p.y : null, level = (lo, hi) => y === null || lo === undefined || (y < hi - 0.35 && y + 1.7 > lo);
       for (const q of u.rounds) if ((!q[3] || q[3].visible) && level(q[4], q[5])) _rounds.push(q);
-      for (const b of u.bars) if (b.mesh.visible && level(b.lo, b.hi) && (y === null || Math.hypot(b.x - x, b.z - z) < near + b.hw + b.hd)) _boxes.push(b);
+      for (const b of u.bars) if ((!b.mesh || b.mesh.visible) && level(b.lo, b.hi) && Math.hypot(b.x - x, b.z - z) < near + b.hw + b.hd) _boxes.push(b);
     } else {
       for (const t of this.trees.near(x, z, near)) _rounds.push([t.x, t.z, t.r, null]);
       /* Shrubs: some stop you, some only cost you. A tall holly or gorse is
@@ -286,7 +290,7 @@ export const Bounds = {
           if (over > 1e-6) { out[0] -= nx * over; out[1] -= nz * over; hit = true; }
         }
       } else if (this.mode === 'delve') {
-        const lim = ROOM.half - r - 0.1, a = clamp(out[0], -lim, lim), b = clamp(out[1], -lim, lim);
+        const lim = halfOf(this.delveRoom.userData) - r - 0.1, a = clamp(out[0], -lim, lim), b = clamp(out[1], -lim, lim);
         if (a !== out[0] || b !== out[1]) { out[0] = a; out[1] = b; hit = true; }
       }
       if (!hit) return true;
@@ -320,7 +324,7 @@ export const Bounds = {
     for (const q of _rounds) if (Math.hypot(q[0] - p.x, q[1] - p.z) < q[2] + 1.5) k.rounds.push(q);
     k.x = p.x; k.z = p.z;
     for (let i = 0; i < 9; i++) k.floor[i] = this.standAt(p.x + (i % 3 - 1) * k.span, p.z + ((i / 3 | 0) - 1) * k.span, p.y);
-    k.wall = this.mode === 'delve' && !this.indoors ? ROOM.half : 0;
+    k.wall = this.mode === 'delve' && !this.indoors && !this.delveRoom.userData.own ? ROOM.half : 0;
     return k;
   },
 
@@ -378,10 +382,10 @@ export const Bounds = {
         for (const [x, y, z, q] of u.lamps) L.rocks.push({ x, y, z, rx: q, ry: q, slight: true });
         return L;
       }
-      if (!u.hull) u.hull = new Hull(trianglesOf(u.altar, seen));
+      if (!u.hull) u.hull = new Hull(trianglesOf(u.altar, u.fixed || seen));
       L.hulls.push(u.hull);
       for (const b of this.delveRoom.userData.pieces.balls) L.rocks.push({ x: b.mesh.position.x, y: 1, z: b.mesh.position.z, rx: 1, ry: 1 });
-      for (const b of u.bars) if (b.mesh.visible) L.towns.push(b);
+      for (const b of u.bars) if (b.mesh && b.mesh.visible) L.towns.push(b);
       for (const [x, y, z, q] of u.lamps) L.rocks.push({ x, y, z, rx: q, ry: q, slight: true });     // seen past, but not from inside
       return L;
     }
@@ -424,7 +428,11 @@ export const Bounds = {
       const { sides, high } = this.delveRoom.userData;
       return y > high - r || y < r || sides.some(([nx, nz, d]) => x * nx + z * nz > d - r);
     }
-    if (this.mode === 'delve') return Math.max(Math.abs(x), Math.abs(z)) > ROOM.half - r || y > ROOM.high - r || y < r;
+    if (this.mode === 'delve') {
+      const u = this.delveRoom.userData;
+      if (u.own) return L.towns.some(b => y > b.lo - r && y < b.hi + r && nearestOn(b, x, z).d < r);     // a door on the move
+      return Math.max(Math.abs(x), Math.abs(z)) > ROOM.half - r || y > ROOM.high - r || y < r;
+    }
     if (y - r < this.underLens(x, z)) return true;
     // on a steep bank it is a corner of the picture that goes in first
     if (y - r * 3 > this.underLens(x, z)) return false;
@@ -451,9 +459,10 @@ export const Bounds = {
       if (v.y > 1e-6) d = Math.min(d, (high - o.y) / v.y);
       if (v.y < -1e-6) d = Math.min(d, o.y / -v.y);
     } else if (this.mode === 'delve') {
-      for (const k of ['x', 'z']) if (Math.abs(v[k]) > 1e-6) d = Math.min(d, (ROOM.half - Math.sign(v[k]) * o[k]) / Math.abs(v[k]));
-      if (v.y > 1e-6) d = Math.min(d, (ROOM.high - o.y) / v.y);
-      if (v.y < -1e-6) d = Math.min(d, o.y / -v.y);
+      const u = this.delveRoom.userData, half = halfOf(u), high = highOf(u);
+      for (const k of ['x', 'z']) if (Math.abs(v[k]) > 1e-6) d = Math.min(d, (half - Math.sign(v[k]) * o[k]) / Math.abs(v[k]));
+      if (v.y > 1e-6) d = Math.min(d, (high - o.y) / v.y);
+      if (v.y < -1e-6 && !u.own) d = Math.min(d, o.y / -v.y);
     } else {
       // the brow of a hill between them, felt for a stride at a time
       const step = Math.max(0.5, d / 12);
@@ -486,6 +495,10 @@ export const Bounds = {
     const c = this.camera.position, { near, r } = this.lensAt(this.cam.boom);
     const m = near + r;
     const show = (obj, hit) => { if (obj.visible === hit) obj.visible = !hit; };
+    if (this.mode === 'delve') for (const rec of this.delveRoom.userData.people || []) {
+      const y = c.y - this.standAt(rec.wx, rec.wz);
+      show(rec.obj, y > -m && y < 1.85 + m && Math.hypot(c.x - rec.wx, c.z - rec.wz) < 0.4 + m);
+    }
     this.eachPerson(rec => {
       if (rec.rides) return;
       const y = c.y - rec.obj.position.y;

@@ -6,8 +6,10 @@
 
 import { solid } from './look.js';
 import { boulderGeometry } from './flora.js';
+import { Doors, stoneLeaf, carved, lampGlass } from './archives.js';
 
 const THREE = window.THREE;
+const PI = Math.PI;
 let GRADIENT = null;
 export function setPropGradient(g) { GRADIENT = g; }
 
@@ -498,38 +500,44 @@ export function makeUniversity(tall, way = 0) {
   }
   // one lit door at its foot
   const door = mesh(g, new THREE.BoxGeometry(4, 7, 1), toon(0x3a2a1c), -2, 11.5, 7.4);
-  const lamp = new THREE.PointLight(0xffc070, 2.4, 40, 1.5);
+  const lamp = new THREE.PointLight(0xff8458, 2.4, 40, 1.5);
   lamp.position.set(-2, 13, 9.4);
   g.add(lamp);
 
   /* The way in, at the foot of the terrace: a stone porch and the great
      double doors. The Archives go down as far as they go up, and what is
      worth seeing is at the bottom. */
-  const porch = new THREE.Group(), pale = toon(0xa39a88), slab = toon(0x5f5b55), iron = toon(0x2c2a29);
+  const porch = new THREE.Group(), pale = toon(0xa39a88), brass = toon(0x8a6236);
   porch.rotation.y = way;
   g.add(porch);
   for (const s of [-1, 1]) {
     mesh(porch, new THREE.BoxGeometry(2.4, 7.2 + FOOTING, 9), stone, s * 3.9, 3.6 - FOOTING / 2, PORCH - 4.5);
     mesh(porch, new THREE.BoxGeometry(1.1, 6 + FOOTING, 0.9), pale, s * 3.1, 3 - FOOTING / 2, PORCH + 0.2);
-    // a leaf of the door: stone like the rest, two panels cut in it, and a ring
-    mesh(porch, new THREE.BoxGeometry(2.6, 5.4, 0.3), slab, s * 1.32, 2.7, PORCH - 0.45);
-    for (const [y, h] of [[1.25, 1.7], [3.85, 2.5]]) {
-      for (const k of [-1, 1]) {
-        mesh(porch, new THREE.BoxGeometry(1.8, 0.12, 0.12), pale, s * 1.36, y + k * h / 2, PORCH - 0.28);
-        mesh(porch, new THREE.BoxGeometry(0.12, h, 0.12), pale, s * 1.36 + k * 0.84, y, PORCH - 0.28);
-      }
-    }
-    mesh(porch, new THREE.TorusGeometry(0.2, 0.04, 6, 16), iron, s * 0.3, 2.3, PORCH - 0.2);
   }
+  // black behind the doors, for when they stand open
+  for (const [w, h, y, z, tip] of [[5.4, 5.4, 2.7, PORCH - 4, 0], [5.4, 4, 5.38, PORCH - 2.4, PI / 2], [5.4, 4, 0.02, PORCH - 2.4, -PI / 2]]) {
+    const m = mesh(porch, new THREE.PlaneGeometry(w, h), glow(0x07070a), 0, y, z);
+    m.rotation.x = tip; m.castShadow = false;
+  }
+  const entry = new Doors(porch, { x: 0, z: PORCH - 0.45, w: 5.28, h: 5.4, thick: 0.3, pace: 1.3, label: 'STONE', leaf: stoneLeaf });
+  const motto = carved('VORFELAN  RHINATA  MORIE', 6.9, 0.86, 74);
+  motto.position.set(0, 6, PORCH + 0.76);
+  porch.add(motto);
   mesh(porch, new THREE.BoxGeometry(7.4, 1.2, 1.1), pale, 0, 6, PORCH + 0.2);
   mesh(porch, new THREE.BoxGeometry(5.6, 1.8, 8.6), stone, 0, 6.3, PORCH - 4.5);
   mesh(porch, new THREE.BoxGeometry(11.2, 0.9, 10.2), dark, 0, 7.6, PORCH - 4.6);
   mesh(porch, new THREE.BoxGeometry(6.6, 0.16 + FOOTING, 2.6), pale, 0, 0.08 - FOOTING / 2, PORCH + 0.9).userData.tread = true;
   for (const s of [-1, 1]) {
-    mesh(porch, new THREE.BoxGeometry(0.34, 0.5, 0.34), glow(0xffd08a), s * 3.1, 4.2, PORCH + 0.85).castShadow = false;
-    mesh(porch, new THREE.BoxGeometry(0.44, 0.1, 0.44), iron, s * 3.1, 4.5, PORCH + 0.85);
+    mesh(porch, new THREE.CylinderGeometry(0.10, 0.24, 0.14, 12), brass, s * 3.1, 4.53, PORCH + 0.95);
+    mesh(porch, new THREE.CylinderGeometry(0.20, 0.07, 0.14, 12), brass, s * 3.1, 3.88, PORCH + 0.95);
+    mesh(porch, new THREE.BoxGeometry(0.08, 0.08, 0.4), brass, s * 3.1, 3.82, PORCH + 0.78);
+    for (let i = 0; i < 3; i++) {
+      const a = PI * 2 * (i + 0.5) / 3;
+      mesh(porch, new THREE.BoxGeometry(0.025, 0.56, 0.025), brass, s * 3.1 + Math.sin(a) * 0.2, 4.2, PORCH + 0.95 + Math.cos(a) * 0.2);
+    }
   }
-  const night = new THREE.PointLight(0xffb86a, 1.6, 22, 1.6);
+  porch.add(lampGlass([-1, 1].map(s => [s * 3.1, 4.2, PORCH + 0.95, 0.18])));
+  const night = new THREE.PointLight(0xff8458, 1.6, 22, 1.6);
   night.position.set(0, 4.2, PORCH + 2.2);
   porch.add(night);
   const sn = Math.sin(way), cs = Math.cos(way), out = (x, z) => [x * cs + z * sn, z * cs - x * sn];
@@ -539,13 +547,13 @@ export function makeUniversity(tall, way = 0) {
   // lamps along the ranges
   const beacons = [];
   for (const [lx, lz] of [[-16, 18], [16, 19], [-4, -23], [26, -8]]) {
-    const l = new THREE.PointLight(0xffb86a, 1.6, 34, 1.6);
+    const l = new THREE.PointLight(0xff8458, 1.6, 34, 1.6);
     l.position.set(lx, 22, lz);
     g.add(l);
     beacons.push(l);
   }
 
-  g.userData = { malice: [], beam: lamp, beacons, blockers, night, doors: out(0, PORCH + 1.4),
+  g.userData = { malice: [], beam: lamp, beacons, blockers, night, entry, doors: out(0, PORCH + 1.4),
     // the terrace spreads as it goes down, so how wide it is depends on where the ground meets it
     collide: y => 40 + Math.max(0, 8 - y) * 12 / 56 };
   return g;
@@ -640,122 +648,6 @@ export function makeDelveRoom(variant) {
   for (const f of frails) f.parts = [{ x: f.x, z: f.z, hw: f.r, hd: f.r, rot: 0, lo: 0, hi: f.high }];
   g.userData = { pieces, altar, monkGlow, orbLight, lamps, W, D, H,
     frails, rounds: [[0, -9.5, 2.8], ...roundsOf(frails)], bars: bar ? [{ ...solidBox(0, -6, 3.5, bar.geometry.parameters.depth / 2, 0, 5), mesh: bar }] : [] };
-  return g;
-}
-
-/* ============================================================
-   Under the Archives
-   ============================================================ */
-/* A run of spines, a shelf at a time. Drawn once, and put on every case. */
-let SPINES = null;
-function spines() {
-  if (SPINES) return SPINES;
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 512;
-  const x = c.getContext('2d'), rows = 6, deep = c.height / rows;
-  let s = 41;
-  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-  x.fillStyle = '#17120e'; x.fillRect(0, 0, c.width, c.height);
-  for (let r = 0; r < rows; r++) {
-    const foot = (r + 1) * deep - 9;
-    for (let at = 4; at < c.width - 14;) {
-      const w = 7 + rnd() * 15, h = deep * (0.52 + rnd() * 0.3);
-      if (rnd() < 0.07) { at += 10 + rnd() * 34; continue; }           // somebody has it out
-      const hue = [18, 28, 38, 95, 210, 355][rnd() * 6 | 0], light = 17 + rnd() * 20;
-      x.fillStyle = `hsl(${hue} ${18 + rnd() * 26}% ${light}%)`;
-      x.fillRect(at, foot - h, w, h);
-      x.fillStyle = `hsl(${hue} 20% ${light * 0.5}%)`; x.fillRect(at + w - 1.5, foot - h, 1.5, h);
-      x.fillStyle = 'rgba(206,172,104,.55)';
-      if (rnd() < 0.5) { x.fillRect(at + 1, foot - h * 0.82, w - 3, 2); x.fillRect(at + 1, foot - h * 0.2, w - 3, 2); }
-      at += w + 0.8;
-    }
-    x.fillStyle = '#4b3826'; x.fillRect(0, foot, c.width, 9);
-    x.fillStyle = '#6a5138'; x.fillRect(0, foot, c.width, 2);
-  }
-  SPINES = new THREE.CanvasTexture(c);
-  SPINES.anisotropy = 8;
-  return SPINES;
-}
-
-/** The lowest level of the Archives, in a room the size of a delve's so
-    that everything which moves about in one can move about in this. `open`
-    is whether the door has been. */
-export const PLATES = { z: -12.1 };
-export function makeArchive(open) {
-  const g = new THREE.Group(), W = 26, H = 9;
-  const wall = toon(0x5d5a55), floor = toon(0x4c4945), trim = toon(0x77726a), oak = toon(0x4a3626, { kind: 'wood' });
-  mesh(g, new THREE.BoxGeometry(W, 1, W), floor, 0, -0.5, 0).receiveShadow = true;
-  for (const s of [-1, 1]) {
-    mesh(g, new THREE.BoxGeometry(W, H, 1), wall, 0, H / 2, s * W / 2);
-    mesh(g, new THREE.BoxGeometry(1, H, W), wall, s * W / 2, H / 2, 0);
-  }
-  mesh(g, new THREE.BoxGeometry(W, 1, W), wall, 0, H, 0);
-  for (const z of [-7.6, 0, 7.6]) mesh(g, new THREE.BoxGeometry(W, 0.6, 0.7), trim, 0, 8.3, z);
-
-  // the cases, with an alley between each and the next, and a clear way down the middle
-  const books = new THREE.MeshLambertMaterial({ map: spines() }), bars = [];
-  for (const s of [-1, 1]) for (const z of [-6.4, -2.2, 2, 6.2]) {
-    const box = mesh(g, new THREE.BoxGeometry(6.6, 5.2, 1.3), oak, s * 8.3, 2.6, z);
-    mesh(g, new THREE.BoxGeometry(6.9, 0.25, 1.55), oak, s * 8.3, 5.3, z);
-    for (const k of [-1, 1]) {
-      const face = mesh(g, new THREE.PlaneGeometry(6.3, 4.9), books, s * 8.3, 2.65, z + k * 0.67);
-      if (k < 0) face.rotation.y = Math.PI;
-      face.castShadow = false;
-    }
-    bars.push({ ...solidBox(s * 8.3, z, 3.45, 0.78, 0, 5.4), mesh: box });
-  }
-
-  /* The door. One slab of grey stone with no hinge and no handle, and
-     four plates of copper let into it, each with its keyhole. */
-  const door = new THREE.Group();
-  door.position.z = PLATES.z;
-  g.add(door);
-  const grey = toon(0x66686a), copper = new THREE.MeshLambertMaterial({ color: 0x80523c, emissive: 0x140a06 }), dark = glow(0x050403);
-  for (const s of [-1, 1]) mesh(door, new THREE.BoxGeometry(0.9, 6, 1.1), trim, s * 2.35, 3, 0);
-  mesh(door, new THREE.BoxGeometry(5.6, 0.9, 1.1), trim, 0, 6.2, 0);
-  mesh(door, new THREE.BoxGeometry(3.8, 5.8, 0.5), grey, 0, 2.9, 0);
-  for (const x of [-1, 1]) for (const y of [1.45, 3.35]) {
-    mesh(door, new THREE.BoxGeometry(1.05, 1.05, 0.12), copper, x * 1.05, y, 0.28);
-    for (const i of [-1, 1]) for (const j of [-1, 1]) {
-      mesh(door, new THREE.SphereGeometry(0.055, 8, 6), copper, x * 1.05 + i * 0.42, y + j * 0.42, 0.35);
-    }
-    mesh(door, new THREE.CylinderGeometry(0.075, 0.075, 0.02, 14), dark, x * 1.05, y + 0.08, 0.345).rotation.x = Math.PI / 2;
-    mesh(door, new THREE.BoxGeometry(0.075, 0.24, 0.02), dark, x * 1.05, y - 0.08, 0.345);
-  }
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 96;
-  const t = c.getContext('2d');
-  t.font = '600 62px Georgia, "Times New Roman", serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
-  t.fillStyle = 'rgba(214,214,210,.55)'; t.fillText('VALARITAS', 256, 51, 490);
-  t.fillStyle = '#1d1e20'; t.fillText('VALARITAS', 256, 48, 490);
-  const word = mesh(door, new THREE.PlaneGeometry(3.1, 0.58),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }), 0, 4.75, 0.262);
-  word.castShadow = false;
-  // what shows round the edge of it once it is no longer holding
-  const seam = new THREE.Group();
-  for (const [x, y, w, h] of [[-1.87, 2.9, 0.07, 5.8], [1.87, 2.9, 0.07, 5.8], [0, 5.72, 3.8, 0.07]]) {
-    mesh(seam, new THREE.BoxGeometry(w, h, 0.04), glow(0xfff4d8), x, y, 0.27).castShadow = false;
-  }
-  seam.visible = !!open;
-  door.add(seam);
-  bars.push({ ...solidBox(0, PLATES.z, 2.8, 0.55, 0, 6.6), mesh: door });
-
-  /* As many lamps as a delve has, so that the shaders already written for
-     one will do for this. */
-  const lamps = [];
-  for (const [x, y, z, power] of [[0, 6.6, 7, 0.7], [0, 6.6, 0, 0.7], [-4.6, 4.6, -9, 0.5], [4.6, 4.6, -9, 0.5]]) {
-    const l = new THREE.PointLight(0xffc890, power, 26, 1.4);
-    l.position.set(x, y, z);
-    g.add(l);
-    mesh(g, new THREE.SphereGeometry(0.22, 12, 10), glow(0xffe0b0), x, y, z).castShadow = false;
-    mesh(g, new THREE.CylinderGeometry(0.02, 0.02, H - 0.5 - y, 5), toon(0x2c2a29), x, (H - 0.5 + y) / 2, z).castShadow = false;
-    lamps.push([x, y, z, 0.25]);
-  }
-  const face = new THREE.PointLight(0xffd8b0, 0.22, 12, 1.4);
-  face.position.set(0, 5.4, -8.4);
-  g.add(face);
-
-  g.userData = { pieces: { walls: [], plates: [], balls: [], crackedWall: null }, altar: door, seam, lamps, rounds: [], bars };
   return g;
 }
 

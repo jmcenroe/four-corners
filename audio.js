@@ -827,6 +827,17 @@ export class Score {
         this._voice(150, t, 0.16, { type: 'triangle', vol: 0.14 * v, attack: 0.001, release: 0.14, slide: 0.5 });
         for (let i = 0; i < 5; i++) this._noiseHit(t + 0.05 + i * 0.05 + Math.random() * 0.04, 0.05, { vol: 0.09 * v, hp: 500, lp: 3200 });
         break;
+      // a latch, and then the weight of it going round on the hinge
+      case 'door_oak':
+        this._noiseHit(t, 0.06, { vol: 0.16 * v, hp: 500, lp: 3000 });
+        this._voice(92, t + 0.08, 0.7, { type: 'sawtooth', vol: 0.018 * v, attack: 0.2, release: 0.3, slide: 1.35 });
+        this._noiseHit(t + 0.95, 0.14, { vol: 0.14 * v, hp: 90, lp: 700 });
+        break;
+      case 'door_stone':
+        this._noiseHit(t, 1.25, { vol: 0.24 * v, hp: 50, lp: 420 });
+        this._voice(46, t, 1.2, { type: 'triangle', vol: 0.12 * v, attack: 0.2, release: 0.5, slide: 0.85 });
+        this._noiseHit(t + 1.2, 0.25, { vol: 0.3 * v, hp: 40, lp: 500 });
+        break;
       case 'chop':
         this._noiseHit(t, 0.07, { vol: 0.22 * v, hp: 300, lp: 2200 });
         this._voice(210 + Math.random() * 50, t, 0.09, { type: 'triangle', vol: 0.12 * v, attack: 0.001, release: 0.08, slide: 0.6 });
