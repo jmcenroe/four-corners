@@ -1953,7 +1953,10 @@ export class Game {
 
     if (this.state === 'map') {
       if (inp.hit('Escape') || inp.hit('Tab') || inp.hit('Pad_select')) this.closeMap();
-      this.renderWorld(dt, 0);
+      else this.ui.steerMap(inp, dt);
+      /* The world is only a blur behind the paper. Leave its last frame up
+         while the map is moving, so a slow machine has that time for the map. */
+      if (performance.now() - (this.ui.mapMovedAt || 0) > 250) this.renderWorld(dt, 0);
       return;
     }
 

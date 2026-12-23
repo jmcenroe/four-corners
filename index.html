@@ -397,47 +397,53 @@
   .optrow output { width: 42px; text-align: right; color: var(--gold); font-variant-numeric: tabular-nums; }
 
   /* map */
-  /* The map sizes itself to the room left over, so the panel never
-     scrolls and CLOSE is always on screen. The panel is a flex column
-     and #mapwrap is the one part allowed to shrink; the canvas takes
-     its height from that and its width from being square. A fixed
-     820px canvas is what used to push the button off the bottom of a
-     short window. */
-  /* Trimmed harder than the other panels: every pixel of chrome here
-     comes straight off the map, which is the only thing on the page
-     anyone came to look at. */
+  /* The paper takes every pixel the panel has, and the sheet is looked
+     at through it: ui.js sizes the canvas to #mapwrap and moves the
+     view. The panel is a flex column that never scrolls, with CLOSE up
+     in the heading so it cannot be pushed off a short window. */
+  #map { padding: 1.5vh 1.5vw; }
   #map .panel {
-    width: min(1000px, 96vw); display: flex; flex-direction: column;
-    overflow: hidden; padding: 22px 26px 18px; max-height: 96vh;
+    width: 97vw; height: 97vh; height: 97dvh; max-height: none; display: flex; flex-direction: column;
+    overflow: hidden; padding: 14px 18px 16px; gap: 12px;
   }
-  #map .rule { margin: 11px 0 14px; }
-  #map .legend { margin-top: 12px; gap: 16px 20px; }
-  #map .btnrow { margin-top: 4px; }
+  .maphead { display: flex; align-items: center; gap: 6px 22px; }
+  .maphead h2 { margin: 0; }
+  .maphead > div { flex: 1; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  #mapHint { color: var(--gold); }
+  .mapbody { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; position: relative; }
   #mapwrap {
-    position: relative; display: grid; place-items: center;
-    flex: 1 1 auto; min-height: 0;
+    position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden;
+    background: #1a1712; border: 1px solid #4a3626; cursor: grab; touch-action: none;
+    user-select: none; -webkit-user-select: none;
   }
-  /* Both layers share the one grid cell, so the lettering stays over
-     the land it belongs to whatever size the canvas settles at —
-     absolutely positioning the marks against the wrap put them
-     adrift the moment the canvas stopped filling its width. */
-  #mapwrap > * { grid-area: 1 / 1; }
-  #mapcanvas, #mapmarks {
-    height: 100%; width: auto; max-width: 100%; max-height: 820px;
-    aspect-ratio: 1; display: block; min-height: 220px;
+  #mapwrap:active { cursor: grabbing; }
+  #mapcanvas, #mapmarks { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #mapmarks { pointer-events: none; }
+  .mapbtns { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+  .mapbtns .btn {
+    background: rgba(13,17,24,.96); padding: 0 13px; min-width: 42px; height: 42px; letter-spacing: .12em;
   }
-  #mapcanvas {
-    background: #e2d3b4; border: 1px solid #4a3626; image-rendering: auto;
-    box-shadow: 0 0 0 1px rgba(226,211,180,.3), 0 14px 40px rgba(0,0,0,.55);
-  }
-  #mapmarks { position: static; pointer-events: none; }
+  #mapKeyBtn { display: none; }
+  /* the key is printed on the same paper, so its colours are the map's */
   .legend {
-    display: flex; gap: 22px; flex-wrap: wrap; justify-content: center;
-    margin-top: 18px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim);
+    flex: 0 0 auto; width: 200px; overflow: auto; padding: 10px 12px;
+    background: #d9c9a6; border: 1px solid #4a3626; color: #3a2b1e;
+    font-size: 14px; font-weight: 600; letter-spacing: .03em;
+    display: flex; flex-direction: column; gap: 3px;
   }
-  .legend span { display: flex; gap: 8px; align-items: center; }
-  .legend svg { display: block; }
-  .legend .note { text-transform: none; letter-spacing: .04em; opacity: .75; }
+  .legend span { display: flex; gap: 9px; align-items: center; }
+  .legend svg { display: block; flex: 0 0 auto; }
+  @media (max-width: 760px), (max-height: 480px) {
+    #map .panel { padding: 10px; gap: 8px; }
+    .maphead h2 { font-size: 14px; letter-spacing: .1em; }
+    .maphead > div { font-size: 11px; letter-spacing: .06em; }
+    #mapSub { display: none; }
+    .maphead .btn { padding: 9px 14px; }
+    #mapKeyBtn { display: block; }
+    .legend { display: none; position: absolute; top: 8px; right: 8px; max-height: calc(100% - 70px); font-size: 13px; }
+    #map.key .legend { display: flex; }
+  }
+  @media (max-width: 560px) { #mapHint { display: none; } }
 
   /* dialog */
   #dialog .panel { width: min(680px, 94vw); }
@@ -869,16 +875,37 @@
 <!-- ===================== MAP ===================== -->
 <div class="overlay" id="map">
   <div class="panel">
-    <h2>MAP OF THE FOUR CORNERS</h2>
-    <div style="font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-dim)" id="mapSub"></div>
-    <div class="rule"></div>
-    <div id="mapwrap">
-      <canvas id="mapcanvas" width="640" height="640"></canvas>
-      <svg id="mapmarks" viewBox="0 0 640 640" preserveAspectRatio="none"></svg>
+    <div class="maphead">
+      <h2>MAP OF THE FOUR CORNERS</h2>
+      <div><span id="mapHint"></span> <span id="mapSub"></span></div>
+      <button class="btn primary" id="btnMapClose">CLOSE</button>
     </div>
-    <div class="legend" id="mapLegend"></div>
-    <div class="rule"></div>
-    <div class="btnrow"><button class="btn primary" id="btnMapClose">CLOSE</button></div>
+    <div class="mapbody">
+      <div id="mapwrap">
+        <canvas id="mapcanvas"></canvas>
+        <svg id="mapmarks">
+          <g id="mapWorld"></g>
+          <g id="mapNorth">
+            <circle r="34" cy="-4" fill="#e2d3b4" opacity=".78"/>
+            <g fill="none" stroke="#3a2b1e" stroke-width="1.3" opacity=".8">
+              <circle r="17"/>
+              <path d="M0 -22 L5 0 L0 22 L-5 0 Z" fill="#3a2b1e" stroke="none"/>
+              <path d="M-22 0 L0 -4 L22 0 L0 4 Z" fill="rgba(58,43,30,.35)" stroke="none"/>
+              <path d="M0 -22 L5 0 L0 -7 Z" fill="#9e3426" stroke="none"/>
+            </g>
+            <text y="-24" text-anchor="middle" fill="#3a2b1e" font-size="12" font-family="Cinzel" font-weight="700">N</text>
+          </g>
+        </svg>
+        <div class="mapbtns">
+          <button class="btn" id="mapOut" aria-label="Zoom out">&minus;</button>
+          <button class="btn" id="mapIn" aria-label="Zoom in">+</button>
+          <button class="btn" id="mapMe">ME</button>
+          <button class="btn" id="mapAll">ALL</button>
+          <button class="btn" id="mapKeyBtn">KEY</button>
+        </div>
+      </div>
+      <div class="legend" id="mapLegend"></div>
+    </div>
   </div>
 </div>
 
