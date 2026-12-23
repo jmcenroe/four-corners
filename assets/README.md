@@ -20,8 +20,12 @@ entirely — one codebase, both looks.
 ## Running with assets
 
 ```bash
-cd four-corners && python3 -m http.server 8781
+python3 -c "import http.server,os;os.chdir('four-corners');H=type('H',(http.server.SimpleHTTPRequestHandler,),{'end_headers':lambda s:(s.send_header('Cache-Control','no-store'),http.server.SimpleHTTPRequestHandler.end_headers(s))});http.server.ThreadingHTTPServer(('127.0.0.1',8781),H).serve_forever()"
 ```
+
+Run it from the folder that holds `four-corners`. A plain
+`python3 -m http.server` works too, but the browser then keeps old copies of
+the modules and you test yesterday's code.
 
 Then open http://localhost:8781 — the loading screen will show
 "looking for assets" and the models take over.
