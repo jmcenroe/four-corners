@@ -169,6 +169,11 @@ export class Hull {
    Boxes: {x, z, hw, hd, rot, lo, hi}, turned as `rotation.y = rot`
    ------------------------------------------------------------ */
 
+/* Put down exactly on the edge of a thing, half the time he is a hair inside
+   it by the arithmetic. That is touching, and is not to be pushed again: it
+   was, for ever, and whoever asked was told there was no room there. */
+const TOUCH = 1e-7;
+
 /** Push a circle out of one box whose middle is at (bx, bz). Writes the
     place into `at` and says whether it had to. */
 export function pushFromBox(b, bx, bz, r, at) {
@@ -178,10 +183,10 @@ export function pushFromBox(b, bx, bz, r, at) {
   const c = Math.cos(b.rot), s = Math.sin(b.rot);
   let lx = dx * c - dz * s, lz = dx * s + dz * c;
   const ox = Math.abs(lx) - b.hw, oz = Math.abs(lz) - b.hd;
-  if (ox >= r || oz >= r) return false;
+  if (ox >= r - TOUCH || oz >= r - TOUCH) return false;
   if (ox > 0 && oz > 0) {                       // off a corner, and round it
     const d = Math.hypot(ox, oz);
-    if (d >= r) return false;
+    if (d >= r - TOUCH) return false;
     lx = Math.sign(lx) * (b.hw + ox / d * r); lz = Math.sign(lz) * (b.hd + oz / d * r);
   } else if (ox > oz) lx = (lx < 0 ? -1 : 1) * (b.hw + r);
   else lz = (lz < 0 ? -1 : 1) * (b.hd + r);
@@ -192,8 +197,82 @@ export function pushFromBox(b, bx, bz, r, at) {
 /** Push a circle at `at` out of a round thing. */
 export function pushFromRound(x, z, r, at) {
   const dx = at[0] - x, dz = at[1] - z, d = Math.hypot(dx, dz);
-  if (d >= r) return false;
+  if (d >= r - TOUCH) return false;
   if (d < 1e-4) { at[0] = x + r; return true; }
   at[0] = x + dx / d * r; at[1] = z + dz / d * r;
   return true;
+}
+
+/* ------------------------------------------------------------
+   Going round
+   ------------------------------------------------------------ */
+
+const WIDEST = 100 * Math.PI / 180, SHY = 60 * Math.PI / 180, STEP = 5 * Math.PI / 180;
+
+/** Which way to go, asked to go along the unit vector (dx, dz): the turn, in
+    radians, that takes a circle of radius `r` past what is in its way, or 0
+    if nothing is or nothing would.
+
+    `rounds` are [x, z, radius] and `boxes` as above. The first `wild` rounds
+    are trees and stones: seen `far` metres off, and gone round however square
+    he meets them. The rest was built by somebody, and he may well mean to walk
+    up to it, so it is left until `near` and only ever gone past at a slant.
+    `side` (1, -1 or 0) is the way he is already going round, which is kept to
+    unless the other is much shorter: halfway round is no time to change. */
+export function wayRound(x, z, r, dx, dz, { rounds, boxes, wild, far, near, side }) {
+  let first = Infinity, square = false;
+  const blocked = (ux, uz, k, note) => {
+    let hit = false;
+    const meet = (d, isWild) => {
+      if (d >= (isWild ? far : near) * k) return;
+      hit = true;
+      if (note && d < first) { first = d; square = isWild; }
+    };
+    for (let i = 0; i < rounds.length; i++) {
+      const q = rounds[i], R = q[2] + r, ox = q[0] - x, oz = q[1] - z, along = ox * ux + oz * uz;
+      if (along <= 0) continue;
+      const D = ox * ox + oz * oz, off = D - along * along;
+      if (D <= R * R) { if (along > 0.1 * Math.sqrt(D)) meet(0, i < wild); }   // against it: only in is no good
+      else if (off < R * R) meet(along - Math.sqrt(R * R - off), i < wild);
+      if (hit && !note) return true;
+    }
+    for (const b of boxes) {
+      const c = Math.cos(b.rot), s = Math.sin(b.rot), px = x - b.x, pz = z - b.z;
+      const lx = px * c - pz * s, lz = px * s + pz * c, vx = ux * c - uz * s, vz = ux * s + uz * c;
+      const ex = b.hw + r, ez = b.hd + r, gx = Math.abs(lx) - ex, gz = Math.abs(lz) - ez;
+      if (gx <= 0 && gz <= 0) {
+        if ((gx > gz ? -Math.sign(lx) * vx : -Math.sign(lz) * vz) > 0.1) meet(0, false);
+      } else {
+        let t0 = 0, t1 = near * k;
+        for (const [p, v, e] of [[lx, vx, ex], [lz, vz, ez]]) {
+          if (Math.abs(v) < 1e-6) { if (Math.abs(p) >= e) t1 = -1; continue; }
+          const a = (-e - p) / v, w = (e - p) / v;
+          t0 = Math.max(t0, Math.min(a, w)); t1 = Math.min(t1, Math.max(a, w));
+        }
+        if (t0 < t1) meet(t0, false);
+      }
+      if (hit && !note) return true;
+    }
+    return hit;
+  };
+  const at = (a, k) => blocked(dx * Math.cos(a) + dz * Math.sin(a), dz * Math.cos(a) - dx * Math.sin(a), k);
+  if (!blocked(dx, dz, 1, true)) return 0;
+  const most = square ? WIDEST : SHY;
+  // in a thicket nothing is clear for long, so then he looks less far
+  for (const k of [1, 0.55, 0.25]) {
+    if (k < 1 && !at(0, k)) return 0;
+    let best = 0, cost = Infinity;
+    for (const way of side < 0 ? [-1, 1] : [1, -1]) {
+      for (let a = STEP; a <= most; a += STEP) {
+        if (at(way * a, k)) continue;
+        let lo = a - STEP, hi = a;
+        for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; if (at(way * m, k)) lo = m; else hi = m; }
+        const c = hi + (side && way !== side ? 0.7 : 0);
+        if (c < cost) { cost = c; best = way * hi; }
+        break;
+      }
+    }
+    if (best) return best;
+  }
+  return 0;
 }

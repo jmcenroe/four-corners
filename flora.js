@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, outsideDoors } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
 
@@ -1786,7 +1786,7 @@ export function makeBushes(scene, gradient) {
           const h = heightAt(x, z);
           if (h < 1.6) continue;
           if (roadDist(x, z) < 8) continue;
-          if (townDist(x, z) < 6) continue;
+          if (townDist(x, z) < 6 || !outsideDoors(x, z)) continue;
           const sl = slopeAt(x, z, 2.5).steep;
           if (sl > 0.52) continue;
           const b = biomeAt(x, z, h, sl);

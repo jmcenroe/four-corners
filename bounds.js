@@ -12,7 +12,7 @@
 
 import { heightAt, slopeAt, flightAt, WORLD, bridgeSlope, roadProject } from './world.js';
 import { drawnAt } from './terrain.js';
-import { Hull, pushFromBox, pushFromRound } from './solids.js';
+import { Hull, pushFromBox, pushFromRound, wayRound } from './solids.js';
 import { ROOM } from './props.js';
 
 const THREE = window.THREE;
@@ -118,7 +118,7 @@ export function gapTo(e, x, z) {
   return best;
 }
 
-const _boxes = [], _rounds = [], _try = [0, 0];
+const _boxes = [], _rounds = [], _soft = [], _try = [0, 0];
 const _box = { hw: 0, hd: 0, rot: 0 };
 
 /* A small stone is trodden on, a big one is gone round. The boulder's own
@@ -204,7 +204,8 @@ export const Bounds = {
   /** Everything solid within `near` of a place, into `_boxes` and `_rounds`.
       Gives how hard the shrubs drag there. */
   gatherSolids(x, z, near, from) {
-    _boxes.length = _rounds.length = 0;
+    _boxes.length = _rounds.length = _soft.length = 0;
+    this.wild = 0;                 // how many of the rounds are trees and stones
     let drag = 0;
     if (this.mode === 'delve') {
       const u = this.delveRoom.userData;
@@ -217,10 +218,11 @@ export const Bounds = {
          remember crossing. */
       for (const sc of this.bushes.scatters) {
         if (!sc.block && !sc.drag) continue;
-        eachStone(sc, x, z, 2.6, it => {
+        eachStone(sc, x, z, Math.max(2.6, near), it => {
           const solid = sc.block && shapeOf(sc).top * it.scale > HEAD;
           if (solid) { _rounds.push([it.x, it.z, it.scale * sc.block, null]); return; }
           const reach = it.scale * 0.6, d = Math.hypot(x - it.x, z - it.z);
+          if ((sc.drag || THORNS) > 0.3) _soft.push([it.x, it.z, reach * 0.7]);
           if (d < reach) drag = Math.max(drag, (sc.drag || THORNS) * (1 - d / reach));
         });
       }
@@ -228,6 +230,7 @@ export const Bounds = {
       eachStone(this.rocks, x, z, near + 3, it => {
         if (it.y + rock.top * it.scale * 0.72 - drawnAt(it.x, it.z) >= LOW) _rounds.push([it.x, it.z, rock.r * it.scale * 0.96, null]);
       });
+      this.wild = _rounds.length;
       for (const node of this.propNodes.values()) {
         const { poi } = node, d = Math.hypot(x - poi.x, z - poi.z);
         if (d > node.reach + near || !node.obj.visible) continue;
@@ -261,6 +264,21 @@ export const Bounds = {
       if (!hit) return true;
     }
     return false;
+  },
+
+  /** The turn that takes the player past what is in his way, or 0. Trees,
+      boulders and tall shrubs he sees coming; brambles he goes round if it
+      is no trouble, and through if it is. */
+  pathRound(dx, dz) {
+    const p = this.p, r = Math.max(0.42, Math.min(p.room || 0, 0.6)) + 0.1;
+    const far = 1.2 + Math.max(p.speed, 4) * 0.45, near = 0.5 + p.speed * 0.1;
+    this.gatherSolids(p.x, p.z, far + r, p.y);
+    const of = { rounds: _rounds, boxes: _boxes, wild: this.wild, far, near, side: p.skirtT > 0 ? p.skirt : 0 };
+    if (_soft.length) {
+      const a = wayRound(p.x, p.z, r, dx, dz, { ...of, rounds: [..._soft, ..._rounds], wild: this.wild + _soft.length });
+      if (Math.abs(a) < 0.6) return a;
+    }
+    return wayRound(p.x, p.z, r, dx, dz, of);
   },
 
   /** What his cloak can brush against: the walls and posts beside him, and

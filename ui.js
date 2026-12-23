@@ -63,7 +63,7 @@ function mapNote(poi, f) {
     case POI.INN: return 'Inn. Sleep, heal and save';
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
-    case POI.UNIVERSITY: return 'The four-plate door is here';
+    case POI.UNIVERSITY: return 'The four-plate door is under the Archives, through the doors that face the road';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
   }
   return '';
@@ -962,18 +962,17 @@ export class UI {
       f.hearts <= 1 ? 0.3 + Math.sin(game.time * 4) * 0.12 : 0));
 
     this.drawMinimap(game);
-    /* The dial is turned so the camera's view is up, so north sits at
-       whatever angle is left over, and the pip has to show the player's
+    /* The dial is turned so the camera's view is up, so north goes round the
+       rim to whatever angle is left over, and the pip has to show the player's
        own heading rather than the camera's — they are rarely the same,
        and with the camera trailing a turn the difference reads as the
        arrow pointing the wrong way entirely. */
-    /* The dial is drawn with its vertical axis flipped, so that world
-       north is up and the world's right hand is the dial's right hand.
-       Without that flip a rotation can put the view at the top or put
-       right on the right, but never both — which is why headings read
-       backwards however the angle was tweaked. */
-    const dial = -(game.cam.yaw + Math.PI);
+    /* North is -z and a canvas counts y downward, so the land goes on the
+       dial as it lies: one turn by the camera's yaw and nothing flipped. It
+       was flipped once, and what was on your right was drawn on your left. */
+    const dial = game.cam.yaw;
     $('compassN').style.transform = `rotate(${dial}rad)`;
+    $('compassN').firstElementChild.style.transform = `rotate(${-dial}rad)`;   // the letter stays upright
     const pip = $('minimapPip');
     if (pip) {
       /* Work the arrow out through the same transform the dial itself
@@ -986,8 +985,8 @@ export class UI {
       const head = moving ? Math.atan2(p.vx, p.vz) : p.yaw;
       const ax = Math.sin(head), az = Math.cos(head);
       const cs = Math.cos(dial), sn = Math.sin(dial);
-      const sx = ax * cs + az * sn;          // where the canvas puts it
-      const sy = ax * sn - az * cs;          // ...including the flip
+      const sx = ax * cs - az * sn;          // where the canvas puts it
+      const sy = ax * sn + az * cs;
       pip.style.transform =
         `translate(-50%, -50%) rotate(${Math.atan2(sx, -sy)}rad)`;
     }
@@ -1044,8 +1043,7 @@ export class UI {
     const px = (game.p.x + hm.halfX) / hm.step, pz = (game.p.z + hm.halfZ) / hm.step;
     const srcSpan = span / hm.step;
     c.translate(S / 2, S / 2);
-    c.rotate(-(game.cam.yaw + Math.PI));
-    c.scale(1, -1);                  // flip z so right stays right
+    c.rotate(game.cam.yaw);
     c.imageSmoothingEnabled = true;
     c.drawImage(base, px - srcSpan / 2, pz - srcSpan / 2, srcSpan, srcSpan, -S / 2, -S / 2, S, S);
     const scale = S / span;
@@ -1079,8 +1077,6 @@ export class UI {
       if (!col) continue;
       c.save();
       c.translate(dx * scale, dz * scale);
-      c.scale(1, -1);                // undo the flip for the glyph
-      c.rotate(game.cam.yaw + Math.PI);
       c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
       c.fillStyle = col; c.fill();
       c.lineWidth = 1.4; c.strokeStyle = 'rgba(10,13,19,.85)'; c.stroke();

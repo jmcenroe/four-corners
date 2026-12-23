@@ -247,6 +247,25 @@ it playable on a phone.
   It returns false where there is no room, and can then leave `out` where it
   began: ask for the answer, not the distance, or people get placed in the
   crack between two houses.
+- **He goes round what he is run into.** `wayRound` in `solids.js` finds the
+  least turn that clears what is ahead, and `updatePlayer` turns the way he is
+  asked to go by it. Trees, stones and tall shrubs are seen from far off and
+  passed however square he meets them; anything built is left until he is
+  close and only passed at a slant, or he could not walk up to a counter. He
+  goes round brambles when it costs under 35 degrees. The camera follows
+  `askYaw` meanwhile, or each tree would bend the path.
+- **Touching is not overlapping.** A push that lands exactly on the edge comes
+  out a hair inside half the time, so it was pushed again for ever and
+  `pushOutOfSolids` said there was no room: he stuck fast to round things.
+  That is what `TOUCH` is for.
+- **The Four-Plate Door is a thing you can see**, in `makeArchive`, a room the
+  size of a delve's under the Archives and entered like one (`inArchive`). For
+  a long time it was only a prompt on the University. The way in is the porch
+  at the foot of the terrace, turned to face the bridge; `outsideDoors` keeps
+  trees and shrubs off the ride up to it. The plates have keyholes: the book.
+- **The dial is not flipped.** North is -z and a canvas counts down, so one
+  turn by `cam.yaw` is all of it. A flip drew left on the right for a long
+  time. `#compassN` lies over the dial and carries N round the rim.
 - **`footAt` is where a foot goes, `standAt` is where the body rides.** The
   first is the top of whatever is there. The second is smooth: it goes up a
   stair along the noses of the steps and starts up before the edge of a
