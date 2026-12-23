@@ -95,6 +95,7 @@ export const BLANK = () => ({
   pos: null,
   yaw: 0,
   timeOfDay: 0.42,
+  day: 0,               // midnights gone by; season.js makes the year out of it
   playtime: 0,
   updated: 0,
 });

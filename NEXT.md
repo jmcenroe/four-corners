@@ -343,9 +343,9 @@ sound inhabited.
 
 ## 6. Seasons
 
-**Today:** a day cycle in `sky.js` driven by `f.playtime`, rain as a
-weather value, and that is all. Grass, foliage and ground colour are
-fixed per biome.
+**Today:** a year in `season.js`, four days to a season, and trees that
+follow it: blossom, turning, bare twigs, fruit on the rowan. Shrubs, grass,
+ground, light and weather do not know about it yet.
 
 **Wanted:** real seasons as game time passes, and the world changing
 with them.

@@ -34,7 +34,7 @@ const facesDownhill = (() => {
 import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
 import { Terrain, Sea, makeToonGradient, drawnAt } from './terrain.js';
 import { Sky, Rain } from './sky.js';
-import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, growRound } from './flora.js';
+import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
@@ -1596,6 +1596,8 @@ export class Game {
     this.p.yaw = this.f.yaw || 0;
     this.cam.yaw = this.p.yaw + Math.PI;
     this.sky.setTime(this.f.timeOfDay ?? 0.34);
+    this.sky.day = this.f.day || 0;
+    this._season = this.sky.season;
 
     this.clearWorldActors();
     for (const tr of this.travellers) for (const part of tr.parts) this.scene.remove(part.obj);
@@ -1639,6 +1641,7 @@ export class Game {
       this.f.yaw = this.p.yaw;
     }
     this.f.timeOfDay = this.sky.time;
+    this.f.day = this.sky.day;
     const res = await this.store.write(this.slot, JSON.parse(JSON.stringify(this.f)));
     this.ui.setFiles(this.store.files);
     if (dying) return;
@@ -1827,7 +1830,7 @@ export class Game {
        air on this one.
 
        A stone is bedded, not set down: into the lowest ground under its
-       rim, so the downhill side is not left hanging, and to nearly half
+       rim, so the downhill side is not left hanging, and to half
        its height, past the widest part, or it perches like an egg. */
     if (loose) {
       const ground = (x, z) => Math.min(heightAt(x, z), drawnAt(x, z));
@@ -1846,7 +1849,7 @@ export class Game {
           rim = Math.min(rim, ground(wx + Math.cos(i * TAU / 6) * r * 0.8 * o.scale.x, wz + Math.sin(i * TAU / 6) * r * 0.8 * o.scale.x));
         }
         // on a cliff the rim is far below, and would take the stone with it
-        o.position.y -= lo + tall * 0.42 + Math.min(here - rim, tall * 0.3);
+        o.position.y -= lo + tall * 0.5 + Math.min(here - rim, tall * 0.3);
       }
     }
     if (obj.rotation.y) {
@@ -2147,6 +2150,7 @@ export class Game {
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
     this.rain.update(dt, camPos, this.sky.rain);
+    setYear(this.sky.year);
     updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25,
       this.camera.position, this.p, dt);
     this.audio.setWeather(this.sky.rain, 0.4 + Math.sin(this.time * 0.11) * 0.2);
@@ -4530,6 +4534,11 @@ export class Game {
 
   /** Dusk clears the market and cools every counter in the world. */
   tickDayClock() {
+    if (this.sky && this.sky.season !== this._season) {
+      this._season = this.sky.season;
+      this.ui.toast({ SPRING: 'THE LEAVES ARE COMING OUT', SUMMER: 'SUMMER ON THE ROAD',
+        AUTUMN: 'THE LEAVES ARE TURNING', WINTER: 'WINTER, AND THE TREES ARE BARE' }[this._season]);
+    }
     const night = !!(this.sky && this.sky.isNight);
     if (night && !this._wasNight) {
       if (this.f.marketDay) { this.f.marketDay = 0; this.ui.toast('THE MARKET PACKS UP'); }
@@ -5126,7 +5135,7 @@ export class Game {
           label: 'TAKE IT  ·  ' + Money.short(price, coinage),
           run: () => {
             this.paysFor(price, coinage);
-            this.sky.setTime(0.3);
+            this.sky.wakeAt(0.3);
             this.f.hearts = this.f.maxHearts;
             this.f.alar = this.alarCap;
             this.audio.sfx('save');

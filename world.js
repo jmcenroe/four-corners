@@ -1350,6 +1350,7 @@ export function buildPOIs() {
         const kz = cz * CELL + (hash2(cx, cz + k, 59) - 0.5) * CELL;
         if (Math.hypot(kx, kz) > WORLD.radius * 0.97) continue;
         if (heightAt(kx, kz) < 2) continue;
+        if (roadDist(kx, kz) < 9) continue;     // nobody hides a thing in the road
         push(POI.RUNE, kx, kz, { style: Math.floor(hash2(cx + k, cz + k, 61) * 3) });
       }
     }

@@ -67,6 +67,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
+| `season.js` | the time of year, from the days a file has seen |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
@@ -403,13 +404,32 @@ it playable on a phone.
   Bramble is boosted in the Eld; selas is tended rather than wild, so
   it is rare everywhere except around Newarre. Grass stands near a
   metre, so a shrub that does not clear it is just a dark patch.
-- **Species are chosen by height, not just biome.** Each entry in
-  `SPECIES` carries a `weight(h)` that the scatter multiplies into the
-  biome density: broadleaf gives out on the shoulders, pine takes over
-  as it climbs and is the only thing left high, palm sits just above
-  the tideline, deadwood is commonest where nothing else grows. There
-  is also a hard treeline — everything fades out past 120 m whatever
-  the biome says.
+- **Twelve trees, told apart by outline first.** `SPECIES` in `flora.js`:
+  oak, birch, beech, maple, poplar, willow, rowan, spruce, larch, hill
+  pine, palm, deadwood. A broadleaf is `crown()` filled to a `shape(t)`:
+  how wide it is from bottom to top. Crowns start low; one sitting on top
+  of a bare trunk is a lollipop whatever its leaves are like. The far tree
+  is the same call with `far` set.
+- **One set of places for all trees.** `standOf` finds the spots in a cell
+  and `like(h, b, eld)` weighs the species against each other for each, so
+  a new species changes what a wood is made of and never how thick it is;
+  `thickness` does that. `grove` keeps a kind to its own patches. There is
+  still a hard treeline past 120 m.
+- **Tree rings refill three kinds a frame**, near and far together. The far
+  tiles are 156 m because every kind is a draw call a tile.
+- **The year is one number, 0 to 1**, from `yearAt` in `season.js`: four
+  days to a season, a new file opening on the first of summer. `f.day`
+  counts midnights, and a night at an inn is one (`sky.wakeAt`). Only the
+  trees read it so far; ground, light and weather should read `sky.year`.
+- **Leaves are painted in summer colours and the shader turns them.**
+  `throughTheYear` works out each leaf's day, colour, fall and bare twig
+  from `uYear` in the vertex shader, so a season costs no rebuild. The
+  `leaf` attribute is a number per card, or -1 for wood. `year` in
+  `SPECIES` is the kind's own calendar. Shadows need the same hook on
+  their own material, or a bare tree throws a summer shadow. The same hook
+  dissolves leaves within 4.6 m of the eye, where the camera rides.
+- **Ask `onAtlas` where a leaf picture is.** The towns cut their ivy from
+  the same sheet, and hard-coded corners break when it grows.
 - **A swept limb needs a fallback frame at its base.** `limbGeo` takes
   its side vector from the axis, and the axis is exactly vertical at
   t=0 for every limb (the bend grows as t²) — so the frame collapsed
@@ -631,6 +651,16 @@ it playable on a phone.
 - **Ask for the ground where a piece ends up after its prop is turned.**
   Asked for before the turn, a ring of stones was seated on the far side
   of the hill and hung in the air on this one.
+- **A stone is bedded in the ground you can see.** The mesh is a 2.4 m
+  lattice, up to 0.36 m under `heightAt` in a dip, so `heightAt` alone
+  leaves things hovering: use the lower of it and `drawnAt`. A piece with
+  `userData.bed` (its radius) goes half its height into the lowest ground
+  under its rim. Check floating against `drawnAt`, never `heightAt`.
+- **Grass grows up against what stands in it.** `footOf` lists the feet,
+  `growRound` hands them to `flora.js`, which plants tufts and a low
+  shrub there. A new kind of standing thing goes in `footOf`.
+- **A grass sector must hold all that is sown in it.** `perSector` was
+  1400 against 2080 sown, and the overflow was bare squares of field.
 - **One km of map is two hundred km of world.** The compression is
   deliberate and stated once at the top of `world.js`. Places are
   positioned for the relationships between them, never for distance.
