@@ -296,6 +296,16 @@ function carveLandmarks(x, z, h) {
 }
 
 /** Bake the analytic field, then run water and gravity over it. */
+/** 0 on turf, 1 in the bare bed of a gully. The line is bent and its edge
+    broken up, because water on a real hillside goes round things the
+    height field is too coarse to hold. */
+export function washAt(x, z) {
+  const bx = fbm(n1, x + 311, z - 97, 2, 0.022) * 13, bz = fbm(n3, x - 173, z + 251, 2, 0.022) * 13;
+  const flow = flowAt(x + bx, z + bz);
+  if (flow < 0.46) return 0;
+  return Math.max(0, Math.min(1, (flow - 0.67 + fbm(n4, x, z, 2, 0.09) * 0.22) / 0.2));
+}
+
 export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWater) {
   const tick = onStep || (() => {});
   const f = new Float32Array(GRID * GRID);
@@ -333,11 +343,6 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
   resolveWater(f, GRID, { sea: 0, minLake: 240, lift: 0.8 });
   await new Promise(r => setTimeout(r, 0));
 
-  tick('finding where the water runs');
-  const flow = flowMap(f, GRID);
-  let fmax = 1;
-  for (let i = 0; i < flow.length; i++) if (flow[i] > fmax) fmax = flow[i];
-
   // the flat places have to survive the weather
   for (let j = 0; j < GRID; j++) {
     const z = -GRID_HALF + j * GRID_STEP;
@@ -346,6 +351,13 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
       f[k] = carveLandmarks(-GRID_HALF + i * GRID_STEP, z, f[k]);
     }
   }
+
+  // after the landmarks: read before them, a carved hill wore the streams
+  // of the ground it replaced
+  tick('finding where the water runs');
+  const flow = flowMap(f, GRID);
+  let fmax = 1;
+  for (let i = 0; i < flow.length; i++) if (flow[i] > fmax) fmax = flow[i];
 
   tick('cutting the road through');
   gradeRoad(f);
@@ -865,13 +877,14 @@ export function colorAt(x, z, h, steep) {
     }
   }
 
-  // where water collects it leaves its mark: silt, then green, then the
-  // dark wet bed of a channel that still runs
-  const flow = flowAt(x, z);
-  if (flow > 0.18 && h > 0.5 && b !== BIOME.SNOW) {
-    const t = Math.min(1, (flow - 0.18) / 0.55);
-    const wet = flow > 0.62 ? 0x3f4c42 : 0x6a7a44;
-    c = mixHex(c, wet, t * 0.78);
+  // where water runs it takes the turf off and leaves the earth, darker
+  // and stonier as the channel grows
+  if (h > WORLD.seaLevel + 1 && b !== BIOME.SNOW && b !== BIOME.BEACH) {
+    // greener where it lingers, and the high ground is moor before it is stone
+    const damp = Math.max(b === BIOME.HIGHLAND ? 0.4 : 0, Math.min(0.4, (flowAt(x, z) - 0.18) / 0.55));
+    c = mixHex(c, 0x6a7a44, damp * 0.78 * (1 - bare * 0.6));
+    const wash = washAt(x, z);
+    if (wash > 0) c = mixHex(c, mixHex(0x8a7350, 0x6b5a42, wash), Math.min(0.85, wash * 1.3));
   }
   return c;
 }

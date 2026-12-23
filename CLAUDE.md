@@ -87,6 +87,11 @@ it playable on a phone.
   out near sea level — without that it re-cuts the coastline into puddles.
 - **`resolveWater`** floods from the map edge to find the real ocean; closed
   basins become lakes if large, filled ground if small.
+- **Gullies are bare earth, and they wander.** `flowMap` shares each cell's
+  water among all its lower neighbours; giving it all to one of four ruled
+  straight dark stripes down every hill. `washAt` bends the line, breaks
+  its edge and thins the grass. It is about 5-9% of the land. Flow is read
+  after `carveLandmarks`, or a carved hill wears the old ground's streams.
 - **The road is geometry, not a colour.** `textures.js` takes the road
   polyline as uniforms and measures distance per fragment. Never infer
   "this is road" from the vertex colour — that paved every grey rock in the
