@@ -60,6 +60,18 @@ export function stoneGeometry(r) {
   return boulderGeometry(STONES[CUT++ % STONES.length], 2).scale(r * 1.15, r * 1.45, r * 1.15);
 }
 
+/* Where loose stones lie round a thing, as [x, z, size] before it is turned.
+   The grass needs to know as well, so it can grow up against them. No two
+   the same size or distance: a ring set out by hand, long ago. */
+export const RUNE_RING = [
+  [2.45, 0.1, 0.46], [1.6, 1.75, 0.34], [-0.1, 2.3, 0.52], [-1.85, 1.6, 0.38],
+  [-2.35, -0.15, 0.44], [-1.55, -1.85, 0.56], [0.15, -2.5, 0.36],
+];
+export const KERB_STONES = [0, 1, 2, 3, 4].map(i => {
+  const a = i / 5 * Math.PI * 2 + 0.4;
+  return [Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0.6];
+});
+
 const RUNE_COLD = 0x6a6256;   // carved channels, unlit
 const RUNE_LIT = 0xffb44a;    // the warm glow of a worked sygaldry rune
 const STONE = 0x7a756a;       // weathered grey granite
@@ -93,11 +105,10 @@ export function makeWaystone() {
   const g = new THREE.Group();
   const lights = [], loose = [];
 
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * Math.PI * 2 + 0.4;
-    const kerb = mesh(g, stoneGeometry(0.6), toon(STONE_DK),
-      Math.cos(a) * 3.0, 0.15, Math.sin(a) * 3.0);
-    kerb.scale.set(1, 0.6, 1);
+  for (const [x, z, r] of KERB_STONES) {
+    const kerb = mesh(g, stoneGeometry(r), toon(STONE_DK), x, 0, z);
+    kerb.scale.set(1, 0.7, 1);
+    kerb.userData.bed = r;
     loose.push(kerb);
   }
 
@@ -272,7 +283,8 @@ export function makeCamp() {
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * Math.PI * 2;
     const r = mesh(ring, stoneGeometry(0.28), toon(0x7d7668),
-      Math.cos(a) * 1.1, 0.12, Math.sin(a) * 1.1);
+      Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1);
+    r.userData.bed = 0.28;
     r.scale.setScalar(0.7 + (i % 3) * 0.2);
   }
   for (let i = 0; i < 5; i++) {

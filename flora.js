@@ -499,6 +499,31 @@ function tuftGeometry(blades = 7, segs = 3, spread = 0.17) {
   return g;
 }
 
+/* What stands in the grass has grass growing up against it. A stone in a
+   clean ring of turf looks set down this morning; the game hands over the
+   foot of each one, and the near and middle bands and the shrubs plant
+   round it. Kept in 64 m squares so a cell only asks its neighbours. */
+const FEET = new Map(), FOOT = 64;
+export function growRound(feet) {
+  FEET.clear();
+  for (const f of feet) {
+    const k = Math.floor(f[0] / FOOT) + ':' + Math.floor(f[1] / FOOT);
+    if (!FEET.has(k)) FEET.set(k, []);
+    FEET.get(k).push(f);
+  }
+}
+function feetIn(x0, z0, c) {
+  const out = [];
+  for (let i = Math.floor(x0 / FOOT); i <= Math.floor((x0 + c) / FOOT); i++) {
+    for (let j = Math.floor(z0 / FOOT); j <= Math.floor((z0 + c) / FOOT); j++) {
+      for (const f of FEET.get(i + ':' + j) || []) {
+        if (f[0] >= x0 && f[0] < x0 + c && f[1] >= z0 && f[1] < z0 + c) out.push(f);
+      }
+    }
+  }
+  return out;
+}
+
 /* Grass takes its base colour from the country it grows in. */
 /* scratch, so placing ten thousand tufts allocates nothing */
 const TILT = new THREE.Matrix4();
@@ -586,7 +611,7 @@ export function makeGrass(scene, gradient) {
   /* Two bands of the same grass. Close in you get the full seven-blade
      tuft; past thirty metres a blade is under a pixel wide, so the far
      band uses three and nobody can tell. */
-  const band = (geo, minRadius, radius, per, max, cell) => new Scatter(scene, geo, mat, {
+  const band = (geo, minRadius, radius, per, max, cell, round) => new Scatter(scene, geo, mat, {
     cell, radius, minRadius, max, sector: 24, perSector: 1400, tall: 1.0,
     perCell(cx, cz, c) {
       const bx = cx * c, bz = cz * c;
@@ -597,16 +622,14 @@ export function makeGrass(scene, gradient) {
       if (d <= 0) return [];
       const n = Math.round(d * per);
       const out = [];
-      for (let i = 0; i < n; i++) {
-        const x = bx + hash2(cx * 97 + i, cz * 31, 3) * c;
-        const z = bz + hash2(cx * 13, cz * 71 + i, 5) * c;
+      const plant = (x, z, i) => {
         const h = heightAt(x, z);
-        if (h < 0.8) continue;
-        if (roadDist(x, z) < 6.0) continue;      // the road is walked bare
-        if (townDist(x, z) < 4) continue;        // nor does grass grow in a street
-        if (washAt(x, z) > 0.15 + hash2(cx * 29, cz * 23 + i, 41) * 0.5) continue;   // nor in a washed-out gully
+        if (h < 0.8) return;
+        if (roadDist(x, z) < 6.0) return;      // the road is walked bare
+        if (townDist(x, z) < 4) return;        // nor does grass grow in a street
+        if (washAt(x, z) > 0.15 + hash2(cx * 29, cz * 23 + i, 41) * 0.5) return;   // nor in a washed-out gully
         const s = slopeAt(x, z, 2.0);
-        if (s.steep > 0.22 + hash2(cx * 17 + i, cz * 19, 37) * 0.10) continue;   // thins out as the soil does
+        if (s.steep > 0.22 + hash2(cx * 17 + i, cz * 19, 37) * 0.10) return;   // thins out as the soil does
         /* Variety per tuft rather than per biome: brightness, then a
            drift toward dry straw or deep shade, so a field is made of
            clumps that have had different weather rather than one
@@ -633,6 +656,20 @@ export function makeGrass(scene, gradient) {
           tilt: 0.10 + hash2(cx * 11 + i, cz * 13, 31) * 0.30,
           r: tint.r * v, g: tint.g * v, b: tint.b * v,
         });
+      };
+      for (let i = 0; i < n; i++) {
+        plant(bx + hash2(cx * 97 + i, cz * 31, 3) * c, bz + hash2(cx * 13, cz * 71 + i, 5) * c, i);
+      }
+      if (round) {
+        let i = n;
+        for (const [fx, fz, r] of feetIn(bx, bz, c)) {
+          const m = Math.round((5 + r * 9) * Math.min(1, d * 1.4));
+          for (let k = 0; k < m; k++, i++) {
+            const a = (k + hash2(cx * 7 + i, cz * 3, 47)) / m * Math.PI * 2;
+            const q = r * (0.85 + hash2(cx * 5, cz * 9 + i, 53) * 0.55);
+            plant(fx + Math.cos(a) * q, fz + Math.sin(a) * q, i);
+          }
+        }
       }
       return out;
     },
@@ -666,8 +703,8 @@ export function makeGrass(scene, gradient) {
      bound, so coverage comes from spread instead: fewer blades, each
      clump reaching further, same closed mat for forty per cent of the
      geometry. */
-  const near = band(tuftGeometry(8, 2, 0.46), 0, 20, 130, 9000, 6.0);
-  const mid = band(tuftGeometry(5, 2, 0.54), 18, 42, 90, 12000, 7.0);
+  const near = band(tuftGeometry(8, 2, 0.46), 0, 20, 130, 9000, 6.0, true);
+  const mid = band(tuftGeometry(5, 2, 0.54), 18, 42, 90, 12000, 7.0, true);
   const far = band(tuftGeometry(3, 2, 0.66), 40, 60, 45, 8000, 9.0);
   // the tall stuff, thin on the ground and only where you can see it
   const stems = band(stemGeometry(3), 0, 26, 18, 2000, 8.0);
@@ -1437,6 +1474,23 @@ export function makeBushes(scene, gradient) {
             scale: 1.25 + hash2(cx + i, cz, 1151 + si) * 0.95,
             r: v, g: v, b: v,
           });
+        }
+        /* One or two low ones beside a stone. Only the kinds you can push
+           through, or a rune could be fenced in, and smaller than wild. */
+        if (sp.drag && !sp.newarre) {
+          for (const [fx, fz, r, brush] of feetIn(cx * c, cz * c, c)) {
+            if (!brush) continue;
+            for (let k = 0; k < 2; k++) {
+              const a = hash2(Math.round(fx) + k * 11, Math.round(fz), 1201 + si) * Math.PI * 2;
+              const x = fx + Math.cos(a) * (r + 0.7), z = fz + Math.sin(a) * (r + 0.7);
+              const h = heightAt(x, z), sl = slopeAt(x, z, 2.5).steep;
+              if (h < 1.6 || sl > 0.52 || roadDist(x, z) < 8 || townDist(x, z) < 6) continue;
+              if (!sp.biomes.includes(biomeAt(x, z, h, sl))) continue;
+              if (hash2(Math.round(fx), Math.round(fz) + k, 1213 + si) > sp.weight(h) * 0.5) continue;
+              const v = 0.84 + hash2(Math.round(fx) + k, Math.round(fz), 1217 + si) * 0.3;
+              out.push({ x, y: h - 0.08, z, rot: a * 3, scale: 0.75 + v * 0.3, r: v, g: v, b: v });
+            }
+          }
         }
         return out;
       },

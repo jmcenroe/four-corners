@@ -32,9 +32,9 @@ const facesDownhill = (() => {
   };
 })();
 import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
-import { Terrain, Sea, makeToonGradient } from './terrain.js';
+import { Terrain, Sea, makeToonGradient, drawnAt } from './terrain.js';
 import { Sky, Rain } from './sky.js';
-import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind } from './flora.js';
+import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, growRound } from './flora.js';
 import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
@@ -42,7 +42,7 @@ import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
-  makeDraught, makeBladeDrop, stoneGeometry,
+  makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES,
 } from './props.js';
 import { makeTown } from './town.js';
 import { TOWNLIGHT } from './masonry.js';
@@ -1544,6 +1544,7 @@ export class Game {
     });
 
     await stage('sowing the fields', () => {
+      growRound(this.pois.flatMap(poi => this.footOf(poi)));
       if (!this.grass) {
         this.grass = makeGrass(this.scene, this.gradient);
         this.trees = makeTrees(this.scene, this.gradient);
@@ -1701,6 +1702,23 @@ export class Game {
     return null;
   }
 
+  /* What the grass grows up against at a place: [x, z, radius, brush], and
+     whether a low shrub or two should be growing beside it. */
+  footOf(poi) {
+    const stones = poi.kind === POI.WAYSTONE ? [...KERB_STONES, [0, 0, 1.5]]
+      : poi.kind === POI.RUNE ? (poi.style === 1 ? RUNE_RING : [[0, 0, poi.style ? 0.7 : 1.0]])
+      : poi.kind === POI.CHEST ? [[0, 0, 0.6]] : [];
+    const yaw = this.yawOf(poi), c = Math.cos(yaw), si = Math.sin(yaw);
+    return stones.map(([x, z, r], i) =>
+      [poi.x + x * c + z * si, poi.z - x * si + z * c, r, i === 0 && poi.kind !== POI.CHEST]);
+  }
+
+  /** Most props are turned by a hash, which is as good as any other answer. */
+  yawOf(poi) {
+    if (poi.kind === POI.TOWN) return poi.gateYaw || 0;
+    return poi.yaw !== undefined ? poi.yaw : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+  }
+
   buildProp(poi) {
     let obj = null, extra = {};
     switch (poi.kind) {
@@ -1717,16 +1735,18 @@ export class Game {
         if (poi.style === 0) {
           const r = new THREE.Mesh(stoneGeometry(1.0),
             solid(0x8d8676, 'rock'));
-          r.position.y = 0.6; r.castShadow = true;
+          r.userData.bed = 1.0; r.castShadow = true;
           obj.add(r);
+          obj.userData.loose = [r];
           extra.cover = r;
         } else if (poi.style === 1) {
           const ring = new THREE.Group();
-          for (let i = 0; i < 7; i++) {
-            const a = i / 8 * TAU;
-            const s = new THREE.Mesh(stoneGeometry(0.4),
+          for (const [x, z, r] of RUNE_RING) {
+            const s = new THREE.Mesh(stoneGeometry(r),
               solid(0x8d8676, 'rock'));
-            s.position.set(Math.cos(a) * 2.4, 0.2, Math.sin(a) * 2.4);
+            s.position.set(x, 0, z);
+            s.rotation.y = x * 5;
+            s.userData.bed = r;
             s.castShadow = true;
             ring.add(s);
           }
@@ -1737,8 +1757,9 @@ export class Game {
         } else {
           const r = new THREE.Mesh(stoneGeometry(0.7),
             solid(0x8d8676, 'rock'));
-          r.position.y = 0.45; r.castShadow = true;
+          r.userData.bed = 0.7; r.castShadow = true;
           obj.add(r);
+          obj.userData.loose = [r];
           extra.cover = r;
         }
         break;
@@ -1763,16 +1784,13 @@ export class Game {
     }
     if (!obj) return null;
     obj.position.set(poi.x, poi.y, poi.z);
-    /* Most props are turned by a hash, which is as good as any other
-       answer. A few are not free to be: a stair into a hillside has to
+    /* A few props are not free to face anywhere: a stair into a hillside has to
        face out of it, or the arch stands in the air on the downhill
        side and the steps climb into solid ground on the other. The
        surface normal's horizontal part points downhill, and the mouth
        is built along local +z. On flat ground there is no downhill, so
        it falls back to the hash rather than snapping to noise. */
-    if (obj.userData.town) obj.rotation.y = poi.gateYaw || 0;
-    else if (poi.yaw !== undefined) obj.rotation.y = poi.yaw;
-    else obj.rotation.y = hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
+    obj.rotation.y = this.yawOf(poi);
 
     /* Lie it on the ground rather than insisting the ground lie flat.
 
@@ -1806,12 +1824,29 @@ export class Game {
     /* Each loose piece goes on the ground beneath it, asked for where it
        ends up once the prop is turned. Asked for before the turn, a ring
        of stones was seated on the other side of the hill and hung in the
-       air on this one. */
+       air on this one.
+
+       A stone is bedded, not set down: into the lowest ground under its
+       rim, so the downhill side is not left hanging, and to nearly half
+       its height, past the widest part, or it perches like an egg. */
     if (loose) {
+      const ground = (x, z) => Math.min(heightAt(x, z), drawnAt(x, z));
       const c = Math.cos(obj.rotation.y), si = Math.sin(obj.rotation.y);
       for (const o of loose) {
-        const { x, z } = o.position;
-        o.position.y += heightAt(poi.x + x * c + z * si, poi.z - x * si + z * c) - poi.y;
+        const wx = poi.x + o.position.x * c + o.position.z * si;
+        const wz = poi.z - o.position.x * si + o.position.z * c;
+        const here = ground(wx, wz);
+        o.position.y += here - poi.y;
+        const r = o.userData.bed;
+        if (!r) continue;
+        const box = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+        const lo = box.min.y * o.scale.y, tall = (box.max.y - box.min.y) * o.scale.y;
+        let rim = here;
+        for (let i = 0; i < 6; i++) {
+          rim = Math.min(rim, ground(wx + Math.cos(i * TAU / 6) * r * 0.8 * o.scale.x, wz + Math.sin(i * TAU / 6) * r * 0.8 * o.scale.x));
+        }
+        // on a cliff the rim is far below, and would take the stone with it
+        o.position.y -= lo + tall * 0.42 + Math.min(here - rim, tall * 0.3);
       }
     }
     if (obj.rotation.y) {
