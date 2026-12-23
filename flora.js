@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, ROADS, TOWNS, eldDepth } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
 
@@ -1492,7 +1492,7 @@ export function makeKerbs(scene) {
   const mat = surface({ vertexColors: true, kind: 'rock', grain: 0.5 });
   const items = [];
   const STEP = 3.4, HALF = 4.6;
-  const pieces = ROADS.flatMap(({ line }) => line.slice(1).map((b, i) => [line[i], b]));
+  const pieces = PAVED;
   for (let s = 0; s < pieces.length; s++) {
     const [[ax, az], [bx, bz]] = pieces[s];
     const dx = bx - ax, dz = bz - az;

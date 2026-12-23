@@ -142,7 +142,7 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
 export const UNIVERSITY = { ...onSheet(496, 738), top: 56, flat: 60, foot: 200 };    // the University and its Archives
 export const IMRE = onSheet(573, along(573));              // across the Omethi from it
 export const PLATEAU = { ...onSheet(652, 776), r: 100, top: 44 };   // the hill below Imre, where you start
-/** On the brow of it, looking down at the river, the bridge and the University. */
+/** On the brow of it, looking across the canyon at the University. */
 export const START = { x: PLATEAU.x - 88, z: PLATEAU.z - 34, yaw: -1.2 };
 
 /* ============================================================
@@ -234,11 +234,27 @@ function rawHeight(x, z, d = shoreAt(x, z)) {
     // the range itself is added to that ground, not laid over it
     if (rock > 0) h = blendMax(h, 26 * foot * dry + 262 * rock * dry * (0.42 + ridged(n3, x, z, 5, 0.0026) * 0.85), 30);
   }
-  return levelled(x, z, Math.max(WORLD.seaLevel + 0.35, h));
+  return levelled(x, z, Math.max(WORLD.seaLevel + 0.35, h), d);
+}
+
+/** The canyon the Omethi has cut below its lake. The country either side of
+    the bridge stands up to the height of its deck, and the river runs in a
+    slot through it: a wall, a broken ledge, and a second wall to the rim. The
+    line of the rock wanders, except under the bridge, which has to meet it. */
+function gorge(x, z, h, d) {
+  const dx = x - BRIDGE.x, dz = z - BRIDGE.z;
+  const q = Math.hypot(dx / (dx > 0 ? 420 : 300), dz / (dz < 0 ? 330 : 190));
+  if (q >= 1) return h;
+  const wild = smooth(20, 70, Math.hypot(dx, dz));
+  const e = d + (fbm(n2, x, z, 3, 0.022) * 9 - 1) * wild * smooth(0, 8, d);
+  const wall = 0.62 * smooth(0, 10, e) + 0.38 * smooth(11, 20, e);
+  const rim = BRIDGE.deck + fbm(n3, x, z, 3, 0.012) * 5 * wild;
+  return Math.max(h, rim * smooth(1, 0.4, q) * wall);
 }
 
 /** The places that are flat, or a hill, because somebody has to stand there. */
-function levelled(x, z, h) {
+function levelled(x, z, h, d) {
+  h = gorge(x, z, h, d);
   const by = (p, r) => Math.abs(x - p.x) < r && Math.abs(z - p.z) < r;
   const pd = by(PLATEAU, PLATEAU.r + 110) ? Math.hypot(x - PLATEAU.x, z - PLATEAU.z) : Infinity;
   if (pd < PLATEAU.r + 110) {
@@ -272,7 +288,7 @@ const X0 = -WORLD.halfX, Z0 = -(GRID_H - 1) * GRID_STEP / 2;         // its top 
 /** Re-impose what has to be there whatever the water did: the flat places,
     and the coast where it was drawn. `d` is metres in from the shore. */
 function carveLandmarks(x, z, h, d) {
-  h = levelled(x, z, h);
+  h = levelled(x, z, h, d);
 
   /* The ring in the Eld stands on dry ground. Only ever raises. */
   const rd = Math.hypot(x - FAE_RING.x, z - FAE_RING.z);
@@ -499,7 +515,7 @@ function gradeRoads(f) {
     .map(t => ({ s: road.project(t.x, t.z).s, y: t.base, r: t.r })));
   // the bridge is flat, and both banks come up to it
   const [main, lane] = ROADS;
-  pins[0].push({ s: BRIDGE.s, y: BRIDGE.deck, r: BRIDGE.half + 6 });
+  pins[0].push({ s: BRIDGE.s, y: BRIDGE.deck, r: BRIDGE.half + 6, over: true });
   /* and beyond it the road climbs to meet the University hill. Left to the
      average it sank toward the river, and its end was cut into a bank. */
   pins[0].push({ s: 0, y: BRIDGE.deck + 2.5, r: 0 });
@@ -535,6 +551,10 @@ function survey(f, road, pins) {
      carries a quarter-kilometre of context instead of the ten metres a
      neighbour-smoothing pass manages. */
   let line = prof;
+  // a road that crosses on a bridge takes no notice of the drop beneath it
+  for (const pin of pins) if (pin.over) for (let i = 0; i < n; i++) {
+    if (Math.abs(i * ds - pin.s) <= pin.r) line[i] = ground[i] = pin.y;
+  }
   for (let pass = 0; pass < 3; pass++) line = boxBlur(line, 11);
   prof.set(line);
 
@@ -590,6 +610,7 @@ function dig(f, road, { n, ds, prof, reach }) {
       if (x < bx0 || x > bx1 || SHORE[q] <= 0) continue;
       const near = road.project(x, z);
       if (near.dist > far) continue;
+      if (road === MAIN && Math.abs(near.s - BRIDGE.s) < BRIDGE.half - 9) continue;   // stops under the abutment
       const k = near.s / ds;
       const a = Math.max(0, Math.min(n - 1, Math.floor(k)));
       const b = Math.min(n - 1, a + 1);
@@ -897,7 +918,7 @@ export function colorAt(x, z, h, steep) {
   /* the road: fitted stone down the middle, a gravel verge either side,
      and the whole thing only on ground dry enough to have been built on */
   if (h > 1.5) {
-    const rd = roadDist(x, z);
+    const rd = pavedDist(x, z);
     if (rd < ROAD_EDGE) {
       const cobble = hash2(Math.floor(x / 1.6), Math.floor(z / 1.6), 83) > 0.5 ? 0x8a8378 : 0x767065;
       const verge = 0x877b61;
@@ -1058,12 +1079,32 @@ export function roadDist(x, z) {
   return best;
 }
 
-/* The Great Stone Bridge, where the road meets the river. `half` is half its
-   length and `deck` how high the paving is; the road is graded to it. */
+/* The Great Stone Bridge, where the road crosses the canyon of the Omethi.
+   `half` is half its length, `deck` how high the paving is at either end,
+   where the road is graded to it, and `crown` how much higher it stands in
+   the middle. */
 export const BRIDGE = (() => {
-  const [x, z] = xz(550, along(550)), { s } = MAIN.project(x, z), { dx, dz } = MAIN.at(s);
-  return { x, z, s, half: 36, deck: 7.5, yaw: Math.atan2(dx, dz) };
+  const [x, z] = xz(548.4, along(548.4)), { s } = MAIN.project(x, z), { dx, dz } = MAIN.at(s);
+  return { x, z, s, half: 40, deck: 28, crown: 3.6, yaw: Math.atan2(dx, dz) };
 })();
+/** How steeply the paving climbs `s` metres along the road; flat off the bridge. */
+export const bridgeGrade = s => Math.abs(s - BRIDGE.s) < BRIDGE.half ? -2 * BRIDGE.crown * (s - BRIDGE.s) / BRIDGE.half ** 2 : 0;
+
+/** The straight pieces of road that lie on the ground: all but the bridge. */
+export const PAVED = ROADS.flatMap(({ line }) => line.slice(1).map((b, i) => [line[i], b])).flatMap(([a, b], i) => {
+  if (i) return [[a, b]];
+  const p = MAIN.at(BRIDGE.s - BRIDGE.half), q = MAIN.at(BRIDGE.s + BRIDGE.half);
+  return [[a, [p.x, p.z]], [[q.x, q.z], b]];
+});
+function pavedDist(x, z) {
+  let best = Infinity;
+  for (const [[ax, az], [bx, bz]] of PAVED) {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
 
 /* `meetsRoad` names the road that is brought in at the level of the town's
    own floor. `highest` cuts a town into its hill where the hill is high.

@@ -95,7 +95,7 @@ room builder taking a shape and exits.
 
 ## 4. The Great Stone Bridge — done
 
-It stands where the Great Stone Road meets the Omethi, three arches, and you
+It stands where the Great Stone Road meets the Omethi: one arch over a canyon, and you
 can walk over it and swim under it. The river lies at sea level from its lake
 to the Reft. A river that falls, with its own surface, was tried once and
 taken out: a channel has to follow the drainage (fill the hollows first, then

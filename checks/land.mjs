@@ -116,6 +116,19 @@ export function checkLand(seed) {
       for (const e of [-1, 1]) assert.ok(Math.abs(W.roadHeightAt(W.BRIDGE.s + e * W.BRIDGE.half) - W.BRIDGE.deck) < 0.05, 'a step onto the bridge');
     });
 
+    await t.test('the bridge stands high over a canyon, with rock at both ends', () => {
+      const B = W.BRIDGE, { dx, dz } = W.roadPointAt(B.s), h = (on, off) => W.heightAt(B.x + dx * on - dz * off, B.z + dz * on + dx * off);
+      assert.ok(B.half * 2 > 61, 'under two hundred feet');
+      for (const off of [-12, 0, 12]) {
+        assert.ok(h(0, off) < W.WORLD.seaLevel, `no water ${off} m from the middle`);
+        for (const e of [-1, 1]) {
+          assert.ok(h(e * 48, off) > B.deck - 5, `the rim is at ${h(e * 48, off).toFixed(1)}`);
+          assert.ok(h(e * 25, 0) < B.deck - 8, 'the canyon has filled up under the bridge');
+        }
+      }
+      for (const e of [-1, 1]) for (const on of [-1, 0, 1, 3]) assert.ok(Math.abs(h(e * (B.half + on), 0) - B.deck) < 0.35, 'a step onto the bridge');
+    });
+
     await t.test('the coast is where the map draws it', () => {
       // points well clear of any shore, by the rings themselves
       const inside = (u, v) => COAST.reduce((n, ring) => n + ring.filter((a, i) => {

@@ -12,12 +12,12 @@
    costs a texture read instead of a few thousand triangles.
    ============================================================ */
 
-import { ROADS, WORLD } from './world.js';
+import { PAVED, WORLD } from './world.js';
 
 const THREE = window.THREE;
 
 /* The roads as shader uniforms, one straight piece to each: from, to. */
-const ROAD_UNIFORM = ROADS.flatMap(({ line }) => line.slice(1).map(([x, z], i) => new THREE.Vector4(...line[i], x, z)));
+const ROAD_UNIFORM = PAVED.map(([a, b]) => new THREE.Vector4(...a, ...b));
 
 /* Tileable value noise: the lattice wraps at `period`, so the texture
    can repeat forever without a visible seam. */

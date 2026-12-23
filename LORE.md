@@ -28,7 +28,7 @@ the books talk about them, as near as can be told.
 |---|---|
 | **The University** | The centre of the map and the end of the game's long thread. Archives, Mains, the Fishery, the Medica, and one blunt tower. |
 | **Imre** | Across the Omethi from the University. Music, money, and the Eolian. |
-| **The Great Stone Bridge** | Where the Great Stone Road crosses the Omethi, between Imre and the University. |
+| **The Great Stone Bridge** | Where the Great Stone Road crosses the canyon of the Omethi, between Imre and the University. One vast old arch. |
 | **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. |
 | **Severen** | The Maer's city, in the south of Vintas, built on a cliff in two tiers. |
 | **Trebon** | Hill-country mining town north of the road. The Mauthen farm is out past it. |

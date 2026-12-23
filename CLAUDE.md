@@ -778,6 +778,13 @@ it playable on a phone.
 - **The Great Stone Road is one straight line**, from the foot of the Stormwal
   to the bridge. Traffic, `roadProject` and `roadPointAt` mean that road;
   `roadDist` means any.
+- **The Omethi runs in a canyon at the bridge**, 28 m deep and about 70 from
+  rim to rim (`gorge` in `world.js`). J's picture of the Great Stone Bridge: a
+  very pronounced arch, high above the water, over two hundred feet long, two
+  wagons wide. The country comes up to the deck, so the road reaches it on the
+  level and stays straight on the map. `survey` ignores the drop (`over`),
+  `dig` stays out of it, and `PAVED` is the road without the bridge, or the
+  walls below are painted as carriageway. `bridgeGrade` is the hump.
 - **A bridge has two places to be: on it and under it.** A prop with
   `userData.span` is asked with the height of whoever asks (`from` in
   `standAt`, `footAt`, `slopeUnder`, `pushOutOfSolids`). Leave it out and you
