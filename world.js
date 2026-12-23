@@ -154,7 +154,7 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
    in front of it to the west. It stood in the west for a long time,
    which put Ademre on the wrong side of the world and left Vintas
    with no eastern wall at all. */
-export const STORMWAL = { x: 1420, z: -420, halfWidth: 230, halfLength: 760, height: 205 };
+export const STORMWAL = { x: 1420, z: -420, halfWidth: 270, halfLength: 800, height: 215, apron: 560, southReach: 1180 };
 export const UNIVERSITY = { x: -380, z: -560 };    // the University and its Archives
 export const IMRE = { x: -170, z: -470 };          // across the Omethi from it
 export const PLATEAU = { x: -205, z: 240, r: 300 };   // the hill road below Imre, where you start
@@ -167,6 +167,52 @@ export const PLATEAU = { x: -205, z: 240, r: 300 };   // the hill road below Imr
    actually walks is baked once into a grid and then eroded, because
    water and gravity are what turn noise into landforms.
    ============================================================ */
+/** The larger of two heights, with the corner between them rounded off. */
+const blendMax = (a, b, k) => {
+  const t = Math.max(0, k - Math.abs(a - b)) / k;
+  return Math.max(a, b) + t * t * k * 0.25;
+};
+
+/* The Stormwal: the wall Ademre lives behind, and the reason Ademre
+   is a different country and not a different county. Noise alone gave
+   it fourteen metres of hill, which is not a barrier anyone would
+   name. It is raised before the rain so the rain cuts valleys in it.
+
+   It was a straight box laid over the land with `max`: ruled edges, a
+   square end, and its northern third standing in open sea. So now the
+   crest wanders, the edge is bent by noise, both ends run down, and
+   the ground is lifted a long way out in front of it. That apron is
+   what joins it to the country: without it the coast comes in behind
+   the range on some seeds. It goes in before the towns, so Severen is
+   levelled into the foothills rather than buried under them. */
+function raiseStormwal(x, z, h) {
+  const S = STORMWAL;
+  if (x < S.x - S.apron - 400) return h;
+  const along = (z - S.z) / S.halfLength;               // -1 north end, 1 south end
+  if (along < -1.6 || along > 2.4) return h;
+  const crestX = S.x - 190 * smooth(0.3, 1.2, -along) - 70 * smooth(0.5, 1.2, along)
+    + fbm(n1, 731, z, 2, 0.0021) * 110;
+  const across = x - crestX + fbm(n2, x, z, 3, 0.0034) * 130;
+  const end = Math.abs(along) + fbm(n4, x, z, 2, 0.0026) * 0.16;
+
+  // the country in front of it, rising toward its foot
+  const near = across < 0 ? smooth(S.apron, 90, -across) : smooth(S.halfWidth + 60, 60, across);
+  // carried on south past the last peak, or Newarre is an island
+  const reach = along > 0 ? end * S.halfLength / S.southReach : end;
+  const lift = near * smooth(1.32, 0.8, reach);
+  if (lift <= 0) return h;
+  h = blendMax(h, -34 + 72 * lift + fbm(n3, x, z, 4, 0.0052) * 20 * lift, 26);
+
+  // and the range itself, added to that ground rather than laid over it
+  const rock = smooth(across < 0 ? S.halfWidth * 1.25 : S.halfWidth, 0, Math.abs(across))
+    * smooth(1.12, 0.5, end);
+  if (rock > 0) {
+    const r = ridged(n3, x, z, 5, 0.0026);
+    h = blendMax(h, 30 + S.height * rock * (0.5 + r * 0.85), 30);
+  }
+  return h;
+}
+
 function rawHeight(x, z) {
   const d = Math.hypot(x, z) / WORLD.radius;
   const coast = smooth(1.12, 0.52, d);                 // 1 inland, 0 out at sea
@@ -200,6 +246,8 @@ function rawHeight(x, z) {
     h = h * (1 - top) + (92 + fbm(n4, x, z, 3, 0.006) * 5) * top;
   }
 
+  h = raiseStormwal(x, z, h);
+
   // the Archives stand on their own rise
   for (const t of TOWNS) {
     const td = townEdge(t, x, z);
@@ -209,23 +257,6 @@ function rawHeight(x, z) {
         if (t.base === undefined) t.base = Math.max(6, h);
         h = h * (1 - flat) + t.base * flat;
       }
-    }
-  }
-
-  /* The Stormwal: the wall Ademre lives behind, and the reason Ademre
-     is a different country and not a different county. Noise alone
-     gave it fourteen metres of hill, which is not a barrier anyone
-     would name. It goes in here rather than in carveLandmarks so the
-     rain gets to cut valleys into it — a range that has never been
-     eroded reads as a wall of clay. Raised with `max`, so it only
-     ever adds rock and never flattens what is already there. */
-  const swAcross = smooth(1.0, 0.0, Math.abs(x - STORMWAL.x) / STORMWAL.halfWidth);
-  if (swAcross > 0) {
-    const swAlong = smooth(STORMWAL.halfLength + 340, STORMWAL.halfLength - 200,
-      Math.abs(z - STORMWAL.z));
-    if (swAlong > 0) {
-      const crest = 0.74 + ridged(n3, x, z, 3, 0.0017) * 0.52;
-      h = Math.max(h, 24 + STORMWAL.height * swAcross * swAlong * crest);
     }
   }
 

@@ -68,6 +68,18 @@ for (const seed of SEEDS) {
       assert.equal(new Set(named).size, named.length, 'two places share a name');
     });
 
+    await t.test('every town and greystone is on one piece of land', () => {
+      const st = 6, n = 617, at = (x, z) => Math.round((z + 1850) / st) * n + Math.round((x + 1850) / st);
+      const seen = new Uint8Array(n * n), todo = [at(W.IMRE.x, W.IMRE.z)];
+      while (todo.length) {
+        const k = todo.pop(), x = -1850 + (k % n) * st, z = -1850 + Math.floor(k / n) * st;
+        if (seen[k] || Math.hypot(x, z) > 1840 || W.heightAt(x, z) <= W.WORLD.seaLevel) continue;
+        seen[k] = 1;
+        todo.push(k - 1, k + 1, k - n, k + n);
+      }
+      for (const p of [...of(W.POI.TOWN), ...of(W.POI.WAYSTONE)]) assert.ok(seen[at(p.x, p.z)], `${p.name} is cut off by water`);
+    });
+
     await t.test('the road is one a cart can take, and meets Tarbean level', () => {
       let worst = 0;
       for (let s = 0; s + 10 < W.ROAD_LENGTH; s += 10) {

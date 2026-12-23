@@ -716,6 +716,13 @@ it playable on a phone.
 - **The Stormwal lives in `rawHeight`, not `carveLandmarks`**, so
   erosion gets to cut it. Anything mountainous belongs there;
   `carveLandmarks` is for the flat places that must survive the rain.
+- **The Stormwal is added to the country, not laid over it.** It was a
+  straight box put on with `max`, and showed on the map as a separate
+  strip with a square end, a third of it out at sea. `raiseStormwal`
+  wanders the crest, bends the edge with noise and first lifts the ground
+  for 560 m in front, which is what joins it to the land. It runs before
+  the towns are levelled. `southReach` carries the foothills past Newarre,
+  which is an island on two seeds of four without them.
 - **East is the Stormwal; west is open water.** The range closes off
   the eastern edge of the world with Ademre and Haert high in it, and
   Modeg sits north over the top of the Eld. It was all mirrored once —
