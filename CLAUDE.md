@@ -255,6 +255,11 @@ it playable on a phone.
   third gallery stands up through the roof as a ring of windows, and the
   silver pipes hang on the porch. Brown shingle, straight slopes: flared and
   green, the two roofs read as a pagoda.
+- **In the Eolian the stage is at the end of the bar, and the stairs spiral.** J,
+  from the book. The bar runs 184 degrees round the wall from across the room to
+  the stage, with Stanchion's stool at that end. `H.spiral` stands a stair in the
+  room and bridges it to the edge of a gallery, so nothing comes down behind the
+  bar. `counter` is where the bar can be asked at; whoever minds it walks to you.
 - **An inside is a delve with better manners.** `mode` is 'delve' in there and
   `indoors` is the door he came by. J asked that every inn, tavern and music
   hall open, so a town or an inn lists `userData.venues` and `INNS` in

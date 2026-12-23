@@ -1,9 +1,9 @@
 /* ============================================================
    ROOMS — the insides of the places you can walk into
 
-   THE EOLIAN     a round stage thrust out from one wall, a curved bar
-                  across from it, and two galleries going round on top of
-                  each other, with stairs up the wall to both.
+   THE EOLIAN     a round stage thrust out from one wall, a long bar
+                  curving round to end at it, and two galleries on top of
+                  each other, with spiral stairs up to both.
    THE PLAYHOUSE  eight sides, a yard of benches under canvas, a stage with
                   a painted front, and two galleries that stop short of it.
    EVERY INN      one low room with a hearth, a bar and tables, laid out by
@@ -37,7 +37,7 @@ function kit(seed) {
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const k = {
     g, m, rnd, pick: a => a[(rnd() * a.length) | 0], bars: [], rounds: [], tris: [], lamps: [], lights: [], spots: [], flames: [], panes: [],
-    discs: [], levels: [], flights: [], ramps: [], fires: [],
+    discs: [], levels: [], flights: [], ramps: [], spirals: [], fires: [],
   };
   /* A solid box or a solid post, between two heights. */
   k.solid = (x, z, hw, hd, rot = 0, lo = -1, hi = 9) => k.bars.push({ x, z, hw, hd, rot, lo, hi, mesh: SEEN });
@@ -176,8 +176,9 @@ function hall(k, n, a) {
   const STEP = 5 * RAD;
   /* A rail along part of a ring, which can be leaned on, and jumped. */
   H.rail = (r, y, a0, a1, o = {}) => {
-    for (let q = a0; q < a1 - 1e-6; q += STEP) {
-      const c = q + STEP / 2, w = 2 * r * Math.tan(STEP / 2), [x, , z] = at(r, c);
+    const parts = Math.max(1, Math.round((a1 - a0) / STEP)), part = (a1 - a0) / parts;
+    for (let i = 0; i < parts; i++) {
+      const c = a0 + part * (i + 0.5), w = 2 * r * Math.tan(part / 2), [x, , z] = at(r, c);
       m.at(x, y, z, c, () => {
         m.as('trim', () => { m.box(0, 0.97, 0, w + 0.02, 0.08, 0.15, L.BEAM, o.tint || DARK, { skip: 'lr' }); m.box(0, 0.1, 0, w + 0.02, 0.1, 0.1, L.BEAM, o.tint || DARK, { skip: 'lr' }); });
         const many = Math.max(2, Math.round(w / 0.2));
@@ -210,7 +211,10 @@ function hall(k, n, a) {
       const [x, , z] = at((inner + H.a) / 2, e), w = H.a - inner;
       m.at(x, y, z, e + PI / 2, () => { m.as('trim', () => { m.box(0, 0.97, 0, w, 0.08, 0.13, L.BEAM, DARK); m.box(0, 0.42, 0, w, 1.4, 0.1, L.PLANK, o.under || 0x8a6a4c); }); });
       k.solid(x, z, w / 2, 0.1, e + PI / 2, y - 0.3, y + 1);
-    } } else H.rail(inner + 0.08, y, 0, TAU, o);
+    } } else if (o.doors) {                        // where a stair comes up to the edge of it
+      const wide = 0.5 / inner;
+      o.doors.forEach((q, i) => H.rail(inner + 0.08, y, q + wide, (o.doors[i + 1] ?? o.doors[0] + TAU) - wide, o));
+    } else H.rail(inner + 0.08, y, 0, TAU, o);
     for (const f of holes) {
       const foot = f.a0, [x, , z] = at((f.r0 + H.a) / 2, foot), w = H.a - f.r0;
       m.at(x, y, z, foot + PI / 2, () => m.as('trim', () => { m.box(0, 0.97, 0, w, 0.08, 0.1, L.BEAM, DARK); for (let i = 0; i < 5; i++) m.box((i - 2) * w / 5, 0.5, 0, 0.05, 0.95, 0.05, L.BEAM, OAK, { skip: 'ud' }); }));
@@ -243,6 +247,59 @@ function hall(k, n, a) {
     m.quad(...(d > 0 ? B : [B[1], B[0], B[3], B[2]]), L.PLANK, o.side || 0x9a7450, { sh: 0.75 });
     k.mind(...B);
     k.solid(x, z, w / 2, 0.08, a1 + PI / 2, y0 - 0.3, y1 - 0.6);
+  };
+  /* A stair that winds up round a post of its own, `r` of the way out on the
+     bearing `q`, to a landing that a short bridge joins to the edge of a
+     gallery. `turn` is how far round it goes, which settles where the foot
+     is. One flight may stand on another: `on` says it does. */
+  H.spiral = (r, q, y0, y1, edge, turn, o = {}) => {
+    const R = 1.4, L = 25 * RAD, [cx, , cz] = at(r, q), n = Math.round((y1 - y0) / 0.185), d = turn / n, rise = (y1 - y0) / n, a0 = q - L - turn;
+    const put = (rr, a) => { const [x, , z] = at(rr, a); return [cx + x, cz + z]; };
+    const wedge = (b, c, y) => {
+      const p = [at(R, b, y), at(R, c, y), at(0.1, c, y), at(0.1, b, y)], u = p.map(v => [v[0], y - 0.07, v[2]]);
+      m.quad(...p, L.PLANK, 0xb08a60, { sh: 0.95 }); m.quad(u[1], u[0], u[3], u[2], L.PLANK, 0x8a6a4c, { sh: 0.7 });
+      m.quad(u[0], p[0], p[3], u[3], L.PLANK, 0x7a5c40); m.quad(p[1], u[1], u[2], p[2], L.PLANK, 0x7a5c40);
+      k.mind(...p);
+    };
+    const band = (b, c, yb, yc) => {                 // the board the ends of the treads are let into
+      const p = [at(R, b, yb - 0.28), at(R, c, yc - 0.28), at(R, c, yc + 0.05), at(R, b, yb + 0.05)];
+      m.quad(...p, L.BEAM, MAHOGANY); m.quad(p[1], p[0], p[3], p[2], L.BEAM, MAHOGANY, { sh: 0.75 });
+    };
+    const rail = (c, w, y, lean) => {
+      const [x, , z] = at(R, c);
+      m.at(x, y, z, c, () => m.as('trim', () => { m.box(0, 0.95, 0, w + 0.05, 0.07, 0.09, L.BEAM, MAHOGANY, { lean }); m.turned(0, 0.03, 0, [[0.028, 0], [0.042, 0.22], [0.022, 0.45], [0.03, 0.92]], 6, L.BEAM, 0xa87a4a); }));
+    };
+    m.at(cx, 0, cz, 0, () => {
+      m.turned(0, y0, 0, [[0.13, 0], [0.13, y1 - y0 + 1.05], [0.19, y1 - y0 + 1.1], [0.15, y1 - y0 + 1.25], [0, y1 - y0 + 1.33]], 12, L.BEAM, DARK);
+      for (let i = 0; i < n; i++) {
+        const b = a0 + d * i, y = y0 + rise * (i + 1), w = 2 * R * Math.tan(d / 2);
+        wedge(b, b + d, y); band(b, b + d, y - rise, y); rail(b + d / 2, w, y - rise / 2, Math.atan2(rise, w));
+        const [x, z] = put(R, b + d / 2);
+        k.solid(x, z, w / 2, 0.05, b + d / 2, !o.on && y - y0 < 2.1 ? y0 - 0.3 : y - 0.35, y + 1);
+      }
+      for (let i = 0; i < 4; i++) {
+        const b = q - L + L * i / 2, c = b + L / 2, w = 2 * R * Math.tan(L / 4);
+        wedge(b, c, y1); band(b, c, y1, y1);
+        if (i === 0 || i === 3) { rail(i ? q + L : q - L, 0, y1, 0); }
+      }
+    });
+    k.spirals.push({ x: cx, z: cz, r: R, a0, turn, y0, y1, n, lo: q - L, hi: q + L });
+    k.post(cx, cz, 0.14, y0 - 0.3, y1 + 1.2);
+    // nobody walks in under the low half of it
+    if (!o.on) { const c = a0 + turn * 2 / (y1 - y0), [x, z] = put(R / 2, c); k.solid(x, z, R / 2, 0.05, c + PI / 2, y0 - 0.3, y0 + 1.7); }
+    // the head of the stair, where there is nowhere further to climb
+    if (o.last) {
+      const c = q + L, [x, z] = put((R + 0.1) / 2, c); k.solid(x, z, R / 2, 0.05, c + PI / 2, y1 - 0.3, y1 + 1);
+      m.at(x, y1, z, c + PI / 2, () => m.as('trim', () => { m.box(0, 0.95, 0, R - 0.1, 0.07, 0.09, L.BEAM, MAHOGANY); for (const e of [-0.35, 0, 0.35]) m.box(e, 0.48, 0, 0.045, 0.92, 0.045, L.BEAM, 0xa87a4a, { skip: 'ud' }); }));
+    }
+    // and the bridge
+    const from = 1.0, len = edge + 0.1 - r - from, [bx, bz] = put(from, q), gone = edge - r - R;
+    k.ramps.push({ x: bx, z: bz, yaw: q, len: len + 0.1, hw: 0.5, y0: y1, y1, steps: 1 });
+    m.at(cx, y1, cz, q, () => {
+      m.box(0, -0.045, from + len / 2, 1.0, 0.1, len, L.PLANK, 0xb08a60);
+      if (gone > 0.2) for (const e of [-0.5, 0.5]) m.as('trim', () => { m.box(e, -0.1, R + gone / 2, 0.09, 0.3, gone + 0.1, L.BEAM, MAHOGANY); m.box(e, 0.95, R + gone / 2, 0.09, 0.07, gone + 0.2, L.BEAM, MAHOGANY); m.box(e, 0.48, R + gone / 2, 0.045, 0.92, 0.045, L.BEAM, 0xa87a4a, { skip: 'ud' }); });
+    });
+    if (gone > 0.2) for (const e of [-1, 1]) { const [x, z] = put(R + gone / 2, q); k.solid(x + Math.cos(q) * 0.5 * e, z - Math.sin(q) * 0.5 * e, 0.05, gone / 2 + 0.1, q, y1 - 0.3, y1 + 1); }
   };
   H.column = (r, q, y0, y1, tint = DARK) => {
     const [x, , z] = at(r, q);
@@ -279,6 +336,13 @@ function floorOf(k) {
       if (r < f.r0 || !between(a, f.lo, f.hi)) continue;
       const q = ((a - f.lo) % TAU + TAU) % TAU / (f.hi - f.lo), t = f.a1 > f.a0 ? q : 1 - q, n = Math.round((f.y1 - f.y0) / 0.185);
       up(f.y0 + (f.y1 - f.y0) * (foot ? Math.ceil(t * n) / n : t));
+    }
+    for (const f of k.spirals) {
+      const dx = x - f.x, dz = z - f.z;
+      if (Math.hypot(dx, dz) > f.r) continue;
+      const b = Math.atan2(dx, dz);
+      if (between(b, f.lo, f.hi)) up(f.y1);
+      for (let q = ((b - f.a0) % TAU + TAU) % TAU; q <= f.turn; q += TAU) up(f.y0 + (f.y1 - f.y0) * (foot ? Math.ceil(q / f.turn * f.n) / f.n : q / f.turn));
     }
     return y;
   };
@@ -370,23 +434,26 @@ export function makeEolian() {
       for (const q of [-0.5, 0, 0.5]) if (y) m.box(q * w * 1.2, 1.1 + (h - 0.8) / 2, 0.02, 0.1, h - 0.8, 0.06, L.BEAM, DARK, { skip: 'bud' });
     });
     if (y && i % 2 && y !== Y1) k.window(0, 1.35, 1.5, 1.2);
-    const lit = y === 0 ? i === 1 || i === 7 || i === 11 : y === Y1 ? i % 3 === 0 : i % 4 === 2;
+    const lit = y === 0 ? i % 10 === 1 || i === 10 : y === Y1 ? i % 3 === 0 : i % 4 === 2;
     if (lit) for (const q of [-1, 1]) k.sconce(q * w * 0.62, 1.75, 0.03);
   });
   H.side(0, 0, () => k.door(2.6, 2.6, 0x7a4028, 2));
 
-  // the stairs first, then the floors they come up through
-  H.flight(0, Y1, g(150), g(180), 10.5); H.flight(0, Y1, g(330), g(300), 10.5);
-  H.gallery(Y1, R1, { floor: 0x94704e, tint: MAHOGANY, spindle: 0xa87a4a });
-  H.flight(Y1, Y2, g(205), g(235), 10.5); H.flight(Y1, Y2, g(60), g(30), 10.5);
-  H.gallery(Y2, R2, { floor: 0x94704e, tint: MAHOGANY, spindle: 0xa87a4a });
+  /* The stairs wind up out of the room itself and are met by the galleries at
+     their edge, so no floor has a hole in it and nothing comes down behind the
+     bar. Two go all the way up; the one by the bar stops at the first. */
+  const S1 = g(38), S2 = g(322), S3 = g(135), RC = 6.75, up = g(310);
+  for (const q of [S1, S2]) { H.spiral(RC, q, 0, Y1, R1, up); H.spiral(RC, q, Y1, Y2, R2, up, { on: true, last: true }); }
+  H.spiral(RC, S3, 0, Y1, R1, g(490), { last: true });
+  H.gallery(Y1, R1, { floor: 0x94704e, tint: MAHOGANY, spindle: 0xa87a4a, doors: [S1, S3, S2] });
+  H.gallery(Y2, R2, { floor: 0x94704e, tint: MAHOGANY, spindle: 0xa87a4a, doors: [S1, S2] });
   for (let i = 0; i < 8; i++) { const q = g(22.5 + i * 45); if (i !== 5 && i !== 6) H.column(R1 + 0.12, q, 0, Y1 - 0.3); H.column(R1 + 0.5, q, Y1, Y2 - 0.3); H.column(R2 + 0.12, q, Y2, EAVE + 0.35); }
   for (const q of [238, 302]) H.column(R1 + 0.12, g(q), 0, Y1 - 0.3);
   H.roof(EAVE, 1.3, 13.6, L.PLANK, 0x8a6848, DARK);
   m.quad(at(1.4, PI * 1.25, 13.55), at(1.4, PI * 0.75, 13.55), at(1.4, PI * 0.25, 13.55), at(1.4, PI * 1.75, 13.55), L.PLANK, 0x4a3828);
   k.wheel(0, 7.3, 0, 1.9, 14, 13.5); k.lamps.push([0, 7.35, 0, 1.0]);
 
-  /* The stage: round, and thrust out from the wall across from the bar. The
+  /* The stage: round, and thrust out from the wall where the bar ends. The
      cloth behind it has the pipes on it that people come here to win. */
   const sx = -8.2, SR = 3.2, SY = 0.85;
   m.turned(sx, 0, 0, [[SR - 0.05, 0], [SR - 0.05, SY - 0.12]], 32, L.PLANK, PANEL, { sh: [0.6, 0.95] });
@@ -412,8 +479,9 @@ export function makeEolian() {
   });
   k.solid(BACK - 0.3, 0, 0.35, 2.7, 0, -1, Y1);
 
-  /* The bar, bent to the wall, with a man's room behind it. */
-  const b0 = g(52), b1 = g(128), n = 16, RB = 8.55;
+  /* The bar, bent to the wall, with a man's room behind it. It begins across
+     from the stage and comes round the back of the room to end against it. */
+  const b0 = g(62), b1 = g(246), n = 38, RB = 8.55;
   for (let i = 0; i < n; i++) {
     const p = b0 + (b1 - b0) * i / n, q = b0 + (b1 - b0) * (i + 1) / n, c = (p + q) / 2, deep = 0.62;
     H.curve(RB, 0, 1.06, p, q, true, L.PLANK, MAHOGANY, { sh: [0.6, 0.6, 1, 1] });
@@ -424,30 +492,32 @@ export function makeEolian() {
     if (i % 3 === 1) { const [cx, , cz] = at(RB + 0.42, c); k.candle(cx, 1.13, cz, 0.14); } else if (i % 3 === 2) { const [cx, , cz] = at(RB + 0.2, c); k.mug(cx, 1.13, cz); }
   }
   for (const [e, x] of [[b0, -1], [b1, 1]]) { const p = [at(RB, e, 0), at(RB + 0.62, e, 0), at(RB + 0.62, e, 1.1), at(RB, e, 1.1)]; m.quad(...(x > 0 ? p : [p[1], p[0], p[3], p[2]]), L.PLANK, MAHOGANY, { sh: 0.85 }); }
-  for (const i of [2, 3, 4]) H.side(i, 0, () => { k.shelves(5.4, 1.35, 4); m.at(0, 0, 0.42, 0, () => k.casks(0, 0.2, 0, 7)); });
-  k.solid(11.55, 0, 0.5, 6, 0, -1, 3); for (const q of [-1, 1]) { const [x, , z] = at(11.5, g(90 + q * 30)); k.solid(x, z, 3, 0.5, g(90 + q * 30), -1, 3); }
-  for (const q of [62, 74, 82, 100, 108, 117]) { const [x, , z] = at(7.95, g(q)); k.stool(x, z, 0, MAHOGANY); k.spot(x, z, g(q), { sit: SEAT + 0.02, bar: true }); }
+  for (const i of [3, 4, 5, 6, 7]) H.side(i, 0, () => { k.shelves(5.4, 1.35, 4); m.at(0, 0, 0.42, 0, () => k.casks(0, 0.2, 0, 7)); });
+  for (const q of [90, 120, 150, 180, 210]) { const [x, , z] = at(11.5, g(q)); k.solid(x, z, 3, 0.5, g(q), -1, 3); }
+  for (const q of [73, 82, 91, 101, 113, 157, 166, 175, 186, 195, 211, 220]) { const [x, , z] = at(7.95, g(q)); k.stool(x, z, 0, MAHOGANY); k.spot(x, z, g(q), { sit: SEAT + 0.02, bar: true }); }
 
-  // tables on the floor, and benches let into the wall where it is bare
-  for (const [x, z, c] of [[-2.9, -2.6, 3], [-2.7, 2.7, 4], [-0.2, 0.2, 4], [0.6, -4.2, 4], [0.5, 4.4, 3], [3.1, -2.0, 3], [3.4, 2.3, 4], [-3.4, -6.1, 3], [3.2, -6.4, 3], [3.7, 6.2, 3], [-4.1, 6.4, 3]]) k.table(x, z, 0, 0.5, c);
-  for (const i of [1, 7]) {
-    H.side(i, 0, () => { m.box(0, 0.23, 0.35, 4.4, 0.46, 0.62, L.PLANK, PANEL, { skip: 'bd' }); m.box(0, 0.49, 0.36, 4.4, 0.06, 0.6, L.CLOTH, GREEN, { skip: 'bd' }); m.as('trim', () => { for (const q of [-1, 1]) m.box(q * 2.3, 1.5, 0.35, 0.22, 3.0, 0.66, L.BEAM, DARK, { skip: 'bd' }); m.box(0, 2.75, 0.35, 4.6, 0.3, 0.6, L.BEAM, DARK, { skip: 'b' }); }); });
-    const c = i * 2 * H.A, [x, , z] = at(11.65, c); k.solid(x, z, 2.45, 0.36, c, -1, 0.5);
-    for (const e of [-1.5, -0.5, 0.6, 1.6]) { const [px, , pz] = at(11.55, c); k.spot(px + Math.cos(c) * e, pz - Math.sin(c) * e, c + PI, { sit: 0.52 }); }
+  { const [x, , z] = at(7.95, g(238)); k.stool(x, z, 0, MAHOGANY); }                // Stanchion's own, at the stage end
+
+  // tables on the floor, and benches let into the wall of the first gallery
+  for (const [x, z, c] of [[-2.9, -2.6, 3], [-2.7, 2.7, 4], [-0.2, 0.2, 4], [-0.3, -4.9, 4], [0.5, 4.4, 3], [3.1, -2.0, 3], [3.4, 2.1, 4], [-3.5, -4.9, 3], [6.1, 0.4, 3]]) k.table(x, z, 0, 0.5, c);
+  for (const i of [3, 4]) {
+    H.side(i, Y1, () => { m.box(0, 0.23, 0.35, 4.4, 0.46, 0.62, L.PLANK, PANEL, { skip: 'bd' }); m.box(0, 0.49, 0.36, 4.4, 0.06, 0.6, L.CLOTH, GREEN, { skip: 'bd' }); m.as('trim', () => { for (const q of [-1, 1]) m.box(q * 2.3, 1.5, 0.35, 0.22, 3.0, 0.66, L.BEAM, DARK, { skip: 'bd' }); m.box(0, 2.75, 0.35, 4.6, 0.3, 0.6, L.BEAM, DARK, { skip: 'b' }); }); });
+    const c = i * 2 * H.A, [x, , z] = at(11.65, c); k.solid(x, z, 2.45, 0.36, c, Y1 - 0.2, Y1 + 0.5);
+    for (const e of [-1.5, -0.5, 0.6, 1.6]) { const [px, , pz] = at(11.55, c); k.spot(px + Math.cos(c) * e, pz - Math.sin(c) * e, c + PI, { y: Y1, sit: 0.52 }); }
   }
   // and up in the galleries, tables back from the rail and people along it
-  for (const [q, c] of [[82, 3], [106, 2], [131, 3], [0, 3], [262, 2], [282, 2]]) { const [x, , z] = at(10.1, g(q)); k.table(x, z, Y1, 0.4, c); }
-  for (const q of [70, 118, 144, 172, 14, 345, 248]) { const [x, , z] = at(R1 + 0.5, g(q)); k.spot(x, z, g(q) + PI, { y: Y1, lean: true }); }
-  for (const [q, c] of [[120, 2], [155, 3], [330, 2]]) { const [x, , z] = at(10.6, g(q)); k.table(x, z, Y2, 0.4, c); }
+  for (const [q, c] of [[80, 3], [104, 2], [196, 3], [0, 3], [262, 2], [282, 2]]) { const [x, , z] = at(q > 70 && q < 140 ? 9.6 : 10.1, g(q)); k.table(x, z, Y1, 0.4, c); }
+  for (const q of [70, 118, 152, 172, 14, 345, 248]) { const [x, , z] = at(R1 + 0.5, g(q)); k.spot(x, z, g(q) + PI, { y: Y1, lean: true }); }
+  for (const [q, c] of [[120, 2], [60, 3], [330, 2]]) { const [x, , z] = at(10.6, g(q)); k.table(x, z, Y2, 0.4, c); }
   for (const q of [95, 140, 184, 0, 78]) { const [x, , z] = at(R2 + 0.5, g(q)); k.spot(x, z, g(q) + PI, { y: Y2, lean: true }); }
 
   k.light(-5.4, 4.8, 0, 2.4, 9, 0xffd9a4); k.light(0, 7.0, 0, 0.8, 26, 0xffb878);
   k.light(8.8, 2.7, 0, 0.9, 9, 0xffa860); k.light(1, 2.7, 8.6, 0.75, 9, 0xffa860); k.light(1, 2.7, -8.6, 0.75, 9, 0xffa860);
-  const [kx, , kz] = at(10.0, g(84)), [tx, , tz] = at(7.8, g(132));
+  const [kx, , kz] = at(10.0, g(100)), [tx, , tz] = at(7.75, g(232));
   return finish(k, {
     kind: 'eolian', sides: sidesOf(12, A), high: 14, start: [0, 9.6, PI], out: [0, 11.4], see: [-6.6, 0],
-    stage: { x: -6.5, y: SY, z: 0, yaw: PI / 2, from: [-10.3, 0], players: 'music' }, bar: [kx, kz, g(84) + PI],
-    host: [tx, tz, g(132) + PI + 1.3], view: { from: [-0.6, 3.2, 3.6], at: [-6.4, 1.9, 0] },
+    stage: { x: -6.5, y: SY, z: 0, yaw: PI / 2, from: [-10.3, 0], players: 'music' }, bar: [kx, kz, g(100) + PI], counter: { r: RB, a0: b0, a1: b1 },
+    host: [tx, tz, Math.atan2(-6.5 - tx, -tz) + 0.35], view: { from: [-0.6, 3.2, 3.6], at: [-6.4, 1.9, 0] },
     amb: [0xd8b8a8, 0.30], key: [0xffe0b8, 0.10, [4, 14, 5]], fog: [0x1a100a, 18, 60],
   });
 }
