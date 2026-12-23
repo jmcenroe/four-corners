@@ -173,7 +173,7 @@ const CONTROLS = [
     group: 'The world', icon: 'hand', rows: [
       { act: 'Interact', keys: ['E'], pad: 'A', touch: 'USE', note: 'Waystones, delves, chests, rune stones, iron wheels, inns' },
       { act: 'Drink', keys: ['F'], touch: 'DRINK', note: 'A Medica tonic if you are hurt, a draught of Alar if you are not' },
-      { act: 'Open the map', keys: ['Tab'], pad: 'Select', touch: 'MAP' },
+      { act: 'Open the map', keys: ['Tab'], mouseGesture: 'Click the mini map', trackpadGesture: 'Click the mini map', pad: 'Select', touch: 'Tap the mini map' },
       { act: 'Status and controls', keys: ['Esc'], pad: 'Start', touch: 'MENU' },
       { act: 'Jump straight to this page', keys: ['H'] },
       { act: 'Save', gesture: 'In the menu', note: 'Taking a room at an inn saves too, and mends you' },
@@ -266,6 +266,8 @@ export class UI {
     $('btnResume').onclick = () => game.closePause();
     $('btnSave').onclick = () => game.save();
     $('btnQuit').onclick = async () => { await game.save(); this.toTitle(); };
+    // a click, not a press: the map would open under a finger still down
+    $('minimapBox').onclick = () => { if (game.state === 'play') game.openMap(); };
     $('btnMapClose').onclick = () => game.closeMap();
     $('btnRevive').onclick = () => game.reviveAtLastSafe();
     $('btnDeathQuit').onclick = () => this.toTitle();
