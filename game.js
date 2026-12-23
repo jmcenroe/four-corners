@@ -4381,7 +4381,8 @@ export class Game {
         if (d > 130) this._toldDoors = false;
         else if (d < 85 && away > 30 && !this._toldDoors) {
           this._toldDoors = true;
-          this.ui.toast('THE DOORS OF THE ARCHIVES ARE ' + this.compass(doorX - p.x, doorZ - p.z) + ' OF YOU');
+          this.ui.toast('THE DOORS OF THE ARCHIVES ARE TO THE '
+            + [...this.compass(doorX - p.x, doorZ - p.z)].map(c => ({ N: 'NORTH', E: 'EAST', S: 'SOUTH', W: 'WEST' })[c]).join('-'));
         } else if (away < 30) this._toldDoors = true;
         if (away < 4.5) {
           this.ui.setPrompt('GO DOWN  ·  THE ARCHIVES', 'KeyE');
