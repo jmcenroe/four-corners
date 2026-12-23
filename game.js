@@ -371,6 +371,10 @@ const SIGNS = [
 
 /* ---------------- tuning ---------------- */
 const WALK = 4.4, RUN = 7.6, SPRINT = 12.4;
+/* Out of breath: slower than a run, so that it is felt, until this much Alar
+   is back. A set amount and not a share, or a bigger wheel would mean a
+   longer wait. */
+const WINDED = 5.4, SECOND_WIND = 0.8;
 
 /* How fast you can take a grade, as a multiple of your speed on the
    flat. Positive is uphill. Downhill is quicker, with the gain tailing
@@ -589,7 +593,8 @@ class Input {
     addEventListener('wheel', e => {
       // menus scroll normally; only the world takes the wheel as a control
       const onWorld = e.target === canvas || e.target === document.body
-        || e.target === document.documentElement;
+        || e.target === document.documentElement
+        || !!e.target.closest?.('#minimapBox');   // a swipe that crosses the dial still looks
       if (!onWorld) return;
       if (e.ctrlKey) {                       // pinch arrives as ctrl+wheel
         this.zoom += e.deltaY * 0.035;
@@ -833,7 +838,6 @@ class Input {
       tbBomb:  { code: 'KeyG', tray: true },
       tbBow:   { code: 'KeyR', hold: true, tray: true },
       tbLock:  { code: 'KeyQ', tray: true },
-      tbMap:   { code: 'Tab' },
       tbMenu:  { code: 'Escape' },
     };
 
@@ -1085,7 +1089,7 @@ export class Game {
         lean: 0, turn: 0, headYaw: 0, dodgeT: 0, dodgeDir: [0, 0],
         aim: 0, bowDraw: 0, fallFrom: 0,
         coyote: 0, jumpBuf: 0, jumpHeld: false, land: 0, push: 0, rise: 0, riseV: 0,
-        wetT: 0, lastGroundY: 0,
+        wetT: 0, lastGroundY: 0, winded: false, ranOut: false,
       };
       this.p.y = heightAt(this.p.x, this.p.z);
     });
@@ -2712,7 +2716,11 @@ export class Game {
     p.wade = this.mode !== 'delve' && !inWater ? clamp(SEA - p.y, 0, SWIM_IN) : 0;
 
     const dir = this.moveDir();
-    const wantSprint = inp.down('ShiftLeft', 'ShiftRight') || (inp.pad && inp.pad.l3);
+    const askSprint = inp.down('ShiftLeft', 'ShiftRight') || !!(inp.pad && inp.pad.l3);
+    /* Once he has run himself out, a held key waits for a full wheel, or he
+       would be off again in short bursts. A fresh press need not wait. */
+    if (!askSprint) p.ranOut = false;
+    const wantSprint = askSprint && !p.ranOut;
 
     /* ----- delve / mode-independent action input ----- */
     const ATTACK = ['Mouse0', 'KeyJ', 'KeyZ', 'Pad_y'];
@@ -2867,17 +2875,17 @@ export class Game {
 
       let target = 0;
       if (dir) {
-        const canSprint = wantSprint && this.f.alar > 0 && p.aim < 0.5;
-        const base = p.aim > 0.5 ? WALK * 0.5 : (wantSprint ? SPRINT : RUN);
+        const canSprint = wantSprint && !p.winded && this.f.alar > 0 && p.aim < 0.5;
+        const base = p.aim > 0.5 ? WALK * 0.5 : p.winded ? WINDED : canSprint ? SPRINT : RUN;
         /* The land has a say in how fast you cross it. slope.nx/nz point
            downhill, so the rise over the run in the direction you are
            actually travelling is -(dir . nh) / ny. */
         const ny = slope.ny || 1;
         p.grade = onGround ? -(dir.x * slope.nx + dir.z * slope.nz) / ny : 0;
-        target = base * dir.mag * (canSprint || !wantSprint ? 1 : 0.62)
+        target = base * dir.mag
           * (onGround ? gradeSpeed(p.grade) : 1)
           * (onGround ? (1 - (p.brush || 0)) * (1 - 0.55 * clamp((p.wade - 0.2) / 0.9, 0, 1)) : 1);
-        p.sprinting = canSprint && onGround;
+        p.sprinting = canSprint;
         if (p.sprinting) {
           /* A hill used to charge you twice: a higher rate per second,
              and more seconds on the hill because being steep already
@@ -2894,7 +2902,7 @@ export class Game {
           const climb = p.grade >= 0 ? 1 + p.grade * 0.9
                                      : Math.max(0.6, 1 + p.grade * 0.8);
           this.f.alar -= STAM_SPRINT * dt * effort * climb;
-          if (this.f.alar <= 0) { this.f.alar = 0; this.audio.sfx('alar_empty'); }
+          if (this.f.alar <= 0) { this.f.alar = 0; p.winded = p.ranOut = true; this.audio.sfx('alar_empty'); }
         }
         const tx = dir.x * target, tz = dir.z * target;
         if (onGround) {
@@ -3106,10 +3114,12 @@ export class Game {
        test, which quietly refilled your Alar while you toiled up a
        mountainside. */
     const spending = p.state === 'climb' || p.state === 'glide' || p.state === 'swim'
-      || (p.sprinting && p.grounded);
+      || p.sprinting;       // in the air too, or a run of hops is a free sprint
     const cap = this.alarCap;
     if (!spending) this.f.alar = Math.min(cap, this.f.alar + STAM_REGEN * dt);
     this.f.alar = clamp(this.f.alar, 0, cap);
+    if (p.winded && this.f.alar >= Math.min(cap, SECOND_WIND)) p.winded = false;
+    if (this.f.alar >= cap) p.ranOut = false;
 
     // animation params
     const was = p.phase;

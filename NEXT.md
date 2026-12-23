@@ -390,7 +390,7 @@ shader tint).
   worse, because sprint is sustained and a held button on the right
   pins the thumb HIT and the camera need.
 - A nine-cell button grid bottom right: LOCK, DRINK, BOMB, USE, BOW,
-  JUMP, HIT; MAP and MENU top right. Held buttons (HIT, BOW) set
+  JUMP, HIT; MENU top right, and the mini map opens the map. Held buttons (HIT, BOW) set
   `input.buttons`; the rest call `press()`. Every button keeps its grid
   cell so hiding one you cannot use never shuffles the others. DRINK,
   BOW and BOMB hide when the count is zero.

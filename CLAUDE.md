@@ -293,6 +293,14 @@ it playable on a phone.
   Measured: the rate per second is near-flat on any grade, while the
   cost per metre runs 1.0 flat, 1.8 at grade 0.35, 3.9 at 0.77, and
   0.6 downhill.
+- **An empty wheel costs you your legs.** Sprinting to nothing sets
+  `p.winded`: 5.4 m/s, under a run, until 0.8 Alar is back (1.9 s, whatever
+  the size of the wheel), and the wheel stays orange. `p.ranOut` then keeps
+  him at a run until the wheel is full, when a sprint still held resumes by
+  itself (J's choice); pressing again need not wait. Testing `alar > 0`
+  alone let a trickle of refill buy a sprint every other frame, so he took
+  five seconds to fade and never went slower than a run. A sprint drains in
+  the air as well, or a string of hops is a free one.
 - **Ground snapping.** Running downhill the land drops away roughly ten
   times faster than gravity pulls you into it over one frame, so a
   descent used to be a string of little hops. If the frame began
@@ -593,7 +601,7 @@ it playable on a phone.
 - **On touch the way out of a panel is sticky**, or RESUME is 2000 px down.
 - **The tray has three shapes**: a column on a tall phone, two by two under
   720 px, beside the cluster on its side. As a column it left the screen in
-  landscape and lay over MAP and MENU.
+  landscape and lay over MENU.
 - **Thirty frames a second may be a phone saving its battery.** If tier 0
   still runs at exactly thirty, `governQuality` goes back to where it fell from.
 - **Nothing is drawn for the first time in play.** The first bandit, cart or
@@ -801,6 +809,8 @@ it playable on a phone.
   `{x, z, side}`: a world position and the sheet's size in CSS pixels.
   It opens at 75% of the browser's width, never under 1000 px. ALL shows
   the whole sheet. Names are laid out again on a zoom, only moved on a pan.
+- **The mini map is the button for the big one**, on every device; Tab and
+  the pad's Select still work. A locked mouse has no pointer to click with.
 - **On a touchpad every swipe on the map pans**, whatever its size; a
   fast swipe looks just like a wheel notch. Pinch zooms about the cursor.
 - **The map and its key draw from one table, `MARK`.** The old key used
