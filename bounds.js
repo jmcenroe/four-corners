@@ -1,0 +1,459 @@
+/* ============================================================
+   BOUNDS — nothing goes through anything
+
+   The part of the game that knows where things are not allowed to be:
+   what feet stand on, what stops a body, and how far back the camera
+   may go. `game.js` takes these on as methods of its own; the arithmetic
+   under them is in `solids.js`, where the checks can reach it.
+
+   Grass, leaves and soft shrubs are left out on purpose. They are pushed
+   through, not walked through.
+   ============================================================ */
+
+import { heightAt, flightAt, WORLD } from './world.js';
+import { drawnAt } from './terrain.js';
+import { Hull, pushFromBox, pushFromRound } from './solids.js';
+import { ROOM } from './props.js';
+
+const THREE = window.THREE;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const PI = Math.PI;
+
+/* ------------------------------------------------------------
+   Taking the measure of a prop, once, when it is built
+   ------------------------------------------------------------ */
+
+/** Every triangle under `root` that `keep` lets through, in the world. */
+export function trianglesOf(root, keep) {
+  root.updateMatrixWorld(true);
+  const lists = [];
+  let n = 0;
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry || !keep(o)) return;
+    lists.push(o); n += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+  });
+  const out = new Float32Array(n * 3);
+  let w = 0;
+  for (const o of lists) {
+    const e = o.matrixWorld.elements, p = o.geometry.attributes.position, ix = o.geometry.index;
+    const a = p.array, count = ix ? ix.count : p.count;
+    for (let i = 0; i < count; i++) {
+      const k = (ix ? ix.array[i] : i) * 3, x = a[k], y = a[k + 1], z = a[k + 2];
+      out[w++] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      out[w++] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      out[w++] = e[2] * x + e[6] * y + e[10] * z + e[14];
+    }
+  }
+  return out;
+}
+
+const seen = o => !(o.userData.noOutline || o.userData.grade === 'floor' || (o.material && o.material.transparent));
+
+/** What stops you, what holds you up and what the lens must miss, all in
+    world coordinates. `yaw` is how far the plan was turned. */
+export function measureProp(node, yaw) {
+  const { obj, poi } = node, u = obj.userData, c = Math.cos(yaw), s = Math.sin(yaw);
+  const turned = (x, z) => [poi.x + x * c + z * s, poi.z - x * s + z * c];
+  obj.updateMatrixWorld(true);
+  node.hull = new Hull(trianglesOf(obj, o => seen(o) && !(node.rune && inside(o, node.rune))));
+  const steps = u.treads ? carried(u.treads, obj.matrixWorld) : trianglesOf(obj, o => o.userData.tread);
+  node.treads = steps.length ? new Hull(steps) : null;
+  node.town = !!u.town;
+  node.boxes = (u.blockers || []).map(b => {
+    /* A thing pitched to the hill leans over its own footprint. So the box
+       is fitted again round where its corners are up to head height. */
+    let q = { x: b.x, z: b.z, hw: b.hw, hd: b.hd };
+    if (u.lie) {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const v = new THREE.Vector3();
+      for (const i of [-1, 1]) for (const k of [-1, 1]) for (const y of [0, Math.min(1.9, b.hi)]) {
+        v.set(b.x + i * b.hw, y, b.z + k * b.hd).applyMatrix4(obj.matrixWorld);
+        const dx = v.x - poi.x, dz = v.z - poi.z, x = dx * c - dz * s, z = dx * s + dz * c;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+      q = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2 };
+    }
+    const [x, z] = turned(q.x, q.z);
+    return { x, z, hw: q.hw, hd: q.hd, rot: b.rot + yaw, lo: b.lo + poi.y, hi: b.hi + poi.y };
+  });
+  node.rounds = (u.rounds || []).map(([x, z, r, mesh]) => [...turned(x, z), r, mesh || null]);
+  let reach = 0;
+  for (const b of node.boxes) reach = Math.max(reach, Math.hypot(b.x - poi.x, b.z - poi.z) + b.hw + b.hd);
+  for (const r of node.rounds) reach = Math.max(reach, Math.hypot(r[0] - poi.x, r[1] - poi.z) + r[2]);
+  node.reach = u.collide ? 90 : reach;
+}
+const inside = (o, group) => { for (; o; o = o.parent) if (o === group) return true; return false; };
+function carried(T, m) {
+  const e = m.elements, out = new Float32Array(T.length);
+  for (let i = 0; i < T.length; i += 3) {
+    const x = T[i], y = T[i + 1], z = T[i + 2];
+    out[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
+    out[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+    out[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------
+   How much room each body takes: [ahead, radius] along the way it faces
+   ------------------------------------------------------------ */
+const GIRTH = {
+  bandit: 0.42, mercenary: 0.62, scrael: 0.78, creeper: 0.52, nightwing: 0.36, husk: 0.42, sympathist: 0.46, sentry: 0.66,
+};
+/* The draccus is fifteen metres of animal, so it is a row of circles: two
+   for the tail, two for the body, one for the head. */
+const DRACCUS = [[-7.0, 0.7], [-4.9, 1.2], [-2.0, 2.0], [1.6, 2.0], [4.2, 1.2]];
+export function girthOf(e) {
+  if (!e.girth) {
+    const k = 1 + (e.tier || 0) * 0.12;
+    e.girth = e.type === 'draccus' ? DRACCUS.map(([a, r]) => [a * k, r * k]) : [[0, (GIRTH[e.type] || 0.5) * k]];
+  }
+  return e.girth;
+}
+/** How far it is from (x, z) to the hide of the thing. */
+export function gapTo(e, x, z) {
+  let best = Infinity;
+  for (const [a, r] of girthOf(e)) best = Math.min(best, Math.hypot(e.x + Math.sin(e.yaw) * a - x, e.z + Math.cos(e.yaw) * a - z) - r);
+  return best;
+}
+
+const _boxes = [], _rounds = [], _try = [0, 0];
+const _box = { hw: 0, hd: 0, rot: 0 };
+
+/* A small stone is trodden on, a big one is gone round. The boulder's own
+   shape is asked for once. */
+function shapeOf(scatter) {
+  if (!scatter.shape) {
+    const p = scatter.geometry.attributes.position;
+    let r = 0, top = 0;
+    for (let i = 0; i < p.count; i++) { r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); top = Math.max(top, p.getY(i)); }
+    scatter.shape = { r, top };
+  }
+  return scatter.shape;
+}
+const LOW = 0.34;
+/* Holly and gorse stop you once they stand as high as you do. A small one
+   you push through, at the price of a bramble. */
+const HEAD = 1.8, THORNS = 0.6;
+/** Every stone of a Scatter lying within `r` of a place. */
+function eachStone(scatter, x, z, r, fn) {
+  if (!scatter) return;
+  const c = scatter.cell;
+  for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+    for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) {
+      for (const it of scatter._cellData(i, j)) if (Math.abs(it.x - x) < r && Math.abs(it.z - z) < r) fn(it);
+    }
+  }
+}
+
+export const Bounds = {
+  /* ---------------- what is underfoot ---------------- */
+
+  /** The surface a foot meets at (x, z): the land as it is drawn, or
+      whatever has been built or lies on top of it. */
+  footAt(x, z) {
+    if (this.mode === 'delve') return this.delveFloor(x, z);
+    let y = drawnAt(x, z);
+    for (const node of this.paved) y = Math.max(y, node.treads.top(x, z, -1e9, 1e9));
+    const bump = (scatter, sx, sy) => {
+      const { r, top } = shapeOf(scatter);
+      eachStone(scatter, x, z, 3, it => {
+        const high = it.y + top * it.scale * sy;
+        const d = Math.hypot(it.x - x, it.z - z) / (r * it.scale * sx);
+        if (d < 1.15 && (scatter === this.kerbs || high - y < LOW)) y = Math.max(y, y + (high - y) * (1 - d * d / 1.3225));
+      });
+    };
+    bump(this.kerbs, 1.5, 0.95); bump(this.rocks, 1, 0.72);
+    return y;
+  },
+
+  /** Where a body rides over that. The same, but it does not jump: it goes
+      up a flight along the noses of the steps, and begins to rise a
+      little before it comes to the edge of a slab. */
+  standAt(x, z) {
+    if (this.mode === 'delve') return this.delveFloor(x, z);
+    const flight = flightAt(x, z);
+    if (flight !== null) return flight;
+    let y = this.footAt(x, z);
+    for (const node of this.paved) {
+      const t = node.treads;
+      if (node.town || x < t.x0 - 0.5 || x > t.x1 + 0.5 || z < t.z0 - 0.5 || z > t.z1 + 0.5) continue;
+      for (let i = 0; i < 8; i++) for (const d of [0.15, 0.3, 0.45]) {
+        const a = i * PI / 4;
+        y = Math.max(y, t.top(x + Math.cos(a) * d, z + Math.sin(a) * d, -1e9, 1e9) - d * 1.1);
+      }
+    }
+    return y;
+  },
+
+  /* ---------------- what stops you ---------------- */
+
+  /** Everything solid within `near` of a place, into `_boxes` and `_rounds`.
+      Gives how hard the shrubs drag there. */
+  gatherSolids(x, z, near) {
+    _boxes.length = _rounds.length = 0;
+    let drag = 0;
+    if (this.mode === 'delve') {
+      const u = this.delveRoom.userData;
+      for (const q of u.rounds) _rounds.push(q);
+      for (const b of u.bars) if (b.mesh.visible) _boxes.push(b);
+    } else {
+      for (const t of this.trees.near(x, z, near)) _rounds.push([t.x, t.z, t.r, null]);
+      /* Shrubs: some stop you, some only cost you. A tall holly or gorse is
+         a wall; heather is a mat you walk over; a bramble is the one you
+         remember crossing. */
+      for (const sc of this.bushes.scatters) {
+        if (!sc.block && !sc.drag) continue;
+        eachStone(sc, x, z, 2.6, it => {
+          const solid = sc.block && shapeOf(sc).top * it.scale > HEAD;
+          if (solid) { _rounds.push([it.x, it.z, it.scale * sc.block, null]); return; }
+          const reach = it.scale * 0.6, d = Math.hypot(x - it.x, z - it.z);
+          if (d < reach) drag = Math.max(drag, (sc.drag || THORNS) * (1 - d / reach));
+        });
+      }
+      const rock = shapeOf(this.rocks);
+      eachStone(this.rocks, x, z, near + 3, it => {
+        if (it.y + rock.top * it.scale * 0.72 - drawnAt(it.x, it.z) >= LOW) _rounds.push([it.x, it.z, rock.r * it.scale * 0.96, null]);
+      });
+      for (const node of this.propNodes.values()) {
+        const { poi } = node, d = Math.hypot(x - poi.x, z - poi.z);
+        if (d > node.reach + near || !node.obj.visible) continue;
+        for (const b of node.boxes) if (Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
+        for (const q of node.rounds) if (!q[3] || q[3].visible) _rounds.push(q);
+        const wide = node.obj.userData.collide;
+        if (wide) _rounds.push([poi.x, poi.z, wide(heightAt(x, z) - poi.y), null]);
+      }
+    }
+    return drag;
+  },
+
+  /** Push a circle out of everything solid in the world: buildings, walls,
+      trees, stones and props. Everybody goes through this. Writes the place
+      it comes to into `out`; false if there is no room there at all. How
+      hard the shrubs drag at it is left in `this.drag`. */
+  pushOutOfSolids(x, z, r, out) {
+    this.drag = this.gatherSolids(x, z, r + 1.6);
+    out[0] = x; out[1] = z;
+    /* Out of one thing can be into the next, in a corner or between two
+       houses, so it goes round until nothing moves. */
+    for (let pass = 0; pass < 6; pass++) {
+      let hit = false;
+      for (const b of _boxes) hit = pushFromBox(b, b.x, b.z, r, out) || hit;
+      for (const q of _rounds) hit = pushFromRound(q[0], q[1], q[2] + r, out) || hit;
+      if (this.mode === 'delve') {
+        const lim = ROOM.half - r - 0.1, a = clamp(out[0], -lim, lim), b = clamp(out[1], -lim, lim);
+        if (a !== out[0] || b !== out[1]) { out[0] = a; out[1] = b; hit = true; }
+      }
+      if (!hit) return true;
+    }
+    return false;
+  },
+
+  /** What his cloak can brush against: the walls and posts beside him, and
+      the ground on a grid of nine points round him, which is enough to lay
+      cloth down a flight of steps. */
+  roundHisCloak() {
+    const p = this.p, k = this._brush || (this._brush = { boxes: [], rounds: [], floor: new Float32Array(9), x: 0, z: 0, span: 0.9 });
+    this.gatherSolids(p.x, p.z, 1.5);
+    k.boxes.length = k.rounds.length = 0;
+    for (const b of _boxes) k.boxes.push(b);
+    for (const q of _rounds) if (Math.hypot(q[0] - p.x, q[1] - p.z) < q[2] + 1.5) k.rounds.push(q);
+    k.x = p.x; k.z = p.z;
+    for (let i = 0; i < 9; i++) k.floor[i] = this.standAt(p.x + (i % 3 - 1) * k.span, p.z + ((i / 3 | 0) - 1) * k.span);
+    k.wall = this.mode === 'delve' ? ROOM.half : 0;
+    return k;
+  },
+
+  /** Every living or rolling thing but `self`: fn(x, z, r) for the round
+      ones and fn(x, z, 0, box) for a cart. */
+  eachBody(self, fn) {
+    const p = this.p, below = this.mode === 'delve';
+    if (self !== p) fn(p.x, p.z, 0.42, null, p);
+    if (!below) this.eachPerson(rec => {
+      if (rec === self || rec.rides) return;
+      if (rec.box) {
+        const [hw, back, front] = rec.box, mid = (front + back) / 2;
+        _box.hw = hw; _box.hd = (front - back) / 2; _box.rot = rec.heading || 0;
+        fn(rec.wx + Math.sin(_box.rot) * mid, rec.wz + Math.cos(_box.rot) * mid, 0, _box, rec);
+      } else if (rec.bulk) fn(rec.wx, rec.wz, rec.bulk, null, rec);
+    });
+    for (const e of this.enemies) {
+      if (e === self || !e.alive || (e.scene === this.delveScene) !== below) continue;
+      if (Math.abs(e.y - p.y) > 2.2 && self === p) continue;           // up in the air
+      for (const [a, r] of girthOf(e)) fn(e.x + Math.sin(e.yaw) * a, e.z + Math.cos(e.yaw) * a, r, null, e);
+    }
+  },
+
+  /** Push `self`, a circle at `at`, out of everybody else. */
+  pushOutOfBodies(self, r, at, met) {
+    this.eachBody(self, (x, z, q, box, who) => {
+      const ax = at[0], az = at[1];
+      const hit = box ? pushFromBox(box, x, z, r, at) : pushFromRound(x, z, q + r, at);
+      if (hit && met) met(who, at[0] - ax, at[1] - az);
+    });
+  },
+
+  /** Take one step from (x, z) to `at`, for anybody but the player: out of
+      the walls, out of each other, and nowhere at all if both cannot be. */
+  settleStep(self, x, z, r, at) {
+    if (!this.pushOutOfSolids(at[0], at[1], r, at)) { at[0] = x; at[1] = z; return; }
+    const ax = at[0], az = at[1];
+    this.pushOutOfBodies(self, r, at);
+    if (at[0] === ax && at[1] === az) return;
+    _try[0] = at[0]; _try[1] = at[1];
+    this.pushOutOfSolids(at[0], at[1], r, _try);
+    at[0] = _try[0]; at[1] = _try[1];
+  },
+
+  /* ---------------- the camera ---------------- */
+
+  /** What the camera has to miss, from here. Gathered once a frame. */
+  gatherForLens(x, z, far) {
+    const L = this._lens || (this._lens = { hulls: [], towns: [], rounds: [], rocks: [] });
+    L.hulls.length = L.towns.length = L.rounds.length = L.rocks.length = 0;
+    if (this.mode === 'delve') {
+      const u = this.delveRoom.userData;
+      if (!u.hull) u.hull = new Hull(trianglesOf(u.altar, seen));
+      L.hulls.push(u.hull);
+      for (const b of this.delveRoom.userData.pieces.balls) L.rocks.push({ x: b.mesh.position.x, y: 1, z: b.mesh.position.z, rx: 1, ry: 1 });
+      for (const b of u.bars) if (b.mesh.visible) L.towns.push(b);
+      for (const [x, y, z, q] of u.lamps) L.rocks.push({ x, y, z, rx: q, ry: q, slight: true });     // seen past, but not from inside
+      return L;
+    }
+    const R = far + 1;
+    for (const node of this.propNodes.values()) {
+      const h = node.hull;
+      if (!h || !node.obj.visible || x + R < h.x0 || x - R > h.x1 || z + R < h.z0 || z - R > h.z1) continue;
+      if (node.cover && !node.cover.visible) continue;
+      L.hulls.push(h);
+      if (node.town) for (const b of node.boxes) {
+        // a barrel is not worth a lurch, and nor is a lamp post
+        if (b.hi - b.lo > 2.4 && Math.min(b.hw, b.hd) > 0.3 && Math.hypot(b.x - x, b.z - z) < R + b.hw + b.hd) L.towns.push(b);
+      }
+    }
+    for (const t of this.trees.near(x, z, R)) L.rounds.push(t);
+    const s = shapeOf(this.rocks);
+    eachStone(this.rocks, x, z, R + 2, it => L.rocks.push({ x: it.x, y: it.y, z: it.z, rx: s.r * it.scale, ry: s.top * it.scale * 0.72 }));
+    return L;
+  },
+
+  /** How close to the lens the picture starts, and how much room it needs
+      there. Drawn in when the boom is short, so that a man with his back to
+      a wall can still have a camera between them. */
+  lensAt(d) {
+    const near = clamp(d * 0.12, 0.06, 0.25), t = Math.tan(this.camera.fov * PI / 360);
+    return { near, r: near * t * Math.hypot(1, this.camera.aspect) + 0.04 };
+  },
+
+  /** The lowest the lens may be over a place: clear of land and water. */
+  underLens(x, z) { return Math.max(drawnAt(x, z), WORLD.seaLevel + 0.12); },
+
+  /** Is a lens `d` along the boom in anything? */
+  lensHits(L, o, v, d) {
+    const { near, r } = this.lensAt(d), k = d - near;
+    const x = o.x + v.x * k, y = o.y + v.y * k, z = o.z + v.z * k;
+    for (const h of L.hulls) if (h.touch(x, y, z, r)) return true;
+    for (const t of L.rounds) if (Math.hypot(x - t.x, z - t.z) < t.r + r) return true;
+    for (const q of L.rocks) if (Math.hypot((x - q.x) / (q.rx + r), (y - q.y) / (q.ry + r), (z - q.z) / (q.rx + r)) < 1) return true;
+    if (this.mode === 'delve') return Math.max(Math.abs(x), Math.abs(z)) > ROOM.half - r || y > ROOM.high - r || y < r;
+    if (y - r < this.underLens(x, z)) return true;
+    // on a steep bank it is a corner of the picture that goes in first
+    if (y - r * 3 > this.underLens(x, z)) return false;
+    for (let i = 0; i < 4; i++) if (y - r * 0.6 < this.underLens(x + (i & 1 ? r : -r), z + (i & 2 ? r : -r))) return true;
+    return false;
+  },
+
+  /** How far out along `v` from `o` the camera can stand and still see him:
+      short of the first thing in the way, and with nothing in the lens. */
+  clearBoom(L, o, v, far) {
+    let d = far;
+    for (const h of L.hulls) d = Math.min(d, h.cast(o, v, d));
+    for (const b of L.towns) d = Math.min(d, alongBox(b, o, v, d));
+    const flat = Math.hypot(v.x, v.z);
+    if (flat > 1e-3) for (const t of L.rounds) {
+      const rx = t.x - o.x, rz = t.z - o.z, along = (rx * v.x + rz * v.z) / flat;
+      const side = Math.abs(rx * v.z - rz * v.x) / flat;
+      if (along > 0 && side < t.r) d = Math.min(d, Math.max(0, along - Math.sqrt(t.r * t.r - side * side)) / flat);
+    }
+    for (const q of L.rocks) if (!q.slight) d = Math.min(d, alongRock(q, o, v, d));
+    if (this.mode === 'delve') {
+      for (const k of ['x', 'z']) if (Math.abs(v[k]) > 1e-6) d = Math.min(d, (ROOM.half - Math.sign(v[k]) * o[k]) / Math.abs(v[k]));
+      if (v.y > 1e-6) d = Math.min(d, (ROOM.high - o.y) / v.y);
+      if (v.y < -1e-6) d = Math.min(d, o.y / -v.y);
+    } else {
+      // the brow of a hill between them, felt for a stride at a time
+      const step = Math.max(0.5, d / 12);
+      let was = 0;
+      for (let t = step; was < d; t += step) {
+        const q = Math.min(t, d);
+        if (o.y + v.y * q < this.underLens(o.x + v.x * q, o.z + v.z * q)) {
+          let a = was, b = q;
+          for (let i = 0; i < 6; i++) {
+            const m = (a + b) / 2;
+            if (o.y + v.y * m < this.underLens(o.x + v.x * m, o.z + v.z * m)) b = m; else a = m;
+          }
+          d = a; break;
+        }
+        was = q;
+      }
+    }
+    return this.backOff(L, o, v, Math.max(0.05, d - (d < far ? 0.03 : 0)));
+  },
+
+  /** Come in along the boom until there is nothing in the lens. */
+  backOff(L, o, v, d) {
+    while (d > 0.2 && this.lensHits(L, o, v, d)) d -= Math.max(0.04, d * 0.03);
+    return Math.max(d, 0.2);
+  },
+
+  /** Nobody is drawn from the inside. A traveller who walks through the
+      place the camera is standing goes out of the picture until he is past. */
+  hideFromLens() {
+    const c = this.camera.position, { near, r } = this.lensAt(this.cam.boom);
+    const m = near + r;
+    const show = (obj, hit) => { if (obj.visible === hit) obj.visible = !hit; };
+    if (this.mode !== 'delve') this.eachPerson(rec => {
+      if (rec.rides) return;
+      const y = c.y - rec.obj.position.y;
+      let hit = y > -m && y < (rec.box ? 2.4 : rec.beast ? 2.3 : 1.85) + m;
+      if (hit && rec.box) {
+        const [hw, back, front] = rec.box, a = rec.heading || 0, dx = c.x - rec.wx, dz = c.z - rec.wz;
+        const u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a);
+        hit = Math.abs(u) < hw + m && v > back - m && v < front + m;
+      } else if (hit) hit = Math.hypot(c.x - rec.wx, c.z - rec.wz) < 0.4 + m;
+      show(rec.obj, hit);
+    });
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const y = c.y - e.y;
+      show(e.obj, y > -m && y < e.stats.height + m && gapTo(e, c.x, c.z) < m - 0.1);
+    }
+    show(this.player, this.cam.boom < 0.72);
+  },
+};
+
+/** The slab test, in the box's own frame. */
+function alongBox(b, o, v, far) {
+  const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = o.x - b.x, dz = o.z - b.z;
+  const O = [dx * c - dz * s, o.y - (b.lo + b.hi) / 2, dx * s + dz * c];
+  const V = [v.x * c - v.z * s, v.y, v.x * s + v.z * c], E = [b.hw, (b.hi - b.lo) / 2, b.hd];
+  let t0 = 0, t1 = far;
+  for (let k = 0; k < 3; k++) {
+    if (Math.abs(V[k]) < 1e-6) { if (Math.abs(O[k]) > E[k]) return far; continue; }
+    const a = (-E[k] - O[k]) / V[k], e = (E[k] - O[k]) / V[k];
+    t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
+    if (t0 > t1) return far;
+  }
+  return t0 > 0 ? t0 : far;
+}
+
+/** A boulder, as the egg it nearly is. */
+function alongRock(q, o, v, far) {
+  const ox = (o.x - q.x) / q.rx, oy = (o.y - q.y) / q.ry, oz = (o.z - q.z) / q.rx;
+  const vx = v.x / q.rx, vy = v.y / q.ry, vz = v.z / q.rx;
+  const a = vx * vx + vy * vy + vz * vz, b = ox * vx + oy * vy + oz * vz, c = ox * ox + oy * oy + oz * oz - 1;
+  const D = b * b - a * c;
+  if (D < 0 || c < 0) return far;
+  const t = (-b - Math.sqrt(D)) / a;
+  return t > 0 && t < far ? t : far;
+}

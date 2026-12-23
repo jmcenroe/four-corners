@@ -54,6 +54,22 @@ for (const seed of SEEDS) {
       assert.equal(new Set(named).size, named.length, 'two places share a name');
     });
 
+    await t.test('the palace stair at Severen meets both streets', () => {
+      const T = of(W.POI.TOWN).find(p => p.name === 'SEVEREN'), S = W.SHEER, a = T.gateYaw;
+      // walk it from the street below to the one above, a hand at a time
+      const at = v => { const z = -T.radius * 1.5 * 0.06 - v; return [T.x + z * Math.sin(a), T.z + z * Math.cos(a)]; };
+      let last = W.heightAt(...at(-S.RUN - 2)), most = 0;
+      const { foot, head } = W.flightEnds();
+      for (let v = -S.RUN - 2; v <= S.RUN + 2; v += 0.1) {
+        const y = W.heightAt(...at(v));
+        most = Math.max(most, Math.abs(y - last)); last = y;
+        const on = W.flightAt(...at(v));
+        if (Math.abs(Math.abs(v) - S.RUN) > 0.01) assert.equal(on !== null, Math.abs(v) < S.RUN, `${v.toFixed(1)} m along`);
+      }
+      assert.ok(head - foot > 3.5 && head - foot < 6.5, `it climbs ${(head - foot).toFixed(2)} m`);
+      assert.ok(most < 0.2, `there is a drop of ${most.toFixed(2)} m on it`);
+    });
+
     await t.test('the road is one a cart can take, and meets Tarbean level', () => {
       let worst = 0;
       for (let s = 0; s + 10 < W.ROAD_LENGTH; s += 10) {
