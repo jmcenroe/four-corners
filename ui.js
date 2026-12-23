@@ -50,6 +50,22 @@ const MAP_KEY = [
   ['blank', 'Not surveyed yet'],
 ];
 
+/** What a place on the map is, in one short line, as things stand in this file. */
+function mapNote(poi, f) {
+  switch (poi.kind) {
+    case POI.WAYSTONE: return f.waystones[poi.id] ? 'Waystone, woken'
+      : 'Waystone, asleep. Wake it to fill in the map around it';
+    case POI.DELVE: return f.delves[poi.id] ? 'Delve, finished' : 'Delve. A measure of Alar waits below';
+    case POI.CAMP: return `Hostile camp, ${poi.size} fighters`
+      + (poi.size >= 4 && poi.y > 110 ? ' and a draccus' : '');
+    case POI.INN: return 'Inn. Sleep, heal and save';
+    case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
+    case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
+    case POI.UNIVERSITY: return 'The four-plate door is here';
+  }
+  return '';
+}
+
 const MAP_BIOME = {
   [BIOME.OCEAN]: [28, 62, 112],
   [BIOME.BEACH]: [214, 198, 148],
@@ -1148,14 +1164,18 @@ export class UI {
       `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
     $('mapLegend').innerHTML = MAP_KEY.map(([k, label]) =>
       `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${MARK[k]}</svg>${label}</span>`).join('');
-    $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom'
-      : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom'
-        : 'Drag to move · wheel to zoom';
+    $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom · tap a symbol for its name'
+      : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom · point at a symbol for its name'
+        : 'Drag to move · wheel to zoom · point at a symbol for its name';
     this.mapSheet = this.makeSheet(game);
     this.mapView = null;
     this.layoutMap();
   }
-  closeMap() { $('map').classList.remove('on'); this.mapView = null; }
+  closeMap() {
+    $('map').classList.remove('on');
+    this.mapView = null; this.mapPoint = null; this.mapPins = null;
+    $('mapTip').classList.remove('on');
+  }
 
   /* ---------------- moving about the map ----------------
      The sheet is `side` CSS pixels square and the view is a window onto
@@ -1285,6 +1305,16 @@ export class UI {
       scale = e.scale;
     });
 
+    /* Pointing shows a name; so does a tap, for a finger that cannot hover.
+       The point is kept so a pan or a zoom under a still pointer is right. */
+    const point = (e, reach) => {
+      const on = e && !e.target.closest('button');
+      this.mapPoint = on ? { x: at(e)[0], y: at(e)[1], reach } : null;
+      if (this.mapAt) this.showMapTip();
+    };
+    wrap.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') point(e, 13); });
+    wrap.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') point(null); });
+    wrap.addEventListener('click', e => point(e, this.game.input.touch ? 26 : 13));
     const held = new Map();
     wrap.addEventListener('pointerdown', e => {
       if (e.target.closest('button')) return;
@@ -1513,10 +1543,38 @@ export class UI {
       this.letterMap(game, S, u);
     }
     $('mapWorld').setAttribute('transform', `translate(${ox} ${oy})`);
+    this.mapAt = { ox, oy };
+    this.showMapTip();
     $('mapNorth').setAttribute('transform', `translate(${w - 44} ${h - 42})`);
   }
 
+  /** The name and one line about whatever is under the pointer, or was tapped. */
+  showMapTip() {
+    const tip = $('mapTip'), q = this.mapPoint;
+    let near = null;
+    if (q && this.mapView && this.mapPins) {
+      let best = Infinity;
+      for (const pin of this.mapPins) {
+        const d = Math.hypot(pin.x + this.mapAt.ox - q.x, pin.y + this.mapAt.oy - q.y);
+        if (d < best && d < Math.max(pin.r + 5, q.reach)) { best = d; near = pin; }
+      }
+    }
+    tip.classList.toggle('on', !!near);
+    if (!near) return;
+    if (this._tipFor !== near) {
+      this._tipFor = near;
+      tip.firstElementChild.textContent = near.name;
+      tip.lastElementChild.textContent = near.note;
+    }
+    const { w } = this.mapSize, tw = tip.offsetWidth, th = tip.offsetHeight;
+    const x = near.x + this.mapAt.ox, y = near.y + this.mapAt.oy;
+    const above = y - near.r - 8 - th;
+    tip.style.left = Math.max(6, Math.min(w - tw - 6, x - tw / 2)) + 'px';
+    tip.style.top = (above > 6 ? above : y + near.r + 8) + 'px';
+  }
+
   letterMap(game, S, u) {
+    const tips = this.mapPins = [];
     const hm = game.heightmap;
     // markers and lettering
     const marks = $('mapWorld');
@@ -1549,11 +1607,11 @@ export class UI {
     const crossed = (list, [bx, by, bw, bh]) => list.filter(q =>
       bx < q[0] + q[2] && bx + bw > q[0] && by < q[1] + q[3] && by + bh > q[1]).length;
     /** `spots` gives left-hand baselines to try, each as [x, y, cost of being there]. */
-    const letter = (text, st, spots) => {
+    const letter = (text, st, spots, most = Infinity) => {
       const w = widthOf(text, st), size = st.size * u, gap = 3 * u;
       const boxes = spots(w, size).map(([x, y, far = 0]) => ({ x, y, far, box: [x - gap, y - size * 0.8 - gap, w + gap * 2, size + gap * 2] }))
         .filter(({ x, y, box }) => x > 18 && x + w < S - 18 && y - size > 16 && y < S - 20 && !crossed(placed, box));
-      let to = null, least = Infinity;
+      let to = null, least = most;
       for (const b of boxes) {
         const n = crossed(pins, b.box) + b.far;
         if (n < least) { least = n; to = b; }
@@ -1582,18 +1640,25 @@ export class UI {
       city: { size: 10, family: 'Barlow Semi Condensed', sp: 1.6, fill: '#3a2b1e', op: 1 },
       town: { size: 9.5, family: 'Barlow Semi Condensed', sp: 1.5, fill: '#3a2b1e', op: 1 },
       poi: { size: 10, family: 'Barlow Semi Condensed', sp: 1.6, fill: '#3a2b1e', op: 1 },
+      spot: { size: 8, family: 'Barlow Semi Condensed', sp: 0.3, fill: '#3a2b1e', op: 1 },
       univ: { size: 11, family: 'Cinzel', sp: 1.8, fill: '#3a2b1e', op: 1 },
     };
 
     /* Symbols first, and all of them: a dropped label still leaves a
        mark on the map, so you can see there is something there. */
     const named = [];        // waystones: the spine of the game
+    const small = [];        // everything else, by the names in `title`
+    const RANK = [POI.INN, POI.STATUE, POI.DELVE, POI.CAMP];
     const built = [];        // towns and the University: where people are
     for (const poi of game.pois) {
       const [mx, my] = toPx(poi.x, poi.z);
       const cx = Math.round(poi.x / 128), cz = Math.round(poi.z / 128);
       if (!game.f.seen[cx + ',' + cz] && poi.kind !== POI.UNIVERSITY) continue;
-      const put = (k, r) => { add(mark(k, mx, my)); pin(mx, my, r); };
+      const put = (k, r) => {
+        add(mark(k, mx, my)); pin(mx, my, r);
+        if (poi.title) small.push([mx, my, poi.title, r, RANK.indexOf(poi.kind)]);
+        tips.push({ x: mx, y: my, r: r * u, name: poi.title || poi.name, note: mapNote(poi, game.f) });
+      };
       if (poi.kind === POI.WAYSTONE) {
         put(game.f.waystones[poi.id] ? 'stoneWoken' : 'stoneAsleep', 9);
         named.push([mx, my, poi.name, LABEL.poi, 7]);
@@ -1618,6 +1683,7 @@ export class UI {
     for (const pl of dots) {
       const [x, y] = toPx(pl.x, pl.z);
       add(mark('place', x, y)); pin(x, y, 3);
+      tips.push({ x, y, r: 3 * u, name: pl.name, note: 'Named place. Nothing to visit yet' });
     }
 
     const builtNames = new Set(built.map(l => l[2]));
@@ -1659,6 +1725,15 @@ export class UI {
     for (const pl of dots) {
       const [lx, ly] = toPx(pl.x, pl.z);
       letter(pl.name, LABEL[pl.kind], beside(lx, ly, 2));
+    }
+
+    /* The small places take what room is left, and only clean paper: a
+       name crossing a symbol is worse than none when pointing at the
+       symbol gives you the name anyway. Zoomed right in there is ground
+       enough that the last few are let through regardless. */
+    const most = S > this.mapSides().open * 2 ? Infinity : 1;
+    for (const [x, y, text, r] of small.sort((a, b) => a[4] - b[4])) {
+      letter(text, LABEL.spot, beside(x, y, r - 2), most);
     }
 
     /* The map is drawn north-up and unrotated, so world +x runs right and

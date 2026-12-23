@@ -409,6 +409,7 @@
   .maphead { display: flex; align-items: center; gap: 6px 22px; }
   .maphead h2 { margin: 0; }
   .maphead > div { flex: 1; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  .maphead > div > span { display: block; }
   #mapHint { color: var(--gold); }
   .mapbody { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; position: relative; }
   #mapwrap {
@@ -419,6 +420,14 @@
   #mapwrap:active { cursor: grabbing; }
   #mapcanvas, #mapmarks { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #mapmarks { pointer-events: none; }
+  #mapTip {
+    position: absolute; left: 0; top: 0; display: none; pointer-events: none;
+    width: max-content; max-width: min(260px, 80%); padding: 7px 11px 8px;
+    background: rgba(13,17,24,.96); border: 1px solid var(--gold); color: var(--ink);
+    font-size: 13px; line-height: 1.35;
+  }
+  #mapTip.on { display: block; }
+  #mapTip b { display: block; color: var(--gold); font-size: 15px; letter-spacing: .04em; }
   .mapbtns { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
   .mapbtns .btn {
     background: rgba(13,17,24,.96); padding: 0 13px; min-width: 42px; height: 42px; letter-spacing: .12em;
@@ -437,13 +446,13 @@
     #map .panel { padding: 10px; gap: 8px; }
     .maphead h2 { font-size: 14px; letter-spacing: .1em; }
     .maphead > div { font-size: 11px; letter-spacing: .06em; }
-    #mapSub { display: none; }
+    .maphead #mapSub { display: none; }
     .maphead .btn { padding: 9px 14px; }
     #mapKeyBtn { display: block; }
     .legend { display: none; position: absolute; top: 8px; right: 8px; max-height: calc(100% - 70px); font-size: 13px; }
     #map.key .legend { display: flex; }
   }
-  @media (max-width: 560px) { #mapHint { display: none; } }
+  @media (max-width: 560px) { .maphead #mapHint { display: none; } }
 
   /* dialog */
   #dialog .panel { width: min(680px, 94vw); }
@@ -896,6 +905,7 @@
             <text y="-24" text-anchor="middle" fill="#3a2b1e" font-size="12" font-family="Cinzel" font-weight="700">N</text>
           </g>
         </svg>
+        <div id="mapTip"><b></b><span></span></div>
         <div class="mapbtns">
           <button class="btn" id="mapOut" aria-label="Zoom out">&minus;</button>
           <button class="btn" id="mapIn" aria-label="Zoom in">+</button>

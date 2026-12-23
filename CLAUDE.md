@@ -652,6 +652,12 @@ it playable on a phone.
   fast swipe looks just like a wheel notch. Pinch zooms about the cursor.
 - **The map and its key draw from one table, `MARK`.** The old key used
   the menu icons, and none of them matched the map.
+- **Small places are named by `nameSites` in `world.js`**: delves, camps,
+  inns and iron wheels, from the ground they stand on and their own
+  position, no two alike on a map. The name is `poi.title`; `poi.name`
+  stays for places the world knows. Changing the word lists renames
+  places in existing files. The map prints a name only on clean paper;
+  pointing or tapping gives the name and `mapNote`'s one line for all.
 - **Map canvases are kept per heightmap**, not once per page. A second
   file with another seed used to open on the first one's map.
 - **A boss says what it will do to you, and is not scaled to you.**
