@@ -11,7 +11,7 @@
    is out of the world, and the world waits.
    ============================================================ */
 
-import { makeRoom } from './rooms.js';
+import { makeRoom, makeShade } from './rooms.js';
 import { TOWNLIGHT } from './masonry.js';
 import { lengthOf } from './audio.js';
 import { reachHand, settle } from './motion.js';
@@ -26,6 +26,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
 const pick = a => a[(Math.random() * a.length) | 0];
+const MOST = 48;            // people in a room, at the very most
 const DRABS_JOT = 10, DRABS_TALENT = 100;
 
 /* ------------------------------------------------------------
@@ -173,10 +174,10 @@ const HELD = {
   },
   flute(u, k, beat, busy) {
     const y = u.neck.position.y + u.head.position.y;
-    k.position.set(-0.20, y + 0.005, 0.155); k.rotation.set(0, 0, 0.05);
+    k.position.set(-0.20, y - 0.075, 0.15); k.rotation.set(0, 0, 0.05);
     u.neck.rotation.y = 0.12;
-    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.36, y - 0.05 + 0.004 * Math.sin(beat * 9) * busy, 0.17), _pole.set(-0.7, -1, 0));
-    reachHand(u.armR, u.elbowR, u.handR, _at.set(-0.12, y - 0.045 + 0.004 * Math.cos(beat * 8) * busy, 0.20), _pole.set(0.6, -1, 0.3));
+    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.36, y - 0.13 + 0.004 * Math.sin(beat * 9) * busy, 0.17), _pole.set(-0.7, -1, 0));
+    reachHand(u.armR, u.elbowR, u.handR, _at.set(-0.12, y - 0.125 + 0.004 * Math.cos(beat * 8) * busy, 0.20), _pole.set(0.6, -1, 0.3));
     u.handL.rotation.set(-0.5, 0, 0); u.handR.rotation.set(-0.5, 0, 0);
   },
 };
@@ -244,6 +245,7 @@ export const Indoors = {
     this.audio.sfx('door');
     this.ui.flash('#140c06', 0.9);
     this.guests = []; this.spots = null; this.recital = null;
+    this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
     this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
     this.moodIndoors(true);
     this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
@@ -302,16 +304,17 @@ export const Indoors = {
     const night = this.sky.uniforms.uNight.value;
     TOWNLIGHT.value = 1;
     if (u.panes) u.panes.material.color.setHex(0xc4d6e4).lerp(_night, night);
-    if (u.open) { this.under.amb.intensity = u.amb[1] * lerp(1.35, 0.85, night); this.under.key.intensity = u.key[1] * lerp(1.7, 0.6, night); }
+    if (u.open) { this.under.amb.intensity = u.amb[1] * lerp(1.45, 0.8, night); this.under.key.intensity = u.key[1] * lerp(1.6, 0.3, night); }
     u.lights.forEach((l, i) => { l.intensity = l.userData.full * (u.fires.length && !i ? 1 + Math.sin(t * 11) * 0.07 + Math.sin(t * 17.3) * 0.06 : 1); });
     for (const f of u.fires) f.children.forEach((c, i) => {
       const [x, , z, r] = c.userData.at, k = 0.75 + 0.35 * Math.sin(t * (7 + i) + i * 2) + 0.15 * Math.sin(t * 19 + i);
-      c.position.set(x + Math.sin(t * 5 + i) * 0.02, r * k * 1.5, z); c.scale.set(r, r * (0.7 + k), r);
+      c.position.set(x + Math.sin(t * 5 + i) * 0.015, 0, z); c.scale.set(r, r * (0.35 + k), r); c.rotation.z = Math.sin(t * 3.1 + i * 1.7) * 0.12;
     });
     if (u.fires.length && Math.random() < dt * 2.2) this.audio.crackle(clamp(1.3 - Math.hypot(this.p.x - u.fires[0].position.x, this.p.z - u.fires[0].position.z) / 12, 0.15, 1));
     this.seatGuests();
     this.runShow(dt);
     this.moveGuests(dt);
+    this.shadeFeet();
     if (this.recital) this.runRecital(dt);
   },
 
@@ -325,6 +328,16 @@ export const Indoors = {
     this.audio.setRoom(this.recital ? 0.04 : talk, u.fires.length ? 1 : 0);
   },
 
+  /** Something dark under everybody, him included. */
+  shadeFeet() {
+    const p = this.p, put = this.feet.userData.put;
+    let n = 0;
+    for (const g of this.guests) if (!g.away && n < MOST) put(n++, g.x, g.y, g.z, g.sit ? 0.52 : 0.42, g.sit ? 0.62 : 0.42, g.face);
+    const y = this.standAt(p.x, p.z, p.y), r = 0.44 / (1 + Math.max(0, p.y - y));
+    put(n++, p.x, y, p.z, r, r);
+    this.feet.count = n;
+  },
+
   /* ---------------- who is there ---------------- */
   seatGuests() {
     const u = this.delveRoom.userData, kind = this.indoors.kind;
@@ -332,7 +345,7 @@ export const Indoors = {
       /* More of them in the evening, and as many as the machine can carry.
          They fill up from all over the room, not from one end. */
       const eve = this.sky.time > 0.62 || this.sky.time < 0.12 ? 1 : 0.7;
-      const most = Math.round([9, 13, 18, 24, 28][this.perfTier] * (kind === 'eolian' || kind === 'playhouse' ? 1 : 0.55) * eve * (u.few ? 0.35 : 1));
+      const most = Math.round([10, 15, 22, 30, 38][this.perfTier] * (kind === 'eolian' || kind === 'playhouse' ? 1 : 0.55) * eve * (u.few ? 0.35 : 1));
       const all = u.spots.map(s => ({ s, k: Math.random() + (s.y > 5 ? 0.25 : 0) + (s.bar ? -0.2 : 0) })).sort((a, b) => a.k - b.k).slice(0, most).map(q => q.s);
       this.spots = [...this.company(u, kind), ...all.map(s => ({ ...s, build: null }))];
     }
@@ -449,7 +462,7 @@ export const Indoors = {
     const p = this.p, inp = this.input, u = this.delveRoom.userData;
     if (this.recital) return;
     const use = (label, fn) => { this.ui.setPrompt(label, 'KeyE'); if (inp.hit('KeyE', 'Pad_a')) fn(); };
-    if (p.y < 0.5 && Math.hypot(p.x - u.out[0], p.z - u.out[1]) < 1.5) { use('STEP OUTSIDE', () => this.exitDelve()); return; }
+    if (p.y < 0.5 && Math.hypot(p.x - u.out[0], p.z - u.out[1]) < (this.indoors.kind === 'eolian' || this.indoors.kind === 'playhouse' ? 2.3 : 1.5)) { use('STEP OUTSIDE', () => this.exitDelve()); return; }
     // the bar is wider than a man's reach, and so is whoever stands behind it
     const [bx, bz] = u.bar, at = this.guests.find(g => g.tends), d = Math.hypot(p.x - bx, p.z - bz);
     const who = this.nearestPerson(1.6);
@@ -529,6 +542,7 @@ export const Indoors = {
     arm(this.player, 'lute');
     this.input.consume('KeyE', 'Pad_a', 'Mouse0', 'Space', 'Enter');
     this.ui.clearSpeech();
+    this.aimCamera(S.yaw + PI);
     this.moodIndoors(true);
     this.ui.bigTitle('THE HOUSE GOES QUIET', 'PLAY EACH NOTE AS IT REACHES THE MARK');
   },

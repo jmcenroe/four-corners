@@ -47,3 +47,27 @@ test('the debug hook is not in main.js', () => {
 test('nothing asks through a box the artifact frame refuses', () => {
   for (const f of files) assert.doesNotMatch(bare(text[f]), /(?<![\w.$])(?:confirm|alert|prompt)\(/, f);
 });
+
+test('every door that opens has a room behind it, and somebody to ask', () => {
+  const town = bare(text['town.js']);
+  const kinds = [...town.matchAll(/\bopens\([^;]*?'([a-z]+)',/g), ...town.matchAll(/\btavern\(-?\d+, -?\d+, '([a-z]+)'/g)].map(m => m[1]);
+  assert.ok(new Set(kinds).size >= 9, `only ${kinds} found: this check has stopped reading them`);
+  const hosts = text['indoors.js'].match(/const HOSTS = \{([\s\S]*?)\n\};/)[1];
+  for (const k of kinds) {
+    assert.match(text['rooms.js'], new RegExp(`\\n  ${k}: \\{|'${k}'`), `no room for ${k}`);
+    assert.match(hosts, new RegExp(`\\n  ${k}: \\{ who:`), `nobody at the bar in ${k}`);
+  }
+});
+
+test('nothing one part of the game calls itself is taken by another', () => {
+  const out = Object.create(null);
+  for (const f of ['bounds.js', 'wreck.js', 'indoors.js']) {
+    for (const m of bare(text[f]).split(/^export const \w+ = \{$/m).pop().matchAll(/^  (?:get )?([a-zA-Z_]+)\([^)]*\) \{/gm)) {
+      assert.ok(!out[m[1]], `${m[1]} is in ${out[m[1]]} and ${f}`);
+      out[m[1]] = f;
+    }
+  }
+  const game = bare(text['game.js']);
+  assert.ok(Object.keys(out).length > 50, 'this check has stopped reading them');
+  for (const n of Object.keys(out)) assert.doesNotMatch(game, new RegExp(`^  (?:async |get )?${n}\\(.*\\{|this\\.${n} = `, 'm'), `${n} is in game.js and ${out[n]}`);
+});

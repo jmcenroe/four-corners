@@ -286,6 +286,27 @@ function floorOf(k) {
 
 /* Tongues of fire, candle flames and daylight, which light themselves. */
 const FLAME = new THREE.SphereGeometry(1, 7, 6).scale(1, 1.7, 1);
+// one lick of a hearth fire: full near the foot, and drawn out to a point
+const TONGUE = new THREE.LatheGeometry([[0, 0], [0.7, 0.25], [0.95, 0.8], [0.8, 1.5], [0.45, 2.4], [0.16, 3.2], [0, 3.8]].map(([r, y]) => new THREE.Vector2(r, y)), 8);
+let BLOT = null;
+/** `n` soft shadows on the floor, in one draw. `put(i, x, y, z, rx, rz, yaw)`
+    lays one down. */
+export function makeShade(n) {
+  if (!BLOT) {
+    const S = 64, d = new Uint8Array(S * S * 4);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const r = Math.hypot(i - S / 2 + 0.5, j - S / 2 + 0.5) / (S / 2), q = Math.max(0, 1 - r);
+      d[(j * S + i) * 4 + 3] = 255 * q * q * (3 - 2 * q);
+    }
+    const t = new THREE.DataTexture(d, S, S); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+    BLOT = new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  }
+  const s = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), BLOT, Math.max(1, n)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), by = new THREE.Vector3();
+  s.frustumCulled = false; s.renderOrder = 1; s.count = n;
+  s.userData.put = (i, x, y, z, rx, rz, yaw = 0) => { s.setMatrixAt(i, M.compose(at.set(x, y + 0.012, z), Q.setFromAxisAngle(up, yaw), by.set(rx, 1, rz))); s.instanceMatrix.needsUpdate = true; };
+  return s;
+}
+
 function finish(k, o) {
   const { g, m } = k;
   m.finish(g);
@@ -294,6 +315,14 @@ function finish(k, o) {
     k.flames.forEach(([x, y, z, s], i) => f.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)));
     f.frustumCulled = false; g.add(f);
   }
+  /* No sun comes in to throw a shadow, so whatever stands on a floor is given
+     a soft dark place to stand in. Without it the furniture floats. */
+  const shade = [];
+  for (const [x, z, r, , lo] of k.rounds) if (r < 1.2) shade.push([x, lo || 0, z, r * 1.75, r * 1.75, 0]);
+  for (const b of k.bars) if (b.hw < 4 && b.hd < 4) shade.push([b.x, b.lo || 0, b.z, b.hw * 1.12 + 0.28, b.hd * 1.12 + 0.28, b.rot]);
+  const under = makeShade(shade.length);
+  shade.forEach((q, i) => under.userData.put(i, ...q));
+  g.add(under);
   let panes = null;
   if (k.panes.length) {
     const p = [], b = new THREE.BufferGeometry();
@@ -304,7 +333,7 @@ function finish(k, o) {
   }
   const fires = k.fires.map(([x, y, z]) => {
     const f = new THREE.Group(); f.position.set(x, y, z);
-    for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(FLAME, new THREE.MeshBasicMaterial({ color: [0xff7a24, 0xffa63c, 0xffd070][i % 3], transparent: true, opacity: 0.8, depthWrite: false })); t.userData.at = [(i - 3) * 0.1, 0, (i % 2) * 0.1 - 0.05, 0.13 - Math.abs(i - 3) * 0.02]; f.add(t); }
+    for (let i = 0; i < 9; i++) { const t = new THREE.Mesh(TONGUE, new THREE.MeshBasicMaterial({ color: [0xd8480c, 0xf07818, 0xe8a040][i % 3], transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); t.userData.at = [(i - 4) * 0.075, 0, (i % 3) * 0.07 - 0.07, 0.115 - Math.abs(i - 4) * 0.014]; f.add(t); }
     g.add(f); return f;
   });
   /* As many lamps as a delve has, so that shaders already written will do. */
@@ -412,14 +441,14 @@ export function makeEolian() {
   for (const [q, c] of [[120, 2], [155, 3], [330, 2]]) { const [x, , z] = at(10.6, g(q)); k.table(x, z, Y2, 0.4, c); }
   for (const q of [95, 140, 184, 0, 78]) { const [x, , z] = at(R2 + 0.5, g(q)); k.spot(x, z, g(q) + PI, { y: Y2, lean: true }); }
 
-  k.light(-5.4, 4.6, 0, 1.5, 13, 0xffd9a4); k.light(0, 7.0, 0, 1.5, 26, 0xffc98c);
-  k.light(8.8, 2.9, 0, 0.9, 12, 0xffb476); k.light(1, 2.9, 8.6, 0.8, 13, 0xffb476); k.light(1, 2.9, -8.6, 0.8, 13, 0xffb476);
+  k.light(-5.4, 4.8, 0, 2.4, 9, 0xffd9a4); k.light(0, 7.0, 0, 0.8, 26, 0xffb878);
+  k.light(8.8, 2.7, 0, 0.9, 9, 0xffa860); k.light(1, 2.7, 8.6, 0.75, 9, 0xffa860); k.light(1, 2.7, -8.6, 0.75, 9, 0xffa860);
   const [kx, , kz] = at(10.0, g(84)), [tx, , tz] = at(7.8, g(132));
   return finish(k, {
     kind: 'eolian', sides: sidesOf(12, A), high: 14, start: [0, 9.6, PI], out: [0, 11.4], see: [-6.6, 0],
     stage: { x: -6.5, y: SY, z: 0, yaw: PI / 2, from: [-10.3, 0], players: 'music' }, bar: [kx, kz, g(84) + PI],
     host: [tx, tz, g(132) + PI + 1.3], view: { from: [-0.6, 3.2, 3.6], at: [-6.4, 1.9, 0] },
-    amb: [0xffd9b0, 0.62], key: [0xffe0b8, 0.35, [4, 14, 5]], fog: [0x1a100a, 18, 60],
+    amb: [0xd8b8a8, 0.30], key: [0xffe0b8, 0.10, [4, 14, 5]], fog: [0x1a100a, 18, 60],
   });
 }
 
@@ -495,12 +524,12 @@ export function makePlayhouse() {
   m.at(-3.4, 0, 8.2, PI * 0.86, () => { m.box(0, 0.5, 0, 1.5, 1.0, 0.6, L.PLANK, 0x9a7450, { skip: 'd' }); k.barrel(1.2, 0, -0.2, 0.32, 0.9); k.candle(-0.4, 1.0, 0); k.mug(0.2, 1.0, 0.1); k.mug(0.38, 1.0, -0.06); });
   k.solid(-3.4, 8.2, 0.78, 0.32, PI * 0.86, -1, 1.05); k.post(-4.4, 7.9, 0.35, -1, 1);
 
-  k.light(0, 4.6, -3.2, 1.6, 15, 0xffdca8); k.light(0, 8.6, 1.5, 1.1, 24, 0xffe6c8);
-  k.light(7.5, 2.6, 3, 0.6, 11); k.light(-7.5, 2.6, 3, 0.6, 11); k.light(0, 2.6, 8.4, 0.6, 11);
+  k.light(0, 4.6, -3.2, 1.3, 11, 0xffdca8); k.light(0, 8.6, 1.5, 0.45, 24, 0xffe6c8);
+  k.light(7.5, 2.6, 3, 0.45, 9); k.light(-7.5, 2.6, 3, 0.45, 9); k.light(0, 2.6, 8.4, 0.45, 9);
   return finish(k, {
     kind: 'playhouse', sides: sidesOf(8, A), high: 11.4, start: [0, 8.6, PI], out: [0, 10.2], see: [0, -5],
     stage: { x: 0, y: SY, z: -4.8, yaw: 0, from: [0, -7.1], players: 'play' }, bar: [-3.75, 9.1, PI * 0.86],
-    amb: [0xffead0, 0.7], key: [0xfff0dc, 0.45, [2, 14, 6]], fog: [0x14110e, 20, 60], open: true,
+    amb: [0xe6e2e0, 0.30], key: [0xfff0dc, 0.34, [2, 14, 6]], fog: [0x14110e, 20, 60], open: true,
   });
 }
 
@@ -606,12 +635,12 @@ export function makeTaproom(kind, seed = 1) {
   m.as('trim', () => { for (let i = 0; i < 6; i++) m.box(0, H - 0.13, -D + (i + 0.5) * S.d / 6, S.w, 0.24, 0.2, L.BEAM, DARK, { skip: 'ulr' }); m.box(X(-W * 0.12), H - 0.32, 0, 0.26, 0.28, S.d, L.BEAM, DARK, { skip: 'fb' }); });
   for (const z of [-D * 0.42, D * 0.42]) { const x = X(-W * 0.12); m.as('trim', () => { m.box(x, H / 2, z, 0.22, H, 0.22, L.BEAM, DARK, { skip: 'ud' }); }); k.solid(x, z, 0.13, 0.13); }
 
-  k.light(X(-W + 1.3), 1.0, 0, 1.5, 12, 0xff9a4c); k.light(X(-0.4), 2.5, 0.2, 1.0, 13, 0xffc487);
+  k.light(X(-W + 1.3), 1.0, 0, 1.6, 9, 0xff8a3c); k.light(X(-0.4), 2.4, 0.2, 0.85, 11, 0xffb878);
   k.light(X(bx + 0.9), 2.5, 0, 0.8, 9, 0xffb878); k.light(X(-W * 0.4), 2.4, D - 1.4, 0.45, 8, 0xffb878); k.light(X(W * 0.3), 2.4, -D + 1.6, 0.45, 8, 0xffb878);
   return finish(k, {
     kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - 1.7, PI], out: [0, D - 0.5], see: null, few: !!S.few,
     stage: stage && { x: X(stage[0]), y: 0.16, z: stage[1], yaw: X(1) * 2.4, sit: SEAT, players: S.teller ? 'teller' : 'house' }, bar: [X(bx + 0.72), 0, X(-1) * PI / 2],
-    amb: [0xffd6a8, 0.55], key: [0xffdcb0, 0.3, [3, 12, 5]], fog: [0x160e08, 14, 44],
+    amb: [0xd8b8a0, 0.30], key: [0xffdcb0, 0.10, [3, 12, 5]], fog: [0x160e08, 14, 44],
   });
 }
 

@@ -68,7 +68,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
 | `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
-| `town.js` | the five towns: houses, walls, shops, street things, plans |
+| `town.js` | the five towns and the wayside inn: houses, walls, shops, doors that open, plans |
+| `rooms.js` | the insides: the Eolian, the playhouse and seven kinds of taproom, each one built whole |
+| `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
@@ -247,14 +249,32 @@ it playable on a phone.
   road a town holds level when that is less than `r`. Its greystone is
   between the bridge and the town, and small places keep 14 m from any
   greystone. `LAMPS` gives the court its reddish sympathy lamps, `CROWDS` its
-  players. The Eolian and the playhouse have no inside yet, and the outside
-  stair at the butcher's is solid, not climbed.
+  players. The outside stair at the butcher's is solid, not climbed.
 - **The Eolian is a round hall, not a mansion.** J pictured it like the
   playhouse. The book gives no outside, only the room: a round stage with
   galleries circling it on three levels. So `musicHall` is twelve sides, the
   third gallery stands up through the roof as a ring of windows, and the
   silver pipes hang on the porch. Brown shingle, straight slopes: flared and
   green, the two roofs read as a pagoda.
+- **An inside is a delve with better manners.** `mode` is 'delve' in there and
+  `indoors` is the door he came by. J asked that every inn, tavern and music
+  hall open, so a town or an inn lists `userData.venues` and `INNS` in
+  `rooms.js` says what is behind each kind: a new tavern is a line in each,
+  and one in `HOSTS`. `stepInto` is the way into any room, the Archives too.
+- **`here` is where he is on the map.** Indoors and underground `p.x` and `p.z`
+  are places in the room. Coin, towns, bearings and both maps ask `here`.
+- **A room says what it is**: `floor(x, z, from, foot)`, `sides` and `high`,
+  `bars` and `rounds` with a bottom and a top. Three floors lie over one
+  another, so whatever asks for a floor or a wall has to say how high it is.
+  `u.hull` is a few hundred triangles given by hand for the camera.
+- **Nothing throws a shadow in there.** `makeShade` lays a soft dark place under
+  every piece of furniture and everybody, in two draws. Without it all floats.
+- **Five lamps in every room**, as in a delve, or the shaders are written again.
+- **A tavern in a town takes a house that was there** (`tavern` in `town.js`),
+  the nearest to where it is wanted whose door is clear, and rolls no dice.
+- **What he plays at the Eolian is judged on 54 notes**, three quarters to win,
+  and a string goes two thirds through. A talent to try, once a day; after
+  that he plays for coin. `f.pipes`. The jot at the door is never a bar.
 - **Marble figures are one lathe each, with round arms rooted in the shoulder.** Put
   together out of parts, heads and arms came away from the body.
 - **Everything is solid, for everyone.** `pushOutOfSolids` in `bounds.js`

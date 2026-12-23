@@ -31,6 +31,8 @@ test('a file comes back as it was written, and a missing field gets its default'
   kept.set(key, JSON.stringify([{ used: true, name: 'OLD', talents: 5 }]));
   const old = new SaveStore().loadLocal()[0];
   assert.equal(old.maxHearts, BLANK().maxHearts);
+  assert.equal(old.pipes, 0);              // he has still to win them
+  assert.deepEqual(old.news, {});
   assert.equal(old.purse.drabs, 5);
 
   kept.set(key, 'not json');

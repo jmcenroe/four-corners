@@ -28,6 +28,9 @@ the books talk about them, as near as can be told.
 |---|---|
 | **The University** | The centre of the map and the end of the game's long thread. Archives, Mains, the Fishery, the Medica, and one blunt tower. |
 | **Imre** | Across the Omethi from the University. Music, money, and the Eolian. A cobbled court with a fountain, the players' house, a green with an open stage, and lamps from the Artificery that burn a little red. |
+| **The Eolian** | A round stage across from a curved bar, two galleries, Stanchion on his stool, and a talent to try for the silver pipes. |
+| **The Half-Mast** | A bar on Tarbean's waterside, where Skarpi tells one story a day for a drink. The stories are ours. |
+| **The other taverns** | The Spare String, the Tallow Wick, the Third Bell, the Under Stair and the wayside inns are ours, names and all. So are the three plays at the playhouse. |
 | **The Great Stone Bridge** | Where the Great Stone Road crosses the canyon of the Omethi, between Imre and the University. One vast old arch. |
 | **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. |
 | **Severen** | The Maer's city, in the south of Vintas, built on a cliff in two tiers. |
