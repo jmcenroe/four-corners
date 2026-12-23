@@ -440,7 +440,7 @@ let ATLAS = null;
 const SQUARE = {
   leaf: [0, 0], needle: [1, 0], spray: [2, 0], strand: [3, 0],
   bark: [0, 1], frond: [1, 1], tuft: [2, 1], pale: [3, 1],
-  twig: [0, 2],
+  twig: [0, 2], berry: [1, 2],
 };
 /** Where a point of one of the squares is on the whole sheet. Kept in from
     the edges, or the small mips bleed one square into the next. */
@@ -581,6 +581,21 @@ export function leafAtlas() {
     fork(ex, ey, a - 0.12 - rnd() * 0.42, l * (0.70 + rnd() * 0.12), Math.max(2, w - 1));
   };
   for (const a of [0.75, 1.25, 1.75, 2.35]) fork(Q / 2, 5, a, 50, 5);
+
+  /* a bunch of berries, each a round thing with a light side. Pale, because
+     the same bunch is flower in spring. Cut out of leaves and dyed red it
+     was a branch turned early, on a tree in the middle of summer. */
+  for (let i = 0; i < 46; i++) {
+    const a = i * 2.39996, d = Math.sqrt((i + 0.4) / 46) * Q * 0.40, r = 10 + rnd() * 4;
+    const x = Q / 2 + Math.cos(a) * d, y = Q / 2 + Math.sin(a) * d;
+    if (i % 3 === 0) twig(Q, Q * 2, Q / 2, 6, x, y, 2);
+    for (let j = Math.floor(y - r); j <= y + r; j++) for (let q = Math.floor(x - r); q <= x + r; q++) {
+      const e = 1 - Math.hypot(q - x, j - y) / r;
+      if (e <= 0 || q < 3 || j < 3 || q >= Q - 3 || j >= Q - 3) continue;
+      const k = ((Q * 2 + j) * S + Q + q) * 4, lit = 0.62 + 0.38 * Math.min(1, e * 1.6) + ((j - y) - (q - x)) / r * 0.10;
+      px[k] = px[k + 1] = px[k + 2] = lit; px[k + 3] = Math.min(1, e * r * 0.5);
+    }
+  }
 
   // under the holes, the colour of a leaf, so an edge does not go dark
   for (let i = 0; i < S * H; i++) if (px[i * 4 + 3] === 0) { px[i * 4] = 0.79; px[i * 4 + 1] = 0.72; px[i * 4 + 2] = 0.53; }

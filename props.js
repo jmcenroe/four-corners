@@ -481,6 +481,7 @@ export function makeDelveRoom(variant) {
       const c = mesh(g, new THREE.BoxGeometry(0.16, 1.2 + (i % 3) * 0.6, 0.1), toon(0x22242c),
         -2.4 + i * 0.8, 2.2 + (i % 2) * 0.8, -5.38);
       c.rotation.z = (i % 2 ? 1 : -1) * 0.4;
+      w.attach(c);                 // the cracks go when the wall does
     }
     pieces.crackedWall = w;
   } else if (variant === 1) {
