@@ -1564,16 +1564,16 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     });
 
   } else {
-    /* The grid: Tarbean, a port, and Atur, an old city with the Great
-       Stone Road running through it. Blocks of houses back to back in
+    /* The grid: Tarbean, a port, and Atur, an old city beside the Great
+       Stone Road. Blocks of houses back to back in
        rows, packed against a rectangular wall. The same bones, and
        nothing else the same. */
-    const W = radius * 1.35, D = radius * 1.15, w2 = W * 0.62, d2 = D * 0.66, old = through !== null;
+    const W = radius * 1.35, D = radius * 1.15, w2 = W * 0.62, d2 = D * 0.66, old = !!site && site.name === 'ATUR';
     const SPAN = 9;
 
     /* The second way in: where the road from `through` meets the wall. A
        bearing that lands on the front wall is left to the main gate. */
-    if (old) {
+    if (through !== null) {
       const dx = Math.sin(through), dz = Math.cos(through);
       const tx = w2 / Math.max(1e-6, Math.abs(dx)), tz = d2 / Math.max(1e-6, Math.abs(dz));
       const side = tx < tz ? (dx < 0 ? 'left' : 'right') : (dz < 0 ? 'back' : null), run = Math.min(tx, tz);
