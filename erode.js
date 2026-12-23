@@ -207,25 +207,32 @@ export function flowMap(h, N) {
   for (let b = 0; b < B; b++) { const c = counts[b]; counts[b] = run; run += c; }
   for (let i = 0; i < coarse.length; i++) idx[counts[bucket[i]]++] = i;
 
+  /* Each cell shares its water among all the lower neighbours, the steeper
+     the more. Handing all of it to one of four could only ever draw lines
+     along the grid, and ruled dark stripes straight down every hill. */
+  const near = [-1, 1, -M, M, -M - 1, -M + 1, M - 1, M + 1], share = new Float64Array(8);
   for (let n = 0; n < idx.length; n++) {
     const k = idx[n];
     const j = (k / M) | 0, i = k - j * M;
     if (i < 1 || j < 1 || i >= M - 1 || j >= M - 1) continue;
-    const c = coarse[k];
-    let best = -1, bestDrop = 0;
-    const nk0 = k - 1, nk1 = k + 1, nk2 = k - M, nk3 = k + M;
-    let d = c - coarse[nk0]; if (d > bestDrop) { bestDrop = d; best = nk0; }
-    d = c - coarse[nk1]; if (d > bestDrop) { bestDrop = d; best = nk1; }
-    d = c - coarse[nk2]; if (d > bestDrop) { bestDrop = d; best = nk2; }
-    d = c - coarse[nk3]; if (d > bestDrop) { bestDrop = d; best = nk3; }
-    if (best >= 0) flow[best] += flow[k];
+    let all = 0;
+    for (let q = 0; q < 8; q++) {
+      const d = (coarse[k] - coarse[k + near[q]]) * (q < 4 ? 1 : Math.SQRT1_2);
+      all += share[q] = d > 0 ? d * d * d : 0;
+    }
+    if (all > 0) for (let q = 0; q < 8; q++) flow[k + near[q]] += flow[k] * share[q] / all;
   }
 
   // back up to the full grid so callers can sample it like the height field
+  // smoothly, or a stream comes back as a flight of eight-metre steps
   const out = new Float32Array(N * N);
   for (let j = 0; j < N; j++) {
-    const sj = Math.min(M - 1, j >> 1);
-    for (let i = 0; i < N; i++) out[j * N + i] = flow[sj * M + Math.min(M - 1, i >> 1)];
+    const y = Math.max(0, Math.min(M - 1.001, j / 2 - 0.25)), sj = y | 0, fy = y - sj;
+    for (let i = 0; i < N; i++) {
+      const x = Math.max(0, Math.min(M - 1.001, i / 2 - 0.25)), si = x | 0, fx = x - si, k = sj * M + si;
+      out[j * N + i] = (flow[k] * (1 - fx) + flow[k + 1] * fx) * (1 - fy)
+        + (flow[k + M] * (1 - fx) + flow[k + M + 1] * fx) * fy;
+    }
   }
   return out;
 }

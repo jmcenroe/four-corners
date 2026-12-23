@@ -129,20 +129,11 @@ export function tickLook(t, cloud, cam) {
   if (cam) setTriCamera(cam.x, cam.y, cam.z);
 }
 
-function addCloudShadow(mat) {
-  const prev = mat.onBeforeCompile;
-  mat.onBeforeCompile = shader => {
-    if (prev) prev(shader);
-    shader.uniforms.uSkyTime = SKYCLOCK.uTime;
-    shader.uniforms.uCloudAmt = SKYCLOCK.uCloud;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vCloudPos;`)
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-        vCloudPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vCloudPos; uniform float uSkyTime; uniform float uCloudAmt;
+/* `leaves` works the shade out once a corner instead of once a pixel. A
+   cloud is hundreds of metres across and a leaf card is not, and a wood is
+   drawn over itself many times, so nobody can tell but the graphics chip. */
+const CLOUD_GLSL = `
+        uniform float uSkyTime; uniform float uCloudAmt;
         float ch(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         }
@@ -151,18 +142,41 @@ function addCloudShadow(mat) {
           f = f * f * (3.0 - 2.0 * f);
           return mix(mix(ch(i), ch(i + vec2(1,0)), f.x),
                      mix(ch(i + vec2(0,1)), ch(i + vec2(1,1)), f.x), f.y);
-        }`)
-      .replace('#include <tonemapping_fragment>', `
-        {
-          vec2 cp = vCloudPos.xz * 0.0021 + vec2(uSkyTime * 0.0065, uSkyTime * 0.0032);
-          float c = cn(cp) * 0.6 + cn(cp * 2.3) * 0.3 + cn(cp * 5.1) * 0.1;
-          float shade = smoothstep(0.42, 0.72, c) * uCloudAmt * 0.55;
-          gl_FragColor.rgb *= (1.0 - shade);
         }
+        float cloudShade(vec2 at) {
+          vec2 cp = at * 0.0021 + vec2(uSkyTime * 0.0065, uSkyTime * 0.0032);
+          float c = cn(cp) * 0.6 + cn(cp * 2.3) * 0.3 + cn(cp * 5.1) * 0.1;
+          return smoothstep(0.42, 0.72, c) * uCloudAmt * 0.55;
+        }`;
+function addCloudShadow(mat, leaves = false) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = shader => {
+    if (prev) prev(shader);
+    shader.uniforms.uSkyTime = SKYCLOCK.uTime;
+    shader.uniforms.uCloudAmt = SKYCLOCK.uCloud;
+    // every tuft and tree is an instance: without its own matrix they would
+    // all stand at the origin and darken together
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        ${leaves ? CLOUD_GLSL + ' varying float vCloudShade;' : 'varying vec2 vCloudPos;'}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        {
+          vec4 cloudAt = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            cloudAt = instanceMatrix * cloudAt;
+          #endif
+          cloudAt = modelMatrix * cloudAt;
+          ${leaves ? 'vCloudShade = cloudShade(cloudAt.xz);' : 'vCloudPos = cloudAt.xz;'}
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        ${leaves ? 'varying float vCloudShade;' : CLOUD_GLSL + ' varying vec2 vCloudPos;'}`)
+      .replace('#include <tonemapping_fragment>', `
+        gl_FragColor.rgb *= 1.0 - ${leaves ? 'vCloudShade' : 'cloudShade(vCloudPos)'};
         #include <tonemapping_fragment>`);   // before the haze, which no cloud darkens
   };
   const key = mat.customProgramCacheKey;
-  mat.customProgramCacheKey = () => 'cloud' + (key ? key.call(mat) : '');
+  mat.customProgramCacheKey = () => (leaves ? 'cloudleaf' : 'cloud') + (key ? key.call(mat) : '');
   return mat;
 }
 
@@ -288,12 +302,15 @@ function build(req) {
     const grain = req.grain ?? (req.kind === 'metal' || req.kind === 'brass' ? 0.12 : 0.18);
     if (!textured && grain > 0) addGrain(m, grain);
     if (textured) triplanar(m, req.kind);
-    if (req.kind === 'ground' || req.kind === 'foliage') addCloudShadow(m);
+    if (req.kind === 'ground') addCloudShadow(m);
   }
   m.userData.look = req;
   if (req._decorate) req._decorate(m);
   // after the decorator, which replaces the compile hook rather than adding to it
-  if (req.kind === 'foliage') addLeafLight(m);
+  if (req.kind === 'foliage') {
+    if (MODE !== 'ink') addCloudShadow(m, true);
+    addLeafLight(m);
+  }
   if (MODE !== 'ink') addAir(m);
   live.add(m);
   if (key) TRI_CACHE.set(key, m);

@@ -124,14 +124,13 @@ export class SaveStore {
 
   async connect() {
     if (!window.claude || typeof window.claude.use !== 'function') { this._setStatus('local'); return false; }
-    let settled = false;
-    const timeout = new Promise(res => setTimeout(() => { if (!settled) res([null, null]); }, CONNECT_TIMEOUT));
+    let timer;
+    const timeout = new Promise(res => { timer = setTimeout(() => res([null, null]), CONNECT_TIMEOUT); });
     try {
       const [db, user] = await Promise.race([
         Promise.all([window.claude.use('db'), window.claude.use('user')]),
         timeout,
       ]);
-      settled = true;
       if (!db || !user) { this._setStatus('local'); return false; }
       this.db = db;
       this.uid = await user.id();
@@ -142,9 +141,10 @@ export class SaveStore {
       this._setStatus('cloud');
       return true;
     } catch (e) {
-      settled = true;
       this._setStatus('local');
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

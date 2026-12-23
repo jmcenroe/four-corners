@@ -854,6 +854,28 @@ class Input {
   endFrame() { this.pressed = {}; this.lookDX = 0; this.lookDY = 0; this.zoom = 0; }
 }
 
+/* The open world's scene, which notices lamps as they come and go so that
+   nobody has to walk the whole of it looking for them every frame. A lamp
+   counts when what carries it joins the scene; one hung on something
+   already standing there has to be shown to `keepLamps`. */
+class World extends THREE.Scene {
+  constructor() { super(); this.lamps = new Set(); }
+  add(...objs) { super.add(...objs); for (const o of objs) this.keepLamps(o); return this; }
+  remove(...objs) {
+    super.remove(...objs);
+    if (this.lamps.size) for (const o of objs) o.traverse(l => this.lamps.delete(l));
+    return this;
+  }
+  keepLamps(obj) {
+    obj.traverse(l => {
+      if (!l.isPointLight || l.userData.lent) return;
+      l.layers.set(LAMP_LAYER);
+      l.userData.at = new THREE.Vector3();
+      this.lamps.add(l);
+    });
+  }
+}
+
 /* ============================================================
    Game
    ============================================================ */
@@ -912,7 +934,7 @@ export class Game {
        z-fighting shimmer across the whole landscape. Fog is opaque by
        1600 m, so nothing beyond 1800 was ever visible to begin with. */
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 1800);
-    this.scene = new THREE.Scene();
+    this.scene = new World();
     this.gradient = makeToonGradient(5);
     setActorGradient(this.gradient);
     setPropGradient(this.gradient);
@@ -950,6 +972,7 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.post) this.post.resize(w, h);
+    this._resized = true;       // and the canvas is blank until something draws
   }
 
   /* ---------------- boot ---------------- */
@@ -1477,7 +1500,11 @@ export class Game {
         }
         const make = PADDED[poi.kind];
         if (!make) continue;
-        if (radius[poi.kind] === undefined) radius[poi.kind] = basePad(make()) * 1.1;
+        if (radius[poi.kind] === undefined) {
+          const gauge = make();          // built to be measured, and never drawn
+          radius[poi.kind] = basePad(gauge) * 1.1;
+          gauge.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        }
         poi.r = radius[poi.kind];
         sites.push(poi);
       }
@@ -1492,6 +1519,7 @@ export class Game {
       this.sea = new Sea(this.scene, bakedField());
       if (!this.sky) {
         this.sky = new Sky(this.scene);
+        this.sky.dayLength = this.ui.dayMinutes * 60;
         this.rain = new Rain(this.scene);
       }
     });
@@ -1562,6 +1590,16 @@ export class Game {
     if (this.kerbs) this.kerbs.update(this.p.x, this.p.z, 999);
     this.refreshProps(true);
 
+    /* The land under an old file can have changed since it was written, and
+       a file can be closed out at sea. Only now are the walls and the trees
+       there to be checked against. */
+    const [sx, sz] = this.standingGround(this.p.x, this.p.z);
+    if (sx !== this.p.x || sz !== this.p.z) this.setDownAt(sx, sz);
+    if (this.f.hearts <= 0) {          // the file was last written by dying
+      this.f.hearts = this.f.maxHearts;
+      this.f.alar = this.alarCap;
+    }
+
     this.state = 'play';
     this.ui.hideMenus();
     this.ui.setHudVisible(true);
@@ -1571,12 +1609,19 @@ export class Game {
     this.ui.toast('THE ROAD IS OPEN, ' + this.f.name);
   }
 
-  async save() {
-    this.f.pos = [this.p.x, this.p.z];
-    this.f.yaw = this.p.yaw;
+  /** `dying` keeps the last safe place on file, since that is where you
+      come back, and says nothing over the death screen. */
+  async save(dying) {
+    if (!dying) {
+      // underground, p.x and p.z are places in the room, not in the world
+      const out = this.mode === 'delve' && this.savedOverworldPos;
+      this.f.pos = out ? [out[0], out[1] + 5] : [this.p.x, this.p.z];
+      this.f.yaw = this.p.yaw;
+    }
     this.f.timeOfDay = this.sky.time;
     const res = await this.store.write(this.slot, JSON.parse(JSON.stringify(this.f)));
     this.ui.setFiles(this.store.files);
+    if (dying) return;
     this.ui.toast(res === 'cloud' ? 'ADVENTURE LOG SYNCED' : 'SAVED ON THIS DEVICE');
     this.audio.sfx('save');
   }
@@ -1795,6 +1840,7 @@ export class Game {
       node.light = new THREE.PointLight(0xffb44a, 2.6, 60, 1.5);
       node.light.position.y = 13;
       node.obj.add(node.light);
+      if (node.obj.parent === this.scene) this.scene.keepLamps(node.light);
     }
   }
   litDelve(node) {
@@ -1803,6 +1849,7 @@ export class Game {
       node.light = new THREE.PointLight(0xffb44a, 2.0, 24, 1.6);
       node.light.position.y = 4;
       node.obj.add(node.light);
+      if (node.obj.parent === this.scene) this.scene.keepLamps(node.light);
     }
   }
 
@@ -1918,7 +1965,10 @@ export class Game {
     const frame = now => {
       let dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      this.governQuality(dt);
+      /* Only play is worth judging. A menu is light and a loading screen is
+         not a frame rate, and the tier they led to was remembered. */
+      if (this.state === 'play') this.governQuality(dt);
+      else this._frameLog.length = 0;
       this.time += dt;
       this.input.pollPad();
       try { this.update(dt); } catch (err) { console.error(err); }
@@ -1936,6 +1986,7 @@ export class Game {
       this.ui.toast(this.audio.muted ? 'SOUND OFF' : 'SOUND ON');
       const box = document.getElementById('optMute');
       if (box) box.checked = !this.audio.muted;   // the options pane must agree
+      this.ui.keepOption('sound', !this.audio.muted);
     }
 
     if (this.state === 'title' || this.state === 'loading') {
@@ -1954,9 +2005,11 @@ export class Game {
     if (this.state === 'map') {
       if (inp.hit('Escape') || inp.hit('Tab') || inp.hit('Pad_select')) this.closeMap();
       else this.ui.steerMap(inp, dt);
-      /* The world is only a blur behind the paper. Leave its last frame up
-         while the map is moving, so a slow machine has that time for the map. */
-      if (performance.now() - (this.ui.mapMovedAt || 0) > 250) this.renderWorld(dt, 0);
+      /* The world is only a blur behind the paper, so its last frame stays
+         up for as long as the map does and the machine has the time for the
+         map. The hour stands still with it. Only a resize, which wipes the
+         canvas, asks for another. */
+      if (this._resized) this.renderWorld(0, 0);
       return;
     }
 
@@ -2011,6 +2064,7 @@ export class Game {
   }
 
   renderWorld(dt, sdt) {
+    this._resized = false;
     const camPos = this.camera.position;
     if (this.mode === 'delve') {
       AIR.uAirGlow.value.setScalar(0);     // no sun in the air down here; the sky puts it back
@@ -2097,16 +2151,16 @@ export class Game {
     }
     const lamps = this._lamps || (this._lamps = []);
     lamps.length = 0;
-    this.scene.traverseVisible(o => {
-      if (!o.isPointLight || o.userData.lent) return;
-      o.layers.set(LAMP_LAYER);
-      const at = o.userData.at || (o.userData.at = new THREE.Vector3());
-      o.getWorldPosition(at);
+    for (const o of this.scene.lamps) {
+      let seen = o;
+      while (seen && seen.visible) seen = seen.parent;
+      if (seen) continue;                    // it, or what it hangs on, is hidden
+      const at = o.getWorldPosition(o.userData.at);
       // near counts, and so does reach: a big light far off can still matter
       o.userData.rank = Math.hypot(at.x - this.p.x, at.y - this.p.y, at.z - this.p.z)
         - o.distance - o.intensity * 2;
       lamps.push(o);
-    });
+    }
     lamps.sort((a, b) => a.userData.rank - b.userData.rank);
     const edge = lamps.length > N ? lamps[N].userData.rank : Infinity;
     for (let i = 0; i < pool.length; i++) {
@@ -2532,6 +2586,11 @@ export class Game {
     /* ----- swimming ----- */
     if (inWater && p.state !== 'climb') {
       p.state = 'swim';
+      if (p.dodgeT > 0) {
+        // the water takes a dodge off him, or he skims on across it
+        const k = Math.min(1, SWIM_SPEED / Math.max(0.01, Math.hypot(p.vx, p.vz)));
+        p.vx *= k; p.vz *= k; p.dodgeT = 0;
+      }
       if (p.wasState !== 'swim') {
         /* His root goes to the surface; the picture of him gets there on a
            spring, so a fall carries him under and he bobs back. */
@@ -2554,9 +2613,15 @@ export class Game {
       if (this.f.alar <= 0) {
         this.damagePlayer(1, p.x, p.z, true);
         this.f.alar = 0.3;
-        // wash up at the nearest shore
-        const a = Math.atan2(p.z, p.x);
-        p.x -= Math.cos(a) * 6; p.z -= Math.sin(a) * 6;
+        // and the water leaves him on the nearest ground he can stand on
+        const [sx, sz] = this.standingGround(p.x, p.z);
+        if (this.state !== 'dead' && (sx !== p.x || sz !== p.z)) {
+          this.setDownAt(sx, sz);
+          p.state = 'idle'; p.grounded = true;
+          p.wetT = 3;
+          this.finishPlayerFrame(dt, p.y, false);
+          return;
+        }
       }
       this.moveWithCollision(dt);
       p.wetT = 3;
@@ -2955,6 +3020,38 @@ export class Game {
     return out;
   }
 
+  /** The nearest place to (x, z) a person can stand: out of the water, clear
+      of anything solid, and not on a face he would slide off. Where he
+      already is counts however steep it is. */
+  standingGround(x, z) {
+    const spot = [0, 0], lim = WORLD.extent * 0.48, brush = this.p.brush;
+    const clear = (px, pz) => {
+      if (heightAt(px, pz) < WORLD.seaLevel - 0.3) return false;
+      this.pushOutOfSolids(px, pz, PLAYER_R, spot);
+      return Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
+    };
+    let found = clear(x, z) ? [x, z] : null;
+    for (let r = 2; !found && r < 2000; r += r < 60 ? 2 : 6) {
+      const n = Math.max(8, Math.round(TAU * r / (r < 60 ? 2 : 6)));
+      for (let i = 0; i < n && !found; i++) {
+        const px = x + Math.cos(i / n * TAU) * r, pz = z + Math.sin(i / n * TAU) * r;
+        if (Math.abs(px) > lim || Math.abs(pz) > lim) continue;
+        if (heightAt(px, pz) < WORLD.seaLevel - 0.3 || slopeAt(px, pz, 2).steep > 0.18) continue;
+        if (clear(px, pz)) found = [px, pz];
+      }
+    }
+    this.p.brush = brush;
+    return found || [x, z];
+  }
+
+  /** Put him down somewhere else, with the land there to receive him. */
+  setDownAt(x, z) {
+    const p = this.p, far = Math.hypot(x - p.x, z - p.z) > 40;
+    p.x = x; p.z = z; p.y = heightAt(x, z) + 0.2;
+    p.vx = p.vy = p.vz = 0; p.rise = p.riseV = 0;
+    if (far) this.terrain.prime(x, z);
+  }
+
   moveWithCollision(dt) {
     const p = this.p;
     let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
@@ -3202,6 +3299,8 @@ export class Game {
     this.audio.setMood('night');
     this.f.deaths++;
     this.f.nameLost = 1;
+    // written down at once, or a reload is the cheap way to keep your name
+    this.save(true);
     this.ui.showGameOver(this);
   }
 
@@ -3577,9 +3676,8 @@ export class Game {
       const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1),
         new THREE.MeshBasicMaterial({ color: e.tier % 4 === 1 ? 0x6fc8ff : 0xff8a3a }));
       orb.position.copy(from);
+      orb.add(new THREE.PointLight(0xff9a50, 2, 12, 1.6));   // before it joins the scene
       scene.add(orb);
-      const l = new THREE.PointLight(0xff9a50, 2, 12, 1.6);
-      orb.add(l);
       this.projectiles.push({ kind: 'magic', obj: orb, from: 'enemy', scene, v: dir.multiplyScalar(18), t: 0, life: 3.4, dmg: e.dmg });
       this.audio.sfx('bow_shoot', { vol: 0.5 });
     }
@@ -4833,7 +4931,7 @@ export class Game {
       this.audio.sfx('upgrade'); this.ui.bigTitle('A STRONGER BODY'); this.save();
     };
     const grantVessel = () => {
-      f.maxAlar = Math.min(3, f.maxAlar + 0.4); f.alar = f.maxAlar;
+      f.maxAlar = Math.min(3, f.maxAlar + 0.4); f.alar = this.alarCap;
       this.audio.sfx('upgrade'); this.ui.bigTitle('A DEEPER ALAR'); this.save();
     };
 
