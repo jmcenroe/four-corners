@@ -70,6 +70,15 @@ export function checkLand(seed) {
       assert.equal(new Set(named).size, named.length, 'two places share a name');
     });
 
+    await t.test('the University hill can be walked up from the bridge', () => {
+      const U = W.UNIVERSITY, B = W.BRIDGE, far = Math.hypot(B.x - U.x, B.z - U.z);
+      const h = d => W.heightAt(U.x + (B.x - U.x) / far * d, U.z + (B.z - U.z) / far * d);
+      for (let d = U.flat; d < U.foot; d += 4) {
+        const g = Math.abs(h(d + 4) - h(d)) / 4;
+        assert.ok(g < 1.15, `a grade of ${g.toFixed(2)} at ${d} m from the top`);
+      }
+    });
+
     await t.test('nothing is built on the road, or in a town that did not ask for it', () => {
       const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE];
       for (const p of pois) if (!free.includes(p.kind)) {

@@ -255,7 +255,8 @@ function levelled(x, z, h) {
   }
   const U = UNIVERSITY, cd = by(U, U.foot) ? Math.hypot(x - U.x, z - U.z) : Infinity;
   if (cd < U.foot) {
-    const hill = smooth(U.foot, U.flat, cd);
+    // asked for twice, before the rain and after it: two halves of one slope
+    const hill = 1 - Math.sqrt(1 - smooth(U.foot, U.flat, cd));
     h = h * (1 - hill) + U.top * hill;
   }
   return h;
@@ -499,6 +500,9 @@ function gradeRoads(f) {
   // the bridge is flat, and both banks come up to it
   const [main, lane] = ROADS;
   pins[0].push({ s: BRIDGE.s, y: BRIDGE.deck, r: BRIDGE.half + 6 });
+  /* and beyond it the road climbs to meet the University hill. Left to the
+     average it sank toward the river, and its end was cut into a bank. */
+  pins[0].push({ s: 0, y: BRIDGE.deck + 2.5, r: 0 });
   SURVEYS = [survey(f, main, pins[0])];
   // the lane leaves the road at whatever height the road is there
   const from = main.project(...lane.line[lane.line.length - 1]).s;
@@ -556,6 +560,8 @@ function survey(f, road, pins) {
   for (let i = 0; i < n; i++) {
     const depth = Math.abs(prof[i] - ground[i]);
     reach[i] = ROAD_EDGE + Math.min(130, 9 + depth * 1.9);
+    // at the foot of the University hill the works run out as a ramp, not a bank
+    if (road === ROADS[0]) reach[i] += 40 * Math.max(0, 1 - i * ds / 40);
   }
 
   return { n, ds, prof, reach };

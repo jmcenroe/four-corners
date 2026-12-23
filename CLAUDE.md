@@ -772,6 +772,9 @@ it playable on a phone.
   than `ROAD_GRADE` beyond, so 8.5% still holds; the 11 m fill cap does not.
   The bridge and the mouth of the lane are pinned the same way. Two pins too
   close for the grade between them cannot both hold.
+- **`levelled` runs twice**, before the rain and after it, so a blend in it
+  bites twice. The University hill is written as half a slope for that reason:
+  written whole it was a 54 degree bank at the end of the bridge.
 - **The Great Stone Road is one straight line**, from the foot of the Stormwal
   to the bridge. Traffic, `roadProject` and `roadPointAt` mean that road;
   `roadDist` means any.
