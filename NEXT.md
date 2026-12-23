@@ -185,8 +185,6 @@ inns included (`rooms.js`, `indoors.js`).
 - The rooms upstairs are a stair with a door at the top. Nobody sees a bed.
 - He plays one tune. It is judged on when, not on what.
 - Deoch and Threpe stay outside in the court, whatever is on.
-- Atur asks for its own look only when a road runs through it, and none does,
-  so it is built in Tarbean's styles (`old` in `town.js`). Found, not changed.
 
 ---
 
