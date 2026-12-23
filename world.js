@@ -247,7 +247,7 @@ function rawHeight(x, z, d = shoreAt(x, z)) {
     line of the rock wanders, except under the bridge, which has to meet it. */
 function gorge(x, z, h, d) {
   const dx = x - BRIDGE.x, dz = z - BRIDGE.z;
-  const q = Math.hypot(dx / (dx > 0 ? 420 : 300), dz / (dz < 0 ? 330 : 190));
+  const q = Math.hypot(dx / (dx > 0 ? 330 : 300), dz / (dz < 0 ? 330 : 190));
   if (q >= 1) return h;
   const wild = smooth(20, 70, Math.hypot(dx, dz));
   const e = d + (fbm(n2, x, z, 3, 0.022) * 9 - 1) * wild * smooth(0, 8, d);
@@ -549,14 +549,14 @@ function survey(f, road, pins) {
   }
 
   /* The surveyor's line: a wide moving average, run three times, which
-     carries a quarter-kilometre of context instead of the ten metres a
-     neighbour-smoothing pass manages. */
+     carries a couple of hundred metres of context instead of the ten a
+     neighbour-smoothing pass manages. Wider and the road loses its swells. */
   let line = prof;
   // a road that crosses on a bridge takes no notice of the drop beneath it
   for (const pin of pins) if (pin.over) for (let i = 0; i < n; i++) {
     if (Math.abs(i * ds - pin.s) <= pin.r) line[i] = ground[i] = pin.y;
   }
-  for (let pass = 0; pass < 3; pass++) line = boxBlur(line, 11);
+  for (let pass = 0; pass < 3; pass++) line = boxBlur(line, 7);
   prof.set(line);
 
   // an embankment is earth somebody had to carry up there: cap it
@@ -1088,7 +1088,7 @@ export function roadDist(x, z) {
    over the last `turn` metres. */
 export const BRIDGE = (() => {
   const [x, z] = xz(548.4, along(548.4)), { s } = MAIN.project(x, z), { dx, dz } = MAIN.at(s);
-  return { x, z, s, half: 40, deck: 28, crown: 12, turn: 26, yaw: Math.atan2(dx, dz) };
+  return { x, z, s, half: 40, deck: 36, crown: 12, turn: 26, yaw: Math.atan2(dx, dz) };
 })();
 const CLIMB = BRIDGE.crown / (BRIDGE.half - BRIDGE.turn / 2);
 /** How far the paving stands above its ends, `t` metres from the crest. */

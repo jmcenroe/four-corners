@@ -353,7 +353,7 @@ export function makeInn() {
 export function makeBridge({ half, crown }, over) {
   const g = new THREE.Group();
   const stone = toon(0x8f8878), pale = toon(0xa29a88), dark = toon(0x6c665a), paving = toon(0x837d71);
-  const WIDE = 10.6, BED = -34, SPRING = -17, SPAN = 25, RISE = crown - 2.6 - SPRING;
+  const WIDE = 10.6, BED = -42, SPRING = -17, SPAN = 25, RISE = crown - 2.6 - SPRING;
   const bent = (w, h, mat, x, y) => {
     const box = new THREE.BoxGeometry(w, h, half * 2, 1, 1, 40), p = box.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + over(p.getZ(i)));

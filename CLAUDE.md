@@ -778,13 +778,17 @@ it playable on a phone.
 - **The Great Stone Road is one straight line**, from the foot of the Stormwal
   to the bridge. Traffic, `roadProject` and `roadPointAt` mean that road;
   `roadDist` means any.
-- **The Omethi runs in a canyon at the bridge**, 28 m deep and about 70 from
+- **The Omethi runs in a canyon at the bridge**, 36 m deep and about 70 from
   rim to rim (`gorge` in `world.js`). J's picture of the Great Stone Bridge: a
   very pronounced arch, high above the water, over two hundred feet long, two
   wagons wide. The country comes up to the deck, so the road reaches it on the
   level and stays straight on the map. `survey` ignores the drop (`over`),
   `dig` stays out of it, and `PAVED` is the road without the bridge, or the
   walls below are painted as carriageway.
+- **Straight on the map, not level.** J's reading of the book. The road rides
+  the swells of the land, 5 to 45 m high on most seeds, at up to 8.5%, and
+  climbs to the bridge, because a river cuts its canyon through high ground.
+  The blur in `survey` sets how short a swell it follows: 7 stations, was 11.
 - **The Archives are first seen from the crest of the bridge.** J, from the
   book. The paving climbs 12 m at about 24 degrees (`bridgeRise`), and three
   things keep the rest of it true: the University stands exactly in line with
