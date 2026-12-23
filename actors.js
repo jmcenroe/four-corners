@@ -1249,7 +1249,8 @@ export function poseEnemy(rig, s) {
 
   if (u.blob) {               // creeper
     const sq = s.squash;
-    u.blob.scale.set(1 + sq * 0.3, 1 - sq * 0.4, 1 + sq * 0.3);
+    // from the feet, so a flattened one still sits on the ground, eyes and all
+    u.body.scale.set(1 + sq * 0.3, 1 - sq * 0.4, 1 + sq * 0.3);
     u.body.rotation.y = s.yaw;
     return;
   }
