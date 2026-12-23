@@ -433,6 +433,11 @@ it playable on a phone.
   you already beat is scrapped for talents rather than wasted.
 - **Loot floats.** Grass stands near a metre, so a pickup resting on
   the ground is a pickup nobody finds. They hover ~1 m, turn, and bob.
+- **A bomb bursts on what it touches**, and what it touches takes all
+  18; the rest of the blast falls off with distance, you included. It
+  once reached the arrow's hit code with no `dmg`, and health with a NaN
+  taken off it is never `<= 0`. Every blow now goes through `soundBlow`,
+  which refuses one with no number in it.
 - **One key drinks.** `F` takes the tonic while you are hurt and the
   draught of Alar otherwise; fumbling a menu mid-fight is not a
   mechanic. Counts live in `f.tonics` / `f.draughts`.

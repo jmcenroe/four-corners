@@ -414,6 +414,12 @@ const WEAPONS = [
   { name: 'A NAMED BLADE', dmg: 22, reach: 2.0 },
 ];
 
+const BOMB_DMG = 18;
+
+/* Health that has had a NaN taken off it is never `<= 0` again, so one blow
+   with no number in it makes its target immortal. Such a blow is refused. */
+const soundBlow = n => Number.isFinite(n) || (console.error('a blow with no number in it', n), false);
+
 const ENEMY_STATS = {
   bandit: { hp: 13, dmg: 3, speed: 3.6, sight: 34, reach: 2.0, windup: 0.5, talent: 0.5, height: 1.5 },
   mercenary: { hp: 42, dmg: 7, speed: 3.2, sight: 40, reach: 3.4, windup: 0.75, talent: 0.8, height: 2.7 },
@@ -3169,7 +3175,7 @@ export class Game {
   }
 
   hurtEnemy(e, dmg, fx, fz) {
-    if (!e || !e.alive) return;
+    if (!e || !e.alive || !soundBlow(dmg + fx + fz)) return;
     e.hp -= dmg;
     e.hurtT = 0.25;
     e.alert = true;
@@ -3274,7 +3280,7 @@ export class Game {
 
   damagePlayer(amount, sx, sz, unavoidable) {
     const p = this.p;
-    if (p.invuln > 0 && !unavoidable) return;
+    if ((p.invuln > 0 && !unavoidable) || !soundBlow(amount)) return;
     this.f.hearts = Math.max(0, this.f.hearts - amount / 4);
     p.invuln = 1.0;
     p.hurtT = 0.4;
@@ -3353,12 +3359,13 @@ export class Game {
     this.projectiles.push({
       kind: 'bomb', obj, from: 'player', scene,
       v: new THREE.Vector3(dir.x * 13, 6 + dir.y * 12, dir.z * 13),
-      t: 0, life: 3.2, fuse: 2.6,
+      t: 0, life: 3.2, fuse: 2.6, dmg: BOMB_DMG,
     });
     this.audio.sfx('bomb_place');
   }
 
-  explode(x, y, z, radius = 5, dmg = 18) {
+  /** `struck` is the enemy it burst against, who gets all of it. */
+  explode(x, y, z, struck = null, radius = 5, dmg = BOMB_DMG) {
     const scene = this.mode === 'delve' ? this.delveScene : this.scene;
     const burst = makeBurst(0xffc46a, 18);
     burst.position.set(x, y, z);
@@ -3379,7 +3386,8 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const d = Math.hypot(e.x - x, e.z - z);
-      if (d < radius) this.hurtEnemy(e, Math.round(dmg * (1 - d / radius)), (e.x - x) / (d || 1), (e.z - z) / (d || 1));
+      const share = e === struck ? 1 : 1 - d / radius;
+      if (share > 0) this.hurtEnemy(e, Math.max(1, Math.round(dmg * share)), (e.x - x) / (d || 1), (e.z - z) / (d || 1));
     }
     const pd = Math.hypot(this.p.x - x, this.p.z - z);
     if (pd < radius * 0.8) this.damagePlayer(4, x, z);
@@ -3732,7 +3740,8 @@ export class Game {
         });
         if (shot) {
           this.hurtPerson(shot, shot.host, Math.round(pr.dmg), pr.v.x * 0.1, pr.v.z * 0.1);
-          this.audio.sfx('arrow_hit');
+          if (pr.kind === 'bomb') this.explode(pos.x, pos.y, pos.z);
+          else this.audio.sfx('arrow_hit');
           dead = true;
         }
       }
@@ -3740,6 +3749,16 @@ export class Game {
       if (!dead && pr.from === 'player') {
         for (const e of this.enemies) {
           if (!e.alive) continue;
+          if (pr.kind === 'bomb') {
+            /* It bursts on whatever it touches. Measured as a post rather
+               than a ball round the chest, or one rolling along the ground
+               goes under anything tall. */
+            if (Math.hypot(pos.x - e.x, pos.z - e.z) > e.radius + 0.3
+              || pos.y < e.y - 0.3 || pos.y > e.y + e.stats.height + 0.3) continue;
+            this.explode(pos.x, pos.y, pos.z, e);
+            dead = true;
+            break;
+          }
           if (pos.distanceTo(new THREE.Vector3(e.x, e.y + e.stats.height * 0.6, e.z)) > e.radius + 0.5) continue;
           const head = pos.y > e.y + e.stats.height * 0.78;
           this.hurtEnemy(e, Math.round(pr.dmg * (head ? 2.4 : 1)), pr.v.x * 0.1, pr.v.z * 0.1);
@@ -4711,7 +4730,7 @@ export class Game {
   /* Raising a hand against someone who is not a monster. They do not
      fight back — they bleed, they run, and the road remembers. */
   hurtPerson(rec, host, dmg, fx, fz) {
-    if (!rec || rec.gone || rec.hp <= 0) return;
+    if (!rec || rec.gone || rec.hp <= 0 || !soundBlow(dmg)) return;
     const y0 = heightAt(rec.wx, rec.wz);
     /* Catching a cutpurse is one hit, not a killing. The purse falls
        before the damage is even applied, so a swing that happens to
