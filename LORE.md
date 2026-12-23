@@ -26,17 +26,19 @@ Scale is sacrificed; relative position is kept.
 |---|---|
 | **The University** | The centre of the map and the end of the game's long thread. Archives, Mains, the Fishery, the Medica, and one blunt tower. |
 | **Imre** | Across the Omethi from the University. Music, money, and the Eolian. |
-| **Tarbean** | Western terminus of the Great Stone Road. Docks, Waterside and Hillside as two halves of one unhappy town. |
+| **Tarbean** | Southern terminus of the Great Stone Road, on the Centhe coast. Docks, Waterside and Hillside as two halves of one unhappy town. |
 | **Severen** | Eastern terminus. The Maer's city, built on a cliff in two tiers. |
 | **Trebon** | Hill-country mining town north of the road. The Mauthen farm is out past it. |
 | **Levinshir** | A small town that minds its own business and should not have had to. |
 | **Haert** | In Ademre, high and cold. The Latantha school. |
 | **The Eld** | Old forest. Bandits in it, and worse things under it. |
 | **The Stormwal** | The mountain wall at the edge of everything. |
-| **Newarre** | A nowhere village with a stone bridge and an inn called the Waystone. |
+| **Newarre** | A nowhere village with an inn called the Waystone. The stone bridge it ought to have is not built. |
 
-**Money** is Cealdish: talents, then jots, then drabs, and iron drabs
-below that. The game counts talents and converts.
+**Money** is Cealdish nearly everywhere: talents, then jots, then drabs.
+Vintas strikes its own: nobles, then pennies, then bits. The purse holds
+both, each counted in its smallest coin, and a coin is only good where it
+is taken. The Vintish ratios are this project's own.
 
 **Alar** is the will — the riding crop, the believing of two things at
 once. In play it is the meter that sprinting, climbing, calling the wind

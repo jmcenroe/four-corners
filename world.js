@@ -296,6 +296,16 @@ function carveLandmarks(x, z, h) {
 }
 
 /** Bake the analytic field, then run water and gravity over it. */
+/** 0 on turf, 1 in the bare bed of a gully. The line is bent and its edge
+    broken up, because water on a real hillside goes round things the
+    height field is too coarse to hold. */
+export function washAt(x, z) {
+  const bx = fbm(n1, x + 311, z - 97, 2, 0.022) * 13, bz = fbm(n3, x - 173, z + 251, 2, 0.022) * 13;
+  const flow = flowAt(x + bx, z + bz);
+  if (flow < 0.46) return 0;
+  return Math.max(0, Math.min(1, (flow - 0.67 + fbm(n4, x, z, 2, 0.09) * 0.22) / 0.2));
+}
+
 export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWater) {
   const tick = onStep || (() => {});
   const f = new Float32Array(GRID * GRID);
@@ -333,11 +343,6 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
   resolveWater(f, GRID, { sea: 0, minLake: 240, lift: 0.8 });
   await new Promise(r => setTimeout(r, 0));
 
-  tick('finding where the water runs');
-  const flow = flowMap(f, GRID);
-  let fmax = 1;
-  for (let i = 0; i < flow.length; i++) if (flow[i] > fmax) fmax = flow[i];
-
   // the flat places have to survive the weather
   for (let j = 0; j < GRID; j++) {
     const z = -GRID_HALF + j * GRID_STEP;
@@ -346,6 +351,13 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep, resolveWa
       f[k] = carveLandmarks(-GRID_HALF + i * GRID_STEP, z, f[k]);
     }
   }
+
+  // after the landmarks: read before them, a carved hill wore the streams
+  // of the ground it replaced
+  tick('finding where the water runs');
+  const flow = flowMap(f, GRID);
+  let fmax = 1;
+  for (let i = 0; i < flow.length; i++) if (flow[i] > fmax) fmax = flow[i];
 
   tick('cutting the road through');
   gradeRoad(f);
@@ -794,7 +806,7 @@ export function biomeAt(x, z, h, steep) {
   if (Math.hypot(x - UNIVERSITY.x, z - UNIVERSITY.z) < 260) return BIOME.HIGHLAND;
   if (h > 168) return BIOME.SNOW;
   if (temp > 0.42 && h > 90) return BIOME.VOLCANO;
-  if (h > 112 || (steep !== undefined && steep > 0.62)) return BIOME.HIGHLAND;
+  if (h > 112 || (steep !== undefined && steep > 0.30)) return BIOME.HIGHLAND;
   if (temp > 0.26 && moist < -0.08) return BIOME.DESERT;
   if (moist > 0.26 && h < 30) return BIOME.MARSH;
   if (moist > 0.05) return BIOME.FOREST;
@@ -817,32 +829,40 @@ export const BIOME_COLOR = {
 const ROCK = [0x8e8775, 0x7e7768];
 const CLIFF = [0x9a917c, 0x857d6b];
 
+/* `steep` is 1 - cos(angle), so these are smaller than they feel: soil
+   starts to give out at 37 degrees and is gone by 47, a face is cliff from
+   about 50, and snow lies on anything up to 55, or the peaks go grey. Written as
+   if it were a gradient, bare rock waited for 65 degrees and covered half
+   a percent of the land. */
+const ramp = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 export function colorAt(x, z, h, steep) {
   const b = biomeAt(x, z, h, steep);
   const jitter = hash2(Math.floor(x / 7), Math.floor(z / 7), 11) > 0.5 ? 1 : 0;
   let c = BIOME_COLOR[b][jitter];
 
-  if (steep > 0.58 && b !== BIOME.SNOW) c = (steep > 0.72 ? CLIFF : ROCK)[jitter];
-  if (b === BIOME.SNOW && steep > 0.74) c = CLIFF[jitter];
+  const bare = b === BIOME.SNOW ? ramp(0.42, 0.58, steep) : ramp(0.20, 0.32, steep);
+  if (bare > 0) c = mixHex(c, mixHex(ROCK[jitter], CLIFF[jitter], ramp(0.34, 0.46, steep)), bare);
 
   // exposed rock is bedded, not uniform: bands of harder and softer stone
   // run level through it, and a cut hillside shows the edges of them
-  if (steep > 0.52 && b !== BIOME.SNOW) {
+  if (bare > 0 && b !== BIOME.SNOW) {
     const band = Math.sin(h * 0.42 + fbm(n3, x, z, 2, 0.01) * 2.2);
-    const k = 1 + band * 0.11;
+    const k = 1 + band * 0.11 * bare;
     c = ((Math.min(255, ((c >> 16) & 255) * k) & 255) << 16)
       | ((Math.min(255, ((c >> 8) & 255) * k) & 255) << 8)
-      | (Math.min(255, (c & 255) * (k + 0.02)) & 255);
+      | (Math.min(255, (c & 255) * (k + 0.02 * bare)) & 255);
   }
 
   // ground is never one colour over a hillside: patches dry out, moss takes
   // the damp hollows, and thin soil shows the stone under it
-  if (b !== BIOME.SNOW && steep < 0.62) {
+  if (b !== BIOME.SNOW && bare < 1) {
+    const soil = 1 - bare;
     const patch = fbm(n2, x, z, 3, 0.021);
     const fine = fbm(n4, x, z, 2, 0.14);
-    if (patch > 0.14) c = mixHex(c, 0x8a8464, Math.min(0.34, (patch - 0.14) * 1.4));  // dry
-    else if (patch < -0.16) c = mixHex(c, 0x3c5a30, Math.min(0.42, (-patch - 0.16) * 1.8)); // damp
-    if (fine > 0.3) c = mixHex(c, 0x7d7362, Math.min(0.3, (fine - 0.3) * 0.9));       // soil
+    if (patch > 0.14) c = mixHex(c, 0x8a8464, Math.min(0.34, (patch - 0.14) * 1.4) * soil);  // dry
+    else if (patch < -0.16) c = mixHex(c, 0x3c5a30, Math.min(0.42, (-patch - 0.16) * 1.8) * soil); // damp
+    if (fine > 0.3) c = mixHex(c, 0x7d7362, Math.min(0.3, (fine - 0.3) * 0.9) * soil);       // soil
   }
 
   /* the road: fitted stone down the middle, a gravel verge either side,
@@ -857,13 +877,14 @@ export function colorAt(x, z, h, steep) {
     }
   }
 
-  // where water collects it leaves its mark: silt, then green, then the
-  // dark wet bed of a channel that still runs
-  const flow = flowAt(x, z);
-  if (flow > 0.18 && h > 0.5 && b !== BIOME.SNOW) {
-    const t = Math.min(1, (flow - 0.18) / 0.55);
-    const wet = flow > 0.62 ? 0x3f4c42 : 0x6a7a44;
-    c = mixHex(c, wet, t * 0.78);
+  // where water runs it takes the turf off and leaves the earth, darker
+  // and stonier as the channel grows
+  if (h > WORLD.seaLevel + 1 && b !== BIOME.SNOW && b !== BIOME.BEACH) {
+    // greener where it lingers, and the high ground is moor before it is stone
+    const damp = Math.max(b === BIOME.HIGHLAND ? 0.4 : 0, Math.min(0.4, (flowAt(x, z) - 0.18) / 0.55));
+    c = mixHex(c, 0x6a7a44, damp * 0.78 * (1 - bare * 0.6));
+    const wash = washAt(x, z);
+    if (wash > 0) c = mixHex(c, mixHex(0x8a7350, 0x6b5a42, wash), Math.min(0.85, wash * 1.3));
   }
   return c;
 }

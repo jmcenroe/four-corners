@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, treeDensity, grassDensity, roadDist, townDist, ROAD, ELD, TOWNS, eldDepth } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, ROAD, ELD, TOWNS, eldDepth } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas } from './textures.js';
 
@@ -613,8 +613,9 @@ export function makeGrass(scene, gradient) {
         if (h < 0.8) continue;
         if (roadDist(x, z) < 6.0) continue;      // the road is walked bare
         if (townDist(x, z) < 4) continue;        // nor does grass grow in a street
+        if (washAt(x, z) > 0.15 + hash2(cx * 29, cz * 23 + i, 41) * 0.5) continue;   // nor in a washed-out gully
         const s = slopeAt(x, z, 2.0);
-        if (s.steep > 0.56) continue;
+        if (s.steep > 0.22 + hash2(cx * 17 + i, cz * 19, 37) * 0.10) continue;   // thins out as the soil does
         /* Variety per tuft rather than per biome: brightness, then a
            drift toward dry straw or deep shade, so a field is made of
            clumps that have had different weather rather than one
