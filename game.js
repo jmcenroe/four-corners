@@ -59,6 +59,7 @@ import { makeComposer } from './post.js';
 import { letGo, rehearse, ask } from './stage.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, snowOutside, AIR } from './look.js';
 import { setTextureAniso } from './textures.js';
+import { tickFire, flicker, burnBlue } from './fire.js';
 import * as Money from './money.js';
 import { SaveStore, BLANK, LAND, resettle } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
@@ -2406,6 +2407,7 @@ export class Game {
       this.sky.sun.color.offsetHSL(0, this._shade * 0.03, 0);
     }
     this.lightTowns(camPos);
+    tickFire(this.time);
     tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
@@ -4417,20 +4419,14 @@ export class Game {
       if (poi.kind === POI.CAMP) {
         const u = node.obj.userData;
         const alive = !this.f.camps[id];
-        u.flame.visible = alive;
+        u.fire.userData.lit.visible = alive;
         u.light.visible = alive;
         if (alive) {
-          const f = 1 + Math.sin(this.time * 11 + poi.x) * 0.16;
-          u.f1.scale.set(f, 1 + Math.sin(this.time * 9) * 0.2, f);
-          u.light.intensity = 2.2 + Math.sin(this.time * 13) * 0.6;
+          u.light.intensity = 2.3 * flicker(this.time, poi.x);
           // nobody at the fire will remark on it, and it passes
           const blue = this.blueFlameT > 0;
-          if (u.wasBlue !== blue) {
-            u.wasBlue = blue;
-            u.f1.material.color.setHex(blue ? 0x4a86ff : 0xff9a3a);
-            u.f2.material.color.setHex(blue ? 0xa8d0ff : 0xffe08a);
-            u.light.color.setHex(blue ? 0x6fa8ff : 0xffae5a);
-          }
+          burnBlue(blue);
+          if (u.wasBlue !== blue) { u.wasBlue = blue; u.light.color.setHex(blue ? 0x6fa8ff : 0xffae5a); }
         }
       }
       if (poi.kind === POI.FAERING) {

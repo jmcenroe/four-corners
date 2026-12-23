@@ -14,6 +14,7 @@
 import { makeRoom, makeShade } from './rooms.js';
 import { TOWNLIGHT } from './masonry.js';
 import { lengthOf } from './audio.js';
+import { tickFire, flicker } from './fire.js';
 import { reachHand, settle } from './motion.js';
 import {
   addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeLute, makeFiddle, makePipe, makeMug,
@@ -305,11 +306,8 @@ export const Indoors = {
     TOWNLIGHT.value = 1;
     if (u.panes) u.panes.material.color.setHex(0xc4d6e4).lerp(_night, night);
     if (u.open) { this.under.amb.intensity = u.amb[1] * lerp(1.45, 0.8, night); this.under.key.intensity = u.key[1] * lerp(1.6, 0.3, night); }
-    u.lights.forEach((l, i) => { l.intensity = l.userData.full * (u.fires.length && !i ? 1 + Math.sin(t * 11) * 0.07 + Math.sin(t * 17.3) * 0.06 : 1); });
-    for (const f of u.fires) f.children.forEach((c, i) => {
-      const [x, , z, r] = c.userData.at, k = 0.75 + 0.35 * Math.sin(t * (7 + i) + i * 2) + 0.15 * Math.sin(t * 19 + i);
-      c.position.set(x + Math.sin(t * 5 + i) * 0.015, 0, z); c.scale.set(r, r * (0.35 + k), r); c.rotation.z = Math.sin(t * 3.1 + i * 1.7) * 0.12;
-    });
+    u.lights.forEach((l, i) => { l.intensity = l.userData.full * (u.fires.length && !i ? flicker(t) : 1); });
+    tickFire(t);
     if (u.fires.length && Math.random() < dt * 2.2) this.audio.crackle(clamp(1.3 - Math.hypot(this.p.x - u.fires[0].position.x, this.p.z - u.fires[0].position.z) / 12, 0.15, 1));
     this.seatGuests();
     this.runShow(dt);
