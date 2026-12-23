@@ -189,11 +189,24 @@ it playable on a phone.
   there and the sea bed. Wade to 1.15 m, swim beyond, stand again at 1.0.
   The swim branch returns early, so it calls `moveWithCollision` itself.
   For a long time it did not, and nobody could move in the water at all.
-- **The sea reads depth in metres from a half-float texture.** In bytes a
-  step was over a metre. Wave slopes are x3: at x7 the faces turned from
-  the eye and mirrored only pale horizon, which looked like sheet ice.
-  Rings, foam and the clear patch over a swimmer come from `setBody`,
-  `ripple` and `splash`, and are skipped 20 m away from him.
+- **The sea is one tile and one field.** `wavesTexture` holds slopes, foam
+  lace and wind patches, with mips, so distance needs no fading by hand.
+  `shoreField` holds height, metres out from the waterline and how open the
+  water is, in half floats: in bytes a step of depth was over a metre.
+- **Surf follows the shore distance**, so waves come in square to any beach.
+  The same phase drives lift, foam and the wash up the sand. Ponds have no
+  surf because `open` is 0 there.
+- **Fresnel is the rough-sea curve, not Schlick.** The mirror's curve goes to
+  full sky at the horizon: that was the white glare and the stripes.
+- **The sea shader is premultiplied.** Sky and sparkle are added; only the bed
+  is dimmed. All its map reads come before any branch.
+- **Foam and wave part round a swimmer** (`uBody`, `thin`), or he is lost.
+- **Splash size is `pace^2.6`, by what the legs do**, not by speed through the
+  water. W is 0.15, a sprint 0.5, a jump 1.25. Spray carries part of his
+  velocity, or a sprint outruns it. `plunge` fires once per fall.
+- **The sea costs about twice the old one at tier 1 and three times at tier 4**
+  in a software renderer, 0-14 % and 8-24 % of a frame facing it. Tiers 0-1
+  drop `FINE` and read the maps with less anisotropy.
 - **Figures' origins are at their feet.** To seat someone on a bench at
   height h, set their local y to `h − hipY`, not to `h`.
 - **Riders are parented to what they ride**, not placed alongside by road

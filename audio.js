@@ -625,6 +625,12 @@ export class Score {
       case 'step_water':
         this._noiseHit(t, 0.22, { vol: 0.09 * v, hp: 500, lp: 4200 });
         break;
+      case 'splash':             // the slap, the body of it, and the spray coming down
+        this._noiseHit(t, 0.10, { vol: 0.13 * v, hp: 300, lp: 2600 });
+        this._noiseHit(t + 0.03, 0.55, { vol: 0.12 * v, hp: 220, lp: 3200 });
+        this._noiseHit(t + 0.22, 0.60, { vol: 0.045 * v, hp: 2200, lp: 9000 });
+        this._voice(120, t, 0.22, { type: 'sine', vol: 0.10 * v, attack: 0.004, release: 0.2, slide: 0.45 });
+        break;
       case 'land':
         this._noiseHit(t, 0.2, { vol: 0.16 * v, hp: 120, lp: 1600 });
         this._voice(90, t, 0.16, { type: 'sine', vol: 0.09 * v, attack: 0.002, release: 0.14, slide: 0.5 });

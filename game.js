@@ -1940,6 +1940,7 @@ export class Game {
       }
     }
     this.resize();
+    if (this.sea) this.sea.setQuality(t);
     if (this.post) this.applyPostForStyle();
     if (this.grass && this.grass.bands) {
       // the near band is the expensive one; shorten it before anything visible
@@ -2596,8 +2597,8 @@ export class Game {
            spring, so a fall carries him under and he bobs back. */
         p.rise = p.y - SEA; p.riseV = p.vy * 0.45;
         const hard = clamp(-p.vy / 14, 0, 1);
-        this.sea.splash(p.x, p.z, 0.3 + hard * 0.7);
-        this.audio.sfx('step_water', { vol: 1 + hard * 1.5 });
+        if (hard > 0.15) this.plunge(-p.vy);
+        else { this.sea.splash(p.x, p.z, 0.12, p.vx, p.vz); this.audio.sfx('step_water'); }
       }
       p.y = SEA; p.vy = 0; p.grounded = false; p.fallFrom = p.y;
       const sp = SWIM_SPEED * (this.f.alar > 0 ? 1 : 0.4);
@@ -2729,12 +2730,15 @@ export class Game {
         p.dodgeDir = [dir.x, dir.z];
         p.invuln = Math.max(p.invuln, 0.3);
         this.audio.sfx('jump');
+        if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.45, dir.x * 9, dir.z * 9);
         this.checkPerfectDodge();
       } else if (p.coyote > 0 && p.jumpBuf > 0) {
         p.jumpBuf = 0; p.coyote = 0;
         p.vy = JUMP_V;
         p.y += 0.05;
         this.audio.sfx('jump');
+        // he takes some of it up with him
+        if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.22 + p.wade * 0.12, p.vx, p.vz, true);
       } else if (jumpPressed && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
         p.jumpBuf = 0;
         p.state = 'glide';
@@ -2814,6 +2818,7 @@ export class Game {
     if (p.vy <= 0) p.jumpHeld = false;
     const g = GRAVITY * cut * (p.state === 'glide' ? 0.12 : 1);
     this.moveWithCollision(dt);
+    const wasY = p.y;
     // the half-step term makes the arc the same height at any frame rate
     p.y += p.vy * dt - 0.5 * g * dt * dt;
     p.vy -= g * dt;
@@ -2833,6 +2838,9 @@ export class Game {
       p.y = groundNow;
       p.vy = 0;
     }
+
+    // feet through the surface, whether or not there is ground close under it
+    if (wasAir && wasY > SEA && Math.max(p.y, groundNow) < SEA - 0.05 && p.vy < -2 && this.mode !== 'delve') this.plunge(-p.vy);
 
     if (p.y <= groundNow) {
       if (wasAir && p.vy < -4) p.land = Math.min(1, -p.vy / 18);    // knees take it
@@ -2860,6 +2868,18 @@ export class Game {
   cancelSwing() {
     const p = this.p;
     p.attackT = 0; p.hitDone = false; p.spinHits = 0; p.chargeT = 0;
+  }
+
+  /** Coming down into water from a jump or a fall, `v` metres a second. Once
+      for each time: a fall out of his depth is seen by two parts of the
+      controller, one frame after the other. */
+  plunge(v) {
+    const p = this.p;
+    if (this.time - (p.plungeT ?? -9) < 0.25) return;
+    p.plungeT = this.time;
+    const hard = clamp(v / 8.4, 0.35, 1.7);       // 1 is his own jump on the flat
+    this.sea.splash(p.x, p.z, hard * 1.25, p.vx, p.vz, true);
+    this.audio.sfx('splash', { vol: 0.6 + hard * 0.5 });
   }
 
   finishPlayerFrame(dt, gy, inWater) {
@@ -2902,14 +2922,19 @@ export class Game {
     if (struck && p.state === 'swim') {
       const hand = beat % 2 ? 0.24 : -0.24, going = clamp(p.speed / SWIM_SPEED, 0, 1);
       if (going > 0.35) {
-        this.sea.splash(p.x + sy * 1.15 + cy * hand, p.z + cy * 1.15 - sy * hand, 0.16);
-        this.sea.splash(p.x - sy * 0.75, p.z - cy * 0.75, 0.12);         // and the kick
+        this.sea.splash(p.x + sy * 1.15 + cy * hand, p.z + cy * 1.15 - sy * hand, 0.13, p.vx, p.vz);
+        this.sea.splash(p.x - sy * 0.75, p.z - cy * 0.75, 0.10, 0, 0, true);         // and the kick
         this.audio.sfx('step_water', { vol: 0.6 });
       } else this.sea.ripple(p.x, p.z, 0.35);
     } else if (struck && p.grounded && p.speed > 1.2 && p.state !== 'climb') {
       if (p.wade > 0.06) {
-        this.sea.splash(p.x + sy * 0.3, p.z + cy * 0.3, clamp(0.1 + p.speed * 0.03, 0, 0.4));
-        this.audio.sfx('step_water', { vol: Math.min(1, 0.4 + p.speed / RUN) });
+        /* The faster the foot, the more it throws, and steeply so, so that a
+           sprint is plainly another thing from a walk. Judged by what his
+           legs are doing: deep water slows him without making him gentle. */
+        const pace = p.speed / (1 - 0.55 * clamp((p.wade - 0.2) / 0.9, 0, 1)) / SPRINT;
+        const foot = beat % 2 ? 0.13 : -0.13, size = 0.02 + 0.65 * Math.pow(pace, 2.6);
+        this.sea.splash(p.x + sy * 0.3 + cy * foot, p.z + cy * 0.3 - sy * foot, size, p.vx, p.vz);
+        this.audio.sfx('step_water', { vol: 0.35 + pace * 1.1 });
       } else {
         const b = this.mode === 'delve' ? -1 : biomeAt(p.x, p.z, gy, 0);
         this.audio.sfx(b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH ? 'step_grass' : 'step',
@@ -2921,7 +2946,8 @@ export class Game {
       ? clamp(angDiff(p.yaw, Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z)), -0.8, 0.8)
       : damp(p.headYaw, 0, 4, dt);
 
-    this.player.position.set(p.x, p.y + p.rise, p.z);
+    // afloat, he goes up and down with the swell
+    this.player.position.set(p.x, p.y + p.rise + (p.state === 'swim' ? this.sea.swell(p.x, p.z, p.y - gy) : 0), p.z);
     this.player.rotation.y = p.yaw;
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
 
