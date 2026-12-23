@@ -986,6 +986,7 @@ export class Game {
     setLookRenderer(this.renderer);
 
     this.enemies = [];
+    this.above = { enemies: [], projectiles: [] };   // left on the surface while he is under it
     this.travellers = [];
     this.townsfolk = [];
     this.roads = ROADS.map(r => r.line);   // the maps draw them
@@ -1799,6 +1800,8 @@ export class Game {
   }
 
   clearWorldActors() {
+    this.enemies.push(...this.above.enemies.splice(0));
+    this.projectiles.push(...this.above.projectiles.splice(0));
     for (const e of this.enemies) this.clearAway(e.obj, e.scene);
     for (const p of this.projectiles) this.clearAway(p.obj, p.scene);
     for (const e of this.effects) this.clearAway(e.obj, e.scene);
@@ -5406,8 +5409,7 @@ export class Game {
     this.delveRoom = archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant);
     this.delveScene.add(this.delveRoom);
 
-    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.clearAway(e.obj, e.scene);
-    this.enemies = this.enemies.filter(e => e.scene !== this.delveScene);
+    this.leaveAbove();
 
     this.scene.remove(this.player);
     this.delveScene.add(this.player);
@@ -5434,6 +5436,14 @@ export class Game {
     if (archive) this.ui.bigTitle('THE ARCHIVES', 'AS FAR DOWN AS THE STAIR GOES');
     else this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
       UNDERTHING[poi.variant % UNDERTHING.length][1]);
+  }
+
+  /** Whoever is about when he goes down stays up there, and stands still
+      until he is back. Left in the list they were held inside the walls of
+      the room like anybody else, and struck him there without being seen. */
+  leaveAbove() {
+    this.above.enemies.push(...this.enemies.splice(0));
+    this.above.projectiles.push(...this.projectiles.splice(0));
   }
 
   /** Put the camera at `yaw` round him now, level and at its full distance,
@@ -5539,6 +5549,8 @@ export class Game {
     this.enemies = this.enemies.filter(e => e.scene !== this.delveScene);
     for (const pr of this.projectiles.filter(p => p.scene === this.delveScene)) this.clearAway(pr.obj, pr.scene);
     this.projectiles = this.projectiles.filter(p => p.scene !== this.delveScene);
+    this.enemies.push(...this.above.enemies.splice(0));
+    this.projectiles.push(...this.above.projectiles.splice(0));
     this.delveGuard = null;
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
