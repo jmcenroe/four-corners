@@ -873,3 +873,70 @@ export function makeToonGradient(steps = 5) {
   tex.needsUpdate = true;
   return tex;
 }
+
+/* ============================================================
+   FOOTPRINTS
+   A ring of flat marks laid on the drawn land, each at a real footfall. One
+   draw for all of them, and nothing to do between steps: the shader reads a
+   mark's age off a clock, which runs quicker while it snows.
+   ============================================================ */
+const PRINTS = 180, PRINT_LIFE = 150;
+export class Footprints {
+  constructor(scene) {
+    const g = new THREE.PlaneGeometry(1, 1);
+    g.rotateX(-Math.PI / 2);
+    this.born = new THREE.InstancedBufferAttribute(new Float32Array(PRINTS).fill(-1e4), 1);
+    g.setAttribute('born', this.born);
+    this.uniforms = { uNow: { value: 0 } };
+    this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
+      uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      vertexShader: `
+        attribute float born; uniform float uNow;
+        varying vec2 vAt; varying float vA;
+        void main() {
+          vAt = position.xz * 2.0;
+          vec4 v = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          vA = (1.0 - smoothstep(${(PRINT_LIFE * 0.35).toFixed(1)}, ${PRINT_LIFE.toFixed(1)}, uNow - born)) * (1.0 - smoothstep(26.0, 44.0, -v.z));
+          gl_Position = vA > 0.0 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
+        }`,
+      // +z is the toe and +x the outside of the foot
+      fragmentShader: `
+        varying vec2 vAt; varying float vA;
+        void main() {
+          float sole = length((vAt - vec2(0.06, 0.32)) / vec2(0.76, 0.64));
+          float heel = length((vAt - vec2(-0.04, -0.52)) / vec2(0.60, 0.44));
+          float in_ = 1.0 - smoothstep(0.60, 1.0, min(sole, heel));
+          gl_FragColor = vec4(mix(vec3(1.0), vec3(0.60, 0.67, 0.77), in_ * vA), 1.0);
+        }`,
+    }), PRINTS);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.next = 0;
+    this.last = -1e4;
+    this._m = new THREE.Matrix4();
+    this._x = new THREE.Vector3(); this._y = new THREE.Vector3(); this._z = new THREE.Vector3();
+    scene.add(this.mesh);
+  }
+  /** One foot down at x, z, heading `yaw`; `side` is 1 or -1. */
+  press(x, z, yaw, side) {
+    const e = 0.2, h = drawnAt(x, z), { _x: X, _y: Y, _z: Z } = this;
+    Y.set(drawnAt(x - e, z) - drawnAt(x + e, z), e * 2, drawnAt(x, z - e) - drawnAt(x, z + e)).normalize();
+    Z.set(Math.sin(yaw), 0, Math.cos(yaw)).addScaledVector(Y, -(Math.sin(yaw) * Y.x + Math.cos(yaw) * Y.z)).normalize();
+    X.crossVectors(Y, Z);
+    this._m.makeBasis(X.multiplyScalar(0.17 * side), Y, Z.multiplyScalar(0.36))
+      .setPosition(x + Y.x * 0.02, h + Y.y * 0.02, z + Y.z * 0.02);
+    this.mesh.setMatrixAt(this.next, this._m);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.born.array[this.next] = this.last = this.uniforms.uNow.value;
+    this.born.needsUpdate = true;
+    this.next = (this.next + 1) % PRINTS;
+  }
+  /** `snow` is how hard it is snowing, 0 to 1. */
+  update(dt, snow) {
+    this.uniforms.uNow.value += dt * (1 + snow * 3);
+    this.mesh.visible = this.uniforms.uNow.value - this.last < PRINT_LIFE;
+  }
+  /** Another file, another land. */
+  forget() { this.born.array.fill(-1e4); this.born.needsUpdate = true; this.last = -1e4; }
+}

@@ -7,7 +7,7 @@
 
 import {
   WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, PLATEAU,
-  reseed, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROAD, townEdge,
+  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROAD, townEdge,
   eldDepth, FAE_RING, levelSites, bakedField,
 } from './world.js';
 
@@ -32,8 +32,8 @@ const facesDownhill = (() => {
   };
 })();
 import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
-import { Terrain, Sea, makeToonGradient, drawnAt } from './terrain.js';
-import { Sky, Rain } from './sky.js';
+import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.js';
+import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
@@ -1575,6 +1575,8 @@ export class Game {
         this.sky = new Sky(this.scene);
         this.sky.dayLength = this.ui.dayMinutes * 60;
         this.rain = new Rain(this.scene);
+        this.snow = new Snow(this.scene);
+        this.prints = new Footprints(this.scene);
       }
     });
 
@@ -1608,6 +1610,7 @@ export class Game {
         this.kerbs.live.clear();
       }
       this.kerbs = makeKerbs(this.scene);
+      this.prints.forget();
       // the starting tier was chosen before any of this existed; push it
       // through now so a phone never renders one frame at desktop reach
       this.applyTier();
@@ -2212,11 +2215,14 @@ export class Game {
     tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
-    this.rain.update(dt, camPos, this.sky.rain);
+    const cold = this.sky.cold = snowfallAt(this.p.x, this.p.z), wet = this.sky.rain * (1 - cold);
+    this.rain.update(dt, camPos, wet);
+    this.snow.update(dt, camPos, this.sky.rain * cold, this.sky.uniforms.uNight.value);
+    this.prints.update(dt, this.sky.rain * cold);
     setYear(this.sky.year);
     updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25,
       this.camera.position, this.p, dt);
-    this.audio.setWeather(this.sky.rain, 0.4 + Math.sin(this.time * 0.11) * 0.2);
+    this.audio.setWeather(wet, 0.4 + Math.sin(this.time * 0.11) * 0.2);
     this.draw(this.scene);
   }
 
@@ -2333,7 +2339,7 @@ export class Game {
     if (this._propT <= 0) { this._propT = 0.6; this.refreshProps(); this.spawnEnemiesNearby(); }
 
     // the score follows the situation
-    const fighting = this.enemies.some(e => e.alive && e.alert && Math.hypot(e.x - px, e.z - pz) < 40);
+    const fighting = this.enemies.some(e => this.contends(e) && Math.hypot(e.x - px, e.z - pz) < 40);
     const nearInn = [...this.propNodes.values()].some(n => n.poi.kind === POI.INN && Math.hypot(n.poi.x - px, n.poi.z - pz) < 26);
     const nearUniversity = Math.hypot(px - UNIVERSITY.x, pz - UNIVERSITY.z) < 300;
     const inTown = TOWNS.some(t => Math.hypot(t.x - px, t.z - pz) < t.r + 40);
@@ -2426,7 +2432,7 @@ export class Game {
     /* ---- who is trying to hit us ---- */
     let threats = 0, tx = 0, tz = 0, nearest = Infinity;
     for (const e of this.enemies) {
-      if (!e.alive || !e.alert) continue;
+      if (!this.contends(e)) continue;
       const d = Math.hypot(e.x - p.x, e.z - p.z);
       if (d > 26) continue;
       threats++; tx += e.x; tz += e.z;
@@ -2787,6 +2793,7 @@ export class Game {
     }
 
     /* ----- gliding ----- */
+    let folded = false;
     if (p.state === 'glide') {
       if (this.f.alar <= 0 || p.y <= gy + 0.3) { p.state = 'air'; }
       else {
@@ -2796,8 +2803,8 @@ export class Game {
         p.vx = damp(p.vx, fwd.x * GLIDE_SPEED, 2.2, dt);
         p.vz = damp(p.vz, fwd.z * GLIDE_SPEED, 2.2, dt);
         if (dir) p.yaw += angDiff(p.yaw, Math.atan2(dir.x, dir.z)) * Math.min(1, dt * 3);
-        if (jumpPressed || inp.hit('KeyC')) p.state = 'air';
-        if (this.time - (p.lastGlide || 0) > 1.4) { p.lastGlide = this.time; this.audio.sfx('glide', { vol: 0.5 }); }
+        // the press that folds it must not be the one that opens it again below
+        if (jumpPressed || inp.hit('KeyC')) { p.state = 'air'; folded = true; }
       }
     }
 
@@ -2895,7 +2902,7 @@ export class Game {
         this.audio.sfx('jump');
         // he takes some of it up with him
         if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.22 + p.wade * 0.12, p.vx, p.vz, true);
-      } else if (jumpPressed && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
+      } else if (jumpPressed && !folded && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
         p.jumpBuf = 0;
         p.state = 'glide';
         this.audio.sfx('glide');
@@ -3095,6 +3102,10 @@ export class Game {
         const b = this.mode === 'delve' ? -1 : biomeAt(p.x, p.z, gy, 0);
         this.audio.sfx(b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH ? 'step_grass' : 'step',
           { vol: Math.min(1, p.speed / RUN) * 0.7 });
+        if (b === BIOME.SNOW && snowLies(p.x, p.z, gy)) {
+          const foot = beat % 2 ? 1 : -1;
+          this.prints.press(p.x + sy * 0.3 + cy * foot * 0.12, p.z + cy * 0.3 - sy * foot * 0.12, p.yaw, foot);
+        }
       }
     }
     if (this.sea) this.sea.setBody(p.x, p.z, p.yaw, p.state === 'swim' ? 1 : clamp(p.wade * 3, 0, 1), p.speed);
@@ -3716,6 +3727,13 @@ export class Game {
     }
   }
 
+  /** In a fight with him, not merely looking up as he goes over. The music
+      and the camera both ask. */
+  contends(e) {
+    const p = this.p;
+    return e.alive && e.alert && (p.grounded || p.hurtT > 0 || p.y - e.y < e.stats.height + 1.5);
+  }
+
   updateEnemies(dt) {
     const p = this.p;
     for (const e of this.enemies) {
@@ -3727,6 +3745,10 @@ export class Game {
       const dist = Math.hypot(dx, dz);
       const toPlayer = Math.atan2(dx, dz);
       const s = e.stats;
+      /* How far off he is with his height counted, less what a jump or a
+         slope accounts for. In plan alone, a man on the ground saw and
+         struck a glider thirty metres over his head. */
+      const off = Math.hypot(dist, Math.max(0, Math.abs(p.y - e.y) - s.height - 1));
 
       /* A boss is the one thing that can kill you from full health, and
          nothing in the world said so. Scaling its damage to how many
@@ -3739,13 +3761,13 @@ export class Game {
       }
 
       // notice
-      if (!e.alert && dist < s.sight && p.state !== 'swim') {
+      if (!e.alert && off < s.sight && p.state !== 'swim') {
         const facing = Math.abs(angDiff(e.yaw, toPlayer)) < 1.5;
-        if (facing || dist < s.sight * 0.4) {
+        if (facing || off < s.sight * 0.4) {
           e.alert = true;
           e.alertT = 0;
         }
-      } else if (e.alert && dist > s.sight * 1.7) {
+      } else if (e.alert && off > s.sight * 1.7) {
         e.alert = false;
       }
 
@@ -3763,10 +3785,10 @@ export class Game {
           if (!e.hitDone && e.attackT > 0.62) {
             e.hitDone = true;
             if (s.ranged) this.enemyShoot(e);
-            else if (dist < s.reach + 1.0) this.damagePlayer(e.dmg, e.x, e.z);
+            else if (off < s.reach + 1.0) this.damagePlayer(e.dmg, e.x, e.z);
           }
           if (e.attackT >= 1) { e.attackT = 0; e.hitDone = false; e.cooldown = rnd(0.6, 1.5) / (1 + e.tier * 0.2); }
-        } else if (dist < (s.ranged ? s.reach : s.reach + 0.4) && e.cooldown <= 0) {
+        } else if (off < (s.ranged ? s.reach : s.reach + 0.4) && e.cooldown <= 0) {
           e.attackT = 0.001;
           e.hitDone = false;
           if (s.ranged) this.audio.sfx(e.type === 'sentry' ? 'sentry_charge' : 'swing', { vol: 0.5 });

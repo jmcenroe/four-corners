@@ -139,6 +139,7 @@ export class Sky {
     this.dayLength = 1080;            // seconds of real time per in-game day
     this.rain = 0;
     this.rainTarget = 0;
+    this.cold = 0;           // how much of the rain is snow where he stands
     this.cloud = 0.42;
 
     this.uniforms = {
@@ -220,6 +221,8 @@ export class Sky {
 
   /** 0 to 1 from the first day of spring. */
   get year() { return yearAt(this.day, this.time); }
+  /** The weather as a word, or null when nothing is falling. */
+  get falling() { return this.rain > 0.3 ? (this.cold > 0.5 ? 'SNOW' : 'RAIN') : null; }
   get season() { return SEASONS[seasonOf(this.year)]; }
 
   update(dt, camPos, wallTime) {
@@ -339,5 +342,64 @@ export class Rain {
     }
     p.needsUpdate = true;
     this.points.position.set(camPos.x, camPos.y, camPos.z);
+  }
+}
+
+/* ---------------- snow ---------------- */
+/* Flakes fall slowly enough to be watched, so they cannot ride along with
+   the camera as the rain does: each keeps its place in the world, and the
+   box round the eye wraps over them. All of it is in the vertex shader, one
+   draw and nothing to send but the clock. */
+const SNOW_BOX = 26;
+export class Snow {
+  constructor(scene) {
+    const N = 7000, at = new Float32Array(N * 3);
+    for (let i = 0; i < at.length; i++) at[i] = Math.random() * SNOW_BOX;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(at, 3));
+    this.uniforms = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uAmount: { value: 0 },
+      uTall: { value: 800 }, uLit: { value: new THREE.Color() } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.uniforms, transparent: true, depthWrite: false,
+      vertexShader: `
+        uniform float uTime, uAmount, uTall; uniform vec3 uEye;
+        varying float vA;
+        void main() {
+          float own = fract(position.x * 7.31 + position.z * 3.17), b = ${SNOW_BOX.toFixed(1)};
+          vec3 p = position;
+          p.y -= uTime * (1.3 + own * 0.9);
+          p.xz += uTime * vec2(0.55, 0.35) + vec2(sin(uTime * (0.7 + own) + own * 40.0), cos(uTime * (0.9 - own * 0.4) + own * 25.0)) * 0.35;
+          p = mod(p - uEye, b) - b * 0.5;
+          float d = length(p);
+          vA = step(own, uAmount) * smoothstep(0.7, 2.0, d) * (1.0 - smoothstep(b * 0.36, b * 0.5, d));
+          vec4 v = viewMatrix * vec4(p + uEye, 1.0);
+          gl_Position = projectionMatrix * v;
+          gl_PointSize = vA > 0.0 ? clamp(uTall * projectionMatrix[1][1] * (0.034 + own * 0.030) / -v.z, 1.6, 26.0) : 0.0;
+        }`,
+      fragmentShader: `
+        uniform vec3 uLit; varying float vA;
+        void main() {
+          float a = smoothstep(0.5, 0.18, length(gl_PointCoord - 0.5)) * vA * 0.9;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(uLit, a);
+        }`,
+    });
+    this.points = new THREE.Points(g, mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    this.points.onBeforeRender = r => {
+      const to = r.getRenderTarget();
+      this.uniforms.uTall.value = (to ? to.height : r.domElement.height) * 0.5;
+    };
+    scene.add(this.points);
+  }
+  /** `amount` 0 to 1, `night` 0 to 1. */
+  update(dt, camPos, amount, night) {
+    this.points.visible = amount > 0.02;
+    this.uniforms.uTime.value = (this.uniforms.uTime.value + dt) % 3600;
+    if (!this.points.visible) return;
+    this.uniforms.uAmount.value = amount;
+    this.uniforms.uEye.value.copy(camPos);
+    this.uniforms.uLit.value.setRGB(0.97 - night * 0.55, 0.98 - night * 0.50, 1 - night * 0.36);
   }
 }

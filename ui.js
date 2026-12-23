@@ -875,7 +875,7 @@ export class UI {
     $('g-orb').textContent = `${f.orbs} ALAR · ${f.rune} RUNES`;
     $('region').textContent = game.regionName;
     $('clock').textContent = game.sky.clockText();
-    $('weather').textContent = game.sky.rain > 0.3 ? 'RAIN' : game.sky.isNight ? 'NIGHT' : 'CLEAR';
+    $('weather').textContent = game.sky.falling || (game.sky.isNight ? 'NIGHT' : 'CLEAR');
 
     // prompt
     const pr = $('prompt');
@@ -1183,7 +1183,7 @@ export class UI {
       { icon: 'camp', name: 'CAMPS CLEARED', val: `${Object.keys(f.camps).length}<small>/${camps}</small>`,
         desc: 'Routed men do not come back to that fire' },
       { icon: 'clock', name: 'TIME ON THE ROAD', val: `${hrs}<small>h</small> ${mins % 60}<small>m</small>`,
-        desc: `It is ${game.sky.clockText()} in ${game.sky.season.toLowerCase()} out here, and ${game.sky.rain > 0.3 ? 'raining' : game.sky.isNight ? 'dark' : 'clear'}` },
+        desc: `It is ${game.sky.clockText()} in ${game.sky.season.toLowerCase()} out here, and ${game.sky.falling ? game.sky.falling.toLowerCase() + 'ing' : game.sky.isNight ? 'dark' : 'clear'}` },
       { icon: 'grave', name: 'DEATHS', val: f.deaths,
         desc: f.deaths ? 'The road endures' : 'Not once' },
       { icon: 'rune', name: 'SIGNS SEEN', val: f.signsSeen || 0, dim: !f.signsSeen,
