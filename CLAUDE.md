@@ -232,6 +232,9 @@ it playable on a phone.
   Whatever sticks out of a wall (a sill, an awning post, a cart's shafts)
   has to be inside a box, or shoulders go through it. Stones under 0.34 m
   are trodden on. Bodies move in steps of 0.3 m, or a sprint skips a post.
+  It returns false where there is no room, and can then leave `out` where it
+  began: ask for the answer, not the distance, or people get placed in the
+  crack between two houses.
 - **`footAt` is where a foot goes, `standAt` is where the body rides.** The
   first is the top of whatever is there. The second is smooth: it goes up a
   stair along the noses of the steps and starts up before the edge of a

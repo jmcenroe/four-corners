@@ -96,7 +96,7 @@ const roleFrom = t => t[(Math.random() * t.length) | 0];
    dx/dz are offsets from the town centre, in world metres. */
 const NAMED = [
   {
-    key: 'kote', town: 'NEWARRE', dx: -4, dz: -34, yaw: 0.4, model: 2,
+    key: 'kote', town: 'NEWARRE', dx: -4, dz: -30.2, yaw: 0.4, model: 2,
     name: 'THE INNKEEPER',
     note: '<b>KEEPS THE WAYSTONE</b>',
     lines: [
@@ -1293,8 +1293,8 @@ export class Game {
         const r = Math.random() < 0.55 ? Math.random() * town.r * 0.3
                                        : town.r * (0.4 + Math.random() * 0.5);
         const x = town.x + Math.cos(a) * r, z = town.z + Math.sin(a) * r;
-        this.pushOutOfSolids(x, z, 0.46, pp);
-        if (Math.hypot(pp[0] - x, pp[1] - z) < 0.02) return { x, z };
+        // it can end where it began and still have found no room, in a crack between two houses
+        if (this.pushOutOfSolids(x, z, 0.46, pp) && Math.hypot(pp[0] - x, pp[1] - z) < 0.02) return { x, z };
       }
       return { x: town.x, z: town.z };
     };
@@ -1315,8 +1315,7 @@ export class Game {
          construction — it only moves them clear of the thing they
          overlap — so they stay at their own shopfront. */
       const spot = this._pp || (this._pp = [0, 0]);
-      this.pushOutOfSolids(x, z, 0.46, spot);
-      x = spot[0]; z = spot[1];
+      [x, z] = this.pushOutOfSolids(x, z, 0.46, spot) ? spot : this.standingGround(x, z);
       const obj = build();
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -3217,8 +3216,7 @@ export class Game {
     const spot = [0, 0], lim = WORLD.extent * 0.48;
     const clear = (px, pz) => {
       if (heightAt(px, pz) < WORLD.seaLevel - 0.3) return false;
-      this.pushOutOfSolids(px, pz, PLAYER_R, spot);
-      return Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
+      return this.pushOutOfSolids(px, pz, PLAYER_R, spot) && Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
     };
     let found = clear(x, z) ? [x, z] : null;
     for (let r = 2; !found && r < 2000; r += r < 60 ? 2 : 6) {
@@ -3711,8 +3709,9 @@ export class Game {
     };
     obj.scale.setScalar(tierScale * (stats.scale || 1));
     const at = [x, z];
-    this.pushOutOfSolids(x, z, girthOf(e)[0][1], at);     // not in the campfire
-    e.x = at[0]; e.z = at[1];
+    // not in the campfire, nor in a crack he would never get out of
+    const room = this.pushOutOfSolids(x, z, girthOf(e)[0][1], at) || scene === this.delveScene;
+    [e.x, e.z] = room ? at : this.standingGround(x, z);
     this.enemies.push(e);
     return e;
   }

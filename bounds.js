@@ -301,7 +301,7 @@ export const Bounds = {
     this.pushOutOfBodies(self, r, at);
     if (at[0] === ax && at[1] === az) return;
     _try[0] = at[0]; _try[1] = at[1];
-    this.pushOutOfSolids(at[0], at[1], r, _try);
+    if (!this.pushOutOfSolids(at[0], at[1], r, _try)) { _try[0] = x; _try[1] = z; }
     at[0] = _try[0]; at[1] = _try[1];
   },
 
