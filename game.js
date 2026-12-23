@@ -8,7 +8,7 @@
 import {
   WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
   reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, bridgeRise, bridgeSlope, townEdge,
-  eldDepth, FAE_RING, levelSites, bakedField,
+  eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
 
 const SAFE_TOWNS = TOWNS.filter(t => t.safe);
@@ -5647,13 +5647,9 @@ export class Game {
   get weaponName() { return WEAPONS[this.f.weapon].name; }
   get regionName() {
     if (this.mode === 'delve' && this.inArchive) return 'THE ARCHIVES';
-    let best = null, bd = Infinity;
-    for (const poi of this.pois) {
-      if (poi.kind !== POI.WAYSTONE) continue;
-      const d = Math.hypot(poi.x - this.p.x, poi.z - this.p.z);
-      if (d < bd) { bd = d; best = poi; }
-    }
-    return best ? best.name : 'THE FOUR CORNERS';
+    // underground, p.x and p.z are places in the room: go by where its mouth is
+    const [x, z] = (this.mode === 'delve' && this.savedOverworldPos) || [this.p.x, this.p.z];
+    return placeNameAt(x, z, this.pois);
   }
 }
 

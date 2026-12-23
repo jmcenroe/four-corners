@@ -891,6 +891,9 @@ it playable on a phone.
   same. It is a *second* canvas: the minimap keeps its colour base,
   because a dial read out of the corner of the eye wants hue and a map
   you stop to read does not.
+- **The place name by the clock is `placeNameAt`**, not the nearest greystone,
+  which called all of Yll Tarbean. An island first, then a named place within
+  400 m, then the Eld or the Stormwal, then the country.
 - **Unsurveyed country is bare paper, not black.** A cartographer
   leaves what he never saw empty.
 - **Lettering is one pass at the end, strongest first.** Built places,

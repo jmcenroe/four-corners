@@ -5,7 +5,7 @@
    camps, chests and runes stand.
    ============================================================ */
 
-import { SHEET, onSheet, along, toLine, Shape, COAST, OLD_WOOD, RANGES, OMETHI, STONE_ROAD } from './atlas.js';
+import { SHEET, onSheet, islandAt, along, toLine, Shape, COAST, OLD_WOOD, RANGES, OMETHI, STONE_ROAD } from './atlas.js';
 
 /* ---------------- 2D simplex noise ---------------- */
 const GRAD = [[1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -1027,6 +1027,38 @@ export const PLACES = [
   place('HALLOWFELL', 'town', 207, 835),
   place('JUNPUI', 'town', 1040, 986),
 ];
+
+/* What to call the ground underfoot. An island goes by its own name however
+   near the mainland is. After that it is whatever named place is within
+   `NEARBY`, then the old wood and the Stormwal, then the country, or in the
+   marches the country that comes closest. Going by the nearest greystone alone
+   called the whole of Yll Tarbean, because no stone stands on it. */
+const NEARBY = 400;
+const COUNTRY = {
+  [NATION.COMMONWEALTH]: 'THE COMMONWEALTH', [NATION.VINTAS]: 'VINTAS', [NATION.CEALD]: 'CEALD',
+  [NATION.ADEMRE]: 'ADEMRE', [NATION.MODEG]: 'MODEG',
+  [NATION.ATURAN]: 'THE ATURAN EMPIRE', [NATION.SMALL_KINGDOMS]: 'THE SMALL KINGDOMS',
+};
+export function placeNameAt(x, z, pois) {
+  const u = x / SHEET.scale + SHEET.w / 2, v = z / SHEET.scale + SHEET.h / 2;
+  const island = islandAt(u, v);
+  if (island) return island;
+  let best = null, bd = Infinity;
+  const offer = q => {
+    const d = Math.hypot(q.x - x, q.z - z);
+    if (d < bd) { bd = d; best = q.name; }
+  };
+  for (const q of pois) if (q.kind === POI.WAYSTONE) offer(q);
+  for (const q of TOWNS) offer(q);
+  // Junpui is the island's own name, and does not reach across to the shore
+  for (const q of PLACES) if ((q.kind === 'city' || q.kind === 'town') && q.name !== 'JUNPUI') offer(q);
+  if (bd < NEARBY) return best;
+  if (eldDepth(x, z) > 0) return 'THE ELD';
+  // Yll was answered above. The first two ranges are the Stormwal and its shoulder
+  if (RANGES.slice(0, 2).some(r => toLine(r.line, u, v) < r.half)) return 'THE STORMWAL';
+  const off = n => Math.hypot((x - n.x) / n.rx, (z - n.z) / n.rz);
+  return COUNTRY[NATIONS.filter(n => n.id !== NATION.YLL).reduce((a, b) => (off(b) < off(a) ? b : a)).id];
+}
 
 const CELL = 205;
 

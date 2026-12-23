@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../world.js';
 import { hydraulic, thermal, flowMap } from '../erode.js';
-import { COAST, STONE_ROAD, onSheet } from '../atlas.js';
+import { COAST, SHEET, STONE_ROAD, onSheet } from '../atlas.js';
 import { resettleWaystones } from '../save.js';
 import { coldOf } from '../season.js';
 import { systemsAt, fallAt, Lying } from '../weather.js';
@@ -102,6 +102,30 @@ export function checkLand(seed) {
       assert.equal(of(W.POI.FAERING).length, 1);
       const named = pois.filter(p => p.title).map(p => p.title);
       assert.equal(new Set(named).size, named.length, 'two places share a name');
+    });
+
+    await t.test('a place is called what the map calls it', () => {
+      const called = (x, z) => W.placeNameAt(x, z, pois), at = (u, v) => { const p = onSheet(u, v); return called(p.x, p.z); };
+      for (const q of [...W.TOWNS, ...of(W.POI.WAYSTONE)]) assert.equal(called(q.x, q.z), q.name);
+      // every dry spot on Yll, out from one in the middle of it, and nothing across the water
+      const step = 12, { x, z } = onSheet(530, 1000), seen = new Set(['0,0']), todo = [[0, 0]];
+      for (const [i, j] of todo) {
+        assert.equal(called(x + i * step, z + j * step), 'YLL', `${i * step}, ${j * step} m from the middle of Yll`);
+        for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+          if (seen.has(`${a},${b}`) || W.heightAt(x + a * step, z + b * step) <= W.WORLD.seaLevel) continue;
+          seen.add(`${a},${b}`); todo.push([a, b]);
+        }
+      }
+      assert.ok(todo.length > 5000, `Yll is only ${todo.length} spots`);
+      for (let a = -halfX; a <= halfX; a += 24) for (let b = -halfZ; b <= halfZ; b += 24) {
+        if (W.heightAt(a, b) <= W.WORLD.seaLevel || seen.has(`${Math.round((a - x) / step)},${Math.round((b - z) / step)}`)) continue;
+        const p = { u: a / SHEET.scale + SHEET.w / 2, v: b / SHEET.scale + SHEET.h / 2 };
+        if (called(a, b) === 'YLL') assert.ok(p.u > 310 && p.u < 715 && p.v > 850 && p.v < 1270, `YLL at ${p.u}, ${p.v}`);
+      }
+      assert.equal(at(1020, 975), 'JUNPUI');
+      assert.equal(at(1115, 1000), 'THE SMALL KINGDOMS', 'the shore across from it');
+      assert.equal(at(1700, 1100), 'VINTAS');
+      assert.equal(at(1800, 250), 'THE STORMWAL');
     });
 
     await t.test('the University hill can be walked up from the bridge', () => {
