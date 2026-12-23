@@ -174,7 +174,7 @@ const CONTROLS = [
   },
   {
     group: 'The world', icon: 'hand', rows: [
-      { act: 'Interact', keys: ['E'], pad: 'A', touch: 'USE', note: 'Waystones, delves, chests, rune stones, iron wheels, inns' },
+      { act: 'Interact', keys: ['E'], pad: 'A', touch: 'USE', note: 'Waystones, delves, chests, rune stones, iron wheels, the doors of inns' },
       { act: 'Drink', keys: ['F'], touch: 'DRINK', note: 'A Medica tonic if you are hurt, a draught of Alar if you are not' },
       { act: 'Open the map', keys: ['Tab'], mouseGesture: 'Click the mini map', trackpadGesture: 'Click the mini map', pad: 'Select', touch: 'Tap the mini map' },
       { act: 'Status and controls', keys: ['Esc'], pad: 'Start', touch: 'MENU' },
@@ -649,7 +649,7 @@ export class UI {
   /* A line said out in the world rather than in a panel. Being shouldered
      aside should not stop the game to open a dialogue box, so the words
      ride above the speaker's head and fade. */
-  bark(rec, text) {
+  bark(rec, text, life = 3.0) {
     if (rec.barkNode) {
       const i = this.barkNodes.indexOf(rec.barkNode);
       if (i >= 0) this.barkNodes.splice(i, 1);
@@ -664,7 +664,7 @@ export class UI {
       + 'letter-spacing:.04em;white-space:nowrap;pointer-events:none;'
       + 'text-shadow:0 1px 4px rgba(0,0,0,.9);transition:opacity .2s';
     $('hud').appendChild(el);
-    const node = { el, rec, t: 0, life: 3.0 };
+    const node = { el, rec, t: 0, life };
     rec.barkNode = node;
     this.barkNodes.push(node);
   }
@@ -691,6 +691,42 @@ export class UI {
     }
     $('hud').appendChild(el);
     this.say = { el, body: b, rec, full: text, i: 0, t: 0, life: 4.2 + text.length * 0.035 };
+  }
+
+  /* The tune he is playing, coming to him along a line. Each note is due
+     when it reaches the ring. The whole of it can be tapped. */
+  strip(r, game) {
+    if (!r) { if (this.strp) this.strp.remove(); this.strp = null; return; }
+    if (!this.strp) {
+      const el = this.strp = document.createElement('canvas');
+      el.id = 'strip';
+      el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); game.input.pressed.KeyE = true; });
+      document.body.appendChild(el);
+    }
+    const el = this.strp, W = el.clientWidth, H = el.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (el.width !== Math.round(W * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); }
+    const c = el.getContext('2d'), mark = Math.max(52, W * 0.2), pace = Math.min(230, W * 0.36);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
+    const y = m => H * 0.80 - (m - 57) / 17 * H * 0.52;
+    c.strokeStyle = 'rgba(239,231,212,.16)'; c.lineWidth = 1;
+    for (let i = 0; i < 5; i++) { if (r.snapped && !i) continue; const q = H * (0.28 + i * 0.13); c.beginPath(); c.moveTo(14, q); c.lineTo(W - 14, q); c.stroke(); }
+    c.strokeStyle = 'rgba(216,189,114,.75)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(mark, H * 0.16); c.lineTo(mark, H * 0.90); c.stroke();
+    for (const n of r.notes) {
+      const x = mark + (n.t - r.t) * pace;
+      if (x < 8 || x > W - 8) continue;
+      const hit = n.hit > 0, gone = n.hit < 0, grow = hit ? Math.min(1, (r.t - n.at) * 4) : 0;
+      if (grow >= 1) continue;
+      c.globalAlpha = hit ? 1 - grow : gone ? 0.3 : Math.min(1, (W - x) / 60);
+      c.beginPath(); c.arc(hit ? mark : x, y(n.m), 9 + grow * 16, 0, Math.PI * 2);
+      c.fillStyle = gone ? '#8a4a3a' : n.hit === 2 ? '#fff3c8' : '#d8bd72';
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    c.fillStyle = '#efe7d4'; c.font = "600 13px 'Barlow Semi Condensed',system-ui,sans-serif"; c.textAlign = 'center';
+    const good = r.notes.filter(n => n.hit > 0).length;
+    c.fillText((document.body.classList.contains('touch') ? 'TAP HERE' : 'PRESS E') + ' AS EACH NOTE REACHES THE LINE   ·   ' + good + ' OF ' + r.notes.length, W / 2, 18);
   }
 
   clearSpeech() {
@@ -1040,7 +1076,8 @@ export class UI {
     c.fillRect(0, 0, S, S);
     // 420 m across the dial
     const span = 260;
-    const px = (game.p.x + hm.halfX) / hm.step, pz = (game.p.z + hm.halfZ) / hm.step;
+    const [hx, hz] = game.here;
+    const px = (hx + hm.halfX) / hm.step, pz = (hz + hm.halfZ) / hm.step;
     const srcSpan = span / hm.step;
     c.translate(S / 2, S / 2);
     c.rotate(game.cam.yaw);
@@ -1055,7 +1092,7 @@ export class UI {
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
       for (const line of game.roads) line.forEach(([rx, rz], i) => {
-        const dx = (rx - game.p.x) * scale, dz = (rz - game.p.z) * scale;
+        const dx = (rx - hx) * scale, dz = (rz - hz) * scale;
         if (i) c.lineTo(dx, dz); else c.moveTo(dx, dz);
       });
       c.stroke();
@@ -1068,7 +1105,7 @@ export class UI {
       // the University is marked at its doors, which are what you are looking for
       const node = poi.kind === POI.UNIVERSITY && game.propNodes.get(poi.id);
       const [mx, mz] = node && node.obj.userData.doors ? game.archiveDoors(node) : [poi.x, poi.z];
-      const dx = mx - game.p.x, dz = mz - game.p.z;
+      const dx = mx - hx, dz = mz - hz;
       if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) continue;
       let col = null, r = 4;
       if (poi.kind === POI.WAYSTONE) { col = '#ffb44a'; r = 6; }
@@ -1089,7 +1126,7 @@ export class UI {
     /* Living things, which is most of what you actually want from a dial
        at this range: who is hostile, who is just on the road. */
     const blip = (wx, wz, r, fill, ring) => {
-      const dx = wx - game.p.x, dz = wz - game.p.z;
+      const dx = wx - hx, dz = wz - hz;
       if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) return;
       c.save();
       c.translate(dx * scale, dz * scale);
@@ -1244,8 +1281,8 @@ export class UI {
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     $('mapmarks').setAttribute('viewBox', `0 0 ${w} ${h}`);
     this.mapSize = { w, h, dpr };
-    const p = this.game.p;
-    if (!this.mapView) this.mapView = { x: p.x, z: p.z, side: this.mapSides().open };
+    const [x, z] = this.game.here;
+    if (!this.mapView) this.mapView = { x, z, side: this.mapSides().open };
     this.zoomMap(1);
   }
 
@@ -1732,7 +1769,7 @@ export class UI {
         built.push([mx, my, 'THE UNIVERSITY', LABEL.univ, 10]);
       } else if (poi.kind === POI.BRIDGE) put('bridge', 6);
     }
-    const [px, py] = toPx(game.p.x, game.p.z);
+    const [px, py] = toPx(...game.here);
     pin(px, py, 10);
     // every dot has to be down before the first name goes looking for room
     const dots = PLACES.filter(pl => (pl.kind === 'city' || pl.kind === 'town')

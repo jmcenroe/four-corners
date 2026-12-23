@@ -17,9 +17,12 @@ const SAFE_TOWNS = TOWNS.filter(t => t.safe);
    level. Read off the builders once and cached, so a new prop only has
    to set `faceDownhill` in its own userData to be treated that way. */
 const PROP_MAKERS = {
-  [POI.DELVE]: makeDelve, [POI.INN]: makeInn, [POI.STATUE]: makeStatue,
+  [POI.DELVE]: makeDelve, [POI.INN]: () => makeWayside(1), [POI.STATUE]: makeStatue,
   [POI.CHEST]: makeChest, [POI.CAMP]: makeCamp, [POI.WAYSTONE]: makeWaystone,
 };
+
+/* An inn beside the road: a house, a stable, a sign, and a door that opens. */
+const makeWayside = (seed, ground = () => 0) => makeTown(seed, 8, 'wayside', ground, null, { x: 0, y: 0, z: 0, yaw: 0, keep: [] });
 
 const facesDownhill = (() => {
   const cache = {};
@@ -40,11 +43,12 @@ import {
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
-  makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArchive, PLATES, makeArrow, makeBomb, makeSlash,
+  makeCamp, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArchive, PLATES, makeArrow, makeBomb, makeSlash,
   makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
+import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
 import { pushFromRound } from './solids.js';
 import { Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
@@ -144,7 +148,7 @@ const NAMED = [
     ],
   },
 ];
-const NAMED_BY_KEY = Object.fromEntries(NAMED.map(n => [n.key, n]));
+const NAMED_BY_KEY = { ...Object.fromEntries(NAMED.map(n => [n.key, n])), ...INSIDE };
 
 /* What a counter says when you walk up to it, and what it says when you
    cannot pay. The trade keys match the signs in props.js. */
@@ -176,6 +180,7 @@ const SHOPS = {
 };
 
 const FOLK_LINES = {
+  ...ROOM_LINES,
   traveller: [
     'Long way yet. The stones hold, at least.',
     'Keep to the paving after dark. The verge is where things wait.',
@@ -1094,10 +1099,12 @@ export class Game {
       this.delveScene = new THREE.Scene();
       this.delveScene.background = new THREE.Color(0x05070c);
       this.delveScene.fog = new THREE.Fog(0x05070c, 10, 48);
-      this.delveScene.add(new THREE.AmbientLight(0x4a5f78, 0.8));
+      const amb = new THREE.AmbientLight(0x4a5f78, 0.8);
+      this.delveScene.add(amb);
       const key = new THREE.DirectionalLight(0x9fd8ff, 0.55);
       key.position.set(6, 14, 8);
       this.delveScene.add(key);
+      this.under = { amb, key, scene: this.delveScene };
       this.delveRoom = null;
       this.delvePieces = new Pieces(this.delveScene, 60);
     });
@@ -1641,7 +1648,7 @@ export class Game {
        to the local slope. Levelling one of those would only fight the
        pitch, so it is deliberately left out of the dig. */
     await stage('digging the building sites', () => {
-      const PADDED = { [POI.INN]: makeInn, [POI.STATUE]: makeStatue };
+      const PADDED = { [POI.INN]: () => makeWayside(1), [POI.STATUE]: makeStatue };
       const radius = {};
       const sites = [];
       for (const poi of this.pois) {
@@ -1724,7 +1731,7 @@ export class Game {
       ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
       makeTraveller(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), makeStatue(),
-      makeCamp(), makeInn(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
+      makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
     ];
@@ -1964,7 +1971,12 @@ export class Game {
       }
       case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
       case POI.CAMP: obj = makeCamp(); break;
-      case POI.INN: obj = modelFor('inn') || makeInn(); break;
+      case POI.INN: {
+        const c = Math.cos(this.yawOf(poi)), si = Math.sin(this.yawOf(poi));
+        obj = modelFor('inn') || makeWayside(Math.round(Math.abs(poi.x * 3 + poi.z)),
+          (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y);
+        break;
+      }
       case POI.UNIVERSITY: obj = modelFor('university')
         || makeUniversity(UNIVERSITY.tall, Math.atan2(BRIDGE.x - poi.x, BRIDGE.z - poi.z) - this.yawOf(poi)); break;
       case POI.BRIDGE: obj = makeBridge(BRIDGE, bridgeRise); break;
@@ -1977,7 +1989,7 @@ export class Game {
         const c = Math.cos(poi.gateYaw || 0), si = Math.sin(poi.gateYaw || 0);
         obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
           (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y,
-          poi.through, { x: poi.x, y: poi.y, z: poi.z, yaw: poi.gateYaw || 0, keep: this.standingIn(poi, c, si) });
+          poi.through, { name: poi.name, x: poi.x, y: poi.y, z: poi.z, yaw: poi.gateYaw || 0, keep: this.standingIn(poi, c, si) });
         break;
       }
       default: return null;
@@ -2056,10 +2068,15 @@ export class Game {
       const x = sh.x * c + sh.z * si, z = -sh.x * si + sh.z * c;
       sh.x = x; sh.z = z; sh.yaw += yaw;
     }
+    // and so are the doors that open
+    for (const v of obj.userData.venues || []) {
+      [v.x, v.z] = [v.x * c + v.z * si, -v.x * si + v.z * c];
+      v.yaw += yaw;
+    }
     measureProp(node, yaw);
     this.applyWreck(node);
     // a town has settled for itself what is worth a shadow
-    if (!obj.userData.town) obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    if (!obj.userData.lit) obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
     // apply remembered state
     if (poi.kind === POI.WAYSTONE && this.f.waystones[poi.id]) this.litWaystone(node);
@@ -2320,7 +2337,7 @@ export class Game {
     const sdt = dt * this.slowmo;
 
     this.ui.clearPrompt();
-    this.updateCamera(dt);
+    if (this.recital) this.watchRecital(dt); else this.updateCamera(dt);
     if (this.mode === 'delve') this.updateDelve(sdt);
     this.updatePlayer(sdt);
     this.updateEnemies(sdt);
@@ -2353,7 +2370,7 @@ export class Game {
     const night = this.sky.uniforms.uNight.value;
     TOWNLIGHT.value = night;
     for (const node of this.propNodes.values()) {
-      if (!node.obj.userData.town) continue;
+      if (!node.obj.userData.lit) continue;
       for (const l of node.obj.userData.lights || []) l.intensity = l.userData.full * night;
       const at = this._townAt || (this._townAt = new THREE.Vector3());
       const reach = [60, 75, 95, 120, 140][this.perfTier], frames = [90, 120, 200, 300, 360][this.perfTier];
@@ -2783,7 +2800,7 @@ export class Game {
 
     /* Where he is asked to go, and where he goes: round whatever is in the
        way, and back onto the line he was given once he is past it. */
-    const dir = this.moveDir();
+    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors;
     p.skirtT = Math.max(0, (p.skirtT || 0) - dt);
     if (dir && p.state !== 'climb') {
       p.askYaw = Math.atan2(dir.x, dir.z);
@@ -2805,7 +2822,7 @@ export class Game {
     const attackPressed = inp.buffered(...ATTACK);
     const attackHeld = inp.down('Mouse0', 'KeyJ', 'KeyZ') || (inp.pad && inp.pad.y);
     const bowHeld = (inp.down('KeyR') || (inp.pad && inp.pad.rt)) && this.f.hasBow && this.f.arrows > 0;
-    const jumpPressed = inp.hit('Space', 'Pad_a');
+    const jumpPressed = !this.recital && inp.hit('Space', 'Pad_a');
     const jumpDown = inp.down('Space') || !!(inp.pad && inp.pad.a);
     if (jumpPressed) { p.jumpBuf = JUMP_EARLY; p.jumpHeld = jumpDown; }
     else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
@@ -2954,7 +2971,7 @@ export class Game {
       let target = 0;
       if (dir) {
         const canSprint = wantSprint && !p.winded && this.f.alar > 0 && p.aim < 0.5;
-        const base = p.aim > 0.5 ? WALK * 0.5 : p.winded ? WINDED : canSprint ? SPRINT : RUN;
+        const base = p.aim > 0.5 ? WALK * 0.5 : p.winded ? WINDED : house ? (canSprint ? RUN * 0.8 : RUN * 0.55) : canSprint ? SPRINT : RUN;   // nobody runs in a taproom
         /* The land has a say in how fast you cross it. slope.nx/nz point
            downhill, so the rise over the run in the direction you are
            actually travelling is -(dir . nh) / ny. */
@@ -2963,7 +2980,7 @@ export class Game {
         target = base * dir.mag
           * (onGround ? gradeSpeed(p.grade) : 1)
           * (onGround ? (1 - (p.brush || 0)) * (1 - 0.55 * clamp((p.wade - 0.2) / 0.9, 0, 1)) : 1);
-        p.sprinting = canSprint;
+        p.sprinting = canSprint && !house;
         if (p.sprinting) {
           /* A hill used to charge you twice: a higher rate per second,
              and more seconds on the hill because being steep already
@@ -3035,7 +3052,7 @@ export class Game {
         this.audio.sfx('jump');
         // he takes some of it up with him
         if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.22 + p.wade * 0.12, p.vx, p.vz, true);
-      } else if (jumpPressed && !folded && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
+      } else if (jumpPressed && !folded && !house && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
         p.jumpBuf = 0;
         p.state = 'glide';
         this.audio.sfx('glide');
@@ -3054,7 +3071,11 @@ export class Game {
     }
 
     /* ----- attacks ----- */
-    if (!busy && p.state !== 'glide' && p.state !== 'climb') {
+    if (house) {
+      p.chargeT = 0;
+      if (inp.hit('KeyJ', 'KeyZ', 'KeyG', 'KeyR')) this.ui.toast('NOT IN HERE');
+      if (inp.hit('KeyF')) this.drink();
+    } else if (!busy && p.state !== 'glide' && p.state !== 'climb') {
       if (bowHeld) {
         p.aim = damp(p.aim, 1, 9, dt);
         p.bowDraw = Math.min(1, p.bowDraw + dt * 1.8);
@@ -3102,7 +3123,7 @@ export class Game {
       if (inp.hit('KeyF')) this.drink();
     }
     if (!p.drawn && (p.state === 'attack' || p.state === 'charge')) p.drawn = true;
-    if (inp.hit('KeyX')) { p.drawn = !p.drawn; this.audio.sfx('menu'); }
+    if (!house && inp.hit('KeyX')) { p.drawn = !p.drawn; this.audio.sfx('menu'); }
 
     /* ----- integrate ----- */
     const wasAir = !p.grounded;
@@ -3282,6 +3303,7 @@ export class Game {
       weapon: p.aim > 0.5 || p.weapon === 'bow' ? 'bow' : 'sword',
       hasSword: this.f.weapon > 0, ground: p.grounded, near: this.roundHisCloak(),
     });
+    if (this.recital) this.holdLute();
 
     if (this.f.hearts <= 1 && this.f.hearts > 0) {
       this._beep = (this._beep || 0) - dt;
@@ -4371,12 +4393,6 @@ export class Game {
           this.ui.setPrompt('SIT A WHILE', 'KeyE');
           if (inp.hit('KeyE', 'Pad_a')) this.pray(node);
         }
-      } else if (poi.kind === POI.INN) {
-        if (d < 8) {
-          this.ui.setPrompt('A ROOM  ·  '
-            + Money.short(this.roomPrice(this.coinage), this.coinage), 'KeyE');
-          if (inp.hit('KeyE', 'Pad_a')) this.restAtInn();
-        }
       } else if (poi.kind === POI.RUNE) {
         if (this.f.runes[id]) continue;
         if (node.rune && node.rune.visible) {
@@ -4452,13 +4468,17 @@ export class Game {
       }
     }
 
-    this.folkInteraction();
+    if (!this.venueInteraction()) this.folkInteraction();
   }
 
   /* ---------------- the people ---------------- */
 
   /** Everyone standing in the world right now, road and town alike. */
   eachPerson(fn) {
+    if (this.mode === 'delve') {
+      if (this.indoors) for (const g of this.guests) if (!g.away) fn(g, null);
+      return;
+    }
     for (const tr of this.travellers) {
       for (const part of tr.parts) {
         if (part.gone || part.wx === undefined) continue;
@@ -4479,7 +4499,7 @@ export class Game {
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     let best = null, bd = Infinity;
     this.eachPerson((rec) => {
-      if (!rec.person) return;
+      if (!rec.person || (rec.room && Math.abs(rec.y - p.y) > 1.4)) return;
       const dx = rec.wx - p.x, dz = rec.wz - p.z;
       const d = Math.hypot(dx, dz);
       if (d > range + rec.bulk) return;
@@ -4490,7 +4510,6 @@ export class Game {
   }
 
   folkInteraction() {
-    if (this.mode === 'delve') return;
     const rec = this.nearestPerson(2.9);
     if (!rec) return;
     if (rec.spook > 0 || (rec.host && rec.host.spook > 0)) {
@@ -4528,7 +4547,10 @@ export class Game {
      Which coin prices are in where you are standing, and the two
      conveniences every caller wants: what you can pay there, and
      putting something into the purse. */
-  get coinage() { return Money.coinageAt(this.p.x, this.p.z); }
+  /** Where he is on the map, which underground or indoors is not where he
+      stands: there p.x and p.z are places in the room. */
+  get here() { return (this.mode === 'delve' && this.savedOverworldPos) || [this.p.x, this.p.z]; }
+  get coinage() { return Money.coinageAt(...this.here); }
   get localPurse() { return Money.good(this.f.purse, this.coinage); }
 
   /** Coin into the local purse, with the toast that says so. */
@@ -4546,6 +4568,7 @@ export class Game {
   folkName(rec) {
     if (rec.named) return NAMED_BY_KEY[rec.named].name;
     if (rec.trade) return SHOPS[rec.trade].who;
+    if (rec.room) return rec.sit ? 'SOMEBODY AT A TABLE' : 'SOMEBODY AT THE RAIL';
     return ({
       bast: 'BAST',
       townsfolk: 'A TOWNSFOLK',
@@ -4572,10 +4595,10 @@ export class Game {
      waiting up ahead. */
   folkNote(rec) {
     if (rec.named) return NAMED_BY_KEY[rec.named].note;
-    const bits = [];
+    const bits = [], [hx, hz] = this.here;
     const place = (name, x, z) => {
-      const d = Math.hypot(x - this.p.x, z - this.p.z);
-      return `<b>${name}</b> ${Math.round(d)}M ${this.compass(x - this.p.x, z - this.p.z)}`;
+      const d = Math.hypot(x - hx, z - hz);
+      return `<b>${name}</b> ${Math.round(d)}M ${this.compass(x - hx, z - hz)}`;
     };
     const town = this.nearestTown();
     switch (rec.person) {
@@ -4618,8 +4641,9 @@ export class Game {
 
   nearestTown() {
     let best = null, bd = Infinity;
+    const [x, z] = this.here;
     for (const t of TOWNS) {
-      const d = Math.hypot(t.x - this.p.x, t.z - this.p.z);
+      const d = Math.hypot(t.x - x, t.z - z);
       if (d < bd) { bd = d; best = t; }
     }
     return best;
@@ -4628,9 +4652,10 @@ export class Game {
   /** The nearest one you have not woken yet; failing that, any of them. */
   nearestWaystone() {
     let best = null, bd = Infinity, bestAny = null, ba = Infinity;
+    const [x, z] = this.here;
     for (const poi of this.pois) {
       if (poi.kind !== POI.WAYSTONE) continue;
-      const d = Math.hypot(poi.x - this.p.x, poi.z - this.p.z);
+      const d = Math.hypot(poi.x - x, poi.z - z);
       if (d < ba) { ba = d; bestAny = poi; }
       if (!this.f.waystones[poi.id] && d < bd) { bd = d; best = poi; }
     }
@@ -5013,6 +5038,8 @@ export class Game {
   speakTo(rec) {
     if (rec.person === 'bast') { this.bastTrade(); return; }
     if (rec.trade) { this.shopWith(rec); return; }
+    if (rec.named === 'stanchion') { this.askStanchion(rec); return; }
+    if (rec.named === 'skarpi') { this.askSkarpi(rec); return; }
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
     this.audio.sfx('text');
@@ -5381,11 +5408,8 @@ export class Game {
      does. Saving does not: walking away still writes the file, so a
      thin purse can never lock you out of your own progress — you
      just do not get the bed, the morning, or the mending. */
-  restAtInn() {
+  restAtInn(host) {
     const coinage = this.coinage;
-    // the inn at Newarre is Bast's to mind: its keeper is you, one day
-    const home = this.nearestTown();
-    const host = home && home.safe && Math.hypot(home.x - this.p.x, home.z - this.p.z) < 90 ? 'BAST' : 'THE INNKEEPER';
     const price = this.roomPrice(coinage);
     if (this.localPurse < price) {
       this.ui.dialog(host,
@@ -5403,6 +5427,7 @@ export class Game {
           run: () => {
             this.paysFor(price, coinage);
             this.sky.wakeAt(0.3);
+            if (this.indoors) this.newFaces();
             this.f.hearts = this.f.maxHearts;
             this.f.alar = this.alarCap;
             this.audio.sfx('save');
@@ -5454,31 +5479,14 @@ export class Game {
      ============================================================ */
   enterDelve(node) {
     const poi = node.poi, archive = this.inArchive = poi.kind === POI.UNIVERSITY;
-    this.mode = 'delve';
     this.delveId = poi.id;
     this.delveDone = !!this.f.delves[poi.id];
     this.audio.sfx('warp');
     this.audio.setMood(archive ? 'university' : 'delve');
     this.ui.flash('#e8c89a', 0.8);
 
-    this.savedOverworldPos = [this.p.x, this.p.z, this.p.y];
-    if (this.delveRoom) this.clearAway(this.delveRoom, this.delveScene);
-    this.delveRoom = archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant);
-    this.delveScene.add(this.delveRoom);
+    this.stepInto(archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant), 0, ROOM.start, Math.PI);
     (this.delveRoom.userData.frails || []).forEach((q, i) => this.setBroken({}, q, (this.f.smashed || {})[poi.id + '#' + i] !== undefined));
-
-    this.leaveAbove();
-
-    this.scene.remove(this.player);
-    this.delveScene.add(this.player);
-    this.p.x = 0; this.p.z = ROOM.start; this.p.y = 0;
-    this.p.vx = this.p.vy = this.p.vz = 0;
-    this.p.yaw = Math.PI;
-    this.cancelSwing();
-    this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
-    this.p.aim = 0; this.p.bowDraw = 0;
-    this.aimCamera(0);
-    this.lockTarget = null;
 
     const pieces = this.delveRoom.userData.pieces;
     if (pieces.combat && !this.delveDone) {
@@ -5518,11 +5526,10 @@ export class Game {
     return [poi.x + x * c + z * s, poi.z - x * s + z * c];
   }
 
-  delveFloor(x, z) { return 0; }
-
   updateDelve(dt) {
     const room = this.delveRoom;
     if (!room) return;
+    if (this.indoors) { this.updateRoom(dt); return; }
     const pieces = room.userData.pieces;
     // rolling ball onto the plate
     for (const b of pieces.balls) {
@@ -5568,6 +5575,7 @@ export class Game {
   }
 
   delveInteractions(dt) {
+    if (this.indoors) { this.roomInteractions(); return; }
     const p = this.p, inp = this.input;
     if (this.inArchive) {
       if (Math.hypot(p.x, p.z - PLATES.z) < 4) {
@@ -5599,6 +5607,8 @@ export class Game {
   }
 
   exitDelve(silent) {
+    const venue = this.indoors;
+    if (venue) this.shutRoom();
     this.mode = null;
     this.delveScene.remove(this.player);
     this.scene.add(this.player);
@@ -5619,10 +5629,11 @@ export class Game {
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
-    if (!silent) { this.audio.sfx('warp'); this.ui.flash('#e8c89a', 0.7); }
+    if (!silent) { this.audio.sfx(venue ? 'door' : 'warp'); this.ui.flash(venue ? '#140c06' : '#e8c89a', 0.7); }
     this.audio.setMood(this.sky.isNight ? 'night' : 'field');
     this.terrain.prime(this.p.x, this.p.z);
-    if (node) this.p.yaw = Math.atan2(this.p.x - node.poi.x, this.p.z - node.poi.z);
+    if (venue) this.p.yaw = venue.yaw;
+    else if (node) this.p.yaw = Math.atan2(this.p.x - node.poi.x, this.p.z - node.poi.z);
     this.aimCamera(this.p.yaw + Math.PI);
   }
 
@@ -5646,13 +5657,12 @@ export class Game {
   }
   get weaponName() { return WEAPONS[this.f.weapon].name; }
   get regionName() {
+    if (this.indoors) return this.indoors.name;
     if (this.mode === 'delve' && this.inArchive) return 'THE ARCHIVES';
-    // underground, p.x and p.z are places in the room: go by where its mouth is
-    const [x, z] = (this.mode === 'delve' && this.savedOverworldPos) || [this.p.x, this.p.z];
-    return placeNameAt(x, z, this.pois);
+    return placeNameAt(...this.here, this.pois);
   }
 }
 
-Object.assign(Game.prototype, Bounds, Wreck);
+Object.assign(Game.prototype, Bounds, Wreck, Indoors);
 
 export { WEAPONS, ENEMY_STATS };
