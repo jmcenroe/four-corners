@@ -1065,7 +1065,10 @@ export class UI {
 
     // markers
     for (const poi of game.pois) {
-      const dx = poi.x - game.p.x, dz = poi.z - game.p.z;
+      // the University is marked at its doors, which are what you are looking for
+      const node = poi.kind === POI.UNIVERSITY && game.propNodes.get(poi.id);
+      const [mx, mz] = node && node.obj.userData.doors ? game.archiveDoors(node) : [poi.x, poi.z];
+      const dx = mx - game.p.x, dz = mz - game.p.z;
       if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) continue;
       let col = null, r = 4;
       if (poi.kind === POI.WAYSTONE) { col = '#ffb44a'; r = 6; }

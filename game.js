@@ -4375,8 +4375,15 @@ export class Game {
         u.beam.intensity = 3.5 + Math.sin(this.time * 1.6) * 1.2;
         u.night.intensity = 1.6 * this.sky.uniforms.uNight.value;
         // the doors are at the foot of the terrace, on the side the road comes from
-        const yaw = this.yawOf(poi), [dx, dz] = u.doors, c = Math.cos(yaw), si = Math.sin(yaw);
-        if (Math.hypot(poi.x + dx * c + dz * si - p.x, poi.z - dx * si + dz * c - p.z) < 4.5) {
+        const [doorX, doorZ] = this.archiveDoors(node), away = Math.hypot(doorX - p.x, doorZ - p.z);
+        /* Three sides of the terrace are blank wall, so whoever comes up to one
+           of those is told which way round to go, once a visit. */
+        if (d > 130) this._toldDoors = false;
+        else if (d < 85 && away > 30 && !this._toldDoors) {
+          this._toldDoors = true;
+          this.ui.toast('THE DOORS OF THE ARCHIVES ARE ' + this.compass(doorX - p.x, doorZ - p.z) + ' OF YOU');
+        } else if (away < 30) this._toldDoors = true;
+        if (away < 4.5) {
           this.ui.setPrompt('GO DOWN  ·  THE ARCHIVES', 'KeyE');
           if (inp.hit('KeyE', 'Pad_a')) this.enterDelve(node);
         }
@@ -5434,6 +5441,12 @@ export class Game {
     const c = this.cam;
     c.yaw = yaw; c.pitch = 0.17; c.lift = 0; c.low = 0;
     c.dist = c.boom = c.want;
+  }
+
+  /** Where the doors of the Archives are in the world. */
+  archiveDoors({ poi, obj }) {
+    const yaw = this.yawOf(poi), [x, z] = obj.userData.doors, c = Math.cos(yaw), s = Math.sin(yaw);
+    return [poi.x + x * c + z * s, poi.z - x * s + z * c];
   }
 
   delveFloor(x, z) { return 0; }
