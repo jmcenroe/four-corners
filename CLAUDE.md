@@ -346,7 +346,9 @@ it playable on a phone.
   the road's next leg; `poi.through` is the plan-space bearing of the
   leg behind it, and the `grid` plan opens the wall there and leaves
   out any house standing in the carriageway. No town has one at present:
-  Atur stands beside the road and faces it.
+  Atur stands beside the road and faces it. Its look goes by its name: it went
+  by the second gate once, and lost its stone, its Church and its fountain
+  when the road moved.
 - **Test collision at an angle that is not 0 or 90.** `pushOutOfSolids`
   turned blocker boxes the wrong way for a long time, and it could not
   be seen at Newarre (0) or Tarbean (177). At Atur (41) over half the
