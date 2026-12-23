@@ -12,7 +12,7 @@
    costs a texture read instead of a few thousand triangles.
    ============================================================ */
 
-import { ROAD } from './world.js';
+import { ROAD, WORLD } from './world.js';
 
 const THREE = window.THREE;
 
@@ -58,7 +58,7 @@ function makeNoise(seed) {
 }
 
 /** Sum octaves of the wrapping noise into a height field. */
-function heightField(size, seed, { octaves = 5, base = 4, gain = 0.5, warp = 0 } = {}) {
+export function heightField(size, seed, { octaves = 5, base = 4, gain = 0.5, warp = 0 } = {}) {
   const n = makeNoise(seed);
   const n2 = makeNoise(seed ^ 0x9e37);
   const out = new Float32Array(size * size);
@@ -867,6 +867,9 @@ export function triplanar(mat, kind) {
                full strength is no colour grass has ever been. */
             vec3 chroma = mix(vec3(1.0), surf / max(lum.r, 0.08), green * 0.35);
             diffuseColor.rgb *= mix(vec3(1.0), chroma * (0.22 + lum.r * 1.6), uTexAmt);
+            // sand the sea has lately been over is dark
+            diffuseColor.rgb *= 1.0 - 0.34 * uRoadOn * (1.0 - smoothstep(${(WORLD.seaLevel + 0.10).toFixed(3)}, ${(WORLD.seaLevel + 0.34).toFixed(3)}, vTriPos.y))
+              * smoothstep(${(WORLD.seaLevel - 0.60).toFixed(3)}, ${(WORLD.seaLevel - 0.05).toFixed(3)}, vTriPos.y);
           }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
