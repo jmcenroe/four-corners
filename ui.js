@@ -241,6 +241,8 @@ const cardHTML = c => `<div class="icard${c.dim ? ' dim' : ''}">
 
 const renderCards = (el, list) => { el.innerHTML = list.map(cardHTML).join(''); };
 
+const OPTIONS_KEY = 'fourcorners.open.options';
+
 export class UI {
   constructor() {
     this.game = null;
@@ -268,30 +270,56 @@ export class UI {
     $('btnRevive').onclick = () => game.reviveAtLastSafe();
     $('btnDeathQuit').onclick = () => this.toTitle();
 
-    const bind = (id, out, fn, fmt = v => v.toFixed(2)) => {
+    /* What was chosen in Options, kept for next time. Each control is set
+       from the store before it is listened to, so what it shows and what it
+       does agree from the first frame. */
+    const kept = this.options = (() => {
+      try { return JSON.parse(localStorage.getItem(OPTIONS_KEY)) || {}; } catch (e) { return {}; }
+    })();
+    const bind = (key, id, out, fn, fmt = v => v.toFixed(2)) => {
       const el = $(id), o = $(out);
-      el.oninput = () => { const v = +el.value; o.textContent = fmt(v); fn(v); };
-      o.textContent = fmt(+el.value);
+      const use = () => { const v = +el.value; o.textContent = fmt(v); fn(v); };
+      if (typeof kept[key] === 'number') el.value = kept[key];      // the slider holds it in range
+      el.oninput = () => { use(); this.keepOption(key, +el.value); };
+      use();
     };
-    bind('optSens', 'optSensOut', v => { this.sensitivity = v; });
-    bind('optMusic', 'optMusicOut', v => game.audio.setMusicVolume(v));
-    bind('optDay', 'optDayOut', v => { game.sky.dayLength = v * 60; }, v => String(v));
+    bind('sens', 'optSens', 'optSensOut', v => { this.sensitivity = v; });
+    bind('music', 'optMusic', 'optMusicOut', v => game.audio.setMusicVolume(v));
+    bind('day', 'optDay', 'optDayOut', v => {
+      this.dayMinutes = v;
+      if (game.sky) game.sky.dayLength = v * 60;     // else the sky takes it when it is made
+    }, v => String(v));
 
-    $('optInvert').onchange = e => { game.input.invertY = e.target.checked; };
+    game.input.invertY = $('optInvert').checked = !!kept.invert;
+    $('optInvert').onchange = e => {
+      game.input.invertY = e.target.checked;
+      this.keepOption('invert', e.target.checked);
+    };
     try { game.input.swipeFlip = localStorage.getItem('fourcorners.open.swipe') === '1'; } catch (e) {}
     $('optSwipe').checked = game.input.swipeFlip;
     $('optSwipe').onchange = e => {
       game.input.swipeFlip = e.target.checked;
       try { localStorage.setItem('fourcorners.open.swipe', e.target.checked ? '1' : '0'); } catch (err) {}
     };
+    $('optMute').checked = kept.sound !== false;
+    game.audio.setMuted(kept.sound === false);
     $('optMute').onchange = e => {
       // a phone has no M key, and this is the only other way to say it
       game.audio.init(); game.audio.resume();
       game.audio.setMuted(!e.target.checked);
+      this.keepOption('sound', e.target.checked);
     };
 
-    this.autoCam = 2;
-    this.fx = 'high';
+    // a row of buttons, showing the stored choice if it is still one of them
+    const choice = (id, attr, key, fallback) => {
+      const all = [...$(id).querySelectorAll('button')];
+      const now = all.some(x => x.dataset[attr] === String(kept[key])) ? String(kept[key]) : fallback;
+      for (const x of all) x.classList.toggle('on', x.dataset[attr] === now);
+      return now;
+    };
+    this.autoCam = +choice('autoCamSeg', 'auto', 'autoCam', '2');
+    this.fx = choice('fxSeg', 'fx', 'fx', 'high');
+    this.fxBloom = this.fx === 'full';
 
     // which rendering pipeline the world is drawn with
     try { this.look = localStorage.getItem('fourcorners.open.look') || 'natural'; } catch (e) { this.look = 'natural'; }
@@ -311,7 +339,7 @@ export class UI {
       this.fx = btn.dataset.fx;
       for (const x of $('fxSeg').querySelectorAll('button')) x.classList.toggle('on', x === btn);
       this.fxBloom = this.fx === 'full';
-      this.fxAO = this.fx === 'full';
+      this.keepOption('fx', this.fx);
       // through the one place that also knows the tier; set directly, this
       // switched bloom on for machines the governor had taken it from
       game.applyPostForStyle();
@@ -323,6 +351,7 @@ export class UI {
       const b2 = e.target.closest('button[data-auto]');
       if (!b2) return;
       this.autoCam = +b2.dataset.auto;
+      this.keepOption('autoCam', this.autoCam);
       for (const x of $('autoCamSeg').querySelectorAll('button')) x.classList.toggle('on', x === b2);
       game.audio.sfx('select');
       this.toast(['CAMERA: MANUAL', 'CAMERA: LIGHT ASSIST', 'CAMERA: FULL ASSIST'][this.autoCam]);
@@ -350,6 +379,11 @@ export class UI {
     this.armMap(game);
     this.setScheme(this.detectScheme(), false);
     this.renderAllControls();
+  }
+
+  keepOption(key, value) {
+    this.options[key] = value;
+    try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(this.options)); } catch (e) { /* no storage */ }
   }
 
   setTab(name) {
@@ -492,8 +526,8 @@ export class UI {
 
   toTitle() {
     const g = this.game;
+    if (g.mode === 'delve') g.exitDelve(true);     // or he is left down there, and the next file opens without him
     g.state = 'title';
-    g.mode = null;
     g.lockTarget = null;
     this.hideMenus();
     $('title').classList.add('on');
