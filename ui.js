@@ -463,13 +463,29 @@ export class UI {
     }
   }
 
+  disarmErase() {
+    clearTimeout(this._eraseT);
+    this._eraseArm = null;
+    $('btnErase').textContent = 'ERASE FILE';
+  }
+
   _wire() {
     $('btnStart').onclick = () => this.begin();
     $('btnErase').onclick = async () => {
       const g = this.game; if (!g) return;
       const f = g.store.files[this.selFile];
       if (!f.used) return;
-      if (!confirm(`Erase file ${this.selFile + 1} (${f.name || '—'})? This cannot be undone.`)) return;
+      /* Asked on the button itself. The page around an artifact answers
+         every confirm() with no, so this used to do nothing at all. */
+      const b = $('btnErase');
+      if (this._eraseArm !== this.selFile) {
+        this.disarmErase();
+        this._eraseArm = this.selFile;
+        b.textContent = `ERASE ${f.name || 'FILE ' + (this.selFile + 1)} FOR GOOD?`;
+        this._eraseT = setTimeout(() => this.disarmErase(), 5000);
+        return;
+      }
+      this.disarmErase();
       await g.store.erase(this.selFile);
       this.setFiles(g.store.files);
     };
@@ -577,6 +593,7 @@ export class UI {
       b.innerHTML = `<span class="cur">◆</span><span class="nm">${f.used ? esc(f.name || 'KESTREL') : 'NEW ADVENTURE'}</span><span class="meta">${meta}</span>`;
       b.onclick = () => {
         this.selFile = i;
+        this.disarmErase();
         if (f.used) $('nameInput').value = f.name || 'KESTREL';
         this.setFiles(files);
       };
@@ -1113,7 +1130,7 @@ export class UI {
     $('pause').classList.add('on');
     this.setTab(tab || 'status');
     this.renderAllControls();
-    const f = game.f;
+    const f = game.f, touch = game.input.touch;
     $('pauseName').textContent = f.name || 'TRAVELLER';
     const mins = Math.floor(f.playtime / 60), hrs = Math.floor(mins / 60);
     $('pauseSub').textContent =
@@ -1126,11 +1143,11 @@ export class UI {
           ? `${w.dmg} damage · ${w.reach.toFixed(1)} m reach · tap to swing, hold to spin`
           : 'You walked out with nothing. There are blades in the chests out here' },
       { icon: 'bow', name: 'TRAVELLER\'S BOW', val: f.arrows,
-        desc: 'Hold R to aim · a shot to the head lands for 2.4×' },
+        desc: (touch ? 'Hold BOW' : 'Hold R') + ' to aim · a shot to the head lands for 2.4×' },
       { icon: 'bomb', name: 'REMOTE BOMB', val: f.bombs,
-        desc: 'G to throw · the only thing that opens a cracked wall' },
+        desc: (touch ? 'BOMB' : 'G') + ' to throw · the only thing that opens a cracked wall' },
       { icon: 'glider', name: 'CALLING THE WIND', val: f.hasGlider ? '' : '—', dim: !f.hasGlider,
-        desc: f.hasGlider ? 'Jump, then hold Space — your Alar is your altitude'
+        desc: f.hasGlider ? `Jump, then ${touch ? 'JUMP' : 'Space'} again in the air — your Alar is your altitude`
           : 'Wake any waystone and the trick is yours' },
       { icon: 'heart', name: 'CONSTITUTION', val: f.maxHearts,
         desc: 'Each one is four quarters of life' },

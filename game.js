@@ -483,6 +483,9 @@ class Input {
     this.touch = (navigator.maxTouchPoints || 0) > 0
       && matchMedia('(pointer: coarse)').matches;
     this.stick = { x: 0, z: 0 };        // -1..1, already dead-zoned
+    this.fingers = new Map();           // on the world itself, not on a button
+    // a thumb has a hand's width to turn in, where a mouse has the desk
+    this.lookGain = this.touch ? 3.6 : 1.7;
 
     canvas.style.touchAction = 'none';
     // the canvas has to be focusable, or a click on the world can leave the
@@ -500,7 +503,8 @@ class Input {
     addEventListener('keyup', e => { this.k[e.code] = false; });
     // a pointerup can go missing (alt-tab mid-drag, pointer leaves the frame);
     // without this the attack button sticks down and the player charges forever
-    const releaseAll = () => { this.k = {}; this.buttons = {}; this.drag = null; };
+    const releaseAll = () => { this.k = {}; this.buttons = {}; this.drag = null; this.fingers.clear(); };
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => this.fingers.delete(e.pointerId));
     addEventListener('blur', releaseAll);
     document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
     canvas.addEventListener('pointerleave', e => {
@@ -521,6 +525,16 @@ class Input {
       if (e.button === 2) { this.press('Mouse2'); return; }
       if (e.button !== 0) return;
       if (this.wantsPointerLock) { this.requestLock(); return; }
+      if (e.pointerType === 'touch') {
+        // a second finger is a pinch, and neither of them is a swing
+        this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
+        if (this.fingers.size > 1) {
+          if (this.drag && this.drag.charging) this.buttons['Mouse0'] = false;
+          this.drag = null;
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a nicety */ }
+          return;
+        }
+      }
       this.drag = {
         id: e.pointerId, x: e.clientX, y: e.clientY,
         moved: 0, t: performance.now(), looking: false, charging: false,
@@ -530,6 +544,14 @@ class Input {
 
     addEventListener('pointermove', e => {
       if (this.locked) { this.lookDX += e.movementX; this.lookDY += e.movementY; return; }
+      const f = this.fingers.get(e.pointerId);
+      if (f) {
+        const other = [...this.fingers].find(([id]) => id !== e.pointerId);
+        const gap = () => Math.hypot(f[0] - other[1][0], f[1] - other[1][1]);
+        const was = other && gap();
+        f[0] = e.clientX; f[1] = e.clientY;
+        if (other) { this.zoom -= (gap() - was) * 0.035; return; }
+      }
       const d = this.drag;
       if (!d || e.pointerId !== d.id) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -537,8 +559,8 @@ class Input {
       d.moved += Math.hypot(dx, dy);
       if (d.moved > 7 && !d.charging) {
         d.looking = true;
-        this.lookDX += dx * 1.7;
-        this.lookDY += dy * 1.7;
+        this.lookDX += dx * this.lookGain;
+        this.lookDY += dy * this.lookGain;
       }
     });
 
@@ -589,6 +611,7 @@ class Input {
     canvas.addEventListener('gesturestart', e => { e.preventDefault(); this.gestureScale = e.scale; });
     canvas.addEventListener('gesturechange', e => {
       e.preventDefault();
+      if (this.touch) return;       // an iPhone reports its fingers twice; they are counted above
       this.zoom -= (e.scale - this.gestureScale) * 16;
       this.gestureScale = e.scale;
       this.markTrackpad();
@@ -643,8 +666,9 @@ class Input {
       d.charging = true;
       this.buttons['Mouse0'] = true;
     }
-    // nobody charges for six seconds; this is a pointerup we never received
-    if (held > 6000) {
+    /* Nobody charges for six seconds; this is a pointerup we never received.
+       A look is another matter: a thumb rests on the glass for minutes. */
+    if (d.charging && held > 6000) {
       this.buttons['Mouse0'] = false;
       this.drag = null;
     }
@@ -777,6 +801,7 @@ class Input {
       pad.addEventListener(ev, e => { if (e.pointerId === id) clear(); });
     }
     addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 
     /* ---- the tray ----
        Only HIT, JUMP and this toggle stay on screen; the rest open
@@ -972,10 +997,26 @@ export class Game {
 
     addEventListener('resize', () => this.resize());
     this.resize();
+
+    /* A phone throws away a page it has put in the background whenever it
+       wants the memory, and never says so. Leaving is the last warning. */
+    const leaving = () => { if (!['title', 'loading', 'dead'].includes(this.state)) this.save(false, true); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) leaving(); });
+    addEventListener('pagehide', leaving);
+
+    // it takes the graphics back the same way. three rebuilds everything
+    // but the light probe, which was drawn and not loaded
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (this.sky) updateEnv(this.renderer, this.sky, true);
+      this._resized = true;
+    });
   }
 
   resize() {
     const w = innerWidth, h = innerHeight;
+    this._w = w; this._h = h;
+    // the budget is for this window, and a fold or a turn makes it another
+    this.renderer.setPixelRatio(this.tierPixelRatio(this.perfTier));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -990,7 +1031,13 @@ export class Game {
     // external models if this build can reach any; a no-op in the artifact
     await step('looking for assets', () => loadAssets());
 
-    await this.buildWorld(randomSeed(), step);
+    /* Build the land that is about to be asked for: the one last walked in.
+       A guess at random was thrown away on BEGIN, and a slow phone sat
+       through the whole of it twice. */
+    const last = this.store.loadLocal().filter(f => f.used && f.seed)
+      .sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+    await this.buildWorld(last ? last.seed : randomSeed(), step);
+    this._unwalked = !last;
 
     await step('cutting the deep places', () => {
       this.delveScene = new THREE.Scene();
@@ -1036,7 +1083,6 @@ export class Game {
       this.p.y = heightAt(this.p.x, this.p.z);
     });
 
-    this.store.loadLocal();
     this.store.onStatus = s => this.ui.setSyncStatus(s);
     this.store.connect().then(() => this.ui.setFiles(this.store.files));
     onProgress && onProgress('ready');
@@ -1573,7 +1619,9 @@ export class Game {
     this.slot = slot;
     const existing = this.store.files[slot];
     this.f = existing && existing.used ? JSON.parse(JSON.stringify(existing)) : BLANK();
-    if (!this.f.seed) this.f.seed = randomSeed();
+    // a new file takes the land rolled at boot, if nobody has set foot in it
+    if (!this.f.seed) this.f.seed = this._unwalked ? this.worldSeed : randomSeed();
+    this._unwalked = false;
     if (this.f.seed !== this.worldSeed) {
       this.ui.showLoading('walking out the road');
       await this.buildWorld(this.f.seed, async (label, fn) => {
@@ -1633,7 +1681,7 @@ export class Game {
 
   /** `dying` keeps the last safe place on file, since that is where you
       come back, and says nothing over the death screen. */
-  async save(dying) {
+  async save(dying, quiet) {
     if (!dying) {
       // underground, p.x and p.z are places in the room, not in the world
       const out = this.mode === 'delve' && this.savedOverworldPos;
@@ -1644,7 +1692,7 @@ export class Game {
     this.f.day = this.sky.day;
     const res = await this.store.write(this.slot, JSON.parse(JSON.stringify(this.f)));
     this.ui.setFiles(this.store.files);
-    if (dying) return;
+    if (dying || quiet) return;
     this.ui.toast(res === 'cloud' ? 'ADVENTURE LOG SYNCED' : 'SAVED ON THIS DEVICE');
     this.audio.sfx('save');
   }
@@ -1919,7 +1967,20 @@ export class Game {
     if (this._tierT > 0) return;
 
     let tier = this.perfTier;
-    if (med > 24 && tier > 0) {
+    /* A phone saving its battery draws thirty frames a second and no more,
+       whatever it is given to draw. If even the bottom tier runs at exactly
+       that, dropping bought nothing: go back to where it started, and stay
+       until the rate is something other than thirty. */
+    const thirty = Math.abs(med - 33.3) < 1.2;
+    if (this._capped && !thirty) { this._capped = false; this._fellFrom = 0; }
+    if (thirty && !this._capped && tier === 0 && this._fellFrom > 0) {
+      this._capped = true;
+      tier = this._fellFrom;
+    } else if (this._capped) {
+      return;
+    } else if (med > 24 && tier > 0) {
+      if (!thirty) this._fellFrom = 0;
+      else if (!this._fellFrom) this._fellFrom = tier;
       // under 25 fps, one step at a time is just more bad seconds
       const next = Math.max(0, tier - (med > 40 ? 2 : 1));
       if (this._tryT < 15) this._tryFails[tier]++;   // the last step up was a mistake
@@ -2009,6 +2070,8 @@ export class Game {
     const frame = now => {
       let dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      // a phone being turned can say 'resize' before it knows its new size
+      if (innerWidth !== this._w || innerHeight !== this._h) this.resize();
       /* Only play is worth judging. A menu is light and a loading screen is
          not a frame rate, and the tier they led to was remembered. */
       if (this.state === 'play') this.governQuality(dt);

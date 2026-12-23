@@ -445,13 +445,19 @@ draw calls and 445k triangles — nowhere near geometry-bound.
   hold HIT — but nothing says so in play. (Mute is done: Options has a
   Sound checkbox, and the M key writes back to it.)
 - Two-finger tap for lock-on is listed for trackpads and does not reach
-  a touchscreen; the LOCK button covers it, but the trackpad row is now
-  slightly wrong on a phone.
-- Landscape is untested. The button grid is 190 px square and the stick
-  136 px; at 375 px wide in portrait they just clear each other.
-- The pause panel is a desktop panel. It opens and is usable, but
-  nothing about it was designed for a thumb. (The map is done: drag,
-  pinch, and a KEY button.)
+  a touchscreen; the LOCK button covers it.
+- Upright, a phone sees only about 31 degrees from side to side, because the
+  camera's 62 is top to bottom. Sideways is the better way to play. Widening
+  it upright is a choice about how the game looks, so it is not made.
+- An iPhone SE of the first kind on its side (568x232 in Safari) is still
+  crowded: the clock lies under the stick.
+
+**Third pass — nineteen sizes, simulated:** iPhone SE to iPad Pro 13, both
+ways up, in Chromium with real multi-touch and in WebKitGTK. Fixed: the tray
+off the top in landscape, menus under the notch, RESUME out of reach, no save
+on leaving, sound after a call, a look that died after six seconds of holding,
+pinch in the world, ERASE FILE, the double load. On an 11 Pro Max at tier 1:
+about 340 draw calls, 650k triangles, 85-115 MB of graphics memory.
 
 ---
 

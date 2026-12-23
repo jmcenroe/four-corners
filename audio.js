@@ -228,7 +228,12 @@ export class Score {
     this._startMusic();
   }
 
-  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  // after a call or the lock button an iPhone says 'interrupted', not 'suspended'
+  resume() {
+    if (!this.ctx || this.ctx.state === 'running') return;
+    const p = this.ctx.resume();
+    if (p && p.catch) p.catch(() => {});
+  }
 
   /* ----------------------------------------------------------
      Getting a phone to make a sound at all.
@@ -274,9 +279,17 @@ export class Score {
         if (p && p.catch) p.catch(() => {});
       }
     };
-    addEventListener('pointerdown', wake, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
-    if (canvas) canvas.addEventListener('pointerdown', wake, { passive: true });
+    // Safari lets a finger start sound as it lifts, not as it lands
+    for (const ev of ['pointerdown', 'pointerup', 'touchend']) {
+      addEventListener(ev, wake, { capture: true, passive: true });
+      if (canvas) canvas.addEventListener(ev, wake, { passive: true });
+    }
+    /* Having said it is media, the page would go on playing in your pocket. */
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { wake(); return; }
+      if (this._silent) this._silent.pause();
+      if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    });
   }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.9; }
   setMusicVolume(v) { this.musicVol = v; if (this.musicBus) this.musicBus.gain.value = v; }

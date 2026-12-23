@@ -36,8 +36,12 @@
     background: var(--void); color: var(--ink);
     font-family: var(--ui);
     -webkit-font-smoothing: antialiased;
-    user-select: none;
+    /* Safari only knows the prefixed one, and without it a long press on
+       the world picks up the nearest line of text */
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
+  input { -webkit-user-select: text; user-select: text; }
   #stage { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 
   /* soft lens vignette — the only post-process we get */
@@ -219,13 +223,20 @@
   /* ------------------------- overlays ------------------------- */
   .overlay {
     position: fixed; inset: 0; z-index: 30; display: none; place-items: center;
-    background: rgba(5, 8, 12, .82); backdrop-filter: blur(9px); padding: 26px;
+    background: rgba(5, 8, 12, .82); backdrop-filter: blur(9px);
+    /* The page runs under the notch, and in the Claude app under its top
+       bar, so a panel has to be held off those edges like the HUD is. */
+    --rim: 26px;
+    padding: max(var(--rim), env(safe-area-inset-top)) max(var(--rim), env(safe-area-inset-right))
+      max(var(--rim), env(safe-area-inset-bottom)) max(var(--rim), env(safe-area-inset-left));
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
   .overlay.on { display: grid; }
   .panel {
-    width: min(880px, 95vw); max-height: 92vh; overflow: auto;
+    --pad: 30px;
+    width: min(880px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain;
     background: linear-gradient(180deg, rgba(23,29,39,.96), rgba(13,17,24,.96));
-    border: 1px solid var(--edge); padding: 34px 38px 30px;
+    border: 1px solid var(--edge); padding: 34px 38px var(--pad);
     box-shadow: 0 30px 90px rgba(0,0,0,.6);
   }
   .panel h2 {
@@ -401,9 +412,9 @@
      at through it: ui.js sizes the canvas to #mapwrap and moves the
      view. The panel is a flex column that never scrolls, with CLOSE up
      in the heading so it cannot be pushed off a short window. */
-  #map { padding: 1.5vh 1.5vw; }
+  #map { --rim: 10px; }
   #map .panel {
-    width: 97vw; height: 97vh; height: 97dvh; max-height: none; display: flex; flex-direction: column;
+    width: 100%; height: 100%; display: flex; flex-direction: column;
     overflow: hidden; padding: 14px 18px 16px; gap: 12px;
   }
   .maphead { display: flex; align-items: center; gap: 6px 22px; }
@@ -455,7 +466,7 @@
   @media (max-width: 560px) { .maphead #mapHint { display: none; } }
 
   /* dialog */
-  #dialog .panel { width: min(680px, 94vw); }
+  #dialog .panel { width: min(680px, 100%); }
   .speaker { font-family: var(--display); font-size: 15px; letter-spacing: .24em; color: var(--gold); margin-bottom: 14px; }
   .saying { font-size: 17px; line-height: 1.85; white-space: pre-wrap; min-height: 86px; }
   .choices { display: grid; gap: 8px; margin-top: 20px; }
@@ -474,7 +485,7 @@
     position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
     z-index: 13; background: var(--slate); border: 1px solid var(--edge);
     padding: 14px 26px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase;
-    display: none; backdrop-filter: blur(6px);
+    display: none; backdrop-filter: blur(6px); pointer-events: none;   /* it lies where a thumb looks round */
   }
   #lockHint.on { display: block; }
 
@@ -544,6 +555,16 @@
   #tbTray { max-height: 0; opacity: 0; overflow: hidden; pointer-events: none;
     transition: max-height .18s ease, opacity .14s; }
   #touchBtns.open #tbTray { max-height: 280px; opacity: 1; }
+  /* Four in a column want 420 px of height with the cluster under them.
+     Shorter than that and they stand two by two; on its side a phone has
+     no room above at all, so they go beside. */
+  @media (max-height: 720px) {
+    #tbTray { display: grid; grid-template-columns: 56px 56px; direction: rtl; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    #touchBtns { flex-direction: row; align-items: flex-end; }
+    #tbTray { margin: 0; }
+  }
   #touchBtns.open #tbMore { background: rgba(216,189,114,.3); color: var(--gold); }
   .tbtn {
     pointer-events: auto; touch-action: none;
@@ -574,7 +595,9 @@
      the first touch anywhere brings them up and they stay up while you
      are playing. `.rest` is set from JS after a few seconds of nothing. */
   #touchBtns.rest .tbtn, #stickPad.rest { opacity: .38; }
-  #touchTop.rest .tbtn { opacity: .3; }
+  #touchTop.rest .tbtn { opacity: .55; }
+  /* the open tray stands where the prompt is, and USE says it anyway */
+  body.touch:has(#touchBtns.open) #prompt, body.touch:has(#touchBtns.open) #toast { opacity: .2; }
 
   #touchTop {
     position: absolute;
@@ -605,24 +628,28 @@
   body.touch #hearts {
     top: calc(8px + env(safe-area-inset-top));
     left: calc(10px + env(safe-area-inset-left));
-    transform: scale(.5); transform-origin: top left;
+    transform: scale(.7); transform-origin: top left;
   }
   body.touch #gear {
     right: auto; bottom: auto;
     left: calc(10px + env(safe-area-inset-left));
-    top: calc(30px + env(safe-area-inset-top));
-    gap: 7px; transform: scale(.72); transform-origin: top left;
+    top: calc(42px + env(safe-area-inset-top));
+    gap: 4px;
   }
-  body.touch #gear .slot { width: 46px; padding: 4px 3px 3px; }
+  body.touch #gear .slot { width: 45px; padding: 3px 1px; }
+  body.touch #gear .slot .k { font-size: 9px; letter-spacing: .03em; margin-bottom: 1px; }
+  body.touch #gear .slot .v { font-size: 14px; line-height: 1.15; white-space: nowrap; }
   body.touch #gear .slot .n { display: none; }   /* a key hint for no keyboard */
   body.touch #gear .slot.wide { display: none; } /* the weapon lives in the menu */
+  /* under the gear, on the left: beside it there is only room for the
+     name of a place on a wide phone */
   body.touch #topright {
-    top: calc(8px + env(safe-area-inset-top));
-    right: calc(126px + env(safe-area-inset-right));
-    align-items: flex-end; gap: 3px;
+    top: calc(86px + env(safe-area-inset-top));
+    right: auto; left: calc(11px + env(safe-area-inset-left));
+    align-items: flex-start; text-align: left; gap: 2px;
   }
-  body.touch #topright .region { font-size: 11px; letter-spacing: .14em; }
-  body.touch #topright .clockrow { font-size: 11px; gap: 8px; }
+  body.touch #topright .region { font-size: 12px; letter-spacing: .12em; }
+  body.touch #topright .clockrow { font-size: 12px; gap: 8px; }
   body.touch #minimapBox {
     left: auto; bottom: auto;
     right: calc(10px + env(safe-area-inset-right));
@@ -633,11 +660,54 @@
     left: auto; bottom: auto;
     right: calc(10px + env(safe-area-inset-right));
     top: calc(64px + env(safe-area-inset-top));
-    width: 84px; font-size: 10px;
+    width: 84px; font-size: 11px;
   }
-  /* clear of the button cluster, which is 150 px of the bottom right */
-  body.touch #prompt { bottom: 34%; font-size: 13px; }
-  body.touch #toast { bottom: 28%; font-size: 13px; }
+  /* above the thumbs, and the toast above the prompt */
+  body.touch #prompt, body.touch #toast { width: max-content; max-width: min(340px, 92vw); font-size: 13px; }
+  body.touch #prompt { bottom: calc(176px + env(safe-area-inset-bottom)); }
+  body.touch #toast { bottom: calc(240px + env(safe-area-inset-bottom)); white-space: normal; text-align: center; }
+  body.touch #lockHint { width: max-content; max-width: 86vw; text-align: center; line-height: 1.7; }
+  @media (max-height: 520px) and (orientation: landscape) {
+    /* the dial moves in beside MAP and MENU, clear of the right thumb,
+       and the prompt drops between the two hands */
+    body.touch #minimapBox { right: calc(126px + env(safe-area-inset-right)); top: calc(20px + env(safe-area-inset-top)); }
+    body.touch #compassN { right: calc(126px + env(safe-area-inset-right)); top: calc(5px + env(safe-area-inset-top)); }
+    body.touch #prompt, body.touch #toast { max-width: calc(100vw - 340px); }
+    body.touch #prompt { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    body.touch #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  }
+
+  /* ---- menus under a thumb ----
+     The way out stays on screen however long the list above it is. */
+  body.touch .panel > .btnrow {
+    position: sticky; bottom: calc(-1 * var(--pad)); z-index: 1;
+    margin: 0 0 calc(-1 * var(--pad)); padding: 12px 0;
+    background: #10151d; flex-wrap: nowrap; gap: 8px;
+  }
+  body.touch .panel > .btnrow .btn { flex: 1 1 auto; min-height: 44px; padding: 8px 10px; letter-spacing: .1em; }
+  body.touch .choices .btn { min-height: 44px; }
+  body.touch .seg button { min-height: 40px; }
+  body.touch .checkrow input { width: 24px; height: 24px; }
+  body.touch input[type=range] { min-height: 32px; min-width: 0; }
+  /* there is no pointer to choose, and no touchpad to reverse */
+  body.touch .mouseonly { display: none; }
+  @media (max-width: 560px), (max-height: 520px) {
+    .overlay { --rim: 10px; }
+    .panel { --pad: 16px; padding: 18px 16px var(--pad); }
+    #title .kicker { letter-spacing: .24em; margin: 10px 0 18px; }
+    .file { gap: 8px; padding: 12px 10px; }
+    .file .meta { gap: 9px; }
+    .optrow label, .checkrow label { flex-basis: 112px; letter-spacing: .1em; }
+    .seg button { padding: 9px 8px; letter-spacing: .08em; flex: 1 1 auto; }
+    .tabs button { padding: 11px 10px; letter-spacing: .12em; flex: 1; }
+    .ctrl-wrap, .cards { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+    .saying { font-size: 16px; line-height: 1.55; min-height: 0; }
+    .choices { margin-top: 12px; }
+  }
+  @media (max-height: 520px) {
+    #title svg { display: none !important; }
+    .choices { grid-template-columns: 1fr 1fr; }
+  }
   body.touch #sync { display: none; }
 
   @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; } }
@@ -768,7 +838,7 @@
       <input id="nameInput" maxlength="10" value="KESTREL" autocomplete="off" spellcheck="false">
     </div>
 
-    <div class="schemerow">
+    <div class="mouseonly schemerow">
       <span class="lbl">Pointer</span>
       <div class="seg" id="schemeSeg">
         <button data-scheme="auto" class="on">AUTO</button>
@@ -776,7 +846,7 @@
         <button data-scheme="trackpad">TRACKPAD</button>
       </div>
     </div>
-    <div class="schemenote" id="schemeNote"></div>
+    <div class="mouseonly schemenote" id="schemeNote"></div>
 
     <div class="btnrow">
       <button class="btn primary" id="btnStart">BEGIN</button>
@@ -811,7 +881,7 @@
     </div>
 
     <div class="pane" data-pane="options">
-    <div class="optrow">
+    <div class="optrow mouseonly">
       <label>Pointer</label>
       <div class="seg" id="schemeSeg2" style="flex:1">
         <button data-scheme="auto">AUTO</button>
@@ -846,7 +916,7 @@
       <label for="optInvert">Invert look Y</label>
       <input type="checkbox" id="optInvert">
     </div>
-    <div class="checkrow">
+    <div class="checkrow mouseonly">
       <label for="optSwipe">Reverse touchpad swipe</label>
       <input type="checkbox" id="optSwipe">
     </div>

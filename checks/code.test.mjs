@@ -43,3 +43,7 @@ test('every import names something its module exports', () => {
 test('the debug hook is not in main.js', () => {
   assert.doesNotMatch(bare(text['main.js']), /__g\b/);
 });
+
+test('nothing asks through a box the artifact frame refuses', () => {
+  for (const f of files) assert.doesNotMatch(bare(text[f]), /(?<![\w.$])(?:confirm|alert|prompt)\(/, f);
+});
