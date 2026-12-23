@@ -66,6 +66,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `props.js` | waystones, delves, towns, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `audio.js` | generative score, the lute voice, sound effects |
+| `money.js` | the two coinages, purses, and which coin is good where |
+| `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |
 | `ui.js` | HUD, menus, map, controls reference, world speech |
 
@@ -240,6 +242,11 @@ it playable on a phone.
 - **Dying takes your name.** `game.alarCap` — not `f.maxAlar` — is the
   real ceiling, 55% of it while `f.nameLost`. Any waystone gives it
   back. Read Alar through the getter, never the raw field.
+- **Dying is written down at once, but not where.** `save(true)` keeps
+  the last place on file, because `reviveAtLastSafe` returns there.
+  Underground, `save` writes the delve's mouth: `p.x` and `p.z` are
+  places in the room. `standingGround` finds the nearest dry, clear spot
+  for a drowned swimmer and for a file whose land has changed.
 - **Waystones are doors.** Waking one is the central act, not a save
   point: it advances a counter that the four-plate door at the
   University reports against, and that drives how often the Chandrian
@@ -346,6 +353,9 @@ it playable on a phone.
   Its glow must be zero in a delve. `scene.fog` still sets colour and range.
 - **Surface hooks go on after `_decorate`.** `addWind` replaces
   `onBeforeCompile`, so anything chained before it is silently lost.
+  Cloud shadow was, on everything that grows. A hook that needs a world
+  position must also apply `instanceMatrix`, or every plant stands at
+  the origin and the whole wood darkens at once.
 - **`buildWorld` makes every Scatter `forget`.** Otherwise a second file
   opened in one sitting has the first one's meadow hanging in the air.
 - **Rock is bedded and jointed, not swirled.** Ridged noise over smooth
@@ -431,13 +441,16 @@ it playable on a phone.
   get from tier 4 to 0 (now 4 s). A vsynced 60 Hz display never reports
   spare capacity, so stepping up is a trial — hold the rate for 25 s, try,
   and give up on a tier after two failures. The tier is remembered in
-  `fourcorners.open.tier`.
+  `fourcorners.open.tier`. It judges play only, never a menu or the map,
+  and the world is not drawn at all while the map is open.
 - **Lamps are descriptions; `lendLights` owns the real lights.** Every
   `PointLight` costs every lit pixel, in range or not, and the count is
   compiled into every shader, so approaching a town recompiled the
-  world. Put a `PointLight` anywhere in the main scene as usual: it is
-  moved to `LAMP_LAYER` and the nearest 3-8 (by tier) are copied into a
-  fixed pool. Never add a light to the main scene that bypasses it.
+  world. The scene (`World` in `game.js`) notices a `PointLight` when
+  what carries it is added: it is moved to `LAMP_LAYER` and the nearest
+  3-8 (by tier) are copied into a fixed pool. So hang the lamp on its
+  object *before* adding the object, or pass it to `scene.keepLamps`; a
+  lamp nobody noticed is a real light, and recompiles every shader.
 - **A town is baked to one mesh per material** by `bakeStatic` at the end
   of `makeTown`. Tarbean went from about 1470 draw calls to 215-235 with
   its people taken out. So nothing in a town can be moved or found as its
@@ -539,7 +552,8 @@ it playable on a phone.
   smaller number than it feels like: 0.22 is a thirty-nine degree
   hillside. Every building placement threshold had been written as if
   it were a gradient, which let slabs onto ground no slab could sit
-  on. `GENTLE` (0.045) is about 17 degrees, `EASY` (0.06) about 20.
+  on. So had the rock colours, which waited for 65 degrees and reached
+  half a percent of the land; soil now gives out between 37 and 47. `GENTLE` (0.045) is about 17 degrees, `EASY` (0.06) about 20.
 - **A delve lies on the slope; an inn gets the slope dug flat.** Two
   different things and two different answers. Anything with
   `faceDownhill` in its userData is turned so its mouth looks downhill

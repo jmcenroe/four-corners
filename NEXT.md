@@ -21,8 +21,9 @@ arithmetic is visible. A drab is worth 1, a bit 1.4.
 
 - `f.purse` is `{ drabs, bits }`. `save.js` `migrate()` turns an old flat
   `talents` integer into drabs 1:1 and drops the key.
-- `coinageAt(x)` puts Vintas east of x=300. Drops are denominated by the
-  ground they fall on, so a bandit killed outside Severen leaves Vintish
+- `coinageAt(x, z)` reads the nation mask in `world.js`: Vintish inside
+  Vintas, Cealdish everywhere else. Drops are denominated by the ground
+  they fall on, so a bandit killed outside Severen leaves Vintish
   coin you cannot spend in Tarbean.
 - The HUD slot names the coin you can actually spend where you stand and
   shows the two largest denominations; the pause panel shows both purses
@@ -40,8 +41,10 @@ arithmetic is visible. A drab is worth 1, a bit 1.4.
 - **A money-changer** in towns turns the coin you cannot spend into the
   coin you can, and keeps 8-18% for it depending on the town's size.
 
-**Still open:** nothing buys a weapon or armour yet, and the Iron Wheel
-still deals only in Alar. Both want item 5's shops.
+Item 5's shops added two more: a smith sells weapons, and the Iron Wheel
+takes one measure of Alar and a large sum in place of four measures.
+
+**Still open:** nothing sells armour, because there is no armour.
 
 ---
 
@@ -398,7 +401,7 @@ shader tint).
 - Both control sheets take a `touch` column and show the on-screen
   button name rather than a key chip that means nothing.
 - The quality governor gained tier 0 — half resolution, no shadow map,
-  grass reach 11 m, full-detail trees 21 m. Tiers now run 0-4. A touch
+  grass reach 16 m, full-detail trees 28 m. Tiers now run 0-4. A touch
   device *starts* at 1 rather than the desktop 4 and `applyTier()` is
   called once the world exists, so the first frame is already cheap
   instead of waiting 45 frames to measure.
