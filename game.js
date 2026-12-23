@@ -48,6 +48,7 @@ import { makeTown } from './town.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
+import { letGo, rehearse, ask } from './stage.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, AIR } from './look.js';
 import { setTextureAniso } from './textures.js';
 import * as Money from './money.js';
@@ -400,6 +401,8 @@ const LAMP_LAYER = 30;     // lamps waiting to be lent a light; no camera draws 
 const ACCEL = 24, ACCEL_SPRINT = 13, BRAKE = 28, TURN = 38;
 const COYOTE = 0.11;       // seconds you may still jump after leaving an edge
 const JUMP_EARLY = 0.14;   // seconds a jump pressed before landing is held for
+/** Lamps lent real light at once, by quality tier. */
+const LAMPS = [3, 4, 5, 6, 8];
 const GRAVITY = 26, JUMP_V = 8.4, GLIDE_FALL = 2.3, GLIDE_SPEED = 11.5;
 const CLIMB_SPEED = 2.6, SWIM_SPEED = 4.2;
 // too deep to walk, and shallow enough to stand again: apart, or he flickers between
@@ -989,6 +992,7 @@ export class Game {
     this.effects = [];
     this.pickups = [];
     this.propNodes = new Map();
+    this._sentFor = [];     // enemies on their way into the world
     this.labels = [];
 
     // camera rig
@@ -1083,6 +1087,8 @@ export class Game {
       this.p.y = heightAt(this.p.x, this.p.z);
     });
 
+    await step('gathering the company', () => this.rehearse());
+
     this.store.onStatus = s => this.ui.setSyncStatus(s);
     this.store.connect().then(() => this.ui.setFiles(this.store.files));
     onProgress && onProgress('ready');
@@ -1104,7 +1110,7 @@ export class Game {
     for (let i = live.length - 1; i >= 0; i--) {
       const tr = live[i];
       if (Math.abs(tr.s - near.s) > 340 || near.dist > 460) {
-        for (const part of tr.parts) this.scene.remove(part.obj);
+        for (const part of tr.parts) this.clearAway(part.obj);
         live.splice(i, 1);
       }
     }
@@ -1232,7 +1238,7 @@ export class Game {
        because every one of them is `fixed` and never walks home. */
     const here = town && best <= town.r + 150 ? town.name : null;
     if (this._folkTown !== here) {
-      for (const f of live) this.scene.remove(f.obj);
+      for (const f of live) this.clearAway(f.obj);
       live.length = 0;
       this._folkTown = here;
     }
@@ -1259,8 +1265,10 @@ export class Game {
        else, with `fixed` set so they never wander off their post and a
        `script` so they say their own things rather than drawing from
        the common deck. */
+    let arrived = false;      // one a frame: a whole town at once is a stumble
     const planted = (person, x, z, yaw, build, extra = {}) => {
-      if (live.some(f => f.person === person && f.spot === extra.spot)) return;
+      if (arrived || live.some(f => f.person === person && f.spot === extra.spot)) return;
+      arrived = true;
       /* Nudge them out of whatever they would otherwise be standing in.
          The plan knows where a counter is; it does not know that a
          shrub seeded itself there, and hand-tuning offsets against a
@@ -1307,7 +1315,8 @@ export class Game {
     /* Bast keeps the inn's yard in Newarre and does not go anywhere.
        He is the only person in the Four Corners who will trade you
        something for a thing you saw rather than a thing you own. */
-    if (town.safe && !live.some(f => f.person === 'bast')) {
+    if (town.safe && !arrived && !live.some(f => f.person === 'bast')) {
+      arrived = true;
       const obj = makeNoble(1);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -1324,7 +1333,7 @@ export class Game {
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    while (live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
+    if (!arrived && live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
       const kind = (Math.random() * 5) | 0;
       const noble = Math.random() < 0.25;
       const obj = noble ? makeNoble(kind) : makeTraveller(kind);
@@ -1350,7 +1359,7 @@ export class Game {
          they would stand still with your money. */
       if (f.thief && !f.gone) {
         if (Math.hypot(f.x - town.x, f.z - town.z) > town.r + 36) {
-          this.scene.remove(f.obj);
+          this.clearAway(f.obj);
           f.gone = true;
           this.ui.toast('AWAY WITH IT  ·  ' + Money.short(f.stole, f.stoleCoinage));
           continue;
@@ -1614,6 +1623,34 @@ export class Game {
     });
   }
 
+  /** One of everything the road can bring, drawn once before play. */
+  rehearse() {
+    const all = [
+      ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
+      makeTraveller(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
+      makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), makeStatue(),
+      makeCamp(), makeInn(), makeUniversity(), makeFaeRing(FAE_RING.r),
+      makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
+      makeTalent(), makeHeartPickup(), makeTorch(), makeDraught(), makeBladeDrop(0),
+    ];
+    for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 5)) {
+      addOutline(o, 0.024);
+      o.traverse(m => { if (m.isMesh) m.castShadow = true; });
+    }
+    // towns are standing by already, and one will do for the four
+    const town = [...this.towns.values()].find(n => !n.obj.parent);
+    if (town) all.push(town.obj);
+    this.sky.update(0, this.camera.position, this.time);
+    updateEnv(this.renderer, this.sky);
+    applyHulls(this.scene);
+    this.cast = rehearse(this.scene, all, () => {
+      this.lendLights();                 // the right number of lamps, first
+      // asking for all of them before using any lets the driver share the work
+      ask(this.renderer, this.scene, this.camera, [this.scene])();
+      this.draw(this.scene);
+    });
+  }
+
   /* ---------------- files ---------------- */
   async startFile(slot, name) {
     this.slot = slot;
@@ -1648,9 +1685,9 @@ export class Game {
     this._season = this.sky.season;
 
     this.clearWorldActors();
-    for (const tr of this.travellers) for (const part of tr.parts) this.scene.remove(part.obj);
+    for (const tr of this.travellers) for (const part of tr.parts) this.clearAway(part.obj);
     this.travellers.length = 0;
-    for (const f of this.townsfolk) this.scene.remove(f.obj);
+    for (const f of this.townsfolk) this.clearAway(f.obj);
     this.townsfolk.length = 0;
     this.terrain.prime(this.p.x, this.p.z);
     this.grass.update(this.p.x, this.p.z, 999);
@@ -1698,14 +1735,14 @@ export class Game {
   }
 
   clearWorldActors() {
-    for (const e of this.enemies) this.scene.remove(e.obj);
-    for (const p of this.projectiles) (p.scene || this.scene).remove(p.obj);
-    for (const e of this.effects) (e.scene || this.scene).remove(e.obj);
-    for (const p of this.pickups) this.scene.remove(p.obj);
-    this.enemies = [];
+    for (const e of this.enemies) this.clearAway(e.obj, e.scene);
+    for (const p of this.projectiles) this.clearAway(p.obj, p.scene);
+    for (const e of this.effects) this.clearAway(e.obj, e.scene);
+    for (const p of this.pickups) this.clearAway(p.obj);
+    this.enemies = []; this._sentFor.length = 0;
     this.travellers = [];
     this.townsfolk = []; this.projectiles = []; this.effects = []; this.pickups = [];
-    for (const [, node] of this.propNodes) this.scene.remove(node.obj);
+    for (const [, node] of this.propNodes) this.clearProp(node);
     this.propNodes.clear();
   }
 
@@ -1727,7 +1764,7 @@ export class Game {
       if (node) { this.propNodes.set(poi.id, node); this.scene.add(node.obj); }
     }
     for (const [id, node] of this.propNodes) {
-      if (!wanted.has(id)) { this.scene.remove(node.obj); this.propNodes.delete(id); }
+      if (!wanted.has(id)) { this.clearProp(node); this.propNodes.delete(id); }
     }
   }
 
@@ -1957,6 +1994,13 @@ export class Game {
     const log = this._frameLog;
     this._tierT -= dt;
     this._tryT += dt;
+    if (this._next) {
+      // three seconds is long enough to wait for a driver that says nothing
+      this._next.wait -= dt;
+      if (this._next.ready() || this._next.wait <= 0) this.changeTier(this._next.tier);
+      log.length = 0;
+      return;
+    }
     log.push(dt * 1000);
     if (log.length < 45) return;
     const sorted = log.slice().sort((a, b) => a - b);
@@ -1994,6 +2038,30 @@ export class Game {
       if (this._calmT >= patience) { tier++; this._tryT = 0; }
     }
     if (tier === this.perfTier) return;
+    this._next = { tier, ready: this.askForTier(tier), wait: 3 };
+  }
+
+  /** The tier decides how many lamps there are, whether there are shadows and
+      which passes run, and all of that is written into the shaders. Ask for
+      the new ones while the old are still drawing. */
+  askForTier(tier) {
+    const passes = this.post ? this.post.shapes(tier) : [];
+    const step = ask(this.renderer, this.scene, this.camera,
+      [...this.scene.children, ...this.cast.children, this.sea.shape(tier), ...passes], 4);
+    return () => {
+      const lamps = this._lightPool, map = this.renderer.shadowMap, had = map.enabled;
+      const was = lamps.map(l => l.visible);
+      lamps.forEach((l, i) => { l.visible = i < LAMPS[tier]; });
+      map.enabled = tier > 0;
+      const done = step();
+      lamps.forEach((l, i) => { l.visible = was[i]; });
+      map.enabled = had;
+      return done;
+    };
+  }
+
+  changeTier(tier) {
+    this._next = null;
     this.perfTier = tier;
     this._tierT = 2.0;
     this._calmT = 0;
@@ -2267,7 +2335,7 @@ export class Game {
      real lights whose number never changes within a tier. The last in
      line dims as it comes to be replaced, so nothing snaps off. */
   lendLights() {
-    const N = [3, 4, 5, 6, 8][this.perfTier];
+    const N = LAMPS[this.perfTier];
     let pool = this._lightPool;
     if (!pool) {
       pool = this._lightPool = [];
@@ -2321,7 +2389,7 @@ export class Game {
 
   streamWorld(dt) {
     const px = this.p.x, pz = this.p.z;
-    this.terrain.update(px, pz, 2);
+    this.terrain.update(px, pz, 1);
     /* The grass bands cover four times the ground they used to, so a
        fourteen-cell budget could not keep up with a running player and
        the middle distance went bare until you stopped. */
@@ -2330,7 +2398,8 @@ export class Game {
     this.rocks.update(px, pz, 10);
     this.bushes.update(px, pz, 10);
     this._propT = (this._propT || 0) - dt;
-    if (this._propT <= 0) { this._propT = 0.6; this.refreshProps(); this.spawnEnemiesNearby(); }
+    if (this._sentFor.length) this.spawnEnemy(...this._sentFor.shift());
+    else if (this._propT <= 0) { this._propT = 0.6; this.refreshProps(); this.spawnEnemiesNearby(); }
 
     // the score follows the situation
     const fighting = this.enemies.some(e => e.alive && e.alert && Math.hypot(e.x - px, e.z - pz) < 40);
@@ -3442,16 +3511,22 @@ export class Game {
       this.delveGuard = null;
       this.completeDelvePuzzle();
     }
-    (e.scene || this.scene).remove(e.obj);
-    this.disposeActor(e.obj);
+    this.clearAway(e.obj, e.scene);
     this.enemies = this.enemies.filter(x => x !== e);
   }
 
-  /** Release the per-enemy material clones when its rig leaves the world. */
-  disposeActor(obj) {
-    obj.traverse(o => {
-      if (o.isMesh && o.material && o.material.isMeshToonMaterial) o.material.dispose();
-    });
+  /** Take something out of the world for good, and off the graphics card.
+      A walk of three kilometres used to leave two hundred megabytes behind,
+      in the shapes and bones of everyone met on the way. */
+  clearAway(obj, scene = this.scene) {
+    scene.remove(obj);
+    letGo(obj);
+  }
+
+  /** Towns are kept built, so they only leave the scene. */
+  clearProp(node) {
+    if (this.towns.has(node.poi.id)) this.scene.remove(node.obj);
+    else this.clearAway(node.obj);
   }
 
   damagePlayer(amount, sx, sz, unavoidable) {
@@ -3589,6 +3664,7 @@ export class Game {
     if (this.mode === 'delve') return;
     const px = this.p.x, pz = this.p.z;
     const night = this.sky.isNight;
+    if (this._sentFor.length) return;        // the last lot is still arriving
 
     // camps
     for (const [id, node] of this.propNodes) {
@@ -3606,11 +3682,11 @@ export class Game {
         else if (roll > 0.7) type = 'scrael';
         else if (night && roll < 0.25) type = 'husk';
         const tier = Math.min(3, Math.floor(hash2(i, Math.round(node.poi.x), 17) * 3));
-        this.spawnEnemy(type, node.poi.x + Math.cos(a) * r, node.poi.z + Math.sin(a) * r, { tier, campId: id, home: [node.poi.x, node.poi.z] });
+        this.sendFor(type, node.poi.x + Math.cos(a) * r, node.poi.z + Math.sin(a) * r, { tier, campId: id, home: [node.poi.x, node.poi.z] });
       }
       // a draccus guards the biggest camps, high up
       if (node.poi.size >= 4 && node.poi.y > 110) {
-        this.spawnEnemy('draccus', node.poi.x + 6, node.poi.z + 6, { campId: id, home: [node.poi.x, node.poi.z] });
+        this.sendFor('draccus', node.poi.x + 6, node.poi.z + 6, { campId: id, home: [node.poi.x, node.poi.z] });
       }
     }
 
@@ -3642,7 +3718,7 @@ export class Game {
         else type = roll < 0.18 ? 'creeper' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
         const count = type === 'nightwing' ? 3 : 1 + Math.floor(hash2(cx, cz, 43) * 2);
         for (let k = 0; k < count; k++) {
-          this.spawnEnemy(type, x + rnd(-6, 6), z + rnd(-6, 6), {
+          this.sendFor(type, x + rnd(-6, 6), z + rnd(-6, 6), {
             tier: Math.floor(hash2(cx + k, cz, 47) * 3), cellKey: key, home: [x, z],
           });
         }
@@ -3652,13 +3728,16 @@ export class Game {
     // retire anything far away
     for (const e of [...this.enemies]) {
       if (Math.hypot(e.x - px, e.z - pz) > 230) {
-        (e.scene || this.scene).remove(e.obj);
-        this.disposeActor(e.obj);
+        this.clearAway(e.obj, e.scene);
         this.enemies = this.enemies.filter(x => x !== e);
         if (this.lockTarget === e) this.lockTarget = null;
       }
     }
   }
+
+  /** A body takes a few milliseconds to build and a camp is six of them, so
+      they are built one to a frame, out where nobody can count. */
+  sendFor(...who) { this._sentFor.push(who); }
 
   spawnEnemy(type, x, z, opts = {}) {
     const stats = ENEMY_STATS[type];
@@ -3949,7 +4028,7 @@ export class Game {
           dead = true;
         }
       }
-      if (dead) { pr.scene.remove(pr.obj); this.projectiles.splice(i, 1); }
+      if (dead) { this.clearAway(pr.obj, pr.scene); this.projectiles.splice(i, 1); }
     }
   }
 
@@ -3979,7 +4058,7 @@ export class Game {
         e.obj.intensity = 10 * (1 - k);
       }
       if (e.t >= e.life) {
-        (e.scene || this.scene).remove(e.obj);
+        this.clearAway(e.obj, e.scene);
         this.effects.splice(i, 1);
       }
     }
@@ -4066,7 +4145,7 @@ export class Game {
 
   collect(it) {
     const scene = it.scene || this.scene;
-    scene.remove(it.obj);
+    this.clearAway(it.obj, scene);
     switch (it.kind) {
       case 'talent': {
         /* The coin's kind *is* its denomination now — the drop code
@@ -4964,7 +5043,7 @@ export class Game {
     smoke.position.set(rec.wx, y + 0.6, rec.wz);
     this.scene.add(smoke);
     this.effects.push({ kind: 'smoke', obj: smoke, t: 0, life: 0.9 });
-    if (rec.obj.parent) rec.obj.parent.remove(rec.obj);
+    if (rec.obj.parent) this.clearAway(rec.obj, rec.obj.parent);
     this.audio.sfx('enemy_die');
     if (rec.person && !rec.wasThief) {
       this.f.folkSlain = (this.f.folkSlain || 0) + 1;
@@ -5258,11 +5337,11 @@ export class Game {
     this.ui.flash('#e8c89a', 0.8);
 
     this.savedOverworldPos = [this.p.x, this.p.z, this.p.y];
-    if (this.delveRoom) this.delveScene.remove(this.delveRoom);
+    if (this.delveRoom) this.clearAway(this.delveRoom, this.delveScene);
     this.delveRoom = makeDelveRoom(poi.variant);
     this.delveScene.add(this.delveRoom);
 
-    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.delveScene.remove(e.obj);
+    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.clearAway(e.obj, e.scene);
     this.enemies = this.enemies.filter(e => e.scene !== this.delveScene);
 
     this.scene.remove(this.player);
@@ -5357,10 +5436,10 @@ export class Game {
     this.mode = null;
     this.delveScene.remove(this.player);
     this.scene.add(this.player);
-    if (this.delveRoom) { this.delveScene.remove(this.delveRoom); this.delveRoom = null; }
-    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.delveScene.remove(e.obj);
+    if (this.delveRoom) { this.clearAway(this.delveRoom, this.delveScene); this.delveRoom = null; }
+    for (const e of this.enemies.filter(e => e.scene === this.delveScene)) this.clearAway(e.obj, e.scene);
     this.enemies = this.enemies.filter(e => e.scene !== this.delveScene);
-    for (const pr of this.projectiles.filter(p => p.scene === this.delveScene)) this.delveScene.remove(pr.obj);
+    for (const pr of this.projectiles.filter(p => p.scene === this.delveScene)) this.clearAway(pr.obj, pr.scene);
     this.projectiles = this.projectiles.filter(p => p.scene !== this.delveScene);
     this.delveGuard = null;
     const node = this.propNodes.get(this.delveId);
