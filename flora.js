@@ -605,7 +605,7 @@ export function makeGrass(scene, gradient) {
         if (roadDist(x, z) < 6.0) continue;      // the road is walked bare
         if (townDist(x, z) < 4) continue;        // nor does grass grow in a street
         const s = slopeAt(x, z, 2.0);
-        if (s.steep > 0.56) continue;
+        if (s.steep > 0.22 + hash2(cx * 17 + i, cz * 19, 37) * 0.10) continue;   // thins out as the soil does
         /* Variety per tuft rather than per biome: brightness, then a
            drift toward dry straw or deep shade, so a field is made of
            clumps that have had different weather rather than one
