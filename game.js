@@ -2743,8 +2743,8 @@ export class Game {
 
     const dir = this.moveDir();
     const askSprint = inp.down('ShiftLeft', 'ShiftRight') || !!(inp.pad && inp.pad.l3);
-    /* Once he has run himself out, a sprint has to be asked for again. With
-       the key simply held he was off the moment his breath came back. */
+    /* Once he has run himself out, a held key waits for a full wheel, or he
+       would be off again in short bursts. A fresh press need not wait. */
     if (!askSprint) p.ranOut = false;
     const wantSprint = askSprint && !p.ranOut;
 
@@ -3145,6 +3145,7 @@ export class Game {
     if (!spending) this.f.alar = Math.min(cap, this.f.alar + STAM_REGEN * dt);
     this.f.alar = clamp(this.f.alar, 0, cap);
     if (p.winded && this.f.alar >= Math.min(cap, SECOND_WIND)) p.winded = false;
+    if (this.f.alar >= cap) p.ranOut = false;
 
     // animation params
     const was = p.phase;

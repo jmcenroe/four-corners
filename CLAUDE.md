@@ -287,11 +287,12 @@ it playable on a phone.
   0.6 downhill.
 - **An empty wheel costs you your legs.** Sprinting to nothing sets
   `p.winded`: 5.4 m/s, under a run, until 0.8 Alar is back (1.9 s, whatever
-  the size of the wheel), and the wheel stays orange. `p.ranOut` then wants
-  the sprint key let go and pressed again. Testing `alar > 0` alone let a
-  trickle of refill buy a sprint every other frame, so he took five seconds
-  to fade and never went slower than a run. A sprint drains in the air as
-  well, or a string of hops is a free one.
+  the size of the wheel), and the wheel stays orange. `p.ranOut` then keeps
+  him at a run until the wheel is full, when a sprint still held resumes by
+  itself (J's choice); pressing again need not wait. Testing `alar > 0`
+  alone let a trickle of refill buy a sprint every other frame, so he took
+  five seconds to fade and never went slower than a run. A sprint drains in
+  the air as well, or a string of hops is a free one.
 - **Ground snapping.** Running downhill the land drops away roughly ten
   times faster than gravity pulls you into it over one frame, so a
   descent used to be a string of little hops. If the frame began
