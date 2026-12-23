@@ -1117,7 +1117,7 @@ export class UI {
     $('pauseName').textContent = f.name || 'TRAVELLER';
     const mins = Math.floor(f.playtime / 60), hrs = Math.floor(mins / 60);
     $('pauseSub').textContent =
-      `${game.regionName} · ${game.sky.clockText()} · ${hrs}h ${mins % 60}m on the road`;
+      `${game.regionName} · ${game.sky.season} · ${game.sky.clockText()} · ${hrs}h ${mins % 60}m on the road`;
 
     const w = WEAPONS[f.weapon];
     renderCards($('pauseGear'), [
@@ -1166,7 +1166,7 @@ export class UI {
       { icon: 'camp', name: 'CAMPS CLEARED', val: `${Object.keys(f.camps).length}<small>/${camps}</small>`,
         desc: 'Routed men do not come back to that fire' },
       { icon: 'clock', name: 'TIME ON THE ROAD', val: `${hrs}<small>h</small> ${mins % 60}<small>m</small>`,
-        desc: `It is ${game.sky.clockText()} out here, and ${game.sky.rain > 0.3 ? 'raining' : game.sky.isNight ? 'dark' : 'clear'}` },
+        desc: `It is ${game.sky.clockText()} in ${game.sky.season.toLowerCase()} out here, and ${game.sky.rain > 0.3 ? 'raining' : game.sky.isNight ? 'dark' : 'clear'}` },
       { icon: 'grave', name: 'DEATHS', val: f.deaths,
         desc: f.deaths ? 'The road endures' : 'Not once' },
       { icon: 'rune', name: 'SIGNS SEEN', val: f.signsSeen || 0, dim: !f.signsSeen,

@@ -425,9 +425,10 @@ export function textures() { return CACHE; }
 /* ============================================================
    The leaf atlas
 
-   Eight squares: a spray of broad leaves, a bough of needles, small leaves
-   on open twigs, a willow's strands; bark, a palm frond, a pine's tufts,
-   and the pale bark of a birch. Everything that grows is cut out of this with an alpha test.
+   Squares, four across and three down: a spray of broad leaves, a bough of
+   needles, small leaves on open twigs, a willow's strands; bark, a palm
+   frond, a pine's tufts, the pale bark of a birch; bare twigs, and room for
+   three more. Ask `onAtlas` where one is. Everything that grows is cut out of this with an alpha test.
 
    The mips are made by hand. Averaging alpha shrinks what passes the test
    a little at every level, so a wood thins out to bare poles as it goes
@@ -436,9 +437,17 @@ export function textures() { return CACHE; }
    before they run together.
    ============================================================ */
 let ATLAS = null;
+const SQUARE = {
+  leaf: [0, 0], needle: [1, 0], spray: [2, 0], strand: [3, 0],
+  bark: [0, 1], frond: [1, 1], tuft: [2, 1], pale: [3, 1],
+  twig: [0, 2],
+};
+/** Where a point of one of the squares is on the whole sheet. Kept in from
+    the edges, or the small mips bleed one square into the next. */
+export const onAtlas = (q, u, v) => [(SQUARE[q][0] + 0.06 + u * 0.88) / 4, (SQUARE[q][1] + 0.06 + v * 0.88) / 3];
 export function leafAtlas() {
   if (ATLAS) return ATLAS;
-  const S = 1024, Q = S / 4, px = new Float32Array(S * S / 2 * 4);     // four across, two down
+  const S = 1024, Q = S / 4, H = Q * 3, px = new Float32Array(S * H * 4);
   let seed = 0x1eaf;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -508,14 +517,14 @@ export function leafAtlas() {
   /* The second four. A birch, a willow and an oak in the same leaves are
      the same tree at three widths, whatever is done to the trunk. */
   // a spray: small leaves with daylight between them, on twigs you can see
-  const twig = (ox, oy, x0, y0, x1, y1, w) => {
+  const twig = (ox, oy, x0, y0, x1, y1, w, pale = 0) => {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
     for (let i = 0; i <= n; i++) {
       const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
       for (let a = 0; a < w; a++) {
         if (x + a < 3 || y < 3 || x + a >= Q - 3 || y >= Q - 3) continue;
         const k = ((oy + y) * S + ox + x + a) * 4;
-        px[k] = 0.46; px[k + 1] = 0.36; px[k + 2] = 0.27; px[k + 3] = 1;
+        px[k] = pale || 0.46; px[k + 1] = pale || 0.36; px[k + 2] = pale || 0.27; px[k + 3] = 1;
       }
     }
   };
@@ -562,8 +571,19 @@ export function leafAtlas() {
       px[k] *= m; px[k + 1] *= m; px[k + 2] *= m;
     }
   }
+  /* bare twigs, for a wood in winter: one stem forking up and out. Pale,
+     so that each tree can stain it the colour of its own bark. */
+  const fork = (x, y, a, l, w) => {
+    const ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l;
+    twig(0, Q * 2, x, y, ex, ey, w, 0.80 + rnd() * 0.2);
+    if (l < 16) return;
+    fork(ex, ey, a + 0.12 + rnd() * 0.42, l * (0.74 + rnd() * 0.12), Math.max(2, w - 1));
+    fork(ex, ey, a - 0.12 - rnd() * 0.42, l * (0.70 + rnd() * 0.12), Math.max(2, w - 1));
+  };
+  for (const a of [0.75, 1.25, 1.75, 2.35]) fork(Q / 2, 5, a, 50, 5);
+
   // under the holes, the colour of a leaf, so an edge does not go dark
-  for (let i = 0; i < S * S / 2; i++) if (px[i * 4 + 3] === 0) { px[i * 4] = 0.79; px[i * 4 + 1] = 0.72; px[i * 4 + 2] = 0.53; }
+  for (let i = 0; i < S * H; i++) if (px[i * 4 + 3] === 0) { px[i * 4] = 0.79; px[i * 4 + 1] = 0.72; px[i * 4 + 2] = 0.53; }
 
   const covered = (a, n, qx, qy, k) => {
     let c = 0; const h = n / 4;
@@ -571,10 +591,10 @@ export function leafAtlas() {
     return c / (h * h);
   };
   const want = [];
-  for (let qy = 0; qy < 2; qy++) for (let qx = 0; qx < 4; qx++) want.push([qx, qy, covered(px, S, qx, qy, 1)]);
+  for (let qy = 0; qy < 3; qy++) for (let qx = 0; qx < 4; qx++) want.push([qx, qy, covered(px, S, qx, qy, 1)]);
   const mips = [];
   for (let n = S, a = px; n >= 32; n /= 2) {
-    const out = new Uint8Array(n * n / 2 * 4);
+    const out = new Uint8Array(n * n * 0.75 * 4);
     for (const [qx, qy, goal] of want) {
       let lo = 0.5, hi = 6;
       for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (covered(a, n, qx, qy, m) < goal) lo = m; else hi = m; }
@@ -585,15 +605,15 @@ export function leafAtlas() {
         out[o + 3] = Math.min(255, a[o + 3] * k * 255);
       }
     }
-    mips.push({ data: out, width: n, height: n / 2 });
-    const half = new Float32Array(n * n / 2);
-    for (let j = 0; j < n / 4; j++) for (let i = 0; i < n / 2; i++) for (let c = 0; c < 4; c++) {
+    mips.push({ data: out, width: n, height: n * 0.75 });
+    const half = new Float32Array(n * n * 0.75);
+    for (let j = 0; j < n * 0.375; j++) for (let i = 0; i < n / 2; i++) for (let c = 0; c < 4; c++) {
       const p = (x, y) => a[((j * 2 + y) * n + i * 2 + x) * 4 + c];
       half[(j * n / 2 + i) * 4 + c] = (p(0, 0) + p(1, 0) + p(0, 1) + p(1, 1)) / 4;
     }
     a = half;
   }
-  const t = new THREE.DataTexture(mips[0].data, S, S / 2, THREE.RGBAFormat);
+  const t = new THREE.DataTexture(mips[0].data, S, H, THREE.RGBAFormat);
   t.mipmaps = mips;
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearMipmapLinearFilter;

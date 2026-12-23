@@ -67,6 +67,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
+| `season.js` | the time of year, from the days a file has seen |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
@@ -408,9 +409,7 @@ it playable on a phone.
   pine, palm, deadwood. A broadleaf is `crown()` filled to a `shape(t)`:
   how wide it is from bottom to top. Crowns start low; one sitting on top
   of a bare trunk is a lollipop whatever its leaves are like. The far tree
-  is the same call with `far` set. Colour is about a third of the wood
-  (birch, maple, larch, rowan). With copper beeches as well, Newarre was
-  all red over summer grass.
+  is the same call with `far` set.
 - **One set of places for all trees.** `standOf` finds the spots in a cell
   and `like(h, b, eld)` weighs the species against each other for each, so
   a new species changes what a wood is made of and never how thick it is;
@@ -418,8 +417,19 @@ it playable on a phone.
   still a hard treeline past 120 m.
 - **Tree rings refill three kinds a frame**, near and far together. The far
   tiles are 156 m because every kind is a draw call a tile.
-- **Leaves within 4.6 m of the eye dissolve** (`partLeaves`), trunks do
-  not: boughs now hang at the height the camera rides.
+- **The year is one number, 0 to 1**, from `yearAt` in `season.js`: four
+  days to a season, a new file opening on the first of summer. `f.day`
+  counts midnights, and a night at an inn is one (`sky.wakeAt`). Only the
+  trees read it so far; ground, light and weather should read `sky.year`.
+- **Leaves are painted in summer colours and the shader turns them.**
+  `throughTheYear` works out each leaf's day, colour, fall and bare twig
+  from `uYear` in the vertex shader, so a season costs no rebuild. The
+  `leaf` attribute is a number per card, or -1 for wood. `year` in
+  `SPECIES` is the kind's own calendar. Shadows need the same hook on
+  their own material, or a bare tree throws a summer shadow. The same hook
+  dissolves leaves within 4.6 m of the eye, where the camera rides.
+- **Ask `onAtlas` where a leaf picture is.** The towns cut their ivy from
+  the same sheet, and hard-coded corners break when it grows.
 - **A swept limb needs a fallback frame at its base.** `limbGeo` takes
   its side vector from the axis, and the axis is exactly vertical at
   t=0 for every limb (the bend grows as t²) — so the frame collapsed

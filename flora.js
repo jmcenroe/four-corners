@@ -6,7 +6,7 @@
 
 import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, ROAD, ELD, TOWNS, eldDepth } from './world.js';
 import { surfaceRaw, surface } from './look.js';
-import { leafAtlas } from './textures.js';
+import { leafAtlas, onAtlas } from './textures.js';
 
 const THREE = window.THREE;
 
@@ -38,7 +38,7 @@ function paint(g, hex) {
   return g;
 }
 
-function mergeGeos(list) {
+function mergeGeos(list, living = false) {
   const geos = list.map(toNonIndexed);
   let total = 0;
   for (const g of geos) total += g.attributes.position.count;
@@ -46,6 +46,8 @@ function mergeGeos(list) {
   const nor = new Float32Array(total * 3);
   const col = new Float32Array(total * 3);
   const uv = new Float32Array(total * 2);
+  // for a tree: which leaf this is, 0 to 1, or -1 for wood; and whether it is fruit
+  const leaf = living && new Float32Array(total * 2).fill(-1), dice = rng(0x1eaf);
   let o = 0;
   for (const g of geos) {
     const n = g.attributes.position.count;
@@ -56,9 +58,14 @@ function mergeGeos(list) {
     // anything that brought no place on the atlas of its own is solid stuff
     if (g.userData.atlas) uv.set(g.attributes.uv.array, o * 2);
     else for (let i = o; i < o + n; i++) { uv[i * 2] = PLAIN[0]; uv[i * 2 + 1] = PLAIN[1]; }
+    if (living && g.userData.leafy) {
+      const which = dice();
+      for (let i = o; i < o + n; i++) { leaf[i * 2] = which; leaf[i * 2 + 1] = g.userData.fruit ? 1 : 0; }
+    }
     o += n;
   }
   const out = new THREE.BufferGeometry();
+  if (living) out.setAttribute('leaf', new THREE.BufferAttribute(leaf, 2));
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -67,15 +74,9 @@ function mergeGeos(list) {
   return out;
 }
 
-/* Where things are on the leaf atlas. Bark is solid, so the middle of it
-   does for anything that is not a leaf at all. Kept in from the edges, or
-   the small mips bleed one square into the next. */
-const SQUARE = {
-  leaf: [0, 0], needle: [0.25, 0], spray: [0.5, 0], strand: [0.75, 0],
-  bark: [0, 0.5], frond: [0.25, 0.5], tuft: [0.5, 0.5], pale: [0.75, 0.5],
-};
-const PLAIN = [0.125, 0.75];
-const onAtlas = (q, u, v) => [SQUARE[q][0] + 0.015 + u * 0.22, SQUARE[q][1] + 0.03 + v * 0.44];
+/* Bark is solid all over, so the middle of it does for anything that is
+   not a leaf at all. */
+const PLAIN = onAtlas('bark', 0.5, 0.5);
 
 /* Turn the hard edges off a solid whose corners are duplicated per face:
    find the corners that are the same corner and give them one normal.
@@ -846,12 +847,13 @@ function crown(parts, far, cfg) {
             : [at[0], at[1] - s * 0.5, at[2]];
         g = card(q, s, len, root, dir, unit(flat), lay === 'hang' ? 0 : drop, lay === 'flat' && !far ? 2 : 1);
       }
+      g.userData.fruit = cfg.fruit;
       g.userData.hex = hex; g.userData.tone = tone * (0.94 + rnd() * 0.12); g.userData.heart = at;
       parts.push(g);
     }
   }
 }
-const treeOf = (parts, deep) => { const [c, r] = crownOf(parts); roundOff(parts, c, r, deep); return mergeGeos(parts); };
+const treeOf = (parts, deep) => { const [c, r] = crownOf(parts); roundOff(parts, c, r, deep); return mergeGeos(parts, true); };
 
 /* --- the broadleaves --- */
 
@@ -874,7 +876,7 @@ function oak(far) {
 }
 
 /* Birch: two or three white stems from one root, and leaves so thin on
-   them that the stems show the whole way up. Turning, as birches do first. */
+   them that the stems show the whole way up. The first to turn. */
 function birch(far) {
   const parts = [];
   [[0.7, 9.6, 0.3, 0.17], [-0.9, 8.4, 0.5, 0.14], [0.1, 7.2, -1.1, 0.12]].forEach(([x, h, z, r], i) => {
@@ -883,7 +885,7 @@ function birch(far) {
     crown(parts, far, { seed: 0xb1 + i * 101, trunk, lo: h * 0.30, hi: h * 1.0, clumps: 11 - i * 2, cards: 4, size: 1.45, q: 'spray',
       barkHex: 0x6a5546, bough: 0.035, rise: 0.9, lay: 'loose', squash: 1.3,
       shape: t => 1.35 * Math.pow(Math.sin(Math.PI * (0.10 + t * 0.86)), 0.7),
-      hexes: [0xc9b045, 0xa9b04a, 0xd8b848, 0x94aa48] });
+      hexes: [0x88a84a, 0x96b254, 0x7c9e44, 0x8fae58] });
   });
   return treeOf(parts, 0.62);
 }
@@ -900,14 +902,14 @@ function beech(far) {
   return treeOf(parts, 0.40);
 }
 
-/* Maple: a round-shouldered crown on a forked trunk, gone over to red. */
+/* Maple: a round-shouldered crown on a forked trunk. */
 function maple(far) {
   const parts = [], bark = 0x6f625a;
   const trunk = [[0, -0.3, 0], [-0.05, 1.3, 0], [0.1, 3.4, 0.1], [0, 7.4, 0]];
   parts.push(tube(trunk, 0.30, 0.05, far ? 4 : 7, bark));
   crown(parts, far, { seed: 0x3a9, trunk, lo: 2.0, hi: 7.6, clumps: 22, cards: 6, size: 1.6, barkHex: bark, bough: 0.08, rise: 1.5,
     shape: t => 2.5 * Math.pow(Math.sin(Math.PI * (0.16 + t * 0.78)), 0.6),
-    hexes: [0xc0502c, 0xcc7030, 0x9c4430, 0xd49440, 0x8f7a38] });
+    hexes: [0x5c8c3e, 0x6a9a46, 0x528238] });
   return treeOf(parts, 0.42);
 }
 
@@ -918,7 +920,7 @@ function poplar(far) {
   parts.push(tube(trunk, 0.27, 0.04, far ? 4 : 7, 0x857a66));
   crown(parts, far, { seed: 0x909, trunk, lo: 1.5, hi: 12.4, clumps: 26, cards: 4, size: 1.75, barkHex: 0x857a66, bough: 0.04, rise: 1.6,
     lay: 'up', drop: 0, shape: t => 1.0 * Math.pow(Math.sin(Math.PI * (0.14 + t * 0.84)), 0.6),
-    hexes: [0x8fa83e, 0x9fb348, 0x7f9c3a, 0xb9b84c] });
+    hexes: [0x86a844, 0x94b24e, 0x789c3e] });
   return treeOf(parts, 0.46);
 }
 
@@ -940,16 +942,17 @@ function willow(far) {
   return treeOf(parts, 0.44);
 }
 
-/* Rowan: hardly more than a big shrub, and hung with red. */
+/* Rowan: hardly more than a big shrub, white with flower in spring and hung
+   with red from the end of summer until the birds have had it. */
 function rowan(far) {
   const parts = [];
   [[0.9, 4.3, 0.2], [-0.7, 3.9, 0.7], [-0.2, 4.6, -0.9]].forEach(([x, h, z], i) => {
     const trunk = [0, 1, 2, 3].map(k => { const t = k / 3; return [x * (0.1 + t), -0.2 + h * t, z * (0.1 + t)]; });
     parts.push(tube(trunk, 0.10, 0.03, far ? 3 : 5, 0x7f756c));
     crown(parts, far, { seed: 0x50a + i * 67, trunk, lo: 1.5, hi: h, clumps: 7, cards: 4, size: 1.2, q: 'spray', barkHex: 0x7f756c, bough: 0.03,
-      rise: 0.6, shape: t => 1.15 * Math.sin(Math.PI * (0.2 + t * 0.7)), hexes: [0x6f9440, 0x86993c, 0xb58a38] });
+      rise: 0.6, shape: t => 1.15 * Math.sin(Math.PI * (0.2 + t * 0.7)), hexes: [0x6f9446, 0x7c9e4c, 0x648a40] });
     crown(parts, far, { seed: 0x51a + i * 67, trunk, lo: 1.8, hi: h * 0.96, clumps: far ? 3 : 7, cards: 2, size: 0.55, barkHex: 0, bough: 0,
-      shape: () => 1.3, inner: 0.9, hexes: [0xd8321e, 0xc42818] });
+      shape: () => 1.3, inner: 0.9, fruit: 1, hexes: [0xffffff] });
   });
   return treeOf(parts, 0.60);
 }
@@ -979,7 +982,7 @@ function tiered({ far, seed, tall, tiers, boughs, wide, from, reach, lift, cross
   // the leader is dressed to its tip, or the tree ends in a bare stick
   for (let i = 0; i < 2; i++) add(card(q, 0.5, 1.0, [0, tall - 0.6, 0], [0, 1, 0], i ? [1, 0, 0] : [0, 0, 1]), hexes[0], 0.9);
   roundOff(parts, [0, from + 0.6, 0], [reach + 0.1, (tall - from) * 0.78], deep);
-  return mergeGeos(parts);
+  return mergeGeos(parts, true);
 }
 /* Spruce: a narrow dark spire, skirts to the ground. */
 const spruce = far => tiered({ far, seed: 0x2bf1, tall: 10.5, tiers: far ? 13 : 15, boughs: far ? 5 : 8, wide: far ? 1.35 : 0.86,
@@ -988,7 +991,7 @@ const spruce = far => tiered({ far, seed: 0x2bf1, tall: 10.5, tiers: far ? 13 : 
    Open enough to see the hill through. */
 const larch = far => tiered({ far, seed: 0x1a7c, tall: 9.4, tiers: far ? 10 : 13, boughs: far ? 5 : 8, wide: far ? 1.0 : 0.72,
   from: 1.6, reach: 1.7, lift: [-0.25, 0.55], cross2: !far, bark: 0x75604e, q: 'tuft',
-  hexes: [0xcfa23c, 0xb9963a, 0xd8b04c, 0xa39a42], deep: 0.6 });
+  hexes: [0x6c9a56, 0x7aa660, 0x628e50], deep: 0.6 });
 
 /* Hill pine: a crooked bare trunk the colour of a fox, and a few flat
    shelves of needle at different heights, all on the side away from the wind. */
@@ -1031,7 +1034,7 @@ function palm(far) {
     parts.push(g);
   }
   roundOff(parts, [top[0], top[1] - 1, top[2]], [2.6, 2.2], 0.6);
-  return mergeGeos(parts);
+  return mergeGeos(parts, true);
 }
 
 /* Standing deadwood: a grey snag, broken off at the top. */
@@ -1063,28 +1066,39 @@ function deadTree(far) {
 const { FIELD, FOREST, MARSH, HIGHLAND, SNOW, BEACH, DESERT, VOLCANO } = BIOME;
 const low = (h, a, b) => 1 - smoothBand(h, a, b);
 export const SPECIES = [
-  { name: 'oak', make: oak, radius: 1.15, room: 3.0, grove: 0.5,
+  { name: 'oak', make: oak,
+    year: { summer: 0x568338, late: 0.02, hold: 0.10, spring: 0x92b84c, autumn: [0xa8702e, 0x8c5e2c] }, radius: 1.15, room: 3.0, grove: 0.5,
     like: (h, b, eld) => (b === FIELD ? 1.0 : b === FOREST ? 0.8 + eld * 1.6 : 0) * low(h, 50, 105) },
-  { name: 'birch', make: birch, radius: 0.55, room: 1.6, grove: 1,
+  { name: 'birch', make: birch,
+    year: { summer: 0x8aa94e, late: -0.03, spring: 0xaad468, autumn: [0xe6c23c, 0xd4a830] }, radius: 0.55, room: 1.6, grove: 1,
     like: (h, b, eld) => (b === FOREST ? 1.0 - eld * 0.9 : b === FIELD ? 0.7 : b === HIGHLAND ? 0.5 : 0) * low(h, 85, 130) },
-  { name: 'beech', make: beech, radius: 0.85, room: 2.5, grove: 1,
+  { name: 'beech', make: beech,
+    year: { summer: 0x86a947, late: 0.01, spring: 0xa8d860, autumn: [0xd89a3a, 0xb86e30] }, radius: 0.85, room: 2.5, grove: 1,
     like: (h, b, eld) => (b === FOREST ? 0.7 + eld * 0.5 : b === FIELD ? 0.35 : 0) * low(h, 50, 100) },
-  { name: 'maple', make: maple, radius: 0.65, room: 2.1, grove: 1,
+  { name: 'maple', make: maple,
+    year: { summer: 0x5d8d3e, late: -0.01, spring: 0x96bc50, autumn: [0xcc3a22, 0xe08a30] }, radius: 0.65, room: 2.1, grove: 1,
     like: (h, b, eld) => (b === FOREST ? 0.42 - eld * 0.3 : b === FIELD ? 0.28 : 0) * low(h, 60, 110) },
-  { name: 'poplar', make: poplar, radius: 0.55, room: 1.1, grove: 1,
+  { name: 'poplar', make: poplar,
+    year: { summer: 0x86a745, late: 0, spring: 0xb4c45c, autumn: [0xeac840, 0xd0a430] }, radius: 0.55, room: 1.1, grove: 1,
     like: (h, b) => (b === FIELD ? 0.8 : b === MARSH ? 0.4 : 0) * low(h, 35, 70) },
-  { name: 'willow', make: willow, radius: 1.0, room: 2.8, grove: 0.3,
+  { name: 'willow', make: willow,
+    year: { summer: 0x96ad59, late: 0.03, spring: 0xc6cc5c, autumn: [0xc8b84a, 0xaaa048] }, radius: 1.0, room: 2.8, grove: 0.3,
     like: (h, b) => b === MARSH ? 1.7 : (b === FIELD || b === FOREST) && h < 9 ? 1.1 * low(h, 5, 9) : 0 },
-  { name: 'rowan', make: rowan, radius: 0.45, room: 1.2, grove: 0.4,
+  { name: 'rowan', make: rowan,
+    year: { summer: 0x6f9446, late: -0.02, spring: 0x9cba5a, autumn: [0xc84a2a, 0xe09a3a] }, radius: 0.45, room: 1.2, grove: 0.4,
     like: (h, b) => b === FIELD ? 0.45 : b === HIGHLAND ? 0.5 : b === FOREST ? 0.18 : 0 },
-  { name: 'spruce', make: spruce, radius: 0.75, room: 1.6, grove: 0.6,
+  { name: 'spruce', make: spruce,
+    year: { summer: 0x407058, green: true, spring: 0x5c9468 }, radius: 0.75, room: 1.6, grove: 0.6,
     like: (h, b, eld) => (b === FOREST || b === HIGHLAND || b === SNOW ? 0.22 + eld * 0.3 + 1.1 * smoothBand(h, 40, 100) : 0) },
-  { name: 'larch', make: larch, radius: 0.6, room: 1.4, grove: 1,
+  { name: 'larch', make: larch,
+    year: { summer: 0x6d9a57, late: 0.02, spring: 0xa0cc68, autumn: [0xdcac3c, 0xc48c30] }, radius: 0.6, room: 1.4, grove: 1,
     like: (h, b) => (b === FOREST || b === HIGHLAND || b === SNOW ? 0.8 : 0) * smoothBand(h, 45, 90) * low(h, 135, 165) },
-  { name: 'pine', make: pine, radius: 0.65, room: 1.9, grove: 0.8,
+  { name: 'pine', make: pine,
+    year: { summer: 0x4c794e, green: true, spring: 0x68985a }, radius: 0.65, room: 1.9, grove: 0.8,
     like: (h, b) => b === HIGHLAND ? 0.8 : b === FOREST ? 0.6 * smoothBand(h, 15, 60) : b === FIELD ? 0.3 * smoothBand(h, 20, 60) : 0 },
   // only just above the tideline
-  { name: 'palm', make: palm, radius: 0.8, room: 1.6, grove: 0,
+  { name: 'palm', make: palm,
+    year: { summer: 0x4c794e, green: true }, radius: 0.8, room: 1.6, grove: 0,
     like: (h, b) => b === BEACH || b === DESERT ? low(h, 8, 30) : 0 },
   // thin everywhere, commoner where nothing else is
   { name: 'dead', make: deadTree, radius: 0.55, room: 1.2, grove: 0,
@@ -1128,24 +1142,86 @@ function groveAt(x, z, salt) {
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 }
 
-/* Boughs come down to a man's height now, and the camera rides behind him
-   at just that height. Leaves within a few metres of the eye break up into
-   a fine grain and go, so standing under a tree is not being blindfolded.
-   The wood stays, and so does the shade. */
-function partLeaves(mat) {
+/** The time of year, 0 to 1 from the first day of spring; see season.js. */
+const uYear = { value: 0.3 };
+export function setYear(y) { uYear.value = y; }
+
+/* A tree's year, worked out leaf by leaf in the vertex shader, so a season
+   costs nothing to change and is never seen to change: no two leaves are on
+   quite the same day, nor two trees. Leaves come at 0.055 and go at 0.70.
+   When one has gone its card draws bare twigs instead, or is folded away.
+
+     summer          the average of the colours the leaves are painted
+     spring, autumn  what they come out as, and what they turn to
+     late            how far behind the others it turns, as a part of a year
+     hold            how many leaves hang on dead until spring, as an oak's do
+     green           keeps its leaves, and only dulls in the cold
+
+   Boughs come down to a man's height, and the camera rides behind him at
+   just that height, so leaves within a few metres of the eye break up into a
+   fine grain and go. The wood stays, and so does the shade. */
+function throughTheYear(mat, year) {
+  if (!year) return mat;
+  const base = new THREE.Color(year.summer), c = new THREE.Color();
+  const from = hex => { c.setHex(hex); return new THREE.Vector3(c.r / base.r, c.g / base.g, c.b / base.b); };
+  const [a, b] = year.autumn || [year.summer, year.summer], painted = !mat.isMeshDepthMaterial;
+  const [tx, ty] = onAtlas('twig', 0, 0).map((v, i) => Math.floor(v * (4 - i)));
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = shader => {
     prev(shader);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+    Object.assign(shader.uniforms, {
+      uYear,
+      uTurn: { value: new THREE.Vector3(year.late || 0, year.hold || 0, year.green ? 1 : 0) },
+      uSpring: { value: from(year.spring || year.summer) },
+      uFallA: { value: from(a) }, uFallB: { value: from(b) },
+      uTwig: { value: from(0x9a8672) },
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec2 leaf; varying float vLeafy;
+        uniform float uYear; uniform vec3 uTurn, uSpring, uFallA, uFallB, uTwig;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLeafy = step(-0.5, leaf.x);
+        if (leaf.x > -0.5) {
+          float day = uYear + (leaf.x - 0.5) * 0.05, pick = fract(leaf.x * 7.13);
+          #ifdef USE_INSTANCING
+            day += (fract(dot(instanceMatrix[3].xz, vec2(0.7548, 0.5698))) - 0.5) * 0.045;
+          #endif
+          vec3 tint = vec3(1.0);
+          float young = 1.0 - smoothstep(0.10, 0.24, day);
+          if (leaf.y > 0.5) {                                  // flower, then fruit
+            if (day > 0.10 && day < 0.21) tint = vec3(1.0, 0.98, 0.90);
+            else if (day > 0.42 && day < 0.84) tint = vec3(0.86, 0.17, 0.10);
+            else transformed = vec3(0.0);
+          } else if (uTurn.z > 0.5) {
+            float cold = smoothstep(0.70, 0.80, day) + 1.0 - smoothstep(0.03, 0.12, day);
+            tint = mix(mix(vec3(1.0), uSpring, young), vec3(0.80, 0.82, 0.90), clamp(cold, 0.0, 1.0));
+          } else {
+            bool bare = day < 0.055 || day > 0.70 + uTurn.x;
+            float old = day < 0.055 ? 1.0 : smoothstep(0.50, 0.61, day - uTurn.x);
+            tint = mix(mix(vec3(1.0), uSpring, young), mix(uFallA, uFallB, fract(leaf.x * 31.7)), old);
+            if (bare) tint *= vec3(0.92, 0.86, 0.80);           // dead on the twig
+            if (bare && pick >= uTurn.y) {
+              if (pick < uTurn.y + 0.85) {
+                tint = uTwig;
+                vMapUv = (fract(vMapUv * vec2(4.0, 3.0)) + vec2(${tx.toFixed(1)}, ${ty.toFixed(1)})) / vec2(4.0, 3.0);
+              } else transformed = vec3(0.0);
+            }
+          }
+          ${painted ? 'vColor.rgb *= tint;' : ''}
+        }`);
+    if (painted) shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLeafy;')
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
       {
         float near = length(vViewPosition);
-        if (near < 4.6 && (vMapUv.y < 0.5 || abs(vMapUv.x - 0.5) < 0.25)) {
+        if (near < 4.6 && vLeafy > 0.5) {
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (grain >= smoothstep(3.0, 4.6, near)) discard;
         }
       }`);
   };
-  mat.customProgramCacheKey = () => 'part' + key.call(mat);
+  mat.customProgramCacheKey = () => 'year' + key.call(mat);
   return mat;
 }
 
@@ -1215,7 +1291,7 @@ export function makeTrees(scene, gradient) {
 
   SPECIES.forEach((sp, si) => {
     const mat = surfaceRaw({ vertexColors: true, kind: 'foliage', side: THREE.DoubleSide },
-      m => partLeaves(dress(m, { pivot: 2.5, amount: 0.30, height: 5.0, sharpness: 1.3 })));
+      m => throughTheYear(dress(m, { pivot: 2.5, amount: 0.30, height: 5.0, sharpness: 1.3 }), sp.year));
     const size = new THREE.Vector3();
     const build = (geo, minRadius, radius, max) => {
       const s = new Scatter(scene, geo, mat, {
@@ -1237,6 +1313,13 @@ export function makeTrees(scene, gradient) {
     const near = build(sp.make(false), 0, 44, 220);
     const far = build(sp.make(true), 44, 280, 1400);
     near.setShadows(true, true);
+    // shadows are drawn with a material of their own, which has to know
+    // about the season as well or a bare tree throws a summer shadow
+    const shade = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking, map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide });
+    throughTheYear(shade, sp.year);
+    const take = near._take.bind(near);
+    near._take = () => { const m = take(); m.customDepthMaterial = shade; return m; };
     far.setShadows(false, true);          // distant trees cost nothing in shadow
     scatters.push(near, far);
   });
