@@ -36,12 +36,12 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
-  makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
+  makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
@@ -87,28 +87,19 @@ const roleFrom = t => t[(Math.random() * t.length) | 0];
    on one stretch of road do not say the same thing and talking to someone
    twice is not an echo. */
 /* ---------------- named people ----------------
-   Four figures the books put somewhere specific, standing where they
-   belong. A named person is a role with a fixed script rather than a
+   Three figures the books put somewhere specific, standing where they
+   belong, each with a body of their own. A named person is a role with a fixed script rather than a
    shuffled deck — they say the same thing twice because they are the
    same person twice, which is the whole difference between somebody
    worth finding and another body in the square.
 
-   dx/dz are offsets from the town centre, in world metres. */
+   dx/dz are offsets from the town centre, in world metres. `plan` is the
+   same in the town's own plan, which turns to face its road. One with a
+   `stone` instead of a `town` keeps to the greystone of a place that is
+   not built yet, on the flattest ground beside it. */
 const NAMED = [
   {
-    key: 'kote', town: 'NEWARRE', dx: -4, dz: -30.2, yaw: 0.4, model: 2,
-    name: 'THE INNKEEPER',
-    note: '<b>KEEPS THE WAYSTONE</b>',
-    lines: [
-      'There is bread, there is a bed, and there is nothing worth telling '
-      + 'you about either.',
-      'You have the look of someone collecting things. I used to collect '
-      + 'things. It is a habit worth losing.',
-      'Ask Bast. Bast likes being asked.',
-    ],
-  },
-  {
-    key: 'trapis', town: 'TARBEAN', dx: 18, dz: 26, yaw: -1.2, model: 3,
+    key: 'trapis', town: 'TARBEAN', plan: [4, -45], yaw: -1.2, build: makeTrapis,
     name: 'TRAPIS',
     note: '<b>TENDS THE SICK</b> · <b>TAKES NOTHING</b>',
     lines: [
@@ -120,7 +111,7 @@ const NAMED = [
     ],
   },
   {
-    key: 'bredon', town: 'SEVEREN', dx: -14, dz: -46, yaw: 2.6, model: 1, noble: true,
+    key: 'bredon', town: 'SEVEREN', dx: -14, dz: -46, yaw: 2.6, build: () => makeNoble(1),
     name: 'BREDON',
     note: '<b>PLAYS A BEAUTIFUL GAME</b>',
     lines: [
@@ -131,13 +122,13 @@ const NAMED = [
     ],
   },
   {
-    key: 'deoch', town: 'SEVEREN', dx: 22, dz: 30, yaw: -2.2, model: 4,
+    key: 'deoch', stone: 'IMRE', yaw: 0.6, build: makeDeoch,
     name: 'DEOCH',
-    note: '<b>KNOWS EVERY HOUSE WORTH ENTERING</b>',
+    note: '<b>KEEPS THE DOOR OF THE EOLIAN</b>',
     lines: [
       'I have thrown bigger men than you out of better places than this.',
       'Pay what you owe, drink what you buy, and we will get on.',
-      'There is music east of here, if you can afford the door.',
+      'Half of the Eolian is mine, and I still stand at the door. The door is where the people are.',
     ],
   },
 ];
@@ -166,7 +157,7 @@ const SHOPS = {
   },
   changer: {
     who: 'A MONEY-CHANGER',
-    greet: 'Cealdish, Vintish. I take a cut and I say so.',
+    greet: 'Vintish into Cealdish. I take a cut and I say so.',
     broke: 'There is nothing in your purse for me to work with.',
     again: 'Twice in a day is a lot of coin through one pair of hands.',
   },
@@ -246,9 +237,9 @@ const FOLK_LINES = {
   changer: [
     'Cealdish, Vintish, or something you would rather not name the owner of?',
     'Coin is only worth what the next man will take for it. Here, that is me.',
-    'Across the river they will laugh at what is in your purse. I will not.',
+    'Past the border they will laugh at Vintish coin. I will not.',
     'I keep a cut. Everyone keeps a cut. I am only honest about mine.',
-    'A talent is a talent until you carry it over a border.',
+    'A talent is a talent wherever you carry it. A noble stops at the border.',
   ],
   tinker: [
     'Pots mended, knives ground, news carried. Which are you short of?',
@@ -271,7 +262,7 @@ const FOLK_LINES = {
   townsfolk: [
     'Mind the well. The rope is older than I am.',
     'Everything costs talents. Even the asking.',
-    'Three drabs to a jot, ten jots to a talent, and none of it stays in my hand.',
+    'Ten drabs to a jot, ten jots to a talent, and none of it stays in my hand.',
     'Market was thin today. It is thin most days now.',
     'If you want a bed, ask at the inn before the light goes.',
     'My boy walked out along the road last spring. Still waiting on word.',
@@ -436,17 +427,19 @@ const soundBlow = n => Number.isFinite(n) || (console.error('a blow with no numb
 const ENEMY_STATS = {
   bandit: { hp: 13, dmg: 3, speed: 3.6, sight: 34, reach: 2.0, windup: 0.5, talent: 0.5, height: 1.5 },
   mercenary: { hp: 42, dmg: 7, speed: 3.2, sight: 40, reach: 3.4, windup: 0.75, talent: 0.8, height: 2.7 },
-  scrael: { hp: 24, dmg: 5, speed: 5.4, sight: 38, reach: 2.2, windup: 0.4, talent: 0.7, height: 1.8 },
+  /* Hard as stone and nothing inside: a blade does `hard` of its work, an
+     arrow the same, and fire does more than its own. They come in threes. */
+  scrael: { hp: 18, dmg: 4, speed: 5.4, sight: 38, reach: 1.9, windup: 0.4, talent: 0.7, height: 1.0, hard: 0.5, burns: 1.5 },
   creeper: { hp: 9, dmg: 2, speed: 2.1, sight: 20, reach: 1.4, windup: 0.6, talent: 0.3, height: 1.0 },
   nightwing: { hp: 4, dmg: 1, speed: 6.2, sight: 26, reach: 1.2, windup: 0.3, talent: 0.2, height: 0.5, fly: true },
   husk: { hp: 10, dmg: 3, speed: 3.9, sight: 30, reach: 1.9, windup: 0.45, talent: 0.4, height: 1.5 },
   sympathist: { hp: 28, dmg: 6, speed: 0, sight: 42, reach: 26, windup: 1.1, talent: 1.0, height: 1.9, ranged: true, fly: true },
   sentry: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
-  /* The books are emphatic that this thing is enormous — it walks
-     through buildings. `scale` multiplies the model; `height` and
-     `reach` have to follow it or you end up standing inside its chest
-     to be bitten, and the damage numbers float at its knee. */
-  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, reach: 6.4, windup: 0.55, talent: 3, height: 6.4, scale: 2.2, boss: true },
+  /* Six feet at the shoulder, fifteen long and five tons: the book's own
+     figures. It eats trees and wants to be left alone, so it notices you at
+     `shy` metres and not at `sight` until you have hurt it. It bites what
+     is close and breathes fire as far as `breath`. */
+  draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, shy: 11, reach: 3.4, breath: 10, windup: 0.55, talent: 3, height: 1.9, scale: 0.95, boss: true },
 };
 
 /* ============================================================
@@ -1279,7 +1272,12 @@ export class Game {
        and so does arriving somewhere else — without the second test a
        town's shopkeepers and named people follow you down the road,
        because every one of them is `fixed` and never walks home. */
-    const here = town && best <= town.r + 150 ? town.name : null;
+    if (!town || best > town.r + 150) {
+      const q = this.pois.find(q => q.kind === POI.WAYSTONE && Math.hypot(q.x - p.x, q.z - p.z) < 150
+        && NAMED.some(n => n.stone === q.name));
+      town = q ? { name: q.name, x: q.x, z: q.z, r: 20, bare: true } : null;
+    }
+    const here = town ? town.name : null;
     if (this._folkTown !== here) {
       for (const f of live) this.clearAway(f.obj);
       live.length = 0;
@@ -1348,18 +1346,31 @@ export class Game {
     /* Named people, where the books put them. A named figure is a role
        with a fixed script, not a new system. */
     for (const n of NAMED) {
-      if (n.town !== town.name) continue;
-      planted(n.key, town.x + n.dx, town.z + n.dz, n.yaw || 0,
-        () => (n.noble ? makeNoble(n.model || 0) : makeTraveller(n.model || 0)),
+      if ((n.stone || n.town) !== town.name) continue;
+      if (n.town && !node) continue;      // no walls yet, so nobody would know he was inside one
+      let nx = town.x + (n.dx || 0), nz = town.z + (n.dz || 0);
+      if (n.plan) {
+        const a = node.poi.gateYaw || 0, s = Math.sin(a), c = Math.cos(a), [px, pz] = n.plan;
+        nx = town.x + px * c + pz * s; nz = town.z - px * s + pz * c;
+      }
+      if (n.stone) {        // greystones stand on hills: find him the flattest few feet beside it
+        for (let k = 0, best = Infinity; k < 24; k++) {
+          const a = k * 2.4, r = 5 + k * 0.4, x = town.x + Math.sin(a) * r, z = town.z + Math.cos(a) * r;
+          const flat = slopeAt(x, z, 2).ny;
+          if (1 - flat < best) { best = 1 - flat; nx = x; nz = z; }
+        }
+      }
+      planted(n.key, nx, nz, n.yaw || 0,
+        n.build,
         { spot: n.key, named: n.key });
     }
 
     /* Bast keeps the inn's yard in Newarre and does not go anywhere.
        He is the only person in the Four Corners who will trade you
        something for a thing you saw rather than a thing you own. */
-    if (town.safe && !arrived && !live.some(f => f.person === 'bast')) {
+    if (town.safe && node && !arrived && !live.some(f => f.person === 'bast')) {
       arrived = true;
-      const obj = makeNoble(1);
+      const obj = makeBast();
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
@@ -1375,7 +1386,7 @@ export class Game {
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    if (!arrived && live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
+    if (!arrived && !town.bare && live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
       const kind = (Math.random() * 5) | 0;
       const noble = Math.random() < 0.25;
       const obj = noble ? makeNoble(kind) : makeTraveller(kind);
@@ -1677,7 +1688,7 @@ export class Game {
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), makeStatue(),
       makeCamp(), makeInn(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
-      makeTalent(), makeHeartPickup(), makeTorch(), makeDraught(), makeBladeDrop(0),
+      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
     ];
     for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 5)) {
       addOutline(o, 0.024);
@@ -1722,7 +1733,7 @@ export class Game {
     const moved = resettle(this.f, this.pois);
     if (moved) for (const q of this.pois) if (this.f.waystones[q.id]) this.revealAround(q.x, q.z, SURVEYED);
     if (!this.f.used) {
-      this.f.name = (name || 'KESTREL').toUpperCase().slice(0, 10);
+      this.f.name = (name || 'KVOTHE').toUpperCase().slice(0, 10);
       this.f.used = true;
       this.f.pos = [START.x, START.z]; this.f.yaw = START.yaw;
     }
@@ -3363,16 +3374,20 @@ export class Game {
     }
   }
 
-  hurtEnemy(e, dmg, fx, fz) {
+  hurtEnemy(e, dmg, fx, fz, how = 'steel') {
     if (!e || !e.alive || !soundBlow(dmg + fx + fz)) return;
+    const s = e.stats, hard = !!s.hard && how !== 'fire';
+    dmg = Math.max(1, Math.round(dmg * (hard ? s.hard : how === 'fire' && s.burns || 1)));
+    if (hard && !this._toldHard) { this._toldHard = 1; this.ui.toast('STEEL BARELY MARKS IT  ·  FIRE WILL'); }
+    e.hurt = 1;
     e.hp -= dmg;
     e.hurtT = 0.25;
     e.alert = true;
     e.stagger = 0.3;
     e.vx += fx * 7; e.vz += fz * 7;
-    this.audio.sfx(e.type === 'sentry' ? 'hit_metal' : 'hit_flesh');
+    this.audio.sfx(e.type === 'sentry' || hard ? 'hit_metal' : 'hit_flesh');
     this.ui.damageNumber(e.x, e.y + e.stats.height, e.z, dmg, this);
-    const burst = makeBurst(e.type === 'sentry' ? 0xff9a4a : 0xff5a5a, 6);
+    const burst = makeBurst(e.type === 'sentry' ? 0xff9a4a : s.hard ? 0x8c8c90 : 0xff5a5a, 6);
     burst.position.set(e.x, e.y + e.stats.height * 0.6, e.z);
     this.scene.add(burst);
     this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.5 });
@@ -3582,7 +3597,7 @@ export class Game {
       if (!e.alive) continue;
       const d = Math.hypot(e.x - x, e.z - z);
       const share = e === struck ? 1 : 1 - d / radius;
-      if (share > 0) this.hurtEnemy(e, Math.max(1, Math.round(dmg * share)), (e.x - x) / (d || 1), (e.z - z) / (d || 1));
+      if (share > 0) this.hurtEnemy(e, Math.max(1, Math.round(dmg * share)), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 'fire');
     }
     const pd = Math.hypot(this.p.x - x, this.p.z - z);
     if (pd < radius * 0.8) this.damagePlayer(4, x, z);
@@ -3623,12 +3638,11 @@ export class Game {
         const roll = hash2(Math.round(node.poi.x) + i, Math.round(node.poi.z), 13);
         let type = 'bandit';
         if (roll > 0.88) type = 'mercenary';
-        else if (roll > 0.7) type = 'scrael';
         else if (night && roll < 0.25) type = 'husk';
         const tier = Math.min(3, Math.floor(hash2(i, Math.round(node.poi.x), 17) * 3));
         this.sendFor(type, node.poi.x + Math.cos(a) * r, node.poi.z + Math.sin(a) * r, { tier, campId: id, home: [node.poi.x, node.poi.z] });
       }
-      // a draccus guards the biggest camps, high up
+      // the biggest fires, high up, bring a draccus down to put them out
       if (node.poi.size >= 4 && node.poi.y > 110) {
         this.sendFor('draccus', node.poi.x + 6, node.poi.z + 6, { campId: id, home: [node.poi.x, node.poi.z] });
       }
@@ -3660,7 +3674,7 @@ export class Game {
         else if (b === BIOME.MARSH || b === BIOME.OCEAN) type = 'creeper';
         else if (h > 140) type = 'scrael';
         else type = roll < 0.18 ? 'creeper' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
-        const count = type === 'nightwing' ? 3 : 1 + Math.floor(hash2(cx, cz, 43) * 2);
+        const count = type === 'nightwing' || type === 'scrael' ? 3 : 1 + Math.floor(hash2(cx, cz, 43) * 2);
         for (let k = 0; k < count; k++) {
           this.sendFor(type, x + rnd(-6, 6), z + rnd(-6, 6), {
             tier: Math.floor(hash2(cx + k, cz, 47) * 3), cellKey: key, home: [x, z],
@@ -3691,7 +3705,7 @@ export class Game {
     const build = ENEMY_BUILDERS[type];
     const tier = opts.tier || 0;
     const obj = build(tier);
-    addOutline(obj, type === 'draccus' ? 0.04 : 0.026);
+    addOutline(obj, 0.026);
     obj.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = true;
@@ -3739,8 +3753,8 @@ export class Game {
     if (blows <= 2) {
       this.ui.toast(this.f.maxHearts < 6
         ? 'THE IRON WHEEL SELLS HEARTS  ·  ALAR OR COIN'
-        : 'IT IS FASTER THAN YOU ARE');
-    }
+        : 'IT EATS TREES  ·  LET IT BE');
+    } else this.ui.toast('IT EATS TREES  ·  LET IT BE');
   }
 
   /** In a fight with him, not merely looking up as he goes over. The music
@@ -3777,13 +3791,14 @@ export class Game {
       }
 
       // notice
-      if (!e.alert && off < s.sight && p.state !== 'swim') {
+      const sight = s.shy && !e.hurt ? s.shy : s.sight;
+      if (!e.alert && off < sight && p.state !== 'swim') {
         const facing = Math.abs(angDiff(e.yaw, toPlayer)) < 1.5;
-        if (facing || off < s.sight * 0.4) {
+        if (facing || off < sight * 0.4) {
           e.alert = true;
           e.alertT = 0;
         }
-      } else if (e.alert && off > s.sight * 1.7) {
+      } else if (e.alert && off > sight * 1.7) {
         e.alert = false;
       }
 
@@ -3795,18 +3810,23 @@ export class Game {
         e.vx = damp(e.vx, 0, 6, dt); e.vz = damp(e.vz, 0, 6, dt);
       } else if (e.alert) {
         e.alertT += dt;
-        e.yaw += angDiff(e.yaw, toPlayer) * Math.min(1, dt * 6);
+        // a man can step out of a breath, if it cannot turn its head as fast as he runs
+        e.yaw += angDiff(e.yaw, toPlayer) * Math.min(1, dt * (e.breathing && e.attackT > 0.35 ? 0.9 : 6));
         if (e.attackT > 0) {
           e.attackT += dt / (s.windup + 0.45);
-          if (!e.hitDone && e.attackT > 0.62) {
+          if (e.breathing) {
+            e.vx = damp(e.vx, 0, 6, dt); e.vz = damp(e.vz, 0, 6, dt);
+            if (e.attackT > 0.5 && e.attackT < 0.9) this.breatheFire(e, dt);
+          } else if (!e.hitDone && e.attackT > 0.62) {
             e.hitDone = true;
             if (s.ranged) this.enemyShoot(e);
             else if (off < s.reach + 1.0) this.damagePlayer(e.dmg, e.x, e.z);
           }
-          if (e.attackT >= 1) { e.attackT = 0; e.hitDone = false; e.cooldown = rnd(0.6, 1.5) / (1 + e.tier * 0.2); }
-        } else if (off < (s.ranged ? s.reach : s.reach + 0.4) && e.cooldown <= 0) {
+          if (e.attackT >= 1) { e.attackT = 0; e.hitDone = false; e.breathing = false; e.cooldown = rnd(0.6, 1.5) / (1 + e.tier * 0.2); }
+        } else if (off < (s.ranged ? s.reach : s.breath || s.reach + 0.4) && e.cooldown <= 0) {
           e.attackT = 0.001;
           e.hitDone = false;
+          e.breathing = !!s.breath && (off > s.reach + 0.4 || Math.random() < 0.3);
           if (s.ranged) this.audio.sfx(e.type === 'sentry' ? 'sentry_charge' : 'swing', { vol: 0.5 });
         } else if (dist > (s.ranged ? s.reach * 0.65 : s.reach - 0.3)) {
           speed = s.speed * (e.type === 'nightwing' ? (1 + Math.sin(this.time * 4 + e.phase) * 0.3) : 1);
@@ -3869,7 +3889,7 @@ export class Game {
         // which way he is going against the way he faces: circling is not walking
         fwd: sp > 0.2 ? (e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw)) / sp : 1,
         side: sp > 0.2 ? (e.vx * Math.cos(e.yaw) - e.vz * Math.sin(e.yaw)) / sp : 0,
-        attack: e.attackT, squash: e.squash, hop: 0, yaw: 0, hurt: e.hurtT,
+        attack: e.attackT, breathing: e.breathing, squash: e.squash, hop: 0, yaw: 0, hurt: e.hurtT,
       });
 
       // hit flash
@@ -3895,6 +3915,24 @@ export class Game {
       const x = q[0], z = q[1];
       this.settleStep(e, x, z, r, q);
       to[0] += q[0] - x; to[1] += q[1] - z;
+    }
+  }
+
+  /** A gout of blue fire out of the mouth, a few pieces a frame. */
+  breatheFire(e, dt) {
+    e.gout = (e.gout || 0) + dt * 60;
+    const s = Math.sin(e.yaw), c = Math.cos(e.yaw), k = e.obj.scale.x, p = this.p;
+    const x = e.x + s * 2.5 * k, z = e.z + c * 2.5 * k, y = e.y + 1.2 * k;
+    const drop = clamp((p.y + 0.9 - y) / Math.max(3, Math.hypot(p.x - x, p.z - z)), -0.5, 0.5);
+    let lamp = !e.hitDone;                    // one light to a breath: more bleach the ground
+    if (lamp) { e.hitDone = true; this.audio.sfx('bomb', { vol: 0.5 }); }
+    for (; e.gout >= 1; e.gout--) {
+      const obj = makeFlame(), a = e.yaw + rnd(-0.14, 0.14), v = rnd(11, 15);
+      obj.position.set(x, y, z);
+      if (lamp) { lamp = false; obj.add(new THREE.PointLight(0x5a9cff, 0.9, 11, 1.6)); }   // before it joins the scene
+      e.scene.add(obj);
+      this.projectiles.push({ kind: 'fire', obj, from: 'enemy', scene: e.scene, t: 0, life: rnd(0.55, 0.72),
+        v: new THREE.Vector3(Math.sin(a) * v, (drop + rnd(-0.08, 0.10)) * v, Math.cos(a) * v), dmg: Math.round(e.dmg * 0.6) });
     }
   }
 
@@ -3948,10 +3986,18 @@ export class Game {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.t += dt;
-      if (pr.kind !== 'beam') pr.v.y -= (pr.kind === 'bomb' ? GRAVITY : GRAVITY * 0.35) * dt;
+      if (pr.kind !== 'beam' && pr.kind !== 'fire') pr.v.y -= (pr.kind === 'bomb' ? GRAVITY : GRAVITY * 0.35) * dt;
       const wall = this.wallAhead(pr, dt);
       pr.obj.position.addScaledVector(pr.v, dt);
       if (pr.kind === 'arrow') pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
+      if (pr.kind === 'fire') {
+        const k = pr.t / pr.life;
+        const fat = (0.5 + k * 2.4) * pr.obj.userData.fat;
+        pr.v.y += 2.5 * dt;                    // it is flame, so it lifts
+        pr.obj.scale.set(fat, fat, fat * lerp(3.2, 1.5, k));
+        pr.obj.lookAt(pr.obj.position.x + pr.v.x, pr.obj.position.y + pr.v.y, pr.obj.position.z + pr.v.z);
+        pr.obj.material.opacity = 0.6 * (1 - k * k);
+      }
       if (pr.kind === 'beam') {
         pr.obj.scale.set(1, 3.4, 1);
         pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
@@ -4398,11 +4444,11 @@ export class Game {
   }
 
   /* ---------------- money ----------------
-     Which coin is good where you are standing, and the two
-     conveniences every caller wants: what is in that purse, and
-     putting something into it. */
+     Which coin prices are in where you are standing, and the two
+     conveniences every caller wants: what you can pay there, and
+     putting something into the purse. */
   get coinage() { return Money.coinageAt(this.p.x, this.p.z); }
-  get localPurse() { return Money.amount(this.f.purse, this.coinage); }
+  get localPurse() { return Money.good(this.f.purse, this.coinage); }
 
   /** Coin into the local purse, with the toast that says so. */
   takeCoin(n, coinage = this.coinage) {
@@ -4411,9 +4457,9 @@ export class Game {
     this.ui.toast('+' + Money.short(n, coinage));
   }
 
-  /** Spend from a named purse. False if it is not there. */
+  /** Pay a price said in `coinage`. False if he cannot. */
   paysFor(n, coinage = this.coinage) {
-    return Money.spend(this.f.purse, coinage, n);
+    return Money.pay(this.f.purse, coinage, n);
   }
 
   folkName(rec) {
@@ -4469,8 +4515,7 @@ export class Game {
         if (town) bits.push(place(town.name, town.x, town.z));
         break;
       case 'changer': {
-        const other = this.coinage === Money.CEALD ? Money.VINT : Money.CEALD;
-        bits.push(`<b>CHANGES ${Money.COINAGE[other].name}</b>`);
+        bits.push(`<b>CHANGES ${Money.COINAGE[Money.VINT].name}</b>`);
         bits.push(`<b>CUT</b> ${Math.round(Money.changeRate(town ? town.r : 50) * 100)}%`);
         break;
       }
@@ -4779,7 +4824,7 @@ export class Game {
     const picked = stock.some(it => this.priceHeat(it.id) > 0);
     this.ui.choice(SHOPS[trade].who,
       SHOPS[trade].greet + (picked ? '\n\n' + SHOPS[trade].again : '')
-      + '\n\nYou are carrying ' + Money.long(this.localPurse, coinage) + '.', opts);
+      + '\n\nYou are carrying ' + Money.carrying(this.f.purse, coinage) + '.', opts);
   }
 
   /* ---------------- the people who take your money ----------------
@@ -4831,22 +4876,20 @@ export class Game {
     this.ui.choice('A TINKER',
       'Everything a man wants on a road, and nothing he needs at home.'
       + (picked ? '\n\nWhat I have left of that, I am keeping for somebody else.' : '')
-      + '\n\nYou are carrying ' + Money.long(this.localPurse, coinage) + '.', opts);
+      + '\n\nYou are carrying ' + Money.carrying(this.f.purse, coinage) + '.', opts);
   }
 
-  /* The border is the only place two coinages meet, and the cut is
-     the only reason having two of them is interesting. */
+  /* Cealdish is good everywhere, so there is only ever one way to
+     change: Vintish coin, which stops at the border, into Cealdish. */
   changeMoney(rec) {
-    const here = this.coinage;
-    const other = here === Money.CEALD ? Money.VINT : Money.CEALD;
+    const here = Money.CEALD, other = Money.VINT;
     const town = this.nearestTown();
     const cut = Money.changeRate(town ? town.r : 50);
     const have = Money.amount(this.f.purse, other);
     const pct = Math.round(cut * 100);
     if (have <= 0) {
       this.ui.speech(rec, 'A MONEY-CHANGER',
-        'I deal in ' + Money.COINAGE[here].label + ' coin, and you '
-        + 'have no ' + Money.COINAGE[other].label + ' to turn into it.',
+        'Cealdish spends anywhere. It is Vintish I change, and you have none.',
         '<b>CUT</b> ' + pct + '%');
       return;
     }
@@ -4879,8 +4922,8 @@ export class Game {
     }
     opts.push({ label: 'KEEP IT', run: () => {} });
     this.ui.choice('A MONEY-CHANGER',
-      'You are carrying ' + Money.long(have, other) + ', which nobody here '
-      + 'will take.\n\nI will turn it into ' + Money.COINAGE[here].label
+      'You are carrying ' + Money.long(have, other) + ', which nobody '
+      + 'outside Vintas will take.\n\nI will turn it into ' + Money.COINAGE[here].label
       + ' coin and keep ' + pct + ' in the hundred for the trouble.', opts);
   }
 
@@ -4895,8 +4938,8 @@ export class Game {
   }
 
   /* He deals in secrets, favours and bargains, and he is bored enough
-     to want yours. What he gives up for it is a box his master keeps in
-     a chest with three locks on it. */
+     to want yours. You are Kvothe, so what he gives up for it is your own:
+     a box you once had him lock in a chest and not hand back too soon. */
   bastTrade() {
     this.audio.sfx('text');
     if (this.f.box) {
@@ -4917,8 +4960,8 @@ export class Game {
     this.ui.choice('BAST',
       'Three times now you have watched the world go wrong and said '
       + 'nothing to anybody. I can see it on you.\n\nTell me, and I will '
-      + 'give you a thing my master keeps in a chest with three locks on '
-      + 'it. He will not miss it tonight.', [
+      + 'give you back a thing of yours. You had me put it in a chest with '
+      + 'three locks, and told me not to listen when you asked for it.', [
       {
         label: 'TELL HIM WHAT YOU SAW', run: () => {
           this.f.box = 1;
@@ -5241,13 +5284,13 @@ export class Game {
         'Four measures of Alar will buy you something lasting. One measure '
         + 'and ' + Money.long(hp, coinage) + ' will buy the same thing, and '
         + 'the Wheel does not care which.\n\nYou have ' + f.orbs + ' and '
-        + Money.long(have, coinage) + '.');
+        + Money.carrying(f.purse, coinage) + '.');
       return;
     }
     opts.push({ label: 'NOT YET', run: () => {} });
     this.ui.choice('THE IRON WHEEL',
       'Something lasting, for something you have. ' + f.orbs + ' ALAR, '
-      + Money.long(have, coinage) + '.', opts);
+      + Money.carrying(f.purse, coinage) + '.', opts);
   }
 
   /* A bed costs money, which is the first thing in this world that
@@ -5256,17 +5299,20 @@ export class Game {
      just do not get the bed, the morning, or the mending. */
   restAtInn() {
     const coinage = this.coinage;
+    // the inn at Newarre is Bast's to mind: its keeper is you, one day
+    const home = this.nearestTown();
+    const host = home && home.safe && Math.hypot(home.x - this.p.x, home.z - this.p.z) < 90 ? 'BAST' : 'THE INNKEEPER';
     const price = this.roomPrice(coinage);
     if (this.localPurse < price) {
-      this.ui.dialog('THE INNKEEPER',
+      this.ui.dialog(host,
         'A room is ' + Money.long(price, coinage) + ', and you have '
-        + Money.long(this.localPurse, coinage) + '.\n\nThe bench by the '
+        + Money.carrying(this.f.purse, coinage) + '.\n\nThe bench by the '
         + 'door is free, and you are welcome to it, but you will not wake '
         + 'up any better than you lay down.');
       this.save();
       return;
     }
-    this.ui.choice('THE INNKEEPER',
+    this.ui.choice(host,
       'A room, a wash and a breakfast: ' + Money.long(price, coinage) + '.', [
         {
           label: 'TAKE IT  ·  ' + Money.short(price, coinage),

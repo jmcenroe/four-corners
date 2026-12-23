@@ -118,13 +118,13 @@ function limb(parent, r, len, color, x, y, z) {
 }
 
 /* ============================================================
-   The hero
+   The hero: Kvothe, with true red hair and green eyes
    ============================================================ */
 /* Picked for value separation first, hue second: every part that touches
    another sits at a clearly different brightness, which is what makes a small
    figure legible at distance. */
 const TUNIC = 0x414c59, TUNIC_DK = 0x2a323c, SKIN = 0xf2bd92;
-const HAIR = 0xa8502a, HAIR_DK = 0x76331a;
+const HAIR = 0xa8340f, HAIR_DK = 0x6e220a;
 const BOOT = 0x4a3318, BOOT_CUFF = 0x7d5729;
 const BELT = 0x53391e, BUCKLE = 0xe0bc57;
 const PANT = 0xb9ae92, LINEN = 0xe7dec8;
@@ -163,9 +163,9 @@ export function makePlayer() {
     shoulderX: 0.196, upper: 0.30, fore: 0.28, armR: 0.062,
     stance: 0.098, thigh: 0.44, shin: 0.40, legR: 0.098,
     skirt: 0.42, head: 'human', ink: 0.021,
-    hair: HAIR, hairStyle: 'long', browColor: 0x7a3a1e,
+    hair: HAIR, hairStyle: 'long', browColor: 0x7c2c14,
     sleeve: LINEN, cuff: BOOT_CUFF,
-    eyeIris: 0x3f7d55,
+    eyeIris: 0x35a04c,
     palette: {
       body: TUNIC, bodyDark: TUNIC_DK, limb: PANT, skin: SKIN,
       belt: BELT, boot: BOOT, accent: BOOT_CUFF, trim: LINEN,
@@ -447,6 +447,73 @@ export function makeNoble(kind = 0) {
   band.rotation.x = Math.PI / 2;
   band.position.y = 0.16;
   u.crown.add(band);
+  return rig;
+}
+
+/* ---------------- people the books describe ----------------
+   Anyone with a description gets their own body rather than the nearest
+   traveller. Chapter one for Bast, 21 for Trapis, 54 for Deoch. */
+const TALL = {
+  ...FOLK_FRAME, hipY: 0.86, torso: 0.57, neckLen: 0.19, headR: 0.142, waist: 0.150, chest: 0.186,
+  shoulderX: 0.190, upper: 0.29, fore: 0.28, thigh: 0.44, shin: 0.38, height: 1.78,
+};
+/** A flat piece of cloth on the front of a body: `at(t)` gives [y, half the
+    angle it goes round, across, deep, colour] from its top to its hem. */
+const cloth = (w, cols, rows, at) => ({
+  w, grid: { cols, rows, closed: false, at: (u, v) => {
+    const [y, half, rx, rz, c] = at(v), phi = (1 - 2 * u) * half;
+    return [Math.sin(phi) * rx, y, Math.cos(phi) * rz, c];
+  } },
+});
+
+/** Bast: dark, slight and far too good-looking, in soft black boots. */
+export function makeBast() {
+  return enemyBody(0x26303f, {
+    ...TALL, waist: 0.138, chest: 0.176, shoulderX: 0.182, armR: 0.055, legR: 0.080, height: 1.76,
+    skinTone: 0xe8b792, eyeIris: 0x2f74c8, hair: 0x17120f, hairStyle: 'short', hairBody: 1.25, browColor: 0x17120f,
+    sleeve: 0xe6e0d2, cuff: 0xe6e0d2, pants: 0x201d1f, belt: 0x141214, boot: 0x0f0e10, trim: 0xe6e0d2, skirt: 0.12,
+  });
+}
+
+const smooth01 = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+/** Trapis: grey before his time, barefoot, in the one robe he owns, which is
+    by now mostly patches. */
+export function makeTrapis() {
+  const SKIN_T = 0xd8a884, ROBE = 0x7d7263, w = 0.150, PATCH = [0x8f7a58, 0x5f6468, 0x94867a, 0x6a5546, 0x7e8570];
+  return enemyBody(ROBE, {
+    ...FOLK_FRAME, waist: w, chest: 0.176, torso: 0.52, robe: 0.13, height: 1.64,
+    skinTone: SKIN_T, eyeIris: 0x5a6a70, hair: 0x9a968e, hairStyle: 'short', beard: 0x8d8880, browColor: 0x7a766e,
+    pants: ROBE, belt: 0x4a4034, boot: SKIN_T, trim: 0x675d50,
+    extra: y => [[0.35, 0.55, 0], [-0.5, 0.30, 1], [0.9, 0.18, 2], [-1.1, 0.62, 3], [0.1, 0.10, 4], [2.4, 0.45, 1], [-2.6, 0.22, 0], [3.0, 0.68, 2]].map(([phi, up, k]) => {
+      // on the skirt of the robe, a little proud of it
+      const h = 0.085 + (k % 3) * 0.02, t = 1 - up, r = 0.198 + 0.108 * Math.pow(t, 0.8) + 0.018;
+      const mid = lerp(y.yHips, 0.05, t);
+      // and carried by the same bones as the cloth under it
+      const free = Math.min(0.55, t * 1.7), low = 0.55 * smooth01((t - 0.45) / 0.55), right = 0.5 + 0.5 * Math.max(-1, Math.min(1, Math.sin(phi) * 1.5));
+      const on = [['hips', 1 - free], ['hipR', free * right * (1 - low)], ['hipL', free * (1 - right) * (1 - low)], [right > 0.5 ? 'kneeR' : 'kneeL', free * low]].filter(e => e[1] > 0);
+      return { w: on, grid: { cols: 4, rows: 3, closed: false, at: (u, v) => {
+        const a = phi + (0.5 - u) * (h * 2.4) / r + (v - 0.5) * 0.08, q = r + (v - 0.5) * h * 0.22;
+        return [Math.sin(a) * q, mid + (0.5 - v) * h * 2, Math.cos(a) * q * 0.89, PATCH[k]];
+      } } };
+    }),
+  });
+}
+
+/** Deoch: six and a half feet, sun-browned and built like a door, under a
+    wide-brimmed hat. */
+export function makeDeoch() {
+  const rig = enemyBody(0x6b3f2c, {
+    ...TALL, hipY: 0.93, torso: 0.64, neckLen: 0.20, headR: 0.148, waist: 0.176, chest: 0.236, neckR: 0.076,
+    shoulderX: 0.232, upper: 0.32, fore: 0.30, armR: 0.082, stance: 0.108, thigh: 0.48, shin: 0.41, legR: 0.108, height: 1.98,
+    skinTone: 0xb0764c, eyeIris: 0x3a2d22, hair: 0x2a1c14, hairStyle: 'short',
+    sleeve: 0xb0764c, cuff: 0x4a3220, pants: 0x3b342e, belt: 0x2a1f16, boot: 0x2c211a, trim: 0xd8ccb0, skirt: 0.16,
+  });
+  const felt = toon(0x3a2c22, 'cloth'), { crown } = rig.userData;
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.35, 0.022, 30), felt);
+  brim.position.y = 0.12;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.178, 0.17, 24), felt);
+  top.position.y = 0.21;
+  crown.add(brim, top);
   return rig;
 }
 
@@ -799,48 +866,38 @@ export function makeMercenary(tier = 0) {
   });
 }
 
-/* Scrael: nothing in it is built like a person. A low chitin body carried on
-   four long jointed legs that end in points, a blunt eyeless head, and a
-   ridge of plates down the back. It walks by swinging opposite pairs. */
+/* Scrael: a spider the size of a cart wheel, if a spider were carved out of
+   slate. A smooth low body with no head, no eyes and no mouth, and eight
+   thin legs that end in edges. There is nothing on it to look at, which is
+   what is wrong with it. */
 export function makeScrael(tier = 0) {
-  const SHELLS = [0x23201c, 0x2a2622, 0x332a22];
-  const shell = SHELLS[tier % 3];
+  const shell = [0x23272d, 0x1e2226, 0x292c31][tier % 3];
   const dark = new THREE.Color(shell).multiplyScalar(0.6).getHex();
-  const light = new THREE.Color(shell).multiplyScalar(1.7).getHex();
-
-  const defs = [{ name: 'core', parent: 'base', pos: [0, 0.70, 0] }, { name: 'head', parent: 'core', pos: [0, -0.02, 0.40] }];
-  const K = [['core', 1]], H = [['head', 1]], Y = 0.70, parts = [];
-  // the carapace: a waisted pod, humped behind and slung low between the legs
+  const light = new THREE.Color(shell).multiplyScalar(1.5).getHex();
+  const defs = [{ name: 'core', parent: 'base', pos: [0, 0.56, 0] }];
+  const K = [['core', 1]], Y = 0.56, parts = [];
+  // one smooth stone, broader behind, with a waist you could miss
   parts.push(along([
-    [0, Y + 0.05, -0.66, 0.02, 0.02, light, K], [0, Y + 0.05, -0.58, 0.12, 0.09, shell, K], [0, Y + 0.06, -0.40, 0.27, 0.19, shell, K], [0, Y + 0.04, -0.18, 0.31, 0.215, shell, K], [0, Y, 0.04, 0.22, 0.155, dark, K],
-    [0, Y + 0.01, 0.16, 0.255, 0.175, shell, K], [0, Y, 0.32, 0.20, 0.14, shell, K], [0, Y - 0.02, 0.42, 0.10, 0.08, dark, K],
-  ], 16, { smooth: 3 }));
-  // plates lapped down the spine
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5, z = lerp(0.22, -0.52, t), h = 0.13 - Math.abs(t - 0.55) * 0.09;
-    parts.push(spike(0.075, h * 2, light, K, 0, Y + 0.155 + Math.sin(t * 2.6) * 0.07, z, -0.95, 0, 5));
-  }
-  // head: blunt, eyeless, with a pair of cutting jaws that hook in
-  parts.push(along([[0, Y - 0.02, 0.36, 0.08, 0.06, dark, H], [0, Y - 0.01, 0.44, 0.145, 0.105, shell, H], [0, Y - 0.025, 0.56, 0.150, 0.095, shell, H], [0, Y - 0.05, 0.66, 0.085, 0.055, dark, H]], 14, { smooth: 3 }));
-  for (const s of [-1, 1]) {
-    parts.push(along([[s * 0.075, Y - 0.065, 0.60, 0.030, 0.026, dark, H], [s * 0.125, Y - 0.085, 0.72, 0.026, 0.022, light, H], [s * 0.095, Y - 0.105, 0.83, 0.017, 0.014, light, H], [s * 0.030, Y - 0.115, 0.89, 0.003, 0.003, light, H]], 7));
-    parts.push(along([[s * 0.05, Y + 0.05, 0.60, 0.010, 0.010, dark, H], [s * 0.14, Y + 0.17, 0.74, 0.007, 0.007, dark, H], [s * 0.20, Y + 0.12, 0.92, 0.002, 0.002, light, H]], 5));
-  }
-  const legs = [], PLACE = [[-1, 0.24], [1, 0.24], [-1, -0.12], [1, -0.12]];
-  PLACE.forEach(([sx, sz], i) => {
-    const [A, B] = ['hip' + i, 'knee' + i], x = sx * 0.20, up = [[A, 1]], lo = [[B, 1]], y = 0.78;
-    defs.push({ name: A, parent: 'core', pos: [x, 0.02, sz] }, { name: B, parent: A, pos: [0, -0.52, 0] });
-    // written hanging straight down: thick in the thigh, spined at the knee, drawn out to a point
-    const top = Y + 0.02;
-    parts.push(along([
-      [x, top + 0.05, sz, 0.035, 0.035, dark, up], [x, top - 0.05, sz, 0.062, 0.058, shell, up], [x, top - 0.24, sz, 0.052, 0.050, shell, up], [x, top - 0.44, sz, 0.034, 0.034, shell, up], [x, top - 0.51, sz, 0.046, 0.044, light, [[A, 0.6], [B, 0.4]]],
-      [x, top - 0.58, sz, 0.038, 0.038, shell, lo], [x, top - 0.78, sz, 0.030, 0.034, dark, lo], [x, top - 1.04, sz, 0.017, 0.022, dark, lo], [x, top - 1.26, sz, 0.002, 0.002, light, lo],
-    ], 8));
-    legs.push({ A, B, sx, sz });
+    [0, Y + 0.02, -0.44, 0.03, 0.02, dark, K], [0, Y + 0.03, -0.40, 0.15, 0.09, shell, K], [0, Y + 0.04, -0.26, 0.265, 0.155, shell, K], [0, Y + 0.03, -0.08, 0.265, 0.150, shell, K],
+    [0, Y + 0.01, 0.07, 0.205, 0.115, dark, K], [0, Y + 0.01, 0.20, 0.215, 0.120, shell, K], [0, Y, 0.32, 0.135, 0.080, shell, K], [0, Y - 0.01, 0.37, 0.03, 0.02, dark, K],
+  ], 20, { smooth: 4 }));
+  const legs = [], top = Y + 0.02;
+  // [where the hip is, how far ahead of it the foot goes, and how far out]
+  [[0.24, 0.40, 0.46], [0.10, 0.14, 0.60], [-0.06, -0.14, 0.60], [-0.20, -0.42, 0.46]].forEach(([sz, ahead, out], row) => {
+    for (const sx of [-1, 1]) {
+      const i = legs.length, A = 'hip' + i, B = 'knee' + i, x = sx * 0.17, up = [[A, 1]], lo = [[B, 1]];
+      defs.push({ name: A, parent: 'core', pos: [x, 0.02, sz] }, { name: B, parent: A, pos: [0, -0.44, 0] });
+      // written hanging straight down, and flattened to a blade below the knee
+      parts.push(along([
+        [x, top + 0.03, sz, 0.030, 0.030, dark, up], [x, top - 0.05, sz, 0.042, 0.040, shell, up], [x, top - 0.24, sz, 0.033, 0.032, shell, up], [x, top - 0.42, sz, 0.026, 0.026, shell, up], [x, top - 0.45, sz, 0.031, 0.031, light, [[A, 0.5], [B, 0.5]]],
+        [x, top - 0.50, sz, 0.026, 0.026, shell, lo], [x, top - 0.70, sz, 0.013, 0.027, shell, lo], [x, top - 0.92, sz, 0.007, 0.022, light, lo], [x, top - 1.06, sz, 0.002, 0.002, light, lo],
+      ], 8));
+      legs.push({ A, B, sx, row, ahead, out });
+    }
   });
   const { root, body, b } = beast(defs, parts, 0x0a0908, bodyMaterial({ kind: 'chitin' }));
   root.userData = {
-    skinned: true, scrael: true, body, core: b.core, head: b.head, height: 1.3,
+    skinned: true, scrael: true, body, core: b.core, height: 1.0,
     legs: legs.map(l => ({ ...l, hip: b[l.A], knee: b[l.B] })),
   };
   return root;
@@ -984,16 +1041,17 @@ export function makeSentry() {
   return root;
 }
 
-/* Draccus: a great lizard, nothing like a person. A long low body on four
-   short heavy legs, a broad flat skull that leads from the front, and a tail
-   as long again as the body. It lunges with the whole frame. */
+/* Draccus: a great lizard, squat rather than long. A thick body slung low on
+   four legs held out to the side, a neck that runs into a head like a flat
+   wedge, a stub of a tail, black scales with iron in them, and flat teeth,
+   because what it eats is trees. It lunges with the whole frame. */
 export function makeDraccus() {
-  const HIDE = 0x4c5340, HIDE_DK = 0x343a2c, BELLY = 0x7d7a58, HORN = 0x2b2620;
+  const HIDE = 0x25272b, HIDE_DK = 0x17191c, BELLY = 0x3d3a37, HORN = 0x33353b;
   const defs = [
     { name: 'torso', parent: 'base', pos: [0, 1.10, 0] }, { name: 'croup', parent: 'torso', pos: [0, 0, -0.30] },
     { name: 'neck', parent: 'torso', pos: [0, 0.10, 1.05] }, { name: 'head', parent: 'neck', pos: [0, 0.02, 0.72] }, { name: 'jaw', parent: 'head', pos: [0, -0.10, 0.06] },
   ];
-  for (let i = 0; i < 5; i++) defs.push({ name: 'tail' + i, parent: i ? 'tail' + (i - 1) : 'croup', pos: [0, i ? 0 : 0.06, i ? -0.52 : -0.90] });
+  for (let i = 0; i < 5; i++) defs.push({ name: 'tail' + i, parent: i ? 'tail' + (i - 1) : 'croup', pos: [0, i ? 0 : 0.06, i ? -0.23 : -0.90] });
   const T = [['torso', 1]], G = [['croup', 1]], N = [['neck', 1]], H = [['head', 1]], J = [['jaw', 1]], tw = i => [['tail' + i, 1]];
   const mix = (a, b, k = 0.5) => [[a, 1 - k], [b, k]], Y = 1.10;
   // the belly is a paler hide laid along the underside
@@ -1002,37 +1060,38 @@ export function makeDraccus() {
     // one line from the shoulders to the last joint of the tail
     along([
       [0, Y + 0.09, 1.26, 0.20, 0.20, HIDE, mix('torso', 'neck')], [0, Y + 0.04, 1.02, 0.52, 0.48, HIDE, T], [0, Y, 0.68, 0.70, 0.62, HIDE, T], [0, Y - 0.03, 0.24, 0.72, 0.66, HIDE, T], [0, Y - 0.01, -0.20, 0.68, 0.62, HIDE, mix('torso', 'croup')],
-      [0, Y + 0.02, -0.62, 0.64, 0.56, HIDE, G], [0, Y + 0.05, -0.98, 0.50, 0.46, HIDE, G], [0, Y + 0.06, -1.28, 0.36, 0.35, HIDE, mix('croup', 'tail0', 0.7)], [0, Y + 0.06, -1.66, 0.28, 0.275, HIDE_DK, mix('tail0', 'tail1')],
-      [0, Y + 0.06, -2.14, 0.215, 0.21, HIDE, mix('tail1', 'tail2')], [0, Y + 0.06, -2.64, 0.155, 0.15, HIDE_DK, mix('tail2', 'tail3')], [0, Y + 0.06, -3.12, 0.095, 0.095, HIDE, mix('tail3', 'tail4')], [0, Y + 0.06, -3.62, 0.012, 0.012, HIDE_DK, tw(4)],
+      [0, Y + 0.02, -0.62, 0.64, 0.56, HIDE, G], [0, Y + 0.05, -0.98, 0.50, 0.46, HIDE, G], [0, Y + 0.06, -1.28, 0.36, 0.35, HIDE, mix('croup', 'tail0', 0.7)], [0, Y + 0.06, -1.44, 0.28, 0.275, HIDE_DK, mix('tail0', 'tail1')],
+      [0, Y + 0.06, -1.64, 0.215, 0.21, HIDE, mix('tail1', 'tail2')], [0, Y + 0.06, -1.86, 0.155, 0.15, HIDE_DK, mix('tail2', 'tail3')], [0, Y + 0.06, -2.06, 0.095, 0.095, HIDE, mix('tail3', 'tail4')], [0, Y + 0.06, -2.30, 0.012, 0.012, HIDE_DK, tw(4)],
     ], 20, { smooth: 3, features: under([[0.36, 1.0], [0.28, 0.6], [0.24, 0.2], [0.28, -0.2], [0.36, -0.6], [0.55, -1.0]], 0.52) }),
     along([
       [0, Y + 0.02, 0.86, 0.40, 0.40, HIDE, T], [0, Y + 0.09, 1.12, 0.35, 0.35, HIDE, mix('torso', 'neck')], [0, Y + 0.11, 1.40, 0.285, 0.29, HIDE, N], [0, Y + 0.12, 1.66, 0.25, 0.255, HIDE, mix('neck', 'head', 0.4)], [0, Y + 0.12, 1.86, 0.22, 0.20, HIDE, H],
     ], 16, { smooth: 3, features: under([[Y - 0.26, 1.1], [Y - 0.22, 1.45]], 0.30) }),
     // skull: broad and flat behind, blunt in front, and the lower jaw its own bone
     along([
-      [0, Y + 0.14, 1.64, 0.20, 0.14, HIDE, H], [0, Y + 0.16, 1.80, 0.345, 0.190, HIDE, H], [0, Y + 0.15, 2.00, 0.330, 0.175, HIDE, H], [0, Y + 0.13, 2.22, 0.235, 0.130, HIDE, H], [0, Y + 0.12, 2.46, 0.200, 0.110, HIDE, H], [0, Y + 0.11, 2.62, 0.150, 0.085, HIDE_DK, H], [0, Y + 0.10, 2.68, 0.06, 0.04, HIDE_DK, H],
+      [0, Y + 0.14, 1.64, 0.20, 0.14, HIDE, H], [0, Y + 0.16, 1.80, 0.345, 0.190, HIDE, H], [0, Y + 0.15, 2.00, 0.330, 0.175, HIDE, H], [0, Y + 0.13, 2.22, 0.310, 0.135, HIDE, H], [0, Y + 0.12, 2.46, 0.275, 0.105, HIDE, H], [0, Y + 0.11, 2.62, 0.215, 0.075, HIDE_DK, H], [0, Y + 0.10, 2.68, 0.10, 0.035, HIDE_DK, H],
     ], 18, { smooth: 3 }),
     along([
-      [0, Y + 0.02, 1.74, 0.20, 0.09, HIDE_DK, J], [0, Y - 0.01, 1.92, 0.295, 0.095, HIDE_DK, J], [0, Y, 2.22, 0.205, 0.070, HIDE_DK, J], [0, Y + 0.01, 2.48, 0.165, 0.055, HIDE_DK, J], [0, Y + 0.02, 2.60, 0.06, 0.03, HIDE_DK, J],
+      [0, Y + 0.02, 1.74, 0.20, 0.09, HIDE_DK, J], [0, Y - 0.01, 1.92, 0.295, 0.095, HIDE_DK, J], [0, Y, 2.22, 0.280, 0.075, HIDE_DK, J], [0, Y + 0.01, 2.48, 0.235, 0.058, HIDE_DK, J], [0, Y + 0.02, 2.60, 0.12, 0.03, HIDE_DK, J],
     ], 14),
     ball(0.17, 0x7a2f28, J, 0, Y + 0.035, 2.18, 0.8, 0.3, 1.9, 12),          // the tongue
   ];
-  // plates down the back, tallest over the shoulders, running out along the tail
+  // ridge of scales down the back, tallest over the shoulders
   for (let i = 0; i < 17; i++) {
-    const t = i / 16, z = lerp(1.35, -3.0, t), h = 0.42 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.13)), 0.8) * (1 - t * 0.35) + 0.05;
-    const w = z > 1.1 ? N : z > -0.1 ? T : z > -1.1 ? G : tw(Math.min(4, Math.floor((-z - 1.1) / 0.52)));
-    const top = z > 1.1 ? Y + 0.38 : z > -0.7 ? Y + 0.60 : z > -1.2 ? Y + 0.48 : Y + 0.06 + lerp(0.31, 0.10, Math.min(1, (-z - 1.2) / 1.9));
+    const t = i / 16, z = lerp(1.35, -2.0, t), h = 0.20 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.13)), 0.8) * (1 - t * 0.35) + 0.05;
+    const w = z > 1.1 ? N : z > -0.1 ? T : z > -1.1 ? G : tw(Math.min(4, Math.floor((-z - 1.1) / 0.23)));
+    const top = z > 1.1 ? Y + 0.38 : z > -0.7 ? Y + 0.60 : z > -1.2 ? Y + 0.48 : Y + 0.06 + lerp(0.31, 0.10, Math.min(1, (-z - 1.2) / 0.9));
     parts.push({ w, c: HORN, shape: new THREE.ConeGeometry(0.13 * (0.5 + h), h, 8), at: new THREE.Matrix4().makeTranslation(0, top + h * 0.24, z).multiply(new THREE.Matrix4().makeRotationX(-0.42)).multiply(new THREE.Matrix4().makeScale(0.45, 1, 1.25)) });
   }
   for (const s of [-1, 1]) {
-    parts.push(along([[s * 0.20, Y + 0.27, 1.82, 0.065, 0.055, HIDE_DK, H], [s * 0.27, Y + 0.37, 1.68, 0.050, 0.046, HORN, H], [s * 0.33, Y + 0.44, 1.48, 0.030, 0.028, HORN, H], [s * 0.35, Y + 0.45, 1.30, 0.004, 0.004, HORN, H]], 8));
     parts.push(ball(0.052, 0xffc23a, H, s * 0.232, Y + 0.225, 2.06, 0.7, 1, 1), ball(0.030, 0x140c06, H, s * 0.262, Y + 0.228, 2.075, 0.4, 1.3, 0.55, 8));
     parts.push(along([[s * 0.16, Y + 0.28, 1.90, 0.040, 0.030, HIDE_DK, H], [s * 0.245, Y + 0.275, 2.02, 0.050, 0.030, HIDE_DK, H], [s * 0.20, Y + 0.225, 2.20, 0.024, 0.016, HIDE_DK, H]], 7));       // a brow over the eye
     parts.push(ball(0.022, 0x15120e, H, s * 0.075, Y + 0.165, 2.62, 1, 1, 1, 7));
+    // teeth like a cow's: a row of blocks, and nothing to tear with
     for (let i = 0; i < 6; i++) {
-      const z = 2.06 + i * 0.095, x = lerp(0.225, 0.130, i / 5);
-      parts.push(spike(0.021, 0.105, 0xe8e0cc, H, s * x, Y + 0.025, z, Math.PI, 0, 6));
-      if (i < 5) parts.push(spike(0.017, 0.080, 0xe8e0cc, J, s * (x - 0.03), Y + 0.075, z + 0.045, 0, 0, 6));
+      const z = 2.06 + i * 0.095, x = lerp(0.290, 0.205, i / 5), tooth = (k, y, w) => parts.push({
+        w, c: 0xcfc6ae, shape: new THREE.BoxGeometry(0.045, 0.062, 0.084), at: new THREE.Matrix4().makeTranslation(s * k, y, z),
+      });
+      tooth(x, Y + 0.030, H); tooth(x - 0.03, Y + 0.075, J);
     }
   }
   // four short legs, splayed out the way a lizard's are
@@ -1054,7 +1113,7 @@ export function makeDraccus() {
   const { root, body, b } = beast(defs, parts, 0x14160f, bodyMaterial({ kind: 'leather' }));
   root.userData = {
     skinned: true, draccus: true, body, torso: b.torso, croup: b.croup, neck: b.neck, head: b.head, jaw: b.jaw,
-    legs: legs.map(l => ({ ...l, leg: b[l.A], lower: b[l.B], foot: b[l.C] })), tail: [0, 1, 2, 3, 4].map(i => b['tail' + i]), height: 2.4, big: true,
+    legs: legs.map(l => ({ ...l, leg: b[l.A], lower: b[l.B], foot: b[l.C] })), tail: [0, 1, 2, 3, 4].map(i => b['tail' + i]), height: 1.9, big: true,
   };
   return root;
 }

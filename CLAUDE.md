@@ -853,8 +853,13 @@ it playable on a phone.
 - **`stats.scale` makes an enemy bigger; `height` and `reach` must
   follow it.** `height` sets the collision radius and the anchor the
   damage numbers float at, `reach` sets how far it can bite. The
-  draccus is 2.2x — 4.6 m tall, 15.5 m long — because the books are
-  emphatic that it walks through buildings.
+  draccus is the book's size, six feet at the shoulder and fifteen long
+  (chapter 74). It was three times that for a while, on a misreading.
+- **A draccus wants to be left alone.** `shy` is how near you get before it
+  minds; once hurt it uses `sight`. It bites within `reach` and breathes blue
+  fire to `breath`, turning slowly while it does, so step sideways.
+- **Steel does half to a scrael and fire half as much again** (`hard`,
+  `burns`). `hurtEnemy` is told `how`. They come in threes.
 - **The cutpurse is a person, not a tax.** They carry `stole` and
   `thief`, run for the wall using the movement the crowd already has,
   and `hurtPerson` returns the purse on the *first* hit — before the
@@ -874,8 +879,18 @@ it playable on a phone.
   coinage as a whole number of its smallest coin (`drabs`, `bits`) and
   formats on the way out. The moment a talent is 0.1 of something you
   have rounding error in a purse and every comparison becomes a
-  conversion bug. `coinageAt(x)` decides which coin is good where you
-  stand; drops are denominated by the ground they fall on.
+  conversion bug. `coinageAt(x, z)` decides which coin prices are in where
+  you stand; drops are denominated by the ground they fall on.
+- **Cealdish coin is good everywhere, Vintish only in Vintas.** Pay with
+  `Money.pay` and ask `Money.good`, never `spend` and `amount`, or a man
+  with a talent in his pocket is turned away in Severen. The purse field
+  `bits` counts shims: it is in people's saves.
+- **The player is Kvothe** (J's choice), with the red hair and green eyes.
+  So Kote is nowhere in the game, Bast minds the inn at Newarre, and no
+  line may treat Kvothe or the innkeeper there as somebody else.
+- **Named people have their own bodies** (`makeBast`, `makeTrapis`,
+  `makeDeoch`). In `NAMED`, `stone` stands somebody by the
+  greystone of a place not built yet, as Deoch is at Imre.
 - **Saving at an inn is free; the bed is not.** A thin purse must never
   lock a player out of their own progress, so `restAtInn` offers
   "sleep rough — save only" and still writes the file.

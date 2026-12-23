@@ -13,16 +13,15 @@ left is listed there. Everything else described as "today" is in
 ## 1. A real economy — done
 
 Two coinages, each stored as a whole number of its smallest coin in
-`money.js`. Cealdish is drabs, jots (12) and talents (120) — the ratios
-the world already stated. Vintish is bits, pennies (8) and nobles (80),
-which the books do not pin down, so those are this project's own and are
-deliberately not aligned with the Cealdish ones so a changer's
-arithmetic is visible. A drab is worth 1, a bit 1.4.
+`money.js`. Cealdish is drabs, jots (10) and talents (100), the book's
+own ratios, and good in every country. Vintish is shims, pennies (4),
+bits (20) and nobles (80): the order is the book's, the ratios are this
+project's own. A drab is worth 1, a shim 1.4.
 
 - `f.purse` is `{ drabs, bits }`. `save.js` `migrate()` turns an old flat
   `talents` integer into drabs 1:1 and drops the key.
-- `coinageAt(x, z)` reads the nation mask in `world.js`: Vintish inside
-  Vintas, Cealdish everywhere else. Drops are denominated by the ground
+- `coinageAt(x, z)` reads the nation mask in `world.js`: prices are Vintish
+  inside Vintas, Cealdish everywhere else. Drops are denominated by the ground
   they fall on, so a bandit killed outside Severen leaves Vintish
   coin you cannot spend in Tarbean.
 - The HUD slot names the coin you can actually spend where you stand and
@@ -38,8 +37,8 @@ arithmetic is visible. A drab is worth 1, a bit 1.4.
 - **Tinkers trade** — arrows, bombs, tonics, a draught of Alar, priced in
   local coin and marked up in a village. This also makes the "WILL
   TRADE" tag on their speech bubble true, which it was not before.
-- **A money-changer** in towns turns the coin you cannot spend into the
-  coin you can, and keeps 8-18% for it depending on the town's size.
+- **A money-changer** in towns turns Vintish coin into Cealdish, which
+  spends anywhere, and keeps 8-18% for it depending on the town's size.
 
 Item 5's shops added two more: a smith sells weapons, and the Iron Wheel
 takes one measure of Alar and a large sum in place of four measures.
@@ -128,8 +127,8 @@ keeper per entry. In Newarre the shops *replace* two of the row's own
 buildings rather than being added beside them, because that row is
 placed with a seeded jitter and its gaps are not knowable from outside.
 
-**Named people.** `NAMED` in `game.js`: Kote in Newarre, Trapis in
-Tarbean, Bredon and Deoch in Severen. A named figure is a role with a
+**Named people.** `NAMED` in `game.js`: Trapis in
+Tarbean, Bredon in Severen, Deoch by the stone at Imre. A named figure is a role with a
 fixed short script instead of a shuffled deck, and its own footer —
 they say the same thing twice because they are the same person twice.
 
