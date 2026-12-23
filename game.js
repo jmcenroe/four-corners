@@ -1646,11 +1646,15 @@ export class Game {
     this.sky.update(0, this.camera.position, this.time);
     updateEnv(this.renderer, this.sky);
     applyHulls(this.scene);
+    // the weather and the footprints stand in the world already, out of sight
+    const hidden = [this.rain.points, this.snow.points, this.prints.mesh].filter(o => !o.visible);
     this.cast = rehearse(this.scene, all, () => {
       this.lendLights();                 // the right number of lamps, first
       // asking for all of them before using any lets the driver share the work
       ask(this.renderer, this.scene, this.camera, [this.scene])();
+      for (const o of hidden) o.visible = true;
       this.draw(this.scene);
+      for (const o of hidden) o.visible = false;
     });
   }
 

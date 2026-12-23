@@ -431,7 +431,8 @@ it playable on a phone.
   dissolves leaves within 4.6 m of the eye, where the camera rides.
 - **Fruit is cut from the `berry` square, never from leaves.** Rowan berries
   were leaf cards dyed red, and read as a branch turned early on a green
-  tree. They come with autumn now, so nothing is red in summer.
+  tree. They still come at the end of summer, before the leaves turn: J's
+  choice.
 - **Rain is snow where the ground is white.** `snowfallAt` is the share of
   the fall that is snow; `sky.rain` is still how hard it is falling. Flakes
   keep their place in the world and wrap round the eye in the shader, for

@@ -982,7 +982,7 @@ function willow(far) {
 }
 
 /* Rowan: hardly more than a big shrub, white with flower in spring and hung
-   with red from the first of autumn until the birds have had it. */
+   with red from the end of summer until the birds have had it. */
 function rowan(far) {
   const parts = [];
   [[0.9, 4.3, 0.2], [-0.7, 3.9, 0.7], [-0.2, 4.6, -0.9]].forEach(([x, h, z], i) => {
@@ -1230,7 +1230,7 @@ function throughTheYear(mat, year) {
           float young = 1.0 - smoothstep(0.10, 0.24, day);
           if (leaf.y > 0.5) {                                  // flower, then fruit
             if (day > 0.10 && day < 0.21) tint = vec3(1.0, 0.98, 0.90);
-            else if (day > 0.51 && day < 0.84) tint = vec3(0.86, 0.17, 0.10);
+            else if (day > 0.42 && day < 0.84) tint = vec3(0.86, 0.17, 0.10);
             else transformed = vec3(0.0);
           } else if (uTurn.z > 0.5) {
             float cold = smoothstep(0.70, 0.80, day) + 1.0 - smoothstep(0.03, 0.12, day);
