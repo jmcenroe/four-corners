@@ -263,6 +263,9 @@ it playable on a phone.
   a long time it was only a prompt on the University. The way in is the porch
   at the foot of the terrace, turned to face the bridge; `outsideDoors` keeps
   trees and shrubs off the ride up to it. The plates have keyholes: the book.
+- **Nobody follows him underground.** `leaveAbove` sets the enemies and
+  arrows of the surface aside until `exitDelve`. Left in `game.enemies` they
+  were clamped inside the room's walls, undrawn, and killed him unseen.
 - **The dial is not flipped.** North is -z and a canvas counts down, so one
   turn by `cam.yaw` is all of it. A flip drew left on the right for a long
   time. `#compassN` lies over the dial and carries N round the rim.
