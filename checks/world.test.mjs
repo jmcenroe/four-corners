@@ -80,15 +80,27 @@ for (const seed of SEEDS) {
       for (const p of [...of(W.POI.TOWN), ...of(W.POI.WAYSTONE)]) assert.ok(seen[at(p.x, p.z)], `${p.name} is cut off by water`);
     });
 
-    await t.test('the road is one a cart can take, and meets Tarbean level', () => {
+    await t.test('the road from Imre to Severen is straight, with Atur on it', () => {
+      const i = W.ROAD.findIndex(([x, z]) => x === W.IMRE.x && z === W.IMRE.z), leg = W.ROAD.slice(i);
+      const [a, b] = [leg[0], leg.at(-1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (const [x, z] of leg) {
+        const off = Math.abs((x - a[0]) * (b[1] - a[1]) - (z - a[1]) * (b[0] - a[0])) / long;
+        assert.ok(off < 1.5, `${x}, ${z} is ${off.toFixed(1)} m off the line`);
+      }
+      const atur = W.TOWNS.find(q => q.name === 'ATUR');
+      assert.ok(W.roadDist(atur.x, atur.z) < 1.5);
+    });
+
+    await t.test('the road is one a cart can take, and meets Tarbean and Atur level', () => {
       let worst = 0;
       for (let s = 0; s + 10 < W.ROAD_LENGTH; s += 10) {
         worst = Math.max(worst, Math.abs(W.roadHeightAt(s + 10) - W.roadHeightAt(s)) / 10);
       }
       assert.ok(worst <= 0.0851, `steepest grade ${(worst * 100).toFixed(2)}%`);
-      const town = W.TOWNS.find(q => q.meetsRoad);
-      const step = Math.abs(W.roadHeightAt(W.roadProject(town.x, town.z).s) - town.base);
-      assert.ok(step < 0.5, `${step.toFixed(2)} m between the street and the town floor`);
+      for (const town of W.TOWNS.filter(q => q.meetsRoad)) {
+        const step = Math.abs(W.roadHeightAt(W.roadProject(town.x, town.z).s) - town.base);
+        assert.ok(step < 0.5, `${step.toFixed(2)} m between the street and the floor of ${town.name}`);
+      }
     });
   });
 }

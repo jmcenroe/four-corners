@@ -171,10 +171,11 @@ and 20260101. **Fixed** by grading the road to meet the pad
 (`meetsRoad` in `world.js`): 0.2 m or less on all four. Ending the road
 at the gate was tried first and only moved the step outside it.
 
-**Severen still has that slope outside its gate.** Between the road's
-end and the town floor the ground falls 40 m on the default seed, at up
-to 61 degrees. The same fix there damages Atur, so it needs its own
-answer.
+**Severen still has a slope outside its gate.** On the straight road the
+last stretch between the road's end and the town reaches 1.6 in 1 at
+worst (seed 20260101); on the default seed it fell from 1.9 to 0.8. It
+cannot be graded to meet the road without breaking Atur, so it needs its
+own answer.
 
 **`WORLD.maxHeight` is gone.** Nothing read it — its only occurrence
 in the repository was its own definition — and it claimed 260 m where
@@ -183,9 +184,9 @@ seeds measured. A figure that moves fifty metres with the dice cannot
 be a constant.
 
 **Still open:** nothing is *built* in Ceald, Modeg, the Small
-Kingdoms or Yll — they are climate, a mask and a label. Atur meets
-the 6 m pad floor on two seeds of four and has no pad to speak of on
-one; it stays walkable, so it is not the island Newarre was. Tarbean's
+Kingdoms or Yll — they are climate, a mask and a label. Atur stands
+on the 6 m pad floor on three seeds of four; its floor is level on all
+of them since the road was straightened and graded to meet it. Tarbean's
 coast follows wherever the seed's ocean lands, so on an unlucky seed
 the port could end up short of the water.
 

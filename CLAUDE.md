@@ -743,13 +743,15 @@ it playable on a phone.
   and the pad back — but it leaves the ground between road and gate as
   steep as it falls: 40 m of it at Severen on the default seed.
 - **`meetsRoad` brings the road in at the town's level instead.**
-  Tarbean carries it. `gradeRoad` holds the line to the pad across the
-  footprint and lets it stray by no more than `ROAD_GRADE` beyond, so
-  the 8.5% still holds exactly; the 11 m fill cap does not. Stopping
-  the road at Tarbean's gate was measured first and left slopes of 0.34
-  to 1.31 outside it. Do not set it on Severen without watching Atur:
-  that took the fall across Atur from about 4 m to 25 and 41 m on two
-  seeds of four.
+  Tarbean and Atur carry it. `gradeRoad` holds the line to the pad across
+  the footprint and lets it stray by no more than `ROAD_GRADE` beyond, so
+  the 8.5% still holds exactly; the 11 m fill cap does not. Do not set it
+  on Severen: that stands up to 118 m above Atur and the road between can
+  climb 48, so the last one clamped wins and Atur loses its floor.
+- **Imre to Severen is one straight line**, aimed at the middle of Severen.
+  Anilin, Atur and the Great Stone Road's greystone are places *on* it:
+  move an end and they move too. The Fae ring was put 279 m north of it,
+  because the line would have passed 30 m from where it stood.
 - **The east of the map holds no fifth town.** Putting the Stormwal
   on the eastern edge filled the country past the Eld with mountain.
   Every site out there that clears the pad floor on four seeds was

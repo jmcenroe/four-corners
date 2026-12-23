@@ -254,7 +254,7 @@ function rawHeight(x, z) {
     if (td < 70) {
       const flat = smooth(60, -t.r * 0.35, td);
       if (flat > 0) {
-        if (t.base === undefined) t.base = Math.max(6, h);
+        if (t.base === undefined) t.base = Math.max(6, Math.min(t.highest ?? Infinity, h));
         h = h * (1 - flat) + t.base * flat;
       }
     }
@@ -293,7 +293,7 @@ function carveLandmarks(x, z, h) {
     if (td < 70) {
       const flat = smooth(60, -t.r * 0.35, td);
       if (flat > 0) {
-        if (t.base === undefined) t.base = Math.max(6, h);
+        if (t.base === undefined) t.base = Math.max(6, Math.min(t.highest ?? Infinity, h));
         h = h * (1 - flat) + t.base * flat;
       }
     }
@@ -1004,7 +1004,7 @@ export const POI = {
    than no stone. */
 const WAYSTONE_SITES = [
   { x: -170, z: -470, name: 'IMRE' },
-  { x: 50, z: -390, name: 'THE GREAT STONE ROAD' },   // on the Imre-Anilin leg
+  { x: 50, z: -333, name: 'THE GREAT STONE ROAD' },   // on the Imre-Anilin leg
   { x: 880, z: 20, name: 'THE ELD' },
   { x: -380, z: -560, name: 'THE UNIVERSITY' },
   { x: 820, z: -600, name: 'LEVINSHIR' },
@@ -1045,7 +1045,7 @@ export const PLACES = [
   { x: -620, z: 1560, name: 'THE CENTHE SEA', kind: 'water' },
 
   // --- places with names and nothing built on them yet ---
-  { x: 230, z: -330, name: 'ANILIN', kind: 'city' },
+  { x: 165, z: -249, name: 'ANILIN', kind: 'city' },
   { x: 1340, z: 360, name: 'RENERE', kind: 'city' },
   { x: 1180, z: 40, name: 'TINUË', kind: 'city' },
   { x: 840, z: -1230, name: 'CERSHAEN', kind: 'city' },
@@ -1071,26 +1071,23 @@ export const ROAD = [
   [-250, 1240],   // Tarbean, the port at the south end of it
   [-200, 340],
   [-170, -470],   // Imre, across the Omethi from the University
-  [230, -330],    // Anilin, where the Commonwealth gives out
-  [560, -430],    // Atur, and the Aturan Empire around it
-  [880, -60],     // along the southern edge of the Eld
+  /* From Imre it is one straight line to Severen, aimed at the middle of
+     the city. It used to dip at Anilin and turn sixty-six degrees at Atur,
+     for no reason the land gave. Move either end and the places between
+     have to be put back on the line. */
+  [165, -249],    // Anilin, where the Commonwealth gives out
+  [449, -62],     // Atur, and the Aturan Empire around it
   /* The road stops at Severen's gate, not in the middle of Severen.
 
      gradeRoad runs after the town flatten and cuts the carriageway
-     through whatever it crosses, so a polyline ending at a town
-     centre trenches that town's own floor: ending it at 1120, 380
-     cost Severen its pad outright on two seeds of four — 0x6 and 2x4
-     metres of flat, 38 m and 24 m of fall across the footprint, and
-     a step of 11.6 m and 10.2 m between the street and the floor.
-
-     140 m short of the centre puts the whole cut outside the
-     flattened region, which reaches 132 m out in z. The town keeps
-     its floor and the road arrives at the edge of it, which is what
-     a gate is. What it does not do is bring the road to the town's
-     level: the ground between the two is as steep as it falls. Tarbean
-     keeps its road to the centre and is graded to meet it instead —
-     see `meetsRoad`. */
-  [1120, 240],    // the gate of Severen, the eastern end of the road
+     through whatever it crosses, so a line ending at a town centre
+     trenches that town's own floor. 162 m short, on the side the road
+     comes from, the town keeps its floor: 6.7 to 8.3 m of fall across it
+     on four seeds, where stopping due north of it left up to 36. What it
+     does not do is bring the road to the town's level: the ground between
+     the two is as steep as it falls. Tarbean and Atur are graded to meet
+     the road instead; see `meetsRoad`. */
+  [985, 291],     // the gate of Severen, the eastern end of the road
 ];
 /* The road runs between places, so there have to be places at the ends
    of it. Both termini carry a town; the terrain is levelled under them
@@ -1098,14 +1095,14 @@ export const ROAD = [
 export const TOWNS = [
   /* The port at the south end of the road, on the Centhe coast.
      `meetsRoad` has gradeRoad bring the carriageway in at the level of
-     the pad. Only Tarbean carries it: setting it on Severen as well,
-     with the road run to its centre, took the fall across Atur from
-     about 4 m to 25 and 41 m on two seeds of four. */
+     the pad. Severen may not carry it: it stands up to 118 m above Atur
+     with 640 m of road between, and the grade can climb 48 of that. */
   { x: -250, z: 1240, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9, meetsRoad: true },
   /* Atur, halfway along the road: the Empire's own city, walled and
      laid out in blocks, and the only thing between the Commonwealth
-     and the Eld. */
-  { x: 560, z: -430, r: 74, name: 'ATUR', plan: 'grid', hw: 0.95, hd: 0.95 },
+     and the Eld. `highest` cuts it into the hill where the hill is high:
+     on the default seed it stood at 152 m, in the snow. */
+  { x: 449, z: -62, r: 74, name: 'ATUR', plan: 'grid', hw: 0.95, hd: 0.95, meetsRoad: true, highest: 125 },
   /* Tinue was built here and should not have been. Measured across
      four seeds its footprint fell 120 m on one and 94 m on another —
      a terrace plan laid on a mountainside, with no flat ground under
@@ -1453,7 +1450,7 @@ export function eldDepth(x, z) {
 
 /* Where the old forest is oldest there is a ring of greystones with
    nothing growing inside it, and the air is wrong. */
-export const FAE_RING = { x: ELD.x - 86, z: ELD.z + 112, r: 11 };
+export const FAE_RING = { x: ELD.x + 80, z: ELD.z - 80, r: 11 };
 
 export function treeDensity(x, z, h, b) {
   if (h < WORLD.seaLevel + 1.6 || h > 150) return 0;
