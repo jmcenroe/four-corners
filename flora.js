@@ -260,6 +260,14 @@ function addWind(material, { pivot = 0.0, amount = 0.16, height = 1.0, sharpness
    the player is never outside the frustum. Splitting the same instances
    into fixed sector tiles, each with an honest bounding sphere, lets the
    renderer throw away most of them before they cost anything. */
+/* What has been cut down, by where it stood: a number made of its place, so
+   it needs nothing kept on the plant. The wood and the shrubs both ask. The
+   answer to "is it there?" is no for the picture, for bodies and for the
+   lens all at once, and taking the number out again brings it back. */
+export const felled = new Map();
+export const plantKey = it => Math.round(it.x * 8) * 131072 + Math.round(it.z * 8);
+export const isFelled = it => felled.size > 0 && felled.has(plantKey(it));
+
 class Scatter {
   constructor(scene, geometry, material, opts) {
     const {
@@ -282,6 +290,28 @@ class Scatter {
     this.items = [];            // flat list, for collision queries
     this._m = new THREE.Matrix4();
     this._bucket = new Map();
+    this.round = 0;             // which refill the numbers on the items are from
+  }
+
+  /** Every plant sown within `r` of a place, felled ones too. */
+  each(x, z, r, fn) {
+    const c = this.cell;
+    for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+      for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) {
+        for (const it of this._cellData(i, j)) if (Math.hypot(it.x - x, it.z - z) < r) fn(it);
+      }
+    }
+  }
+
+  /** Draw it all again now, with whatever has been cut left out. */
+  refill(px, pz) { this.lastKey = null; this.update(px, pz, 999); }
+
+  /** One plant has changed shape: write it over where it is drawn. */
+  redraw(it) {
+    if (!it.mesh || it.round !== this.round) return;
+    this.place(this._m, it);
+    this._m.toArray(it.mesh.instanceMatrix.array, it.slot * 16);
+    it.mesh.instanceMatrix.needsUpdate = true;
   }
 
   /** The land has changed: everything remembered about it is wrong. */
@@ -369,6 +399,7 @@ class Scatter {
         if (dist > this.radius || dist < this.minRadius) continue;
         for (const it of this._cellData(cx, cz)) {
           if (total >= this.max) break;
+          if (isFelled(it)) continue;
           // an item belongs to the sector it stands in, not the cell
           const sk = Math.floor(it.x / S) + ':' + Math.floor(it.z / S);
           let list = bucket.get(sk);
@@ -382,6 +413,7 @@ class Scatter {
     }
     this.pending = [];
     this.items = flat;
+    this.round++;
 
     // retire sectors that have left the ring
     for (const [sk, mesh] of this.live) {
@@ -406,6 +438,7 @@ class Scatter {
         const it = list[i];
         this.place(this._m, it);
         this._m.toArray(mArr, i * 16);
+        if (this.mown) { it.mesh = mesh; it.slot = i; it.round = this.round; }
         cArr[i * 3] = it.r; cArr[i * 3 + 1] = it.g; cArr[i * 3 + 2] = it.b;
         if (it.y < lo) lo = it.y;
         if (it.y > hi) hi = it.y;
@@ -721,9 +754,35 @@ export function makeGrass(scene, gradient) {
   // the tall stuff, thin on the ground and only where you can see it
   const stems = band(stemGeometry(3), 0, 26, 18, 2000, 8.0);
   const all = [near, mid, far, stems];
+  for (const b of all) b.mown = true;
+  let cut = [];
   return {
     bands: all,
     update(px, pz, budget) { for (const b of all) b.update(px, pz, budget); },
+    /** Cut what `under(x, z)` says the blade went through, within `r` of a
+        place, down to stubble. Every band is cut, or the grass would stand
+        up again as he walked away and a farther band took over. Says how
+        many clumps fell. */
+    mow(x, z, r, under, now) {
+      let n = 0;
+      for (const b of all) b.each(x, z, r, it => {
+        if (it.tall || !under(it.x, it.z)) return;
+        it.tall = it.sh;
+        it.sh = Math.min(it.sh, 0.13 + (it.rot * 7 % 1 + 1) % 1 * 0.09);
+        b.redraw(it); cut.push([it, b, now]); n++;
+      });
+      return n;
+    },
+    /** It comes back when it has had time to and nobody is looking. */
+    regrow(px, pz, before) {
+      cut = cut.filter(([it, b, t]) => {
+        if (t > before || Math.hypot(it.x - px, it.z - pz) < 64) return true;
+        it.sh = it.tall; it.tall = 0; b.redraw(it);
+        return false;
+      });
+    },
+    /** A new land, or a new file on this one. */
+    forget() { for (const b of all) b.forget(); cut = []; },
   };
 }
 
@@ -1365,6 +1424,22 @@ export function makeTrees(scene, gradient) {
 
   return {
     scatters,
+    /** The trees within `r` of a place, as fn(tree, species number). */
+    each(x, z, r, fn) { SPECIES.forEach((sp, k) => scatters[k * 2].each(x, z, r, it => { if (!isFelled(it)) fn(it, k); })); },
+    /** Draw one kind again, near and far. */
+    refill(k, px, pz) { scatters[k * 2].refill(px, pz); scatters[k * 2 + 1].refill(px, pz); },
+    /** One tree by itself, to be tipped over: the same shape and the same
+        programs as the standing ones, in a set of one. */
+    single(it, k) {
+      const s = scatters[k * 2], of = s.live.values().next().value || s.pool[0];
+      const m = new THREE.InstancedMesh(s.geometry, of ? of.material : s.material, 1);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([it.r, it.g, it.b]), 3);
+      if (of && of.customDepthMaterial) m.customDepthMaterial = of.customDepthMaterial;
+      m.castShadow = s.castShadow; m.receiveShadow = s.receiveShadow;
+      m.frustumCulled = false;
+      s.place(s._m, it); m.setMatrixAt(0, s._m);
+      return m;
+    },
     /* Every kind has its ring to refill when you cross into a new cell, and
        all twelve in one frame is a hitch you can feel. Three kinds a frame
        is a fifteenth of a second for the lot. A kind's near and far trees go
@@ -1384,6 +1459,7 @@ export function makeTrees(scene, gradient) {
       const out = [];
       for (const s of scatters) {
         for (const it of s.items) {
+          if (isFelled(it)) continue;
           const d = Math.hypot(it.x - x, it.z - z);
           if (d < r + it.radius * it.scale) out.push({ x: it.x, z: it.z, r: it.radius * it.scale * 0.75 });
         }
@@ -1836,6 +1912,7 @@ export function makeBushes(scene, gradient) {
     s.setShadows(true, false);
     s.block = sp.block || 0;
     s.drag = sp.drag || 0;
+    s.kind = sp.make.name;
     return s;
   });
   return {

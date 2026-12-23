@@ -67,6 +67,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
 | `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
+| `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
 | `town.js` | the four towns: houses, walls, shops, street things, plans |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
@@ -538,6 +539,25 @@ it playable on a phone.
   and whatever the Medica sold them; things out of the Fae leave
   stranger salvage; a sympathist leaves a rune. Tier scales it. A blade
   you already beat is scrapped for talents rather than wasted.
+- **A breakable is not an object until it is struck.** In a town, wrap what
+  stands it up in `frail(kind, fn)`: the vertices and boxes made inside go
+  together, and `hideSpans` folds them to a point. In a prop, list it in
+  `userData.frails` with its mesh, and in `rounds`. `setBroken` takes it out
+  of the picture, the solids and the camera's hull at once; do all three or
+  he walks into nothing. Kinds, toughness and odds are `KINDS` in `wreck.js`.
+- **What is cut is a number in `felled`**, made from where the plant stood.
+  `isFelled` is asked by the drawing, `gatherSolids` and `trees.near`.
+- **Mowing cuts all four grass bands**, or the grass stands up again as he
+  walks away and the next band takes over.
+- **Broken things mend in a day, out of sight** (`mend`). `f.smashed` is keyed
+  by place and number, so adding a breakable to a plan can move a few of them
+  in old files, for a day. Grass is not on file at all.
+- **A felled tree is a set of one** with the wood's own shape and material, so
+  tipping it over writes no shader. Hands do not fell trees; steel does.
+- **A cart takes the blow for whoever is up on it.** Without that, hitting a
+  cart killed its driver. When it breaks he runs off on foot.
+- **Changing what a house has outside it must not roll the dice differently**,
+  or every house after it changes too. See the jars in `clutter`.
 - **Loot floats.** Grass stands near a metre, so a pickup resting on
   the ground is a pickup nobody finds. They hover ~1 m, turn, and bob.
 - **A bomb bursts on what it touches**, and what it touches takes all

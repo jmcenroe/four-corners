@@ -95,6 +95,36 @@ export class Hull {
     }
   }
 
+  /** Take out every triangle standing wholly inside one of these boxes, since
+      what it belonged to has been broken. They are folded up far below the
+      world, where no line or ball meets them. Returns what `restore` needs
+      to put them back. */
+  remove(boxes, slack = 0.3) {
+    const { T } = this, was = [];
+    const within = (i, b, c, s) => {
+      const dx = T[i] - b.x, dz = T[i + 2] - b.z;
+      return T[i + 1] > b.lo - slack && T[i + 1] < b.hi + slack
+        && Math.abs(dx * c - dz * s) < b.hw + slack && Math.abs(dx * s + dz * c) < b.hd + slack;
+    };
+    for (const b of boxes) {
+      const c = Math.cos(b.rot), s = Math.sin(b.rot), far = b.hw + b.hd + slack * 2;
+      const col = (v, lo, n) => Math.max(0, Math.min(n - 1, Math.floor((v - lo) / this.cell)));
+      for (let q = col(b.z - far, this.z0, this.H); q <= col(b.z + far, this.z0, this.H); q++) {
+        for (let p = col(b.x - far, this.x0, this.W); p <= col(b.x + far, this.x0, this.W); p++) {
+          const at = q * this.W + p;
+          for (let e = this.at[at]; e < this.at[at + 1]; e++) {
+            const i = this.list[e] * 9;         // one already folded up is not within anything
+            if (!within(i, b, c, s) || !within(i + 3, b, c, s) || !within(i + 6, b, c, s)) continue;
+            was.push([i, T.slice(i, i + 9)]);
+            T.fill(-1e6, i, i + 9);
+          }
+        }
+      }
+    }
+    return was;
+  }
+  restore(was) { for (const [i, t] of was) this.T.set(t, i); }
+
   /** Is anything within `r` of this point? */
   touch(x, y, z, r) {
     const { T, cell, W, H } = this;
@@ -275,4 +305,12 @@ export function wayRound(x, z, r, dx, dz, { rounds, boxes, wild, far, near, side
     if (best) return best;
   }
   return 0;
+}
+
+/** How far (x, z) is from the side of a box, and the nearest place on it. */
+export function nearestOn(b, x, z) {
+  const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z;
+  const u = Math.max(-b.hw, Math.min(b.hw, dx * c - dz * s)), v = Math.max(-b.hd, Math.min(b.hd, dx * s + dz * c));
+  const px = b.x + u * c + v * s, pz = b.z - u * s + v * c;
+  return { x: px, z: pz, d: Math.hypot(px - x, pz - z) };
 }

@@ -665,6 +665,37 @@ export class Score {
         this._noiseHit(t, 0.12, { vol: 0.18 * v, hp: 1800, lp: 9000 });
         this._voice(900, t, 0.1, { type: 'sine', vol: 0.05 * v, attack: 0.002, release: 0.09, slide: 0.4 });
         break;
+      /* A jar is a crack and then a handful of pieces landing, each ringing
+         at a pitch of its own; wood is the same with the ring taken out. */
+      case 'smash_clay':
+        this._noiseHit(t, 0.12, { vol: 0.24 * v, hp: 1400, lp: 9000 });
+        for (let i = 0; i < 6; i++) {
+          const at = t + 0.02 + i * 0.035 + Math.random() * 0.03;
+          this._voice(1500 + Math.random() * 1900, at, 0.09, { type: 'triangle', vol: 0.035 * v, attack: 0.001, release: 0.08 });
+          this._noiseHit(at, 0.04, { vol: 0.06 * v, hp: 2600 });
+        }
+        break;
+      case 'smash_wood':
+        this._noiseHit(t, 0.2, { vol: 0.3 * v, hp: 180, lp: 2600 });
+        this._voice(150, t, 0.16, { type: 'triangle', vol: 0.14 * v, attack: 0.001, release: 0.14, slide: 0.5 });
+        for (let i = 0; i < 5; i++) this._noiseHit(t + 0.05 + i * 0.05 + Math.random() * 0.04, 0.05, { vol: 0.09 * v, hp: 500, lp: 3200 });
+        break;
+      case 'chop':
+        this._noiseHit(t, 0.07, { vol: 0.22 * v, hp: 300, lp: 2200 });
+        this._voice(210 + Math.random() * 50, t, 0.09, { type: 'triangle', vol: 0.12 * v, attack: 0.001, release: 0.08, slide: 0.6 });
+        break;
+      case 'cut':
+        this._noiseHit(t, 0.15, { vol: 0.10 * v, hp: 2200, lp: 9000 });
+        break;
+      case 'tree_fall':                          // the last of the trunk giving way
+        for (let i = 0; i < 7; i++) this._noiseHit(t + i * 0.09 + Math.random() * 0.06, 0.05, { vol: (0.08 + i * 0.012) * v, hp: 500, lp: 2800 });
+        this._noiseHit(t + 0.5, 1.2, { vol: 0.09 * v, hp: 1200, lp: 7000 });
+        break;
+      case 'tree_land':
+        this._noiseHit(t, 0.5, { vol: 0.32 * v, hp: 50, lp: 900 });
+        this._noiseHit(t, 0.7, { vol: 0.12 * v, hp: 1600, lp: 8000 });
+        this._voice(62, t, 0.35, { type: 'sine', vol: 0.2 * v, attack: 0.003, release: 0.32, slide: 0.6 });
+        break;
       case 'arrow_hit':
         this._noiseHit(t, 0.1, { vol: 0.14 * v, hp: 1200, lp: 6000 });
         break;
