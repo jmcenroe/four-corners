@@ -264,7 +264,7 @@ function addSnow(mat, { kind, sinks, trodden }) {
           ${ground ? `// trodden to slush on the road, and washed off the edge of the sea
           white *= mix(0.42, 1.0, smoothstep(2.6, 5.4, roadDistance(vTriPos.xz)))
             * smoothstep(${(WORLD.seaLevel + 0.3).toFixed(2)}, ${(WORLD.seaLevel + 1.2).toFixed(2)}, vTriPos.y);` : ''}
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.75, 0.79) * (0.88 + 0.26 * lump), white * ${trodden ? '0.55' : leaves && !sinks ? '0.82' : '0.94'});
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.685, 0.715, 0.755) * (0.88 + 0.26 * lump), white * ${trodden ? '0.55' : leaves && !sinks ? '0.82' : '0.94'});
           ${ground ? 'normal = normalize(mix(normal, nonPerturbedNormal, white * 0.8));' : ''}
         }
         #include <emissivemap_fragment>`);

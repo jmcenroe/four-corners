@@ -122,7 +122,8 @@ void main() {
   if (up < 0.5) {
     vec2 az = dir.xz / max(length(dir.xz), 0.001);
     for (int i = 0; i < 3; i++) {
-      float in_ = smoothstep(uFront[i].z - 0.03, 0.5 + 0.5 * uFront[i].z, dot(az, uFront[i].xy) + (vnoise(dir.xz * 9.0) - 0.5) * (1.0 - uFront[i].z) * 0.5);
+      float wide = 1.7 * (1.0 - uFront[i].z) + 0.02;
+      float in_ = smoothstep(0.0, 1.0, 1.25 - (1.0 - dot(az, uFront[i].xy) + (vnoise(az * 6.0 + up * 4.0) - 0.5) * wide * 0.5) / wide);
       float tall = (0.08 + uFront[i].w * 0.20) * (0.35 + 0.65 * in_) * (0.7 + 0.6 * vnoise(az * 7.0 + float(i) * 3.7));
       col = mix(col, uHorizon * 0.42 + uZenith * 0.10, in_ * uFront[i].w * 0.72 * (1.0 - smoothstep(tall * 0.35, tall * 1.5, up)));
     }
