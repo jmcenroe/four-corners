@@ -283,6 +283,35 @@ export function makeStatue() {
 /* ============================================================
    Bandit camp — a fire, a few crates, a skull banner
    ============================================================ */
+/* A clay jar and a crate, standing on their own origin. In a town the same
+   two are laid by the mason; see `frail` there. Whatever holds them lists
+   them in `userData.frails` as {kind, mesh, x, z, r, high}, and in `rounds`
+   with the mesh, so that they stop nobody once they are broken. */
+const JARS = [0xb87450, 0xa8653f, 0xc48a60];
+export function makeJar(k = 1, tint = 0) {
+  const p = [[0.001, 0], [0.12, 0], [0.23, 0.26], [0.25, 0.44], [0.1, 0.64], [0.1, 0.7], [0.14, 0.75], [0.11, 0.75], [0.001, 0.72]];
+  return new THREE.Mesh(new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r * k, y * k)), 12),
+    toon(JARS[tint % 3], { kind: 'default', side: THREE.DoubleSide }));
+}
+export function makeCrate(w = 0.7) {
+  const g = new THREE.BoxGeometry(w, w, w).translate(0, w / 2 - 0.05, 0);
+  const box = new THREE.Mesh(g, toon(0x9a7a52, { kind: 'wood' }));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mesh(box, new THREE.BoxGeometry(0.1, w + 0.03, 0.1), toon(0x6e5438, { kind: 'wood' }), x * (w / 2 - 0.03), w / 2 - 0.05, z * (w / 2 - 0.03));
+  for (const z of [-1, 1]) for (const y of [0.05, w - 0.05]) mesh(box, new THREE.BoxGeometry(w, 0.1, 0.05), toon(0x6e5438, { kind: 'wood' }), 0, y - 0.03, z * (w / 2 + 0.005));
+  return box;
+}
+/** Stand jars and crates about in a prop: [kind, x, z, size]. */
+function stores(g, list) {
+  return list.map(([kind, x, z, k], i) => {
+    const m = kind === 'jar' ? makeJar(k, i) : makeCrate(k);
+    m.position.set(x, 0, z); m.rotation.y = i * 1.7;
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    return { kind, mesh: m, x, z, r: kind === 'jar' ? 0.25 * k : k * 0.6, high: kind === 'jar' ? 0.75 * k : k };
+  });
+}
+const roundsOf = frails => frails.map(f => [f.x, f.z, f.r, f.mesh]);
+
 export function makeCamp() {
   const g = new THREE.Group();
   const ring = new THREE.Group();
@@ -318,7 +347,9 @@ export function makeCamp() {
   skull.scale.set(1, 0.9, 1.15);
   const cloth = mesh(pole, new THREE.PlaneGeometry(1.3, 1.6), toon(0x8a3a2e, { side: THREE.DoubleSide }), 0.7, 3.7);   // clear of a tall man's head, uphill of it too
 
-  g.userData = { flame, f1, f2, light, cloth, collide: 0, rounds: [[0, 0, 1.45], [2.6, -1.4, 0.1]], loose: [...ring.children, pole] };
+  const frails = stores(g, [['crate', -3.2, -1.5, 0.75], ['jar', -2.5, -2.4, 1.05], ['jar', -1.9, -2.8, 0.85], ['crate', 3.3, 1.5, 0.6]]);
+  g.userData = { flame, f1, f2, light, cloth, collide: 0, frails, rounds: [[0, 0, 1.45], [2.6, -1.4, 0.1], ...roundsOf(frails)],
+    loose: [...ring.children, pole, ...frails.map(f => f.mesh)] };
   return g;
 }
 
@@ -626,8 +657,11 @@ export function makeDelveRoom(variant) {
   /* The altar, and whatever bars the way while it still stands. A box is
      [x, z, half width, half depth, mesh]. */
   const bar = pieces.barrier || pieces.crackedWall;
+  // whoever kept this place kept oil in it: jars in the corners, out of the way of everything
+  const frails = stores(g, [['jar', -11.6, 10.2, 1.15], ['jar', -10.9, 11.3, 0.95], ['jar', 11.5, 11.1, 1.2], ['jar', 11.7, 10.2, 0.9], ['jar', -11.6, -3.4, 1.05], ['jar', 11.6, -2.6, 1.1], ['jar', 11.5, -3.6, 0.9]]);
+  for (const f of frails) f.parts = [{ x: f.x, z: f.z, hw: f.r, hd: f.r, rot: 0, lo: 0, hi: f.high }];
   g.userData = { pieces, altar, monkGlow, orbLight, lamps, W, D, H,
-    rounds: [[0, -9.5, 2.8]], bars: bar ? [{ ...solidBox(0, -6, 3.5, bar.geometry.parameters.depth / 2, 0, 5), mesh: bar }] : [] };
+    frails, rounds: [[0, -9.5, 2.8], ...roundsOf(frails)], bars: bar ? [{ ...solidBox(0, -6, 3.5, bar.geometry.parameters.depth / 2, 0, 5), mesh: bar }] : [] };
   return g;
 }
 

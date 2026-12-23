@@ -367,6 +367,14 @@ export class Mason {
     for (const p of [a, b, c, a, c, d]) this.treads.push(o[0] + p[0] * cc + p[2] * s, o[1] + p[1], o[2] - p[0] * s + p[2] * cc);
   }
   as(grade, fn) { const g = this.grade; this.grade = grade; fn(); this.grade = g; }
+  /* What has been laid since `mark` was taken, as [heap, first vertex, end].
+     A thing that can be broken keeps this, and `hideSpans` folds it up. */
+  mark() { return new Map([...this.heaps.values()].map(h => [h, h.nv])); }
+  since(mark) {
+    const out = [];
+    for (const h of this.heaps.values()) { const from = mark.get(h) || 0; if (h.nv > from) out.push([h, from, h.nv]); }
+    return out;
+  }
   heap(leaf) {
     const k = (leaf ? 'leaf' : this.grade) + '|' + this.ck;
     let h = this.heaps.get(k);
@@ -517,9 +525,24 @@ export class Mason {
       m.receiveShadow = true;
       m.userData.grade = grade;
       m.matrixAutoUpdate = false;
+      h.mesh = m;
       root.add(m);
     }
     this.heaps.clear();
   }
+}
+
+/** Fold a broken thing up to a point, where it covers no pixels, or unfold
+    it. It is part of a mesh a street long, so this costs one small write to
+    the graphics card and never another draw. `spans` are [mesh, from, to]. */
+export function hideSpans(f, gone) {
+  f.kept = f.kept || f.spans.map(([m, a, b]) => m.geometry.attributes.position.array.slice(a * 3, b * 3));
+  f.spans.forEach(([m, a, b], i) => {
+    const p = m.geometry.attributes.position, k = f.kept[i];
+    if (gone) for (let v = a; v < b; v++) p.array.set(k.subarray(0, 3), v * 3);
+    else p.array.set(k, a * 3);
+    p.addUpdateRange(a * 3, (b - a) * 3);
+    p.needsUpdate = true;
+  });
 }
 export { METRES };

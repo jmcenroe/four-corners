@@ -210,7 +210,16 @@ export function checkLand(seed) {
       assert.ok(most < 0.2, `there is a drop of ${most.toFixed(2)} m on it`);
     });
 
-    await t.test('the road is one a cart can take, and meets Tarbean and Atur level', () => {
+    await t.test('Imre is flat to its last house, and walked into from the road', () => {
+      const T = W.TOWNS.find(q => q.name === 'IMRE'), { gateYaw: a } = W.townGate(T), c = Math.cos(a), s = Math.sin(a);
+      const h = (x, z) => W.heightAt(T.x + x * c + z * s, T.z - x * s + z * c);
+      for (let x = -44; x <= 44; x += 4) for (let z = -44; z <= 44; z += 4) {
+        assert.ok(Math.abs(h(x, z) - T.base) < 2.2, `${h(x, z).toFixed(1)} against ${T.base.toFixed(1)} at ${x}, ${z}`);
+      }
+      for (let z = 40; z < 64; z += 2) assert.ok(Math.abs(h(0, z + 2) - h(0, z)) < 0.5, `a step in the street ${z} m out`);
+    });
+
+    await t.test('the road is one a cart can take, and meets Tarbean, Atur and Imre level', () => {
       let worst = 0;
       for (let s = 0; s + 10 < W.ROAD_LENGTH; s += 10) {
         worst = Math.max(worst, Math.abs(W.roadHeightAt(s + 10) - W.roadHeightAt(s)) / 10);

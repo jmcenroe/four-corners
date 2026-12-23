@@ -128,7 +128,7 @@ buildings rather than being added beside them, because that row is
 placed with a seeded jitter and its gaps are not knowable from outside.
 
 **Named people.** `NAMED` in `game.js`: Trapis in
-Tarbean, Bredon in Severen, Deoch by the stone at Imre. A named figure is a role with a
+Tarbean, Bredon in Severen, Deoch at the door of the Eolian in Imre and Count Threpe in the court. A named figure is a role with a
 fixed short script instead of a shuffled deck, and its own footer —
 they say the same thing twice because they are the same person twice.
 

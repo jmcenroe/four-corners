@@ -133,8 +133,8 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
    where the books talk about them: Trebon, Levinshir, Haert, Severen,
    Newarre, and the hill you start on. And three marks stand so close on
    the page that the things themselves would overlap: the University is
-   moved 190 m west of its dot and into line with the road, Imre 30 m east and Tarbean 150 m
-   south-east, so that the river and its bridge have room between them.
+   moved 190 m west of its dot and into line with the road, Imre 80 m
+   north-east, off the road, and Tarbean 150 m south-east, so that the river and its bridge have room between them.
 
    North is -z, east is +x, which is the handedness the compass and
    the minimap arrow already use.
@@ -144,7 +144,7 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
    road until you reach the crest. For the same reason it stands exactly in
    line with the road. */
 export const UNIVERSITY = { ...onSheet(496, along(496)), top: 12, flat: 60, foot: 200, tall: 43 };
-export const IMRE = onSheet(573, along(573));              // across the Omethi from it
+export const IMRE = onSheet(575, along(575) - 15);         // across the Omethi from it, on the north side of the road
 export const PLATEAU = { ...onSheet(652, 776), r: 100, top: 44 };   // the hill below Imre, where you start
 /** On the brow of it, looking across the canyon at the University. */
 export const START = { x: PLATEAU.x - 88, z: PLATEAU.z - 34, yaw: -1.2 };
@@ -509,14 +509,15 @@ function boxBlur(a, r) {
 }
 
 /* What a line of road is held to on its way: `y` at `s`, level for `r`
-   metres either side. Beyond that it may stray by no more than the grade,
+   metres either side: the length of the town, or its `front` if that is
+   all it shows the road. Beyond that it may stray by no more than the grade,
    up or down. Clamping between two slopes of ROAD_GRADE cannot make a
    steeper one, so the grade still holds exactly. The fill cap does not: a
    town above its country is reached up a longer bank. */
 function gradeRoads(f) {
   ROADW = new Uint8Array(GRID_W * GRID_H);
   const pins = ROADS.map(road => TOWNS.filter(t => t.meetsRoad === road.name)
-    .map(t => ({ s: road.project(t.x, t.z).s, y: t.base, r: t.r })));
+    .map(t => ({ s: road.project(t.x, t.z).s, y: t.base, r: t.front ?? t.r })));
   // the bridge is flat, and both banks come up to it
   const [main, lane] = ROADS;
   pins[0].push({ s: BRIDGE.s, y: BRIDGE.deck, r: BRIDGE.half + 6, over: true });
@@ -975,7 +976,7 @@ export const POI = {
    place and move its stone. `here` keeps a stone by its place; the others
    go and find high ground near by. */
 const WAYSTONE_SITES = [
-  { ...onSheet(577, along(577) - 9), name: 'IMRE', here: true },
+  { ...onSheet(562.4, along(562.4) - 7.3), name: 'IMRE', here: true },      // between the bridge and the town
   { ...onSheet(890, along(890) - 7), name: 'THE GREAT STONE ROAD', here: true },   // between Anilin and Atur
   { ...onSheet(1225, 672), name: 'THE ELD' },
   { ...onSheet(514, 737), name: 'THE UNIVERSITY', here: true },
@@ -1145,6 +1146,9 @@ export const TOWNS = [
   /* A nowhere village: an inn, a few houses, and no reason for anyone to
      come. Nothing hunts you here. */
   { ...onSheet(1470, 1000), r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true, highest: 90 },
+  /* The city of the arts, over the bridge from the University. `highest` is
+     as far as the road can have come down from the bridge when it gets here. */
+  { ...IMRE, r: 62, name: 'IMRE', plan: 'court', hw: 0.85, hd: 0.85, highest: 31, meetsRoad: 'THE GREAT STONE ROAD', front: 12 },
 ];
 
 /** Which way a town's gate looks, and where a road through it comes in. */
@@ -1180,12 +1184,14 @@ export function townEdge(t, x, z) {
 /* Out from the levelled pad, or from the walls where they reach past it. The
    pad is set square to the compass and the plan is turned to the road, so
    at Atur the corners of the city stand on ground the pad never covers. */
+/** How far a plan is built out from its middle, across and along, in radii. */
+const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75] };
 export function townDist(x, z) {
   let best = Infinity;
   for (const t of TOWNS) {
     best = Math.min(best, townEdge(t, x, z));
-    if (t.plan === 'ribbon') continue;
-    const w = t.walls || (t.walls = { yaw: townGate(t).gateYaw, hw: t.r * (t.plan === 'grid' ? 0.837 : 0.75), hd: t.r * (t.plan === 'grid' ? 0.759 : 0.87) });
+    if (!WALLS[t.plan]) continue;
+    const [hw, hd] = WALLS[t.plan], w = t.walls || (t.walls = { yaw: townGate(t).gateYaw, hw: t.r * hw, hd: t.r * hd });
     const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = x - t.x, dz = z - t.z;
     const u = Math.abs(dx * c - dz * s) - w.hw, v = Math.abs(dx * s + dz * c) - w.hd;
     best = Math.min(best, Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0));
@@ -1316,6 +1322,7 @@ export function buildPOIs() {
       if (Math.hypot(px - FAE_RING.x, pz - FAE_RING.z) < FAE_RING.r * 3) continue;
       // clear of the carriageway, and nobody camps in the market square
       if (roadDist(px, pz) < 24 || townDist(px, pz) < 12) continue;
+      if (list.some(p => p.kind === POI.WAYSTONE && Math.hypot(p.x - px, p.z - pz) < 14)) continue;
       const st = slopeAt(px, pz).steep;
       /* A building is five metres across and the default slope sample
          is one and a half, so it was being sited by ground it does not

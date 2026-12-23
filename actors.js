@@ -517,7 +517,30 @@ export function makeDeoch() {
   return rig;
 }
 
-export function makeTraveller(kind = 0) {
+/** Count Threpe: short, grey-bearded and rosy, in the red he is known by. */
+export function makeThrepe() {
+  return enemyBody(0x9c2f30, {
+    ...FOLK_FRAME, height: 1.60, waist: 0.188, chest: 0.186, skirt: 0.46, skinTone: 0xe8b496, eyeIris: 0x4a6272,
+    hair: 0xb0aca4, hairStyle: 'short', beard: 0xb8b4ac, browColor: 0x9a968e,
+    pants: 0x33292a, belt: 0x2a1f18, boot: 0x241a16, trim: 0xe0c070, cuff: 0xe0c070,
+  });
+}
+
+/* A lute slung across the back, bowl outward, neck up over the shoulder. */
+function luteOnBack(rig) {
+  const lute = new THREE.Group(), bowl = new THREE.SphereGeometry(0.17, 18, 12);
+  bowl.scale(1, 1.28, 0.55);
+  const back = new THREE.Mesh(bowl, toon(0x9a6236, 'wood')), neck = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.40, 0.034), toon(0x4a3020, 'wood'));
+  neck.position.set(0, 0.38, 0.03);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.03), toon(0x4a3020, 'wood'));
+  head.position.set(0, 0.62, -0.03); head.rotation.x = -0.9;
+  lute.add(back, neck, head);
+  lute.position.set(0, 0.04, -0.27); lute.rotation.z = 0.62;
+  rig.userData.chest.add(lute);
+}
+
+/** `lute` makes a musician of them, and leaves the pack and staff at home. */
+export function makeTraveller(kind = 0, lute = false) {
   const coat = TRAVEL_COAT[kind % TRAVEL_COAT.length];
   const rig = enemyBody(coat, {
     ...FOLK_FRAME, height: 1.62, skirt: [0.46, 0.38, 0.62, 0.80, 0.44][kind % 5],
@@ -542,7 +565,8 @@ export function makeTraveller(kind = 0) {
   }
 
   // what they are carrying: a pack high on the back, or a walking staff
-  if (kind % 2 === 0) {
+  if (lute) luteOnBack(rig);
+  else if (kind % 2 === 0) {
     const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.12, 5, 14), toon(cloth, 'cloth'));
     pack.position.set(0, 0.08, -0.22);
     pack.rotation.x = 0.12;
