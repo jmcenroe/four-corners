@@ -832,17 +832,26 @@ export function climateAt(x, z) {
   return { temp, moist };
 }
 
-/** How much of what falls here falls as snow, 0 to 1. All of it by the
-    height the ground goes white, and lower down in a cold country. */
-export function snowfallAt(x, z, h = heightAt(x, z)) {
-  const k = Math.max(0, Math.min(1, (h - Math.max(-0.3, Math.min(0.2, climateAt(x, z).temp)) * 60 - 132) / 24));
+/** How cold a place is, in metres up: a cold country counts as higher ground. */
+export const frost = (h, temp) => h - Math.max(-0.3, Math.min(0.2, temp)) * 60;
+
+/** How much of what falls on ground that cold is snow, 0 to 1, `cold` being
+    how much of a winter it is. In summer that starts at 132 m; in the depth of
+    winter it is snow down to the sea, in the warmest country there is. */
+export function snowShare(frosty, cold) {
+  const k = Math.max(0, Math.min(1, (frosty - 132 + cold * 190) / 24));
   return k * k * (3 - 2 * k);
 }
 
-/** Whether the ground here is snow you would leave a mark in. */
-export const snowLies = (x, z, h = heightAt(x, z)) => {
+/** The same for a place. All of it is snow by the height the ground stays
+    white the year round. */
+export const snowfallAt = (x, z, h = heightAt(x, z), cold = 0) => snowShare(frost(h, climateAt(x, z).temp), cold);
+
+/** Whether the ground here is snow you would leave a mark in. `lying` is how
+    much the weather has left on it. */
+export const snowLies = (x, z, h = heightAt(x, z), lying = 0) => {
   const { steep } = slopeAt(x, z);
-  return steep < 0.46 && biomeAt(x, z, h, steep) === BIOME.SNOW && roadDist(x, z) > 5;
+  return steep < 0.46 && (biomeAt(x, z, h, steep) === BIOME.SNOW || (lying > 0.4 && h > WORLD.seaLevel + 1)) && roadDist(x, z) > 5;
 };
 
 export function biomeAt(x, z, h, steep) {

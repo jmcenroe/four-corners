@@ -614,7 +614,7 @@ export function makeGrass(scene, gradient) {
      the frame time in lost batching — the near band only reaches 20 m,
      so a fade that starts at 30 m leaves it alone anyway. */
   const mat = surfaceRaw(
-    { vertexColors: true, kind: 'foliage', side: THREE.DoubleSide, grain: 0 },
+    { vertexColors: true, kind: 'foliage', side: THREE.DoubleSide, grain: 0, sinks: true },
     m => addWind(m, { amount: 0.3, height: 0.5, sharpness: 1.7, fade: [46, 60] }));
 
   const tint = new THREE.Color();

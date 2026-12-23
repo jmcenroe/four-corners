@@ -51,7 +51,7 @@ import { TOWNLIGHT } from './masonry.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
 import { letGo, rehearse, ask } from './stage.js';
-import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, AIR } from './look.js';
+import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, snowOutside, AIR } from './look.js';
 import { setTextureAniso } from './textures.js';
 import * as Money from './money.js';
 import { SaveStore, BLANK, LAND, resettle } from './save.js';
@@ -1635,7 +1635,8 @@ export class Game {
       if (this.terrain) this.terrain.rebuild();
       else this.terrain = new Terrain(this.scene, this.gradient);
       this.sea = new Sea(this.scene, bakedField());
-      if (!this.sky) {
+      if (this.sky) this.sky.lying.newLand();
+      else {
         this.sky = new Sky(this.scene);
         this.sky.dayLength = this.ui.dayMinutes * 60;
         this.rain = new Rain(this.scene);
@@ -1747,6 +1748,7 @@ export class Game {
     this.sky.setTime(this.f.timeOfDay ?? 0.34);
     this.sky.day = this.f.day || 0;
     this._season = this.sky.season;
+    this.sky.update(0, { x: this.p.x, y: this.p.y, z: this.p.z }, this.time);      // open in the weather it has there
 
     this.clearWorldActors();
     for (const tr of this.travellers) for (const part of tr.parts) this.clearAway(part.obj);
@@ -2330,9 +2332,11 @@ export class Game {
     const camPos = this.camera.position;
     if (this.mode === 'delve') {
       AIR.uAirGlow.value.setScalar(0);     // no sun in the air down here; the sky puts it back
+      snowOutside(false);
       this.draw(this.delveScene);
       return;
     }
+    snowOutside(true);
     this.sky.update(dt, camPos, this.time);
     /* Under the Eld it is darker and greener than the hour says — a
        closed canopy takes most of the sky before it reaches you. */
@@ -2348,7 +2352,7 @@ export class Game {
     tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
-    const cold = this.sky.cold = snowfallAt(this.p.x, this.p.z), wet = this.sky.rain * (1 - cold);
+    const cold = this.sky.cold = snowfallAt(this.p.x, this.p.z, undefined, this.sky.winter), wet = this.sky.rain * (1 - cold);
     this.rain.update(dt, camPos, wet);
     this.snow.update(dt, camPos, this.sky.rain * cold, this.sky.uniforms.uNight.value);
     this.prints.update(dt, this.sky.rain * cold);
@@ -3192,9 +3196,10 @@ export class Game {
         this.audio.sfx('step_water', { vol: 0.35 + pace * 1.1 });
       } else {
         const b = this.mode === 'delve' ? -1 : biomeAt(p.x, p.z, gy, 0);
-        this.audio.sfx(b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH ? 'step_grass' : 'step',
+        const white = b >= 0 && snowLies(p.x, p.z, gy, this.sky.lying.at(p.x, p.z));
+        this.audio.sfx(!white && (b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH) ? 'step_grass' : 'step',
           { vol: Math.min(1, p.speed / RUN) * 0.7 });
-        if (b === BIOME.SNOW && snowLies(p.x, p.z, gy)) {
+        if (white) {
           const foot = beat % 2 ? 1 : -1;
           this.prints.press(p.x + sy * 0.3 + cy * foot * 0.12, p.z + cy * 0.3 - sy * foot * 0.12, p.yaw, foot);
         }

@@ -287,9 +287,9 @@ const once = (name, make) => {
   if (!MATS.has(k)) MATS.set(k, make());
   return MATS.get(k);
 };
-const PLAIN = { vertexColors: true, kind: 'default', grain: 0 };
+const PLAIN = { vertexColors: true, kind: 'default', grain: 0, outdoors: true };
 export const townSurface = () => once('wall', () => surfaceRaw(PLAIN, m => layHooks(m, false)));
-export const townFloor = () => once('floor', () => surfaceRaw(PLAIN, m => layHooks(m, true)));
+export const townFloor = () => once('floor', () => surfaceRaw({ ...PLAIN, trodden: true }, m => layHooks(m, true)));
 export const townLeaves = () => once('leaf', () => surfaceRaw(
   { vertexColors: true, kind: 'foliage', side: THREE.DoubleSide }, m => {
     m.map = leafAtlas(); m.alphaTest = 0.5; m.shadowSide = THREE.DoubleSide;

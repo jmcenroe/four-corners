@@ -182,8 +182,9 @@ sound inhabited.
 ## 6. Seasons
 
 **Today:** a year in `season.js`, four days to a season, and trees that
-follow it: blossom, turning, bare twigs, fruit on the rowan. Shrubs, grass,
-ground, light and weather do not know about it yet.
+follow it: blossom, turning, bare twigs, fruit on the rowan. Weather follows
+it too: snow falls and lies anywhere in winter. Shrubs, grass, ground and
+light do not know about it yet, so bare winter fields are still green.
 
 **Wanted:** real seasons as game time passes, and the world changing
 with them.
