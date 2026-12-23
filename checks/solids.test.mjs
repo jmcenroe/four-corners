@@ -2,7 +2,7 @@
    checked against slow ones that are plainly right. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Hull, pushFromBox, pushFromRound, wayRound } from '../solids.js';
+import { Hull, pushFromBox, pushFromRound, wayRound, nearestOn } from '../solids.js';
 
 let seed = 7;
 const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
@@ -143,4 +143,33 @@ test('a wall met square is a wall, and one met at a slant is walked along', () =
 
 test('nothing in the way, nothing changed', () => {
   assert.equal(wayRound(0, 0, 0.52, 0, 1, { rounds: [[3, 5, 1], [0, -2, 1]], boxes: [], wild: 2, far: 5, near: 1.3, side: 0 }), 0);
+});
+
+test('a broken thing leaves the hull, its neighbours stay, and it can come back', () => {
+  const box = { x: 3, z: -2, hw: 0.4, hd: 0.7, rot: 0.7, lo: 0, hi: 1 }, c = Math.cos(box.rot), s = Math.sin(box.rot);
+  const P = (u, y, v) => [box.x + u * c + v * s, y, box.z - u * s + v * c];
+  const T = [...P(-0.4, 0, -0.7), ...P(0.4, 1, 0.7), ...P(0.4, 0, 0.7),       // the crate
+    ...P(-6, 0, -0.8), ...P(6, 0, -0.8), ...P(6, 5, -0.8)];                   // the wall behind it
+  const h = new Hull(new Float32Array(T)), was = h.T.slice(), at = P(0.2, 0.5, 0.5);
+  assert.ok(h.touch(...at, 0.3));
+  const kept = h.remove([box]);
+  assert.equal(kept.length, 1);
+  assert.ok(!h.touch(...at, 0.3), 'still there');
+  assert.ok(h.touch(...P(5, 2, -0.8), 0.2), 'took the wall with it');
+  assert.equal(h.remove([box]).length, 0, 'broken twice');
+  h.restore(kept);
+  assert.deepEqual(h.T, was);
+});
+
+test('the nearest place on a box is on it, and nowhere nearer is', () => {
+  for (let n = 0; n < 60; n++) {
+    const b = { x: rnd(-3, 3), z: rnd(-3, 3), hw: rnd(0.2, 1.5), hd: rnd(0.2, 1.5), rot: rnd(0, 6.283) }, x = rnd(-6, 6), z = rnd(-6, 6);
+    const q = nearestOn(b, x, z), c = Math.cos(b.rot), s = Math.sin(b.rot);
+    let best = Infinity;
+    for (let i = -20; i <= 20; i++) for (let k = -20; k <= 20; k++) {
+      const u = i / 20 * b.hw, v = k / 20 * b.hd;
+      best = Math.min(best, Math.hypot(b.x + u * c + v * s - x, b.z - u * s + v * c - z));
+    }
+    assert.ok(q.d <= best + 1e-9 && q.d > best - 0.12, `${q.d} against ${best}`);
+  }
 });

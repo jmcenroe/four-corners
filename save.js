@@ -82,7 +82,7 @@ export function resettle(f, pois) {
     for (let i = 1; i < OLD_STONES.length; i++) if (off(...f.pos, i) < off(...f.pos, near)) near = i;
     if (stones[near]) f.pos = [stones[near].x + 6, stones[near].z + 6];
   }
-  f.seen = {}; f.trail = []; f.cleared = {};
+  f.seen = {}; f.trail = []; f.cleared = {}; f.smashed = {}; f.felled = {};
   f.land = LAND;
   return true;
 }
@@ -115,6 +115,8 @@ export const BLANK = () => ({
   camps: {},            // id -> time cleared, so camps refill after a long night
   cleared: {},          // wander cell -> playtime it was fought clear
   statues: {},
+  smashed: {},          // 'poi id#number' -> playtime a jar or a cart was broken; whole again in a day
+  felled: {},           // where a plant stood -> [playtime, x, y, z, stump]; grows back in a day
   seen: {},             // coarse map cells walked
   trail: [],            // x,z pairs of the route actually taken
   folkSlain: 0,         // travellers and townsfolk struck down; the towns thin out
