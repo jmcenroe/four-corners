@@ -14,6 +14,7 @@ import { heightAt, slopeAt, flightAt, WORLD, bridgeSlope, roadProject } from './
 import { drawnAt } from './terrain.js';
 import { Hull, pushFromBox, pushFromRound, wayRound } from './solids.js';
 import { ROOM } from './props.js';
+import { isFelled } from './flora.js';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -75,13 +76,24 @@ export function measureProp(node, yaw) {
       q = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2 };
     }
     const [x, z] = turned(q.x, q.z);
-    return { x, z, hw: q.hw, hd: q.hd, rot: b.rot + yaw, lo: b.lo + poi.y, hi: b.hi + poi.y };
+    return { x, z, hw: q.hw, hd: q.hd, rot: b.rot + yaw, lo: b.lo + poi.y, hi: b.hi + poi.y, of: b.of };
   });
   node.rounds = (u.rounds || []).map(([x, z, r, mesh]) => [...turned(x, z), r, mesh || null]);
+  node.frails = (u.frails || []).map(f => frailAt(f, node, turned));
   let reach = 0;
   for (const b of node.boxes) reach = Math.max(reach, Math.hypot(b.x - poi.x, b.z - poi.z) + b.hw + b.hd);
   for (const r of node.rounds) reach = Math.max(reach, Math.hypot(r[0] - poi.x, r[1] - poi.z) + r[2]);
   node.reach = u.collide ? 90 : reach;
+}
+/** One breakable thing, in the world: what of it can be struck. The town's
+    are the boxes `block` gave them; a prop's is a round with a mesh. */
+function frailAt(f, node, turned) {
+  f.parts = node.boxes.filter(b => b.of === f);
+  if (f.mesh) {
+    const [x, z] = turned(f.x, f.z), y = f.mesh.getWorldPosition(new THREE.Vector3()).y;
+    f.parts = [{ x, z, hw: f.r, hd: f.r, rot: 0, lo: y, hi: y + f.high }];
+  }
+  return f;
 }
 const inside = (o, group) => { for (; o; o = o.parent) if (o === group) return true; return false; };
 function carried(T, m) {
@@ -145,7 +157,7 @@ function eachStone(scatter, x, z, r, fn) {
   const c = scatter.cell;
   for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
     for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) {
-      for (const it of scatter._cellData(i, j)) if (Math.abs(it.x - x) < r && Math.abs(it.z - z) < r) fn(it);
+      for (const it of scatter._cellData(i, j)) if (Math.abs(it.x - x) < r && Math.abs(it.z - z) < r && !isFelled(it)) fn(it);
     }
   }
 }
@@ -209,7 +221,7 @@ export const Bounds = {
     let drag = 0;
     if (this.mode === 'delve') {
       const u = this.delveRoom.userData;
-      for (const q of u.rounds) _rounds.push(q);
+      for (const q of u.rounds) if (!q[3] || q[3].visible) _rounds.push(q);
       for (const b of u.bars) if (b.mesh.visible) _boxes.push(b);
     } else {
       for (const t of this.trees.near(x, z, near)) _rounds.push([t.x, t.z, t.r, null]);
@@ -235,7 +247,7 @@ export const Bounds = {
         const { poi } = node, d = Math.hypot(x - poi.x, z - poi.z);
         if (d > node.reach + near || !node.obj.visible) continue;
         const high = node.span ? from ?? poi.y : null;       // nobody said: he is on it
-        for (const b of node.boxes) if ((high === null || (high > b.lo && high < b.hi)) && Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
+        for (const b of node.boxes) if (!(b.of && b.of.broken) && (high === null || (high > b.lo && high < b.hi)) && Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
         for (const q of node.rounds) if (!q[3] || q[3].visible) _rounds.push(q);
         const wide = node.obj.userData.collide;
         if (wide) _rounds.push([poi.x, poi.z, wide(heightAt(x, z) - poi.y), null]);

@@ -48,6 +48,7 @@ import { makeTown } from './town.js';
 import { pushFromRound } from './solids.js';
 import { Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
+import { Wreck, Pieces } from './wreck.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
 import { letGo, rehearse, ask } from './stage.js';
@@ -1098,6 +1099,7 @@ export class Game {
       key.position.set(6, 14, 8);
       this.delveScene.add(key);
       this.delveRoom = null;
+      this.delvePieces = new Pieces(this.delveScene, 60);
     });
 
     await step('lighting the scene', async () => {
@@ -1695,6 +1697,7 @@ export class Game {
         this.trees = makeTrees(this.scene, this.gradient);
         this.rocks = makeRocks(this.scene, this.gradient);
         this.bushes = makeBushes(this.scene, this.gradient);
+        this.makeWreck();
       } else {
         // a second file in one sitting is a second land, and the meadow kept
         // from the first one hung in the air over it
@@ -1735,7 +1738,7 @@ export class Game {
     updateEnv(this.renderer, this.sky);
     applyHulls(this.scene);
     // the weather and the footprints stand in the world already, out of sight
-    const hidden = [this.rain.points, this.snow.points, this.prints.mesh].filter(o => !o.visible);
+    const hidden = [this.rain.points, this.snow.points, this.prints.mesh, this.pieces.mesh, this.stumps].filter(o => !o.visible);
     this.cast = rehearse(this.scene, all, () => {
       this.lendLights();                 // the right number of lamps, first
       // asking for all of them before using any lets the driver share the work
@@ -1786,6 +1789,7 @@ export class Game {
     this.travellers.length = 0;
     for (const f of this.townsfolk) this.clearAway(f.obj);
     this.townsfolk.length = 0;
+    this.loadWreck();
     this.terrain.prime(this.p.x, this.p.z);
     this.grass.update(this.p.x, this.p.z, 999);
     this.trees.update(this.p.x, this.p.z, 999);
@@ -2051,6 +2055,7 @@ export class Game {
       sh.x = x; sh.z = z; sh.yaw += yaw;
     }
     measureProp(node, yaw);
+    this.applyWreck(node);
     // a town has settled for itself what is worth a shadow
     if (!obj.userData.town) obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
@@ -2325,6 +2330,7 @@ export class Game {
     this.updateSigns(sdt);
     this.updateProjectiles(sdt);
     this.updateEffects(sdt);
+    this.updateWreck(sdt);
     this.updatePickups(sdt);
     this.updateInteractions(dt);
 
@@ -3390,6 +3396,8 @@ export class Game {
     this.eachPerson((rec) => {
       if (!rec.person && !rec.beast) return;
       if (rec.hp <= 0) return;
+      // up on a cart he is out of reach: it is the cart that takes the blow
+      if (rec.rides && !rec.astride) return;
       const dx = rec.wx - p.x, dz = rec.wz - p.z;
       const d = Math.hypot(dx, dz);
       if (d > reach + rec.bulk) return;
@@ -3400,7 +3408,7 @@ export class Game {
     if (near) struck.push(near);
     for (const rec of struck) { this.hurtPerson(rec, rec.host, dmg, fx, fz); any = true; }
 
-    // the swing also cuts grass and pops things open
+    // the swing also uncovers runes, and `strikeWorld` breaks what will break
     const sx = p.x + fx * reach * 0.7, sz = p.z + fz * reach * 0.7;
     const slash = makeSlash();
     /* The streak lies in the plane the blade went through: tipped over for
@@ -3414,6 +3422,7 @@ export class Game {
     this.effects.push({ kind: 'slash', obj: slash, t: 0, life: 0.18 });
     if (any) this.cam.shake = Math.max(this.cam.shake, 0.3);
     this.cutProps(sx, sz);
+    this.strikeWorld(weapon.reach + 0.5, dmg, all);
   }
 
   cutProps(x, z) {
@@ -3651,6 +3660,7 @@ export class Game {
     }
     const pd = Math.hypot(this.p.x - x, this.p.z - z);
     if (pd < radius * 0.8) this.damagePlayer(4, x, z);
+    this.blast(x, y, z, radius);
     // cracked delve wall
     if (this.mode === 'delve' && this.delveRoom) {
       const w = this.delveRoom.userData.pieces.crackedWall;
@@ -4068,6 +4078,7 @@ export class Game {
       const pos = pr.obj.position;
       const gy = this.standAt(pos.x, pos.z);
       let dead = pr.t > pr.life || wall;
+      if (pr.kind === 'arrow' && pr.from === 'player' && (wall || this.mode === 'delve') && this.shotBreaks(pos, pr.v)) dead = true;
 
       if (pr.kind === 'bomb') {
         if (pos.y <= gy + 0.3) {
@@ -5449,6 +5460,7 @@ export class Game {
     if (this.delveRoom) this.clearAway(this.delveRoom, this.delveScene);
     this.delveRoom = archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant);
     this.delveScene.add(this.delveRoom);
+    (this.delveRoom.userData.frails || []).forEach((q, i) => this.setBroken({}, q, (this.f.smashed || {})[poi.id + '#' + i] !== undefined));
 
     this.leaveAbove();
 
@@ -5640,6 +5652,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Bounds);
+Object.assign(Game.prototype, Bounds, Wreck);
 
 export { WEAPONS, ENEMY_STATS };

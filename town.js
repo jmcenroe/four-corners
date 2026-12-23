@@ -107,6 +107,17 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   const m = new Mason();
   const blockers = [], lights = [], shops = [];
   const block = (x, z, hw, hd, rot, lo = 0, hi = 0) => blockers.push({ x, z, hw, hd, rot, lo, hi });
+  /* Whatever `fn` stands up can be broken, all of it at once: every vertex it
+     lays and every box it blocks go together. It must not hold a tread, a
+     lamp or a wall. Kinds are in `KINDS` in wreck.js. */
+  const frails = [];
+  const frail = (kind, fn) => {
+    const from = blockers.length, mark = m.mark();
+    fn();
+    const f = { kind, spans: m.since(mark) };
+    for (const b of blockers.slice(from)) b.of = f;
+    if (f.spans.length && blockers.length > from) frails.push(f);
+  };
   const SILL = 0.15;                      // sills, shutters and doorsteps stand proud of a wall
 
   /* Is this plot free? `way` is a second road through the town, a ray from
@@ -711,6 +722,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     m.at(x, y + w / 2, z, yaw, () => { for (let k = 0; k < 4; k++) m.at(0, 0, 0, k * PI / 2, () => { for (const q of [-1, 1]) m.box(q * (w / 2 - 0.05), 0, w / 2 + 0.015, 0.1, w, 0.04, L.BEAM, mix(t, 0x503c28, 0.35), { skip: 'bud' }); }); });
   });
   const sack = (x, z, r = 0.3, c = 0xbfa880) => m.as('fine', () => m.turned(x, 0, z, [[r * 0.9, 0], [r * 1.1, r * 0.7], [r * 0.85, r * 1.6], [r * 0.3, r * 2.0], [r * 0.42, r * 2.3]], 8, L.CLOTH, c, { sh: [0.6, 0.95, 1, 0.8, 1], lid: L.CLOTH }));
+  /* A shouldered jar with a narrow neck and a clay stopper, waist high. */
+  const jar = (x, z, k, c) => m.as('fine', () => m.turned(x, 0, z, [[0.12 * k, 0], [0.23 * k, 0.26 * k], [0.25 * k, 0.44 * k], [0.1 * k, 0.64 * k], [0.1 * k, 0.7 * k], [0.14 * k, 0.75 * k]], 10, L.PLASTER, c, { sh: [0.62, 0.9, 1, 0.82, 0.9, 1], lid: L.CLOTH, lidTint: 0x8a7658 }));
   /* Logs lie along z: a disc for each end, laid flat to the front. */
   const logs = (w, h, d) => {
     m.box(0, h / 2 - 0.05, d / 2 - 0.05, w - 0.12, h - 0.02, d - 0.1, L.BEAM, 0x8a6c4c, { skip: 'bd', foot: 0.6, head: 0.9 });
@@ -721,7 +734,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       }
     });
   };
-  const cart = (x, z, yaw) => {
+  const cart = (x, z, yaw) => frail('cart', () => {
     stand(x, z, yaw, () => {
       m.box(0, 0.78, 0, 1.2, 0.08, 2.1, L.PLANK, 0x8a6c4a, { tip: 0.1 });
       for (const q of [-1, 1]) {
@@ -736,7 +749,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     });
     block(x, z, 0.82, 1.15, yaw, at(x, z), at(x, z) + 1.2);
     block(x + Math.sin(yaw) * 1.8, z + Math.cos(yaw) * 1.8, 0.5, 0.72, yaw, at(x, z), at(x, z) + 1);        // the shafts
-  };
+  });
   const trough = (x, z, yaw, tint = 0xa8a294) => {
     stand(x, z, yaw, () => {
       for (const q of [-1, 1]) { m.box(0, 0.25, q * 0.36, 2.0, 0.6, 0.12, L.ASHLAR, tint, { foot: 0.7 }); m.box(q * 0.95, 0.25, 0, 0.12, 0.6, 0.62, L.ASHLAR, tint, { foot: 0.7 }); }
@@ -744,13 +757,13 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     });
     block(x, z, 1.05, 0.45, yaw, at(x, z), at(x, z) + 0.6);
   };
-  const bench = (x, z, yaw, t = OAK) => {
+  const bench = (x, z, yaw, t = OAK) => frail('bench', () => {
     stand(x, z, yaw, () => m.as('trim', () => {
       m.box(0, 0.46, 0, 1.6, 0.08, 0.38, L.PLANK, t);
       for (const q of [-1, 1]) m.box(q * 0.6, 0.2, 0, 0.1, 0.5, 0.32, L.BEAM, t, { skip: 'u' });
     }));
     block(x, z, 0.8, 0.19, yaw, at(x, z), at(x, z) + 0.5);
-  };
+  });
   /* A round-headed tree in a tub, or a cypress in the ground. */
   const tub = (x, z, kind) => {
     stand(x, z, rnd() * 6, () => {
@@ -1005,18 +1018,29 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     if (!H) return;
     const q = H.dx > 0 ? -1 : 1, c = Math.cos(face), si = Math.sin(face), ox = q * (w / 2 - 0.65), oz = d / 2 + 0.42;
     const px = x + ox * c + oz * si, pz = z - ox * si + oz * c;
-    const what = pick(kinds);
+    let what = pick(kinds);
     if (!what) return;
+    /* Half the flower pots and sacks are oil jars instead. Which half is told
+       by where they stand, and the dice are rolled as often as they were, so
+       every house after this one is the house it always was. */
+    const spare = what === 'pots' ? 15 : 0;
+    if ((what === 'pots' || what === 'sack') && (Math.floor(px * 3) + Math.floor(pz * 5)) & 1) {
+      what = 'jar';
+      for (let i = 0; i < spare; i++) rnd();
+    }
     let hw = 0.36, hd = 0.36, hi = 1;
+    frail(what, () => {
     stand(px, pz, face, () => {
       if (what === 'barrel') { barrel(0, 0); if (some(0.5)) { barrel(-q * 0.72, 0.04); hw = 0.75; } }
       else if (what === 'crate') { crate(0, 0, 0, 0.72, span(-0.2, 0.2)); if (some(0.5)) crate(0.05, 0.72, 0, 0.5, span(-0.5, 0.5)); if (some(0.4)) sack(-q * 0.7, 0.05); }
       else if (what === 'sack') { sack(0, 0); sack(-q * 0.55, 0.08, 0.26, 0xa89878); }
       else if (what === 'bench') { m.box(0, 0.46, -0.05, 1.3, 0.08, 0.36, L.PLANK, OAK); for (const r of [-1, 1]) m.box(r * 0.5, 0.2, -0.05, 0.1, 0.5, 0.3, L.BEAM, OAK, { skip: 'u' }); hw = 0.65; hi = 0.5; }
       else if (what === 'pots') { for (let i = 0; i < 3; i++) { const r = span(0.14, 0.24), xx = -q * i * 0.5; m.turned(xx, 0, span(-0.05, 0.1), [[r * 0.7, 0], [r, r * 1.3], [r * 1.1, r * 1.5]], 8, L.PLASTER, 0xb87450, { lid: L.EARTH, lidTint: 0x5a4632 }); for (let k = 0; k < 3; k++) m.card(xx, r * 1.5 + 0.2, 0, 0.5, 0.5, k * 1.05, 0, pick([0x6f9a4a, 0x86a850, 0xc85a6a]), 1, [0, 1, 0.3]); } hw = 0.6; }
+      else if (what === 'jar') { for (let i = 0; i < 3; i++) { jar(-q * i * 0.52, [0.02, 0.1, -0.04][i], [1.12, 0.86, 1][(i + (px & 1)) % 3], [0xb87450, 0xa8653f, 0xc48a60][(i + (pz & 1)) % 3]); } hw = 0.6; }
       else if (what === 'logs') { m.at(0, 0, -0.36, 0, () => logs(1.5, span(0.7, 1.2), 0.6)); hw = 0.75; }
     });
     block(px, pz, hw, hd, face, at(px, pz), at(px, pz) + hi);
+    });
   };
 
   /* A row of houses shoulder to shoulder along z from z0 to z1, fronts on
@@ -1483,8 +1507,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       // the wet end: stacked cargo under the wall
       for (const q of [-1, 1]) for (let i = 0; i < 4; i++) {
         const x = q * (12 + i * 11 + rnd() * 4), z = -d2 + 3.2;
+        frail('crate', () => {
         stand(x, z, 0, () => { crate(0, 0, 0, 1.0, span(-0.2, 0.2)); crate(1.15, 0, 0.1, 0.9, span(-0.2, 0.2)); crate(0.5, 0.98, 0, 0.8, span(-0.3, 0.3)); barrel(-0.95, 0.15); barrel(-0.8, -0.6); });
         block(x + 0.1, z, 1.55, 0.65, 0, at(x, z), at(x, z) + 1.6);
+        });
       }
     } else for (const [x, z] of [[-11, 5.2], [11, 5.2], [-11, -5.2], [11, -5.2], [-41.4, 28.5], [41.4, 28.5], [41.4, -28.5], [-41.4, -28.5]]) if (clear(x, z, 0.7)) tub(x, z, Math.abs(x) > 20 ? 'cypress' : null);
 
@@ -1529,6 +1555,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   }
 
   m.finish(g);
-  g.userData = { town: true, lights, blockers, shops, collide: 0, treads: new Float32Array(m.treads) };
+  for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
+  g.userData = { town: true, lights, blockers, shops, frails, collide: 0, treads: new Float32Array(m.treads) };
   return g;
 }
