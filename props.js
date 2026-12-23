@@ -6,7 +6,7 @@
 
 import { solid } from './look.js';
 import { boulderGeometry } from './flora.js';
-import { Doors, stoneLeaf, carved } from './archives.js';
+import { Doors, stoneLeaf, carved, lampGlass } from './archives.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -500,14 +500,14 @@ export function makeUniversity(tall, way = 0) {
   }
   // one lit door at its foot
   const door = mesh(g, new THREE.BoxGeometry(4, 7, 1), toon(0x3a2a1c), -2, 11.5, 7.4);
-  const lamp = new THREE.PointLight(0xffc070, 2.4, 40, 1.5);
+  const lamp = new THREE.PointLight(0xff8458, 2.4, 40, 1.5);
   lamp.position.set(-2, 13, 9.4);
   g.add(lamp);
 
   /* The way in, at the foot of the terrace: a stone porch and the great
      double doors. The Archives go down as far as they go up, and what is
      worth seeing is at the bottom. */
-  const porch = new THREE.Group(), pale = toon(0xa39a88), iron = toon(0x2c2a29);
+  const porch = new THREE.Group(), pale = toon(0xa39a88), brass = toon(0x8a6236);
   porch.rotation.y = way;
   g.add(porch);
   for (const s of [-1, 1]) {
@@ -528,10 +528,16 @@ export function makeUniversity(tall, way = 0) {
   mesh(porch, new THREE.BoxGeometry(11.2, 0.9, 10.2), dark, 0, 7.6, PORCH - 4.6);
   mesh(porch, new THREE.BoxGeometry(6.6, 0.16 + FOOTING, 2.6), pale, 0, 0.08 - FOOTING / 2, PORCH + 0.9).userData.tread = true;
   for (const s of [-1, 1]) {
-    mesh(porch, new THREE.BoxGeometry(0.34, 0.5, 0.34), glow(0xffd08a), s * 3.1, 4.2, PORCH + 0.85).castShadow = false;
-    mesh(porch, new THREE.BoxGeometry(0.44, 0.1, 0.44), iron, s * 3.1, 4.5, PORCH + 0.85);
+    mesh(porch, new THREE.CylinderGeometry(0.10, 0.24, 0.14, 12), brass, s * 3.1, 4.53, PORCH + 0.95);
+    mesh(porch, new THREE.CylinderGeometry(0.20, 0.07, 0.14, 12), brass, s * 3.1, 3.88, PORCH + 0.95);
+    mesh(porch, new THREE.BoxGeometry(0.08, 0.08, 0.4), brass, s * 3.1, 3.82, PORCH + 0.78);
+    for (let i = 0; i < 3; i++) {
+      const a = PI * 2 * (i + 0.5) / 3;
+      mesh(porch, new THREE.BoxGeometry(0.025, 0.56, 0.025), brass, s * 3.1 + Math.sin(a) * 0.2, 4.2, PORCH + 0.95 + Math.cos(a) * 0.2);
+    }
   }
-  const night = new THREE.PointLight(0xffb86a, 1.6, 22, 1.6);
+  porch.add(lampGlass([-1, 1].map(s => [s * 3.1, 4.2, PORCH + 0.95, 0.18])));
+  const night = new THREE.PointLight(0xff8458, 1.6, 22, 1.6);
   night.position.set(0, 4.2, PORCH + 2.2);
   porch.add(night);
   const sn = Math.sin(way), cs = Math.cos(way), out = (x, z) => [x * cs + z * sn, z * cs - x * sn];
@@ -541,7 +547,7 @@ export function makeUniversity(tall, way = 0) {
   // lamps along the ranges
   const beacons = [];
   for (const [lx, lz] of [[-16, 18], [16, 19], [-4, -23], [26, -8]]) {
-    const l = new THREE.PointLight(0xffb86a, 1.6, 34, 1.6);
+    const l = new THREE.PointLight(0xff8458, 1.6, 34, 1.6);
     l.position.set(lx, 22, lz);
     g.add(l);
     beacons.push(l);

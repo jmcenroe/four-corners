@@ -97,6 +97,54 @@ function lightAt(lamps, base, x, y, z, nx, ny, nz) {
 }
 
 /* ------------------------------------------------------------
+   Sympathy lamps. No flame: a cut piece of red glass that glows from
+   inside, held in brass, with a still haze of light round it.
+   ------------------------------------------------------------ */
+const FACETS = [[0.25, -1.75], [0.80, -1.05], [1.0, 0.15], [0.74, 1.15], [0.40, 1.5]];   // how wide at what height, times the lamp's size
+const HEART = new THREE.Color(0xffc2a0), GLASS = new THREE.Color(0xff6a42), EDGE = new THREE.Color(0xc42e1c);
+const BRASS = 0x9a7040;
+let HAZE = null;
+function haze() {
+  if (HAZE) return HAZE;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d'), f = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  f.addColorStop(0, 'rgba(255,255,255,0.75)'); f.addColorStop(0.22, 'rgba(255,255,255,0.32)');
+  f.addColorStop(0.55, 'rgba(255,255,255,0.08)'); f.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = f; x.fillRect(0, 0, 64, 64);
+  return HAZE = new THREE.CanvasTexture(c);
+}
+/** The glass of every lamp in `list` ([x, y, z, size]), in two draws. */
+export function lampGlass(list) {
+  const P = [], C = [], n = 6, tone = new THREE.Color();
+  for (const [x, y, z, r] of list) {
+    const at = (k, i) => { const a = PI * 2 * i / n; return [x + Math.sin(a) * FACETS[k][0] * r, y + FACETS[k][1] * r, z + Math.cos(a) * FACETS[k][0] * r]; };
+    for (let k = 0; k + 1 < FACETS.length; k++) for (let i = 0; i < n; i++) {
+      const side = (i * 5 + k * 3) % 4 / 3, mid = k === 1 || k === 2;       // no two facets beside each other alike
+      for (const [q, j] of [[k, i], [k, i + 1], [k + 1, i + 1], [k, i], [k + 1, i + 1], [k + 1, i]]) {
+        P.push(...at(q, j));
+        tone.copy(GLASS).lerp(mid ? HEART : EDGE, mid ? (q === 2 ? 0.85 : 0.35) * (0.45 + side * 0.55) : 0.25 + side * 0.55);
+        C.push(tone.r, tone.g, tone.b);
+      }
+    }
+    for (const [k, up] of [[0, 0], [FACETS.length - 1, 1]]) for (let i = 0; i < n; i++) {
+      P.push(x, y + FACETS[k][1] * r, z, ...at(k, i + (up ? 0 : 1)), ...at(k, i + (up ? 1 : 0)));
+      for (let j = 0; j < 3; j++) C.push(EDGE.r, EDGE.g, EDGE.b);
+    }
+  }
+  const g = new THREE.Group(), cut = new THREE.BufferGeometry(), air = new THREE.BufferGeometry();
+  cut.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  cut.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.add(new THREE.Mesh(cut, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  air.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(q => q.slice(0, 3)), 3));
+  g.add(new THREE.Points(air, new THREE.PointsMaterial({
+    map: haze(), color: 0xff5a34, size: 1.5, sizeAttenuation: true, transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+  })));
+  for (const o of g.children) { o.userData.noOutline = true; o.castShadow = false; }
+  return g;
+}
+
+/* ------------------------------------------------------------
    Books, by the shelf
    ------------------------------------------------------------ */
 const SHELF = 0.62, SHEET_W = 4.1, SHEET_H = 6 * SHELF;       // metres: a shelf, and what one sheet of spines covers
@@ -271,16 +319,24 @@ export function makeArchive(open) {
   let seed = 3;
 
   /* A lamp: `lit` is the room it shines in, `real` one that a real light may
-     be lent to. They burn red-gold and never flicker. */
+     be lent to. They burn red and never flicker. */
   const lamp = (room, x, y, z, power, reach, r = 0.11) => {
     lamps.push({ room, x, y, z, power, reach });
     bulbs.push([x, y, z, r]);
+    // what holds the glass: a cap, a cup under it, and three ribs between
+    m.as('fine', () => {
+      m.turned(x, y, z, [[r * 1.25, r * 1.3], [r * 1.15, r * 1.65], [r * 0.45, r * 2.2]], 12, L.IRON, BRASS);
+      m.turned(x, y, z, [[r * 0.15, -r * 2.05], [r * 0.7, -r * 1.75], [r * 0.95, -r * 1.35]], 12, L.IRON, BRASS);
+      for (let i = 0; i < 3; i++) {
+        const a = PI * 2 * (i + 0.5) / 3;
+        m.box(x + Math.sin(a) * r * 1.12, y, z + Math.cos(a) * r * 1.12, r * 0.13, r * 2.8, r * 0.13, L.IRON, BRASS, { skip: 'ud' });
+      }
+    });
   };
   const hung = (room, x, z, y, power, reach) => {
     const top = room.y + room.high;
     m.as('fine', () => {
       m.box(x, (y + 0.24 + top) / 2, z, 0.03, top - y - 0.24, 0.03, L.IRON, 0x3a3634, { skip: 'ud' });
-      m.turned(x, y + 0.1, z, [[0.20, 0], [0.17, 0.06], [0.03, 0.16]], 10, L.IRON, 0x4a4440);
     });
     lamp(room, x, y, z, power, reach);
   };
@@ -390,8 +446,8 @@ export function makeArchive(open) {
   });
   openBook(-0.95, 1.025, DESK.z + 0.1, PI + 0.12, 1.5); openBook(0.05, 1.025, DESK.z - 0.08, PI - 0.05, 1.6); openBook(1.05, 1.025, DESK.z + 0.12, PI - 0.16, 1.5);
   for (let i = 0; i < 3; i++) shutBook(1.55, 1.025 + i * 0.075, DESK.z - 0.36, 0.1 + i * 0.2, LEATHER[i], 0.075);
-  lamp(R.front, -1.55, 1.36, DESK.z - 0.3, 0.45, 6, 0.10);
-  m.as('fine', () => m.turned(-1.55, 1.025, DESK.z - 0.3, [[0.13, 0], [0.12, 0.05], [0.035, 0.08], [0.035, 0.22], [0.09, 0.25]], 12, L.IRON, 0x6a5436));
+  lamp(R.front, -1.55, 1.46, DESK.z - 0.3, 0.45, 6, 0.10);
+  m.as('fine', () => m.turned(-1.55, 1.025, DESK.z - 0.3, [[0.13, 0], [0.12, 0.05], [0.035, 0.08], [0.035, 0.25]], 12, L.IRON, BRASS));
   bars.push(box(DESK.x, DESK.z, 1.8, 0.64, 0, 1.05));
   // benches to wait on
   const bench = (x, y, z, yaw, w) => {
@@ -486,7 +542,8 @@ export function makeArchive(open) {
   // a table in the dark with a lamp somebody will come back for
   m.box(-44.6, 0.76, -48.6, 1.6, 0.07, 0.9, L.PLANK, OAK);
   m.as('trim', () => { for (const s of [-1, 1]) m.box(-44.6 + s * 0.65, 0.36, -48.6, 0.1, 0.72, 0.7, L.PLANK, DARK_OAK); });
-  openBook(-44.6, 0.8, -48.5, 0.1); shutBook(-44.0, 0.8, -48.7, 0.5, LEATHER[2]); lamp(R.stacks, -45.1, 0.95, -48.8, 0.5, 6, 0.09);
+  openBook(-44.6, 0.8, -48.5, 0.1); shutBook(-44.0, 0.8, -48.7, 0.5, LEATHER[2]); lamp(R.stacks, -45.1, 0.99, -48.8, 0.5, 6, 0.09);
+  m.as('fine', () => m.turned(-45.1, 0.795, -48.8, [[0.12, 0], [0.10, 0.03], [0.05, 0.05]], 12, L.IRON, BRASS));
   bars.push(box(-44.6, -48.6, 0.8, 0.45, 0, 0.8));
 
   /* ---- the long stair ---- */
@@ -557,29 +614,17 @@ export function makeArchive(open) {
       const at = roomOf(x + nx * 0.5, y, z + nz * 0.5) || roomOf(x, y, z);
       const e = at ? lightAt(at.lamps, at.base, x, y, z, nx, ny, nz) : 0.05;
       // toward red as it fades: the last of the light from such a lamp is the colour of embers
-      C.setXYZ(i, C.getX(i) * Math.min(1, e), C.getY(i) * Math.min(1, e * (0.80 + e * 0.10)), C.getZ(i) * Math.min(1, e * (0.64 + e * 0.16)));
+      C.setXYZ(i, C.getX(i) * Math.min(1, e), C.getY(i) * Math.min(1, e * (0.71 + e * 0.12)), C.getZ(i) * Math.min(1, e * (0.60 + e * 0.16)));
     }
   };
   g.traverse(o => { if (o.isMesh && o.geometry.attributes.aTile) shine(o); });
   shine(pages);
 
-  // one shape for every bulb: given back with the rest when he leaves
-  const one = new THREE.SphereGeometry(1, 10, 7), P = [], ix = [];
-  for (const [x, y, z, r] of bulbs) {
-    const from = P.length / 3, v = one.attributes.position;
-    for (let i = 0; i < v.count; i++) P.push(x + v.getX(i) * r, y + v.getY(i) * r, z + v.getZ(i) * r);
-    for (const i of one.index.array) ix.push(from + i);
-  }
-  const balls = new THREE.BufferGeometry();
-  balls.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  balls.setIndex(ix);
-  const ball = new THREE.Mesh(balls, glow(0xffc490));
-  ball.userData.noOutline = true;
-  g.add(ball);
+  g.add(lampGlass(bulbs));
 
   /* As many real lights as a delve has, so that the shaders already
      written for one will do for this. */
-  const lent = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xffb27a, 0, 9, 1.4); g.add(l); return l; });
+  const lent = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9468, 0, 9, 1.4); g.add(l); return l; });
 
   /* ---- people ---- */
   const person = (x, z, yaw, kind, role, seat) => {
@@ -600,7 +645,7 @@ export function makeArchive(open) {
     lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, frails: [],
     // what a room has that is not the size of a delve: its own floor, and its own walls
     floor: archiveFloor, own: true,
-    amb: [0xffeedd, 0.92], key: [0xffe0c0, 0.42, [5, 14, 9]], fog: [0x100c0a, 18, 90],
+    amb: [0xffe6da, 0.92], key: [0xffc8ae, 0.42, [5, 14, 9]], fog: [0x100c0a, 18, 90],
     fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door,
   };
   return g;
