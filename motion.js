@@ -617,26 +617,26 @@ function tread(c, duty, A, high) {
   return { z: lerp(-A, A, smooth(q)), y: up * high, up };
 }
 
-/* A scrael: legs bent up over the body and down to points. The point is
+/* A scrael: eight legs bent up over the body and down to points. The point is
    what is placed, and the leg is folded to reach it, out sideways. */
 export function crawl(u, s, dt) {
-  const v = s.speed, L = 0.42 + v * 0.17, duty = lerp(0.68, 0.5, clamp(v / 4, 0, 1));
+  const v = s.speed, L = 0.36 + v * 0.11, duty = lerp(0.68, 0.5, clamp(v / 4, 0, 1));
   stepOn(u, s, v < 0.05 ? 0 : TAU * v / L);
   const c = u.stride / TAU, go = clamp(v / 0.6, 0, 1), t = s.t, A = duty * L / 2, k = s.attack || 0;
   // gathers, springs at 0.62, and drops back
   const rear = k > 0 ? smooth(k / 0.42) * (1 - smooth((k - 0.52) / 0.12)) : 0;
   const bite = k > 0 ? smooth((k - 0.5) / 0.12) * (1 - smooth((k - 0.68) / 0.32)) : 0;
   const bob = Math.sin(2 * TAU * c) * 0.035 * go + Math.sin(t * 2.3) * 0.012 * (1 - go);
-  const cy = 0.70 + bob + rear * 0.16 - bite * 0.10;
+  const cy = 0.56 + bob + rear * 0.16 - bite * 0.10;
   u.core.position.set(Math.sin(TAU * c) * 0.03 * go, cy, bite * 0.42 - rear * 0.16);
   u.core.rotation.set(0.06 - rear * 0.62 + bite * 0.40, Math.cos(TAU * c) * 0.10 * go, Math.sin(TAU * c) * 0.07 * go);
-  u.head.rotation.set(rear * 0.45 - bite * 0.25 + drift(1, t, 0.9, 6) * 0.10, drift(4, t, 1.1, 7) * 0.35 * (1 - bite), drift(7, t, 1.3, 7) * 0.2);
   u.legs.forEach((l, i) => {
-    const front = l.sz > 0, p = tread(c + ((i === 0 || i === 3) ? 0 : 0.5) + (front ? 0 : 0.06), duty, A, 0.24);
+    // neighbours on a side, and pairs across, are never up together
+    const front = l.row === 0, p = tread(c + ((l.row + (l.sx > 0 ? 1 : 0)) % 2 ? 0 : 0.5) + l.row * 0.04, duty, A, 0.18);
     const tap = (1 - go) * Math.pow(Math.max(0, drift(i * 3.1, t, 0.7, 6)), 3) * 0.10;     // never quite still
-    let out = 0.56 + p.up * 0.08 * go, z = p.z * go + (front ? 0.36 : -0.34), y = -0.78 + p.y * go + tap;
-    if (front) { out -= rear * 0.10 + bite * 0.22; z += rear * 0.28 + bite * 0.62; y += rear * 0.95 + bite * 0.12; }
-    const r = Math.hypot(out, z), U = 0.52, F = 0.74, d = clamp(Math.hypot(r, y), 0.3, U + F - 0.01);
+    let out = l.out + p.up * 0.06 * go, z = p.z * go + l.ahead, y = -0.60 + p.y * go + tap;
+    if (front) { out -= rear * 0.10 + bite * 0.20; z += rear * 0.20 + bite * 0.46; y += rear * 0.80 + bite * 0.12; }
+    const r = Math.hypot(out, z), U = 0.44, F = 0.62, d = clamp(Math.hypot(r, y), 0.3, U + F - 0.01);
     const at = Math.atan2(r, -y), rise = Math.acos(clamp((U * U + d * d - F * F) / (2 * U * d), -1, 1));
     const fold = Math.PI - Math.acos(clamp((U * U + F * F - d * d) / (2 * U * F), -1, 1));
     l.hip.rotation.set(0, -l.sx * Math.atan2(z, out), l.sx * (at + rise), 'YXZ');
@@ -652,7 +652,7 @@ export function lumber(u, s, dt, scale = 1) {
   stepOn(u, s, v < 0.03 ? 0 : TAU * v / L);
   const c = u.stride / TAU, go = clamp(v / 0.4, 0, 1), t = s.t, A = Math.min(0.46, duty * L / 2), k = s.attack || 0;
   const back = k > 0 ? smooth(k / 0.45) * (1 - smooth((k - 0.50) / 0.12)) : 0;
-  const lunge = k > 0 ? smooth((k - 0.50) / 0.12) * (1 - smooth((k - 0.70) / 0.30)) : 0;
+  const lunge = k > 0 && !s.breathing ? smooth((k - 0.50) / 0.12) * (1 - smooth((k - 0.70) / 0.30)) : 0;
   const breath = Math.sin(t * 1.1), w = l => Math.sin(TAU * c - l) * go;
   u.torso.position.set(w(0) * 0.05, 1.10 + Math.sin(2 * TAU * c + 0.6) * 0.045 * go + breath * 0.015 - lunge * 0.10 + back * 0.06, lunge * 0.34 - back * 0.22);
   u.torso.rotation.set(-back * 0.10 + lunge * 0.10 + Math.sin(2 * TAU * c) * 0.015 * go, w(0) * 0.13, w(0.6) * 0.06);
@@ -660,7 +660,8 @@ export function lumber(u, s, dt, scale = 1) {
   // the head is held level and swings against the shoulders, looking for you
   u.neck.rotation.set(0.10 - back * 0.55 + lunge * 0.28 + breath * 0.02, -w(0.5) * 0.16 + drift(2, t, 3.5, 4) * 0.30 * (1 - go) * (k > 0 ? 0 : 1), -w(0) * 0.05);
   u.head.rotation.set(back * 0.30 - lunge * 0.30 - breath * 0.02 + Math.sin(2 * TAU * c - 1) * 0.03 * go, -w(0.9) * 0.10, 0);
-  u.jaw.rotation.x = 0.05 + Math.max(0, breath) * 0.05 + back * 0.62 + lunge * 0.10;
+  const fire = s.breathing ? smooth((k - 0.42) / 0.08) * (1 - smooth((k - 0.88) / 0.10)) : 0;
+  u.jaw.rotation.x = fire * 0.55 + 0.05 + Math.max(0, breath) * 0.05 + back * 0.62 + lunge * 0.10;
   u.tail.forEach((n, i) => n.rotation.set((i ? 0.045 : 0.13) - back * 0.05 + Math.sin(2 * TAU * c - i * 0.8) * 0.02 * go,
     w(0.9 + i * 0.62) * (0.15 + i * 0.03) + Math.sin(t * 0.9 - i * 0.7) * 0.07 * (1 - go * 0.6), 0));
   // near hind, near fore, off hind, off fore: a lizard's walk, one foot at a time

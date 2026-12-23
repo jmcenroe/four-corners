@@ -589,6 +589,17 @@ export function makeSmoke() {
   return g;
 }
 
+/** One piece of a draccus's breath. Blue, and not added to what is
+    behind it: over bright ground that came out white. */
+export function makeFlame() {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), new THREE.MeshBasicMaterial({
+    color: [0x1f55e8, 0x3f86ff, 0x9fd0ff][(Math.random() * 3) | 0],
+    transparent: true, opacity: 0.6, depthWrite: false,
+  }));
+  m.userData.fat = 0.6 + Math.random() * 0.7;      // no two tongues the same
+  return m;
+}
+
 export function makeSpiritOrb() {
   const g = new THREE.Group();
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 14), glow(0xffe9a8));
