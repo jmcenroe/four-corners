@@ -12,15 +12,16 @@
    ground, drop it where they slow down or pool. The result cuts
    real channels, branches them into dendritic networks, fans
    sediment where the channels flatten out, and sharpens the ridges
-   between. A thermal pass then topples anything steeper than rock
+   between. A field is N cells across and as many down as its length
+   makes it. A thermal pass then topples anything steeper than rock
    will stand at, which is where scree slopes come from.
    ============================================================ */
 
 /* Bilinear sample plus the gradient at the same point. Erosion needs
    both at sub-cell precision or the channels follow the grid. */
-function sampleGrad(h, N, px, pz) {
+function sampleGrad(h, N, H, px, pz) {
   const x = Math.min(N - 2, Math.max(0, px));
-  const z = Math.min(N - 2, Math.max(0, pz));
+  const z = Math.min(H - 2, Math.max(0, pz));
   const i = x | 0, j = z | 0;
   const fx = x - i, fz = z - j;
   const k = j * N + i;
@@ -76,18 +77,21 @@ export function hydraulic(h, N, opts = {}) {
     gravity = 5.0,
     radius = 3.2,
     rand = Math.random,
+    sea = -Infinity,          // rain that falls in the sea does no work, so it falls again
   } = opts;
 
-  const brush = makeBrush(radius);
+  const brush = makeBrush(radius), H = h.length / N;
 
   for (let d = 0; d < droplets; d++) {
-    let px = rand() * (N - 3) + 1;
-    let pz = rand() * (N - 3) + 1;
+    let px, pz, tries = 0;
+    do {
+      px = rand() * (N - 3) + 1; pz = rand() * (H - 3) + 1;
+    } while (h[(pz | 0) * N + (px | 0)] < sea && ++tries < 40);
     let dx = 0, dz = 0;
     let speed = 1, water = 1, sediment = 0;
 
     for (let life = 0; life < lifetime; life++) {
-      const s = sampleGrad(h, N, px, pz);
+      const s = sampleGrad(h, N, H, px, pz);
       // steer: keep some of the old heading, take the rest from the slope
       dx = dx * inertia - s.gx * (1 - inertia);
       dz = dz * inertia - s.gz * (1 - inertia);
@@ -95,9 +99,9 @@ export function hydraulic(h, N, opts = {}) {
       if (len < 1e-6) break;
       dx /= len; dz /= len;
       const nx = px + dx, nz = pz + dz;
-      if (nx < 1 || nx >= N - 2 || nz < 1 || nz >= N - 2) break;
+      if (nx < 1 || nx >= N - 2 || nz < 1 || nz >= H - 2) break;
 
-      const ns = sampleGrad(h, N, nx, nz);
+      const ns = sampleGrad(h, N, H, nx, nz);
       const dh = ns.height - s.height;
 
       // how much this droplet can hold at its current speed and volume
@@ -118,7 +122,7 @@ export function hydraulic(h, N, opts = {}) {
         for (let b = 0; b < brush.n; b++) {
           const ox = brush.offs[b * 2], oz = brush.offs[b * 2 + 1];
           const ii = s.i + ox, jj = s.j + oz;
-          if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+          if (ii < 0 || jj < 0 || ii >= N || jj >= H) continue;
           const k = base + oz * N + ox;
           const w = take * brush.wts[b];
           const amt = Math.min(h[k], w);
@@ -140,11 +144,11 @@ export function hydraulic(h, N, opts = {}) {
    and piles at the bottom, which is what puts scree under a cliff and
    gives mountains their straight-edged flanks. */
 export function thermal(h, N, { iterations = 22, talus = 0.62, rate = 0.42, cell = 1 } = {}) {
-  const maxDrop = talus * cell;
+  const maxDrop = talus * cell, H = h.length / N;
   const next = new Float32Array(h.length);
   for (let it = 0; it < iterations; it++) {
     next.set(h);
-    for (let j = 1; j < N - 1; j++) {
+    for (let j = 1; j < H - 1; j++) {
       for (let i = 1; i < N - 1; i++) {
         const k = j * N + i;
         const c = h[k];
@@ -175,17 +179,17 @@ export function flowMap(h, N) {
   // Flow only needs to be accurate enough to colour a valley floor, so it
   // runs on a half-resolution copy: sorting a million cells by height costs
   // more than the whole erosion pass does.
-  const M = N >> 1;
-  const coarse = new Float32Array(M * M);
-  for (let j = 0; j < M; j++) {
+  const H = h.length / N, M = N >> 1, L = H >> 1;
+  const coarse = new Float32Array(M * L);
+  for (let j = 0; j < L; j++) {
     for (let i = 0; i < M; i++) {
       const k = (j * 2) * N + i * 2;
       coarse[j * M + i] = (h[k] + h[k + 1] + h[k + N] + h[k + N + 1]) * 0.25;
     }
   }
 
-  const flow = new Float32Array(M * M).fill(1);
-  const idx = new Int32Array(M * M);
+  const flow = new Float32Array(M * L).fill(1);
+  const idx = new Int32Array(M * L);
   for (let i = 0; i < idx.length; i++) idx[i] = i;
   // bucket by height instead of comparing: 2048 buckets is plenty to get
   // the downhill ordering right, and it is a single linear pass
@@ -214,7 +218,7 @@ export function flowMap(h, N) {
   for (let n = 0; n < idx.length; n++) {
     const k = idx[n];
     const j = (k / M) | 0, i = k - j * M;
-    if (i < 1 || j < 1 || i >= M - 1 || j >= M - 1) continue;
+    if (i < 1 || j < 1 || i >= M - 1 || j >= L - 1) continue;
     let all = 0;
     for (let q = 0; q < 8; q++) {
       const d = (coarse[k] - coarse[k + near[q]]) * (q < 4 ? 1 : Math.SQRT1_2);
@@ -225,9 +229,9 @@ export function flowMap(h, N) {
 
   // back up to the full grid so callers can sample it like the height field
   // smoothly, or a stream comes back as a flight of eight-metre steps
-  const out = new Float32Array(N * N);
-  for (let j = 0; j < N; j++) {
-    const y = Math.max(0, Math.min(M - 1.001, j / 2 - 0.25)), sj = y | 0, fy = y - sj;
+  const out = new Float32Array(N * H);
+  for (let j = 0; j < H; j++) {
+    const y = Math.max(0, Math.min(L - 1.001, j / 2 - 0.25)), sj = y | 0, fy = y - sj;
     for (let i = 0; i < N; i++) {
       const x = Math.max(0, Math.min(M - 1.001, i / 2 - 0.25)), si = x | 0, fx = x - si, k = sj * M + si;
       out[j * N + i] = (flow[k] * (1 - fx) + flow[k + 1] * fx) * (1 - fy)
@@ -237,67 +241,3 @@ export function flowMap(h, N) {
   return out;
 }
 
-
-/* ============================================================
-   SEA — decide what is actually ocean.
-
-   Erosion leaves pits. Thousands of them, most a few metres
-   across, and every pit that happens to sit below zero fills with
-   water, which is why an eroded map renders as a field of
-   puddles rather than a coast.
-
-   Real water only sits where it cannot drain. So: flood inland
-   from the map edge across everything below sea level — that is
-   the ocean, and it gets a coastline. Every remaining hollow is
-   landlocked, and is judged on size: a big one is a lake and is
-   levelled to a single surface, a small one is a dent in a field
-   and is filled in.
-   ============================================================ */
-export function resolveWater(h, N, { sea = 0, minLake = 220, lift = 0.75 } = {}) {
-  const ocean = new Uint8Array(N * N);
-  const queue = new Int32Array(N * N);
-  let qa = 0, qb = 0;
-
-  const push = k => { if (!ocean[k] && h[k] < sea) { ocean[k] = 1; queue[qb++] = k; } };
-  for (let i = 0; i < N; i++) {
-    push(i); push((N - 1) * N + i); push(i * N); push(i * N + N - 1);
-  }
-  while (qa < qb) {
-    const k = queue[qa++];
-    const j = (k / N) | 0, i = k - j * N;
-    if (i > 0) push(k - 1);
-    if (i < N - 1) push(k + 1);
-    if (j > 0) push(k - N);
-    if (j < N - 1) push(k + N);
-  }
-
-  // every sub-sea cell the ocean could not reach belongs to a closed basin
-  const seen = new Uint8Array(N * N);
-  const basin = new Int32Array(N * N);
-  for (let start = 0; start < h.length; start++) {
-    if (ocean[start] || seen[start] || h[start] >= sea) continue;
-    let n = 0, ba = 0;
-    basin[n++] = start;
-    seen[start] = 1;
-    let deepest = h[start];
-    while (ba < n) {
-      const k = basin[ba++];
-      if (h[k] < deepest) deepest = h[k];
-      const j = (k / N) | 0, i = k - j * N;
-      const nb = [i > 0 ? k - 1 : -1, i < N - 1 ? k + 1 : -1, j > 0 ? k - N : -1, j < N - 1 ? k + N : -1];
-      for (const m of nb) {
-        if (m < 0 || seen[m] || h[m] >= sea) continue;
-        seen[m] = 1;
-        basin[n++] = m;
-      }
-    }
-    if (n >= minLake) {
-      // a lake: flatten its floor so it reads as one body of water
-      for (let x = 0; x < n; x++) h[basin[x]] = Math.max(h[basin[x]], deepest * 0.55);
-    } else {
-      // a dent: raise it out of the water entirely
-      for (let x = 0; x < n; x++) h[basin[x]] = sea + lift;
-    }
-  }
-  return ocean;
-}

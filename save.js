@@ -49,6 +49,44 @@ export function resettleWaystones(f, pois) {
   }
 }
 
+/* The whole world was laid out again when it was built on the map from the
+   book, and nothing in an older file is where it was. `land` in a file says
+   which layout it was last open on. These are where the ten stones stood
+   before, in `region` order, so a woken one can be told from its position. */
+export const LAND = 2;
+const OLD_STONES = [[-170, -470], [50, -390], [880, 20], [-380, -560], [820, -600],
+  [1360, -260], [-250, 1240], [1120, 380], [1440, -800], [-700, -1040]];
+
+/** Bring a file onto the land as it is now. True if it had to be carried
+    over from the old one: the stones stay woken and he stands by the one he
+    was nearest, but the map he had walked is a map of somewhere else. */
+export function resettle(f, pois) {
+  if (f.land === LAND) { resettleWaystones(f, pois); return false; }
+  const stones = pois.filter(p => p.kind === 'waystone').sort((a, b) => a.region - b.region);
+  const off = (x, z, i) => Math.hypot(x - OLD_STONES[i][0], z - OLD_STONES[i][1]);
+  /* A stone was nudged to high ground, up to 720 m from its place, so the
+     surest pairs are settled first and no stone is given out twice. */
+  const pairs = Object.keys(f.waystones).flatMap(id => {
+    const [, x, z] = id.split(':').map(Number);
+    return OLD_STONES.map((_, i) => ({ id, i, d: off(x, z, i) }));
+  }).sort((a, b) => a.d - b.d);
+  const done = new Set(), given = new Set();
+  f.waystones = {};
+  for (const { id, i } of pairs) {
+    if (done.has(id) || given.has(i)) continue;
+    done.add(id); given.add(i);
+    if (stones[i]) f.waystones[stones[i].id] = 1;
+  }
+  if (f.pos) {
+    let near = 0;
+    for (let i = 1; i < OLD_STONES.length; i++) if (off(...f.pos, i) < off(...f.pos, near)) near = i;
+    if (stones[near]) f.pos = [stones[near].x + 6, stones[near].z + 6];
+  }
+  f.seen = {}; f.trail = []; f.cleared = {};
+  f.land = LAND;
+  return true;
+}
+
 export const BLANK = () => ({
   name: '',
   used: false,
@@ -91,6 +129,7 @@ export const BLANK = () => ({
   draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld
   faeOpen: 0,
+  land: 0,              // which layout of the world this was last open on
   seed: 0,              // filled on the first start; the land is this number
   pos: null,
   yaw: 0,

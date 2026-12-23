@@ -12,17 +12,12 @@
    costs a texture read instead of a few thousand triangles.
    ============================================================ */
 
-import { ROAD, WORLD } from './world.js';
+import { PAVED, WORLD } from './world.js';
 
 const THREE = window.THREE;
 
-/* The road as shader uniforms: padded to a fixed length so the loop can
-   be unrolled. */
-const ROAD_UNIFORM = (() => {
-  const pts = ROAD.slice(0, 8).map(([x, z]) => new THREE.Vector2(x, z));
-  while (pts.length < 8) pts.push(pts[pts.length - 1].clone());
-  return pts;
-})();
+/* The roads as shader uniforms, one straight piece to each: from, to. */
+const ROAD_UNIFORM = PAVED.map(([a, b]) => new THREE.Vector4(...a, ...b));
 
 /* Tileable value noise: the lattice wraps at `period`, so the texture
    can repeat forever without a visible seam. */
@@ -679,7 +674,6 @@ export function triplanar(mat, kind) {
       s.uniforms.uPaveNrm = { value: tex.stone.normal };
       s.uniforms.uScale = { value: ground ? 0.42 : 1.6 };
       s.uniforms.uRoad = { value: ROAD_UNIFORM };
-      s.uniforms.uRoadN = { value: ROAD_UNIFORM.length - 1 };
       s.uniforms.uRoadOn = { value: ground ? 1.0 : 0.0 };
       s.uniforms.uTexAmt = { value: ground ? 0.92 : 0.62 };
       s.uniforms.uBumpAmt = { value: 0.7 };
@@ -701,19 +695,16 @@ export function triplanar(mat, kind) {
           uniform sampler2D uNearAlb, uNearNrm, uCliffAlb, uCliffNrm, uSoilAlb, uPaveAlb, uPaveNrm;
           uniform float uScale, uTexAmt, uRoadOn, uBumpAmt;
           uniform vec3 uCamPos;
-          uniform vec2 uRoad[8];
-          uniform int uRoadN;
+          uniform vec4 uRoad[${ROAD_UNIFORM.length}];
 
-          /* Distance to the one built road. Four segments is nothing to
+          /* Distance to the built roads. Two pieces is nothing to
              evaluate per fragment, and it is exact — no mask texture and
              no guessing from the colour, which previously paved every
              grey rock in the world. */
           float roadDistance(vec2 p) {
             float best = 1e9;
-            for (int i = 0; i < 7; i++) {
-              if (i >= uRoadN) break;
-              vec2 a = uRoad[i], b = uRoad[i + 1];
-              vec2 ab = b - a;
+            for (int i = 0; i < ${ROAD_UNIFORM.length}; i++) {
+              vec2 a = uRoad[i].xy, ab = uRoad[i].zw - a;
               float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0);
               best = min(best, distance(p, a + ab * t));
             }

@@ -1,0 +1,192 @@
+/* The land. Four files ask this of the four seeds everything here is measured
+   on, one each, so they run side by side: one seed cannot tell a plain from
+   a mountainside. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as W from '../world.js';
+import { hydraulic, thermal, flowMap } from '../erode.js';
+import { COAST, STONE_ROAD, onSheet } from '../atlas.js';
+import { resettleWaystones } from '../save.js';
+
+const STONES = ['IMRE', 'THE GREAT STONE ROAD', 'THE ELD', 'THE UNIVERSITY', 'LEVINSHIR',
+  'THE STORMWAL', 'TARBEAN', 'SEVEREN', 'HAERT', 'TREBON'];
+export const bake = async seed => {
+  W.reseed(seed);
+  await W.bakeTerrain(hydraulic, thermal, flowMap, null);
+};
+const { halfX, halfZ } = W.WORLD;
+export const field = () => Buffer.from(W.bakedField().data.buffer);
+
+export function checkLand(seed) {
+  test(`seed ${seed}`, async t => {
+    await bake(seed);
+    const pois = W.buildPOIs();
+    const of = kind => pois.filter(p => p.kind === kind);
+
+    await t.test('the ground is a number everywhere, with land and sea', () => {
+      let land = 0, all = 0;
+      for (let x = -halfX; x <= halfX; x += 40) for (let z = -halfZ; z <= halfZ; z += 40) {
+        const h = W.heightAt(x, z);
+        assert.ok(Number.isFinite(h), `height at ${x}, ${z} is ${h}`);
+        assert.ok(Number.isInteger(W.colorAt(x, z, h, W.slopeAt(x, z).steep)), `no colour at ${x}, ${z}`);
+        all++; if (h > W.WORLD.seaLevel) land++;
+      }
+      assert.ok(land / all > 0.55 && land / all < 0.75, `${(land / all * 100).toFixed(0)}% land`);
+    });
+
+    await t.test('it snows wherever the snow lies, and never on the towns', () => {
+      let white = 0;
+      for (let x = -halfX; x <= halfX; x += 40) for (let z = -halfZ; z <= halfZ; z += 40) {
+        const h = W.heightAt(x, z), f = W.snowfallAt(x, z, h);
+        assert.ok(f >= 0 && f <= 1, `snowfall ${f} at ${x}, ${z}`);
+        if (W.biomeAt(x, z, h, 0) === W.BIOME.SNOW) {
+          white++;
+          assert.equal(f, 1, `${f} of the fall is snow on white ground at ${x}, ${z}`);
+        }
+      }
+      assert.ok(white > 0, 'no snow anywhere');
+      for (const q of [...W.TOWNS, W.UNIVERSITY]) assert.ok(W.snowfallAt(q.x, q.z) < 0.5, `snow at ${q.name}`);
+    });
+
+    await t.test('every greystone stands, in the order saves and regions rely on', () => {
+      assert.deepEqual(of(W.POI.WAYSTONE).map(p => p.name), STONES);
+      of(W.POI.WAYSTONE).forEach((p, i) => assert.equal(p.region, i));
+    });
+
+    await t.test('a file that has woken every stone keeps all of them', () => {
+      const ids = of(W.POI.WAYSTONE).map(p => p.id).sort();
+      const f = { waystones: Object.fromEntries(ids.map(id => [id, 1])) };
+      resettleWaystones(f, pois);
+      assert.deepEqual(Object.keys(f.waystones).sort(), ids);
+    });
+
+    await t.test('every place is dry, and has an id of its own', () => {
+      assert.equal(new Set(pois.map(p => p.id)).size, pois.length);
+      for (const p of pois) if (p.kind !== W.POI.RUNE) assert.ok(p.y > W.WORLD.seaLevel, `${p.id} is at ${p.y}`);
+      assert.deepEqual(of(W.POI.TOWN).map(p => p.name), W.TOWNS.map(q => q.name));
+      assert.equal(of(W.POI.UNIVERSITY).length, 1);
+      assert.equal(of(W.POI.FAERING).length, 1);
+      const named = pois.filter(p => p.title).map(p => p.title);
+      assert.equal(new Set(named).size, named.length, 'two places share a name');
+    });
+
+    await t.test('the University hill can be walked up from the bridge', () => {
+      const U = W.UNIVERSITY, B = W.BRIDGE, far = Math.hypot(B.x - U.x, B.z - U.z);
+      const h = d => W.heightAt(U.x + (B.x - U.x) / far * d, U.z + (B.z - U.z) / far * d);
+      for (let d = U.flat; d < U.foot; d += 4) {
+        const g = Math.abs(h(d + 4) - h(d)) / 4;
+        assert.ok(g < 1.15, `a grade of ${g.toFixed(2)} at ${d} m from the top`);
+      }
+    });
+
+    await t.test('nothing is built on the road, or in a town that did not ask for it', () => {
+      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE];
+      for (const p of pois) if (!free.includes(p.kind)) {
+        assert.ok(W.roadDist(p.x, p.z) >= 24, `${p.id} is on the road`);
+        assert.ok(W.townDist(p.x, p.z) >= 12, `${p.id} is in a town`);
+      }
+      for (const p of of(W.POI.WAYSTONE)) assert.ok(W.roadDist(p.x, p.z) > 12, `${p.name} is on the road`);
+    });
+
+    await t.test('every town and greystone is on one piece of land', () => {
+      const st = 8, n = Math.floor(halfX * 2 / st), m = Math.floor(halfZ * 2 / st);
+      const at = (x, z) => Math.round((z + halfZ) / st) * n + Math.round((x + halfX) / st);
+      const seen = new Uint8Array(n * m), todo = [at(W.IMRE.x, W.IMRE.z)];
+      while (todo.length) {
+        const k = todo.pop(), i = k % n, j = Math.floor(k / n), x = -halfX + i * st, z = -halfZ + j * st;
+        if (seen[k] || i < 1 || j < 1 || i > n - 2 || j > m - 2 || W.heightAt(x, z) <= W.WORLD.seaLevel) continue;
+        seen[k] = 1;
+        todo.push(k - 1, k + 1, k - n, k + n);
+      }
+      for (const p of [...of(W.POI.TOWN), ...of(W.POI.WAYSTONE)]) assert.ok(seen[at(p.x, p.z)], `${p.name} is cut off by water`);
+    });
+
+    await t.test('the Great Stone Road is straight, from the Stormwal to the bridge, and dry', () => {
+      const { line } = W.ROADS[0], [a, b] = STONE_ROAD.map(p => onSheet(...p));
+      assert.equal(line.length, 2);
+      for (const p of [a, b]) assert.ok(W.roadProject(p.x, p.z).dist < 0.5);
+      let wet = 0;
+      for (let s = 0; s < W.ROAD_LENGTH; s += 4) {
+        const p = W.roadPointAt(s);
+        if (W.heightAt(p.x, p.z) > W.WORLD.seaLevel) continue;
+        wet++;
+        assert.ok(Math.abs(s - W.BRIDGE.s) < W.BRIDGE.half - 4, `water on the road ${s} m along`);
+      }
+      assert.ok(wet > 3, 'the bridge crosses no water');
+      for (const e of [-1, 1]) assert.ok(Math.abs(W.roadHeightAt(W.BRIDGE.s + e * W.BRIDGE.half) - W.BRIDGE.deck) < 0.05, 'a step onto the bridge');
+    });
+
+    await t.test('the bridge stands high over a canyon, with rock at both ends', () => {
+      const B = W.BRIDGE, { dx, dz } = W.roadPointAt(B.s), h = (on, off) => W.heightAt(B.x + dx * on - dz * off, B.z + dz * on + dx * off);
+      assert.ok(B.half * 2 > 61, 'under two hundred feet');
+      for (const off of [-12, 0, 12]) {
+        assert.ok(h(0, off) < W.WORLD.seaLevel, `no water ${off} m from the middle`);
+        for (const e of [-1, 1]) {
+          assert.ok(h(e * 48, off) > B.deck - 5, `the rim is at ${h(e * 48, off).toFixed(1)}`);
+          assert.ok(h(e * 25, 0) < B.deck - 8, 'the canyon has filled up under the bridge');
+        }
+      }
+      for (const e of [-1, 1]) for (const on of [-1, 0, 1, 3]) assert.ok(Math.abs(h(e * (B.half + on), 0) - B.deck) < 0.35, 'a step onto the bridge');
+    });
+
+    await t.test('the crest of the bridge is where the Archives come into view', () => {
+      const B = W.BRIDGE, U = W.UNIVERSITY, far = Math.hypot(B.x - U.x, B.z - U.z), roof = W.heightAt(U.x, U.z) + U.tall;
+      const y = d => { const p = W.roadPointAt(B.s + d); return Math.abs(d) < B.half ? B.deck + W.bridgeRise(d) : W.heightAt(p.x, p.z); };
+      assert.ok(W.roadPointAt(0).dz * (B.x - U.x) - W.roadPointAt(0).dx * (B.z - U.z) < 3, 'the University stands to one side of the bridge');
+      // the lowest thing over the University that an eye `d` metres short of the crest can see
+      const seen = d => {
+        const eye = y(d) + 1.7;
+        let m = -9;
+        for (let q = d - 2; q > -B.half; q -= 2) m = Math.max(m, (y(q) - eye) / (d - q));
+        return eye + m * (d + far);
+      };
+      assert.ok(roof - seen(0) > 30, 'the Archives cannot be seen from the crest');
+      for (let d = 30; d <= 300; d += 10) assert.ok(roof - seen(d) < 6, `${(roof - seen(d)).toFixed(0)} m of the Archives show ${d} m short of the crest`);
+    });
+
+    await t.test('the coast is where the map draws it', () => {
+      // points well clear of any shore, by the rings themselves
+      const inside = (u, v) => COAST.reduce((n, ring) => n + ring.filter((a, i) => {
+        const b = ring[(i + 1) % ring.length];
+        return (a[1] > v) !== (b[1] > v) && u < a[0] + (v - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+      }).length, 0) & 1;
+      let far = 0, wrong = 0;
+      for (let u = 20; u < 1860; u += 20) for (let v = 20; v < 1270; v += 20) {
+        const { x, z } = onSheet(u, v);
+        if (Math.abs(W.shoreAt(x, z)) < 80) continue;
+        far++;
+        if ((W.heightAt(x, z) > W.WORLD.seaLevel) !== !!inside(u, v)) wrong++;
+      }
+      assert.ok(far > 3000 && wrong === 0, `${wrong} of ${far} points are on the wrong side of the shore`);
+    });
+
+    await t.test('the palace stair at Severen meets both streets', () => {
+      const T = of(W.POI.TOWN).find(p => p.name === 'SEVEREN'), S = W.SHEER, a = T.gateYaw;
+      // walk it from the street below to the one above, a hand at a time
+      const at = v => { const z = -T.radius * 1.5 * 0.06 - v; return [T.x + z * Math.sin(a), T.z + z * Math.cos(a)]; };
+      let last = W.heightAt(...at(-S.RUN - 2)), most = 0;
+      const { foot, head } = W.flightEnds();
+      for (let v = -S.RUN - 2; v <= S.RUN + 2; v += 0.1) {
+        const y = W.heightAt(...at(v));
+        most = Math.max(most, Math.abs(y - last)); last = y;
+        const on = W.flightAt(...at(v));
+        if (Math.abs(Math.abs(v) - S.RUN) > 0.01) assert.equal(on !== null, Math.abs(v) < S.RUN, `${v.toFixed(1)} m along`);
+      }
+      assert.ok(head - foot > 3.5 && head - foot < 6.5, `it climbs ${(head - foot).toFixed(2)} m`);
+      assert.ok(most < 0.2, `there is a drop of ${most.toFixed(2)} m on it`);
+    });
+
+    await t.test('the road is one a cart can take, and meets Tarbean and Atur level', () => {
+      let worst = 0;
+      for (let s = 0; s + 10 < W.ROAD_LENGTH; s += 10) {
+        worst = Math.max(worst, Math.abs(W.roadHeightAt(s + 10) - W.roadHeightAt(s)) / 10);
+      }
+      assert.ok(worst <= 0.0851, `steepest grade ${(worst * 100).toFixed(2)}%`);
+      for (const town of W.TOWNS.filter(q => q.meetsRoad)) {
+        const p = W.ROADS.find(q => q.name === town.meetsRoad), at = p.at(p.project(town.x, town.z).s);
+        const step = Math.abs(W.heightAt(at.x, at.z) - town.base);
+        assert.ok(step < 1, `${step.toFixed(2)} m between the street and the floor of ${town.name}`);
+      }
+    });
+  });
+}

@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, ROAD, ELD, TOWNS, eldDepth } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
 
@@ -1461,7 +1461,7 @@ export function makeRocks(scene, gradient) {
         const z = cz * c + hash2(cx, cz + i, 911) * c;
         const h = heightAt(x, z);
         if (h < 1.4) continue;
-        if (townDist(x, z) < 2) continue;      // they were cleared for the streets
+        if (townDist(x, z) < 2 || roadDist(x, z) < 8) continue;      // cleared for the streets and the road
         const sl = slopeAt(x, z, 3).steep;
         if (sl > 0.62) continue;
         const v = 0.8 + hash2(cx + i, cz - i, 1013) * 0.4;
@@ -1492,8 +1492,9 @@ export function makeKerbs(scene) {
   const mat = surface({ vertexColors: true, kind: 'rock', grain: 0.5 });
   const items = [];
   const STEP = 3.4, HALF = 4.6;
-  for (let s = 0; s < ROAD.length - 1; s++) {
-    const [ax, az] = ROAD[s], [bx, bz] = ROAD[s + 1];
+  const pieces = PAVED;
+  for (let s = 0; s < pieces.length; s++) {
+    const [[ax, az], [bx, bz]] = pieces[s];
     const dx = bx - ax, dz = bz - az;
     const len = Math.hypot(dx, dz);
     const ux = dx / len, uz = dz / len;
@@ -1504,7 +1505,8 @@ export function makeKerbs(scene) {
         const x = ax + ux * d + nx * side * (HALF + jitter);
         const z = az + uz * d + nz * side * (HALF + jitter);
         const h = heightAt(x, z);
-        if (h < 1.6) continue;
+        // none in the river, none across the mouth of the other road
+        if (h < 1.6 || roadDist(x, z) < HALF - 0.8) continue;
         items.push({ x, y: h - 0.12, z, side, seed: hash2(Math.round(d), s + side, 131) });
       }
     }
@@ -1790,10 +1792,7 @@ export function makeBushes(scene, gradient) {
           const b = biomeAt(x, z, h, sl);
           if (!sp.biomes.includes(b)) continue;
           let d = sp.d * sp.weight(h);
-          if (sp.eld) {
-            const e = Math.hypot(x - ELD.x, z - ELD.z);
-            if (e < ELD.r) d *= 1 + (sp.eld - 1) * (1 - e / ELD.r);
-          }
+          if (sp.eld) d *= 1 + (sp.eld - 1) * eldDepth(x, z);
           if (sp.newarre && newarre) {
             const n = Math.hypot(x - newarre.x, z - newarre.z);
             d *= n < 160 ? sp.newarre * (1 - n / 160) + 1 : 1;

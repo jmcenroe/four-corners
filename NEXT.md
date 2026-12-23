@@ -49,144 +49,21 @@ takes one measure of Alar and a large sum in place of four measures.
 
 ## 2. The world map as the books draw it — done
 
-**The compression, decided once:** the real Four Corners is
-continental and this is a 4.2 km square with an 1850 m playable
-radius, so **one kilometre of map stands for roughly two hundred of
-world**. Everything is placed to keep the *relationships* true — what
-is near what, what is on which side of what, what you must cross to
-get there — and nothing is placed to keep a distance true, because at
-this scale no distance can be.
+The world is the map in the front of the books, plotted from J's photo of
+it into `atlas.js`: 8.4 km by 5.7, the same shape in every file. Before
+this it was a round island with the places in roughly the right relation.
 
-North is -z, east is +x, the handedness the compass already used.
+**Still open:**
 
-- **The Commonwealth** runs north to south down the west-centre:
-  Trebon at the top, the University and Imre in the middle, Tarbean on
-  the coast at the bottom. The University sits across the Omethi from
-  Imre and is deliberately *not* on the road — the only way over is
-  the bridge, which is item 4.
-- **The Aturan Empire** holds the middle, between the Commonwealth
-  and the Eld, with Atur on the road through it.
-- **Vintas** is south-east: the Eld above it, Severen, Renere, and
-  Newarre off in its far corner.
-- **Ademre is the Stormwal**, not a country behind it — the books
-  have the Adem living high in those mountains, with Haert up among
-  them.
-- **Ceald, Modeg, the Small Kingdoms and Yll** exist as regions that
-  bend the climate, each with a name or two on the map and nothing
-  built in them yet.
-
-### The correction: the world was mirrored
-
-This was all written down as done and then checked against the map in
-the front of the books, and the eastern half of it was back to front.
-
-- **The Stormwal ran down the WEST.** It is the eastern edge of the
-  Four Corners — the wall everything stops at — and the west is open
-  water. Ademre and Haert went with it, which put the Adem on the
-  wrong side of the world from Vintas.
-- **Modeg was north-west.** It belongs north and east, over the top
-  of the Eld, with Cershaen in it.
-- **The Aturan Empire did not exist at all**, which left the Great
-  Stone Road crossing four hundred miles of nobody's country between
-  Imre and the Eld. It is the single largest thing on the eastern
-  page of the map.
-- **The Small Kingdoms did not exist either** — the broken-up country
-  south of the Eld.
-- **Ten places had names in the books and nothing here**: Atur,
-  Anilin, Tinue, Renere, Cershaen, Ralien, Hallowfell, Junpui, and
-  the Centhe Sea as a label rather than just a direction.
-
-What moved: `STORMWAL` to x +1420, the Ademre and Haert masks and the
-Haert greystone with it, Modeg to x +860, Severen south off the road,
-and the road extended east through Anilin and Atur. Atur is a built
-town; Tinue was one for a day and is not (see below); the rest are
-entries in `PLACES`, which is names and positions with nothing
-standing on them yet. The greystone list was **not** reordered — a
-waystone's `region` is its index — so the two that
-were on the wrong side of the world kept their places in the list and
-only changed coordinates.
-
-**Nations are a mask, not a hope.** `NATIONS` in `world.js` holds
-elliptical regions — the Commonwealth is long north-south, so a disc
-wide enough to hold both Trebon and Tarbean would have swallowed half
-the map. Each one pulls temperature and moisture toward what it ought
-to be, strongly at its heart and not at all past its edge, and noise
-decides everything inside that. Before this, the Commonwealth came out
-desert on some seeds. `nationAt()` is also what `money.js`
-`coinageAt()` now reads, replacing the `x > 300` guess that stood in
-for a map.
-
-**The Stormwal is real terrain.** It is built in `rawHeight` rather
-than `carveLandmarks` so the rain cuts valleys into it — a range that
-has never been eroded reads as a wall of clay. Spine 130-234 m,
-snow-capped, and it is the reason Ademre is a different country rather
-than a different county.
-
-**Also fixed:** the University stood at 196 m, which tripped the snow
-line, so it had always been a snowbound campus. Its own hill is now
-exempt from that rule the way the Eld is.
-
-**The map screen is drawn, not shaded.** It is built from the same
-height field as the world and inked rather than coloured: paper
-grain, hillshade as shading, hachures on anything steep, contours
-every 22 m, ruled hatching for the sea and an ink line along every
-coast. Unsurveyed country goes back to **bare paper** rather than
-black — a cartographer leaves what he never saw empty, and the few
-marks that are there read louder for the space around them.
-
-Lettering is placed in one pass at the end, strongest first, and
-anything that would land on a name already down is dropped: built
-places, then greystones, then countries — which hunt up and down
-their own length for clear paper rather than being dropped, because a
-region can be lettered off-centre without lying. Sideways they stay
-put; sliding one far enough to find room wrote ADEMRE across the Eld.
-
-### Tinue, and why the east holds no fifth town
-
-Tinue was built at the Stormwal's foot and taken out again. Measured
-across four seeds, its footprint fell 120 m on one and 94 m on
-another, with 4 m² of pad and the centre 22-30 m below its own
-terrace: a terrace plan on a mountainside.
-
-That is this layout's doing. Putting the Stormwal where the books put
-it filled the country east of the Eld with mountain. Every site in the
-eastern half that clears the 6 m pad floor on all four seeds was
-searched; the flattest still fell 52 m across a footprint, against
-Severen's 6. So Tinue is a name in `PLACES` and the road ends at
-Severen again.
-
-**A road must stop at a town's gate, not in its middle.** `gradeRoad`
-runs after the town flatten and cuts the carriageway through whatever
-it crosses, so a polyline ending at a town centre trenches that town's
-own floor. Ending it at Severen's centre cost Severen its pad on two
-seeds of four — 0x6 and 2x4 m of flat, 38 and 24 m of fall, and steps
-of 11.6 and 10.2 m between street and floor. Ending it 140 m short,
-outside the flattened region, gives steps of -0.4, -0.1, -0.7 and
--2.5 m and the pad back on three seeds of four.
-
-Tarbean had the same trench, being a terminus too: the floor stood
-2.8, -2.0, -4.3 and 8.6 m off the street on seeds 20261204, 12345, 777
-and 20260101. **Fixed** by grading the road to meet the pad
-(`meetsRoad` in `world.js`): 0.2 m or less on all four. Ending the road
-at the gate was tried first and only moved the step outside it.
-
-**Severen still has that slope outside its gate.** Between the road's
-end and the town floor the ground falls 40 m on the default seed, at up
-to 61 degrees. The same fix there damages Atur, so it needs its own
-answer.
-
-**`WORLD.maxHeight` is gone.** Nothing read it — its only occurrence
-in the repository was its own definition — and it claimed 260 m where
-the baked field reaches 303.5, 321.4, 330.8 and 348.8 m on the four
-seeds measured. A figure that moves fifty metres with the dice cannot
-be a constant.
-
-**Still open:** nothing is *built* in Ceald, Modeg, the Small
-Kingdoms or Yll — they are climate, a mask and a label. Atur meets
-the 6 m pad floor on two seeds of four and has no pad to speak of on
-one; it stays walkable, so it is not the island Newarre was. Tarbean's
-coast follows wherever the seed's ocean lands, so on an unlucky seed
-the port could end up short of the water.
+- **Nothing is built in Ceald, Modeg, the Small Kingdoms, Ademre or Yll.**
+  They are land, a climate, a label, and whatever delves, camps and inns
+  the dice put there. Yll and the islands can only be swum to.
+- **Severen and Newarre are 1.7 and 1.9 km from the road**, and no road goes
+  to them. The map draws none.
+- **Building the land takes three and a half times as long as it did**: 8.1 s
+  against 2.3 in Node on seed 777. Not timed on a phone.
+- **Where countries end is a guess.** The map draws no borders; `NATIONS` are
+  ellipses round the names.
 
 ---
 
@@ -215,51 +92,13 @@ room builder taking a shape and exits.
 
 ---
 
-## 4. Stonebridge — attempted, backed out, and what was learned
+## 4. The Great Stone Bridge — done
 
-**Status:** built once, reverted. The machinery worked; the course
-did not, and a broken river is worse than none.
-
-**What worked and is worth rebuilding:**
-
-- Carving a channel into the baked field, cut *before* `gradeRoad` as
-  this file warned. Water surface from a station profile with a
-  one-way sweep so it never climbs — `gradeRoad`'s trick with the
-  constraint changed from "no steep grade" to "no uphill".
-- A river water surface that is **not** the sea plane. The sea is one
-  plane at one height and a river is not; it wants a ribbon along the
-  centreline, each vertex carrying its own surface height and depth,
-  shaded by the sea's own shader compiled with a `RIVER_DEPTH` define
-  so depth comes off the vertex instead of the heightmap.
-- `gradeRoad` must skip its earthworks across the span, or it fills
-  the channel straight back in at the one place the road crosses it.
-  That is what the bridge is for.
-- The crossing point found from the two polylines rather than written
-  down, so moving either moves the bridge.
-
-**Three things that went wrong, in order:**
-
-1. **The road was routed over the University's hill.** It was a
-   plateau 240 m across and 196 m high — wider than the gap between
-   it and Imre — so the road had nowhere to run that was not on top
-   of it, and the grade limiter cut a hundred-metre trench through
-   the campus. The hill wants to be a hill: about 145 m across and
-   130 high, with the road passing its foot.
-2. **The channel was drawn by hand** and ran across ridges. Forcing a
-   never-climbing surface over ground that climbs gives a slot
-   seventy metres deep with vertical sides. This file already said
-   to use `FLOW`; I did not, and that was the mistake.
-3. **Tracing downhill is right but not sufficient.** A steepest-
-   descent walk from a source does follow real valleys and gives a
-   2-6 m bank, but it stops in the first closed basin — 282 m from
-   the source and still 59 m above the sea. Reaching the coast needs
-   the depressions filled or breached first (priority-flood over the
-   field, then descend the filled surface). **Start there.**
-
-**Also worth knowing:** `traceRiver` needs a turn cost *added* to make
-it run straight, and a hard "must descend or stop" test. Without the
-latter it takes the least-uphill step forever and wanders a plateau
-for eight kilometres.
+It stands where the Great Stone Road meets the Omethi: one arch over a canyon, and you
+can walk over it and swim under it. The river lies at sea level from its lake
+to the Reft. A river that falls, with its own surface, was tried once and
+taken out: a channel has to follow the drainage (fill the hollows first, then
+descend), or it is a slot seventy metres deep across a ridge.
 
 ---
 

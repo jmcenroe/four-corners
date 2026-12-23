@@ -6,8 +6,8 @@
    ============================================================ */
 
 import {
-  WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, PLATEAU,
-  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROAD, townEdge,
+  WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
+  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, bridgeRise, bridgeSlope, townEdge,
   eldDepth, FAE_RING, levelSites, bakedField,
 } from './world.js';
 
@@ -31,7 +31,7 @@ const facesDownhill = (() => {
     return cache[kind];
   };
 })();
-import { hydraulic, thermal, flowMap, resolveWater } from './erode.js';
+import { hydraulic, thermal, flowMap } from './erode.js';
 import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.js';
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
@@ -40,7 +40,7 @@ import {
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
-  makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
+  makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
@@ -54,7 +54,7 @@ import { letGo, rehearse, ask } from './stage.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, AIR } from './look.js';
 import { setTextureAniso } from './textures.js';
 import * as Money from './money.js';
-import { SaveStore, BLANK, resettleWaystones } from './save.js';
+import { SaveStore, BLANK, LAND, resettle } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
 const THREE = window.THREE;
@@ -406,6 +406,8 @@ const CLIMB_SPEED = 2.6, SWIM_SPEED = 4.2;
 const SWIM_IN = 1.15, SWIM_OUT = 1.0;
 const STAM_SPRINT = 0.26, STAM_CLIMB = 0.13, STAM_GLIDE = 0.055, STAM_SWIM = 0.08;
 const STAM_REGEN = 0.42, STAM_JUMP_CLIMB = 0.22, STAM_SPIN = 0.5;
+const RIM = 90;                       // the land runs on off the sheet: this far short of the edge he stops
+const SURVEYED = 10;                  // how far round a woken stone the map fills in, in cells of 128 m
 const PLAYER_R = 0.42, EYE = 1.5;
 
 const WEAPONS = [
@@ -986,7 +988,7 @@ export class Game {
     this.enemies = [];
     this.travellers = [];
     this.townsfolk = [];
-    this.roadPoints = ROAD;   // the minimap draws it as a line
+    this.roads = ROADS.map(r => r.line);   // the maps draw them
     this.projectiles = [];
     this.effects = [];
     this.pickups = [];
@@ -1075,7 +1077,7 @@ export class Game {
       this.player.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(this.player);
       this.p = {
-        x: PLATEAU.x, y: 0, z: PLATEAU.z + 40, vx: 0, vy: 0, vz: 0,
+        x: START.x, y: 0, z: START.z, vx: 0, vy: 0, vz: 0,
         yaw: 0, speed: 0, grounded: true, state: 'idle', phase: 0,
         attackT: 0, combo: 0, chargeT: 0, drawn: false, weapon: 'sword',
         invuln: 0, hurtT: 0, climbT: 0, gliding: false, swimming: false,
@@ -1148,11 +1150,13 @@ export class Game {
       /* Even a graded road has grades on it, and a loaded cart feels
          them. The whole party takes the pace of the line it is on. */
       const here = roadPointAt(tr.s);
-      const sl = slopeAt(here.x, here.z, 1.2);
+      // on the bridge it is the paving that counts, not the bed of the river
+      const up = bridgeGrade(tr.s);
+      const sl = up ? bridgeSlope(tr.s) : slopeAt(here.x, here.z, 1.2);
       const grade = gradeMul(sl, here.dx * tr.dir, here.dz * tr.dir, tr.load || 1);
       const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * tr.hold * grade;
       // what the road is doing underfoot, for the pitch below
-      tr.pitch = Math.atan(-(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
+      tr.pitch = Math.atan(up ? up * tr.dir : -(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
       tr.s += tr.dir * pace * dt;
       /* The road runs out at a town. They stand there until nobody is
          looking and the other side is clear, and then they are on their
@@ -1580,8 +1584,8 @@ export class Game {
     await stage('surveying the Four Corners', () => {});
     await bakeTerrain(hydraulic, thermal, flowMap, label => {
       if (step) this.ui.loadStep ? this.ui.loadStep(label) : null;
-    }, resolveWater);
-    this.heightmap = await stage('drawing the map', () => buildHeightmap(512));
+    });
+    this.heightmap = await stage('drawing the map', () => buildHeightmap());
     this.pois = await stage('setting the waystones', () => buildPOIs());
 
     /* Dig the building sites. A prop with a flat base needs flat
@@ -1682,7 +1686,7 @@ export class Game {
       ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
       makeTraveller(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), makeStatue(),
-      makeCamp(), makeInn(), makeUniversity(), makeFaeRing(FAE_RING.r),
+      makeCamp(), makeInn(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
     ];
@@ -1725,13 +1729,15 @@ export class Game {
       });
       this.ui.hideLoading();
     }
-    resettleWaystones(this.f, this.pois);
+    if (!this.f.used) this.f.land = LAND;
+    const moved = resettle(this.f, this.pois);
+    if (moved) for (const q of this.pois) if (this.f.waystones[q.id]) this.revealAround(q.x, q.z, SURVEYED);
     if (!this.f.used) {
       this.f.name = (name || 'KVOTHE').toUpperCase().slice(0, 10);
       this.f.used = true;
-      this.f.pos = [PLATEAU.x, PLATEAU.z + 40];
+      this.f.pos = [START.x, START.z]; this.f.yaw = START.yaw;
     }
-    const pos = this.f.pos || [PLATEAU.x, PLATEAU.z + 40];
+    const pos = this.f.pos || [START.x, START.z];
     this.p.x = pos[0]; this.p.z = pos[1];
     this.p.y = heightAt(this.p.x, this.p.z) + 0.2;
     this.p.vx = this.p.vy = this.p.vz = 0;
@@ -1770,7 +1776,8 @@ export class Game {
     this.audio.init();
     this.audio.setMood(this.sky.isNight ? 'night' : 'field');
     this.save();
-    this.ui.toast('THE ROAD IS OPEN, ' + this.f.name);
+    this.ui.toast(moved ? 'THE MAP HAS BEEN DRAWN AGAIN, ' + this.f.name + '. YOUR WAYSTONES CAME WITH IT'
+      : 'THE ROAD IS OPEN, ' + this.f.name);
   }
 
   /** `dying` keeps the last safe place on file, since that is where you
@@ -1813,7 +1820,7 @@ export class Game {
     for (const poi of this.pois) {
       const d = Math.hypot(poi.x - px, poi.z - pz);
       const range = poi.kind === POI.UNIVERSITY ? FAR : poi.kind === POI.TOWN ? 900
-        : poi.kind === POI.WAYSTONE ? 1500 : RANGE;
+        : poi.kind === POI.WAYSTONE ? 1500 : poi.kind === POI.BRIDGE ? 1200 : RANGE;
       if (d > range) continue;
       wanted.add(poi.id);
       if (this.propNodes.has(poi.id)) continue;
@@ -1916,7 +1923,8 @@ export class Game {
       case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
       case POI.CAMP: obj = makeCamp(); break;
       case POI.INN: obj = modelFor('inn') || makeInn(); break;
-      case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(); break;
+      case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(UNIVERSITY.tall); break;
+      case POI.BRIDGE: obj = makeBridge(BRIDGE, bridgeRise); break;
       case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
       case POI.TOWN: {
         /* The plan asks for the ground in its own space and is turned to
@@ -1943,8 +1951,8 @@ export class Game {
 
     /* Lie it on the ground rather than insisting the ground lie flat.
 
-       This is the part levelling could never do. The field is a 1024
-       grid over 4.2 km, so a cell is four metres: a ledge the size of
+       This is the part levelling could never do. A cell of the field is
+       four metres: a ledge the size of
        a five-metre slab spans barely one of them and bilinear
        sampling puts the slope straight back under it. Making the pad
        big enough to beat that means a terrace far wider than the
@@ -2708,8 +2716,8 @@ export class Game {
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.wetT = Math.max(0, p.wetT - dt);
 
-    const gy = this.standAt(p.x, p.z);
-    const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : slopeAt(p.x, p.z, 1.2);
+    const gy = this.standAt(p.x, p.z, p.y);
+    const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : this.slopeUnder(p.x, p.z, p.y);
     /* Depth below the waterline, which is WORLD.seaLevel and not zero.
        Measuring from zero meant the swim test could never fire: inside
        the playable radius the ground never goes below it. */
@@ -2798,9 +2806,9 @@ export class Game {
           p.y += 1.5; p.vy = 4.2;
           this.audio.sfx('jump');
         }
-        const nowGround = this.standAt(p.x, p.z);
+        const nowGround = this.standAt(p.x, p.z, p.y);
         if (p.y <= nowGround + 0.05) { p.state = 'idle'; p.y = nowGround; }
-        if (slopeAt(p.x, p.z, 1.2).steep < 0.5 && p.y > nowGround + 0.3) {
+        if (this.slopeUnder(p.x, p.z, p.y).steep < 0.5 && p.y > nowGround + 0.3) {
           // reached the lip: step over
           p.state = 'idle';
         }
@@ -3051,7 +3059,7 @@ export class Game {
     p.y += p.vy * dt - 0.5 * g * dt * dt;
     p.vy -= g * dt;
 
-    const groundNow = this.standAt(p.x, p.z);
+    const groundNow = this.standAt(p.x, p.z, p.y);
 
     /* Ground snapping. Running downhill, the land drops away about ten
        times faster than gravity can pull you into it over the first
@@ -3186,7 +3194,7 @@ export class Game {
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
 
     // the land under each foot, relative to the land under the body
-    const under = (fx, fz) => this.footAt(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy) - p.y;
+    const under = (fx, fz) => this.footAt(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy, p.y) - p.y;
     /* A foot is as long as a step is deep. Where the ground breaks under it,
        toe, heel and sole all have to clear the highest of it. */
     const lift = (fx, fz) => {
@@ -3224,7 +3232,7 @@ export class Game {
       of anything solid, and not on a face he would slide off. Where he
       already is counts however steep it is. */
   standingGround(x, z) {
-    const spot = [0, 0], lim = WORLD.extent * 0.48;
+    const spot = [0, 0], limX = WORLD.halfX - RIM, limZ = WORLD.halfZ - RIM;
     const clear = (px, pz) => {
       if (heightAt(px, pz) < WORLD.seaLevel - 0.3) return false;
       return this.pushOutOfSolids(px, pz, PLAYER_R, spot) && Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
@@ -3234,7 +3242,7 @@ export class Game {
       const n = Math.max(8, Math.round(TAU * r / (r < 60 ? 2 : 6)));
       for (let i = 0; i < n && !found; i++) {
         const px = x + Math.cos(i / n * TAU) * r, pz = z + Math.sin(i / n * TAU) * r;
-        if (Math.abs(px) > lim || Math.abs(pz) > lim) continue;
+        if (Math.abs(px) > limX || Math.abs(pz) > limZ) continue;
         if (heightAt(px, pz) < WORLD.seaLevel - 0.3 || slopeAt(px, pz, 2).steep > 0.18) continue;
         if (clear(px, pz)) found = [px, pz];
       }
@@ -3252,7 +3260,7 @@ export class Game {
 
   moveWithCollision(dt) {
     const p = this.p, at = this._pp || (this._pp = [0, 0]);
-    const dx = p.vx * dt, dz = p.vz * dt, lim = WORLD.extent * 0.48;
+    const dx = p.vx * dt, dz = p.vz * dt, limX = WORLD.halfX - RIM, limZ = WORLD.halfZ - RIM;
     /* A swing needs room. The blade reaches a metre and a half and would go
        through the wall he is facing, so he gives ground as he starts one. */
     const swinging = p.state === 'attack' || p.state === 'spin' || p.state === 'charge';
@@ -3263,8 +3271,8 @@ export class Game {
     for (let i = 0; i < n; i++) {
       at[0] = x + dx / n; at[1] = z + dz / n;
       const [ax, az] = at;
-      let ok = this.pushOutOfSolids(ax, az, p.room, at);
-      if (!ok) ok = this.pushOutOfSolids(ax, az, PLAYER_R, at);
+      let ok = this.pushOutOfSolids(ax, az, p.room, at, p.y);
+      if (!ok) ok = this.pushOutOfSolids(ax, az, PLAYER_R, at, p.y);
       drag = this.drag;
       if (!ok) break;                       // no room there: he stays where he was
       /* People and animals take up room. Walking clean through a traveller
@@ -3274,8 +3282,8 @@ export class Game {
         const d = Math.hypot(mx, mz);
         if (d > 1e-4 && who.bulk && !who.box) this.jostle(who, -mx / d, -mz / d);
       });
-      if ((at[0] !== bx || at[1] !== bz) && !this.pushOutOfSolids(at[0], at[1], PLAYER_R, at)) break;
-      x = clamp(at[0], -lim, lim); z = clamp(at[1], -lim, lim);
+      if ((at[0] !== bx || at[1] !== bz) && !this.pushOutOfSolids(at[0], at[1], PLAYER_R, at, p.y)) break;
+      x = clamp(at[0], -limX, limX); z = clamp(at[1], -limZ, limZ);
     }
     p.brush = drag;
     /* Whatever stopped you took that much of your speed. Now that speed
@@ -3517,7 +3525,7 @@ export class Game {
     this.f.alar = this.alarCap;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.state = 'idle'; this.p.aim = 0; this.p.bowDraw = 0;
-    const pos = this.f.pos || [PLATEAU.x, PLATEAU.z + 40];
+    const pos = this.f.pos || [START.x, START.z];
     this.p.x = pos[0]; this.p.z = pos[1];
     this.p.y = heightAt(this.p.x, this.p.z) + 0.3;
     this.p.vx = this.p.vy = this.p.vz = 0;
@@ -3852,7 +3860,7 @@ export class Game {
       to[0] = e.x + e.vx * dt; to[1] = e.z + e.vz * dt;
       this.settleEnemy(e, to);
       e.x = to[0]; e.z = to[1];
-      const gy = this.standAt(e.x, e.z);
+      const gy = this.standAt(e.x, e.z, e.y);
       if (s.fly) {
         e.y = damp(e.y, gy + (e.type === 'nightwing' ? 2.2 + Math.sin(this.time * 2 + e.phase) * 0.7 : 1.1), 4, dt);
       } else {
@@ -5174,13 +5182,7 @@ export class Game {
     this.ui.flash('#ffb44a', 0.6);
     this.ui.bigTitle(node.poi.name, 'THE WAYSTONE WAKES');
     // reveal the map around the waystone
-    for (let j = -6; j <= 6; j++) {
-      for (let i = -6; i <= 6; i++) {
-        if (Math.hypot(i, j) > 6) continue;
-        this.f.seen[(Math.round(node.poi.x / 128) + i) + ',' + (Math.round(node.poi.z / 128) + j)] = 1;
-      }
-    }
-    this.ui.mapDirty = true;
+    this.revealAround(node.poi.x, node.poi.z, SURVEYED);
     if (!this.f.hasGlider) {
       this.f.hasGlider = true;
       this.ui.bigTitle('CALLING THE WIND', 'HOLD JUMP IN THE AIR');
@@ -5503,7 +5505,7 @@ export class Game {
     this.delveGuard = null;
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
-    const [x, z] = this.savedOverworldPos || [PLATEAU.x, PLATEAU.z];
+    const [x, z] = this.savedOverworldPos || [START.x, START.z];
     // where he was standing when he went down, with the way in behind him
     [this.p.x, this.p.z] = this.standingGround(x, z);
     this.p.y = this.standAt(this.p.x, this.p.z);

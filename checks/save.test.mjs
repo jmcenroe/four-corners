@@ -8,7 +8,7 @@ globalThis.localStorage = {
   setItem: (k, v) => kept.set(k, String(v)),
 };
 globalThis.window = {};
-const { BLANK, migrate, resettleWaystones, SaveStore } = await import('../save.js');
+const { BLANK, LAND, migrate, resettle, resettleWaystones, SaveStore } = await import('../save.js');
 
 test('an old flat purse becomes drabs, once', () => {
   const f = migrate({ talents: 40 });
@@ -50,6 +50,19 @@ test('a woken greystone follows its stone when the land moves it', () => {
   const f = { waystones: { 'waystone:40:60': 1, 'waystone:900:900': 1 } };
   resettleWaystones(f, pois);
   assert.deepEqual(f.waystones, { 'waystone:100:100': 1, 'waystone:900:900': 1 });
+});
+
+test('a file from the old layout keeps its stones and stands by the nearest', () => {
+  const pois = Array.from({ length: 10 }, (_, i) => ({ kind: 'waystone', region: i, id: `waystone:${i * 1000}:0`, x: i * 1000, z: 0 }));
+  // Tarbean's stone where it stood, and Imre's nudged up a hill
+  const f = { ...BLANK(), used: true, waystones: { 'waystone:-250:1240': 1, 'waystone:-200:-420': 1 }, pos: [-240, 1200], seen: { '1,1': 1 }, trail: [1, 2] };
+  assert.equal(resettle(f, pois), true);
+  assert.deepEqual(Object.keys(f.waystones).sort(), ['waystone:0:0', 'waystone:6000:0']);
+  assert.ok(Math.hypot(f.pos[0] - 6000, f.pos[1]) < 10);
+  assert.deepEqual([f.seen, f.trail, f.land], [{}, [], LAND]);
+  const once = JSON.stringify(f);
+  assert.equal(resettle(f, pois), false);
+  assert.equal(JSON.stringify(f), once);
 });
 
 test('the year turns with the days a file has seen', async () => {
