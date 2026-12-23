@@ -148,6 +148,27 @@ const LAKES = [
   ],
 ];
 
+/** The two islands big enough to have a name, and the name. */
+const ISLANDS = [['YLL', YLL], ['JUNPUI', JUNPUI]];
+
+/** Which named island a point is on, or null. A seed moves the shore by up to
+    a dozen units, so just off the drawn edge counts, if the mainland is
+    further off than that. */
+export function islandAt(u, v) {
+  const off = ring => toLine([...ring, ring[0]], u, v);
+  for (const [name, ring] of ISLANDS) {
+    let inside = false;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      if ((a[1] > v) !== (b[1] > v) && u < a[0] + (v - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) inside = !inside;
+    });
+    if (inside) return name;
+    const d = off(ring);
+    if (d < 16 && d < off(MAINLAND)) return name;
+  }
+  return null;
+}
+
 /** Rings, by even and odd: a lake inside the mainland is water again. */
 export const COAST = [MAINLAND, YLL, JUNPUI, ...ISLETS, ...LAKES];
 
