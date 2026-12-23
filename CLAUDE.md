@@ -495,6 +495,9 @@ it playable on a phone.
 - **Footprints go down on real footfalls** and lie on `drawnAt`. One draw
   for 180, aged by a clock that runs four times as fast while it snows.
   Only the hero leaves them.
+- **A creeper's hop has its own clock, `beat`.** 0.66 s in the air, which is
+  what gravity gives a hop that high; only the wait on the ground shortens
+  when it chases. Off `phase` as well as the time it hopped 5 to 8 a second.
 - **An enemy counts your height.** `off` in `updateEnemies` is distance with
   height in it, for noticing, striking and giving up. `contends` is what the
   music and the camera ask: somebody you are gliding over is not a fight

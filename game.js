@@ -3892,9 +3892,15 @@ export class Game {
         if (e.y <= gy) { e.y = gy; e.vy = 0; e.grounded = true; } else e.grounded = false;
       }
       if (e.type === 'creeper') {
-        const cyc = (this.time * 1.6 + e.phase) % 1;
-        e.squash = Math.sin(cyc * Math.PI) * 0.5;
-        e.hop = Math.max(0, Math.sin(cyc * Math.PI)) * 0.55;
+        /* 0.66 s in the air is what gravity gives a hop this high; only the
+           wait on the ground changes with pace. Its own clock: `phase` runs
+           with speed, and hopped it eight times a second. */
+        const AIR = 0.66, wait = lerp(0.8, 0.3, Math.min(1, Math.hypot(e.vx, e.vz) / s.speed));
+        e.beat = (e.beat ?? Math.random() * 2) + dt / (e.beat % 2 < 1 ? AIR : wait);
+        const k = e.beat % 1, up = e.beat % 2 < 1;
+        e.hop = up ? 4 * k * (1 - k) * 0.55 : 0;
+        // long on the way up and down, flat where it lands
+        e.squash = up ? -0.25 * Math.abs(Math.sin(k * TAU)) : 0.5 * Math.sin(k * Math.PI);
       }
 
       const sp = Math.hypot(e.vx, e.vz);
