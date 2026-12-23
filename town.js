@@ -73,8 +73,7 @@ const STYLES = {
     floors: [2, 3], storey: 2.95, gable: 0.7, arch: true, dormers: true, glaze: 1.28, shutter: [0x4a6a62, 0x6c4a5e, 0x4c5f86, 0x7a5a3a], stack: [L.BRICK, 0xa86c54], lit: 0.85, box: 0.4, step: 0xa8a090,
   },
   eolian: {
-    walls: [[L.ASHLAR, 0xecd2b0]], base: [L.ASHLAR, 0xcdb798], quoin: 0xf6ecd8, stone: true, roof: { lay: L.SLATE, tints: [0x56706c], pitch: 1.15 },
-    floors: [3, 3], storey: 3.5, gable: 0, arch: true, dormers: true, glaze: 1.2, stack: [L.ASHLAR, 0xe0caa8], lit: 1, step: 0xb4a890, tone: 0x3d5a4c,
+    walls: [[L.PLASTER, 0xf0d8a6]], base: [L.ASHLAR, 0xdcc6a2], timber: 0x4c3020, frame: 'full', lit: 1,
   },
   playhouse: {
     walls: [[L.PLASTER, 0xf0e6cc]], base: [L.BRICK, 0xa86c54], timber: 0x5c4030, frame: 'full', roof: { lay: L.THATCH, tints: [0xb8986a], pitch: 1 }, lit: 1, stack: [L.BRICK, 0xa86c54], step: 0xa8a090,
@@ -934,6 +933,85 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     const f = a + 1.2, d = door * PI / 4;
     light(x + Math.sin(d) * f, floor + 2.8, z + Math.cos(d) * f, 1.5, 24);
   };
+  /* The Eolian: a round hall, because what is inside it is a round stage with
+     galleries about it. Twelve sides, stone below and timber above, and the
+     smallest gallery stands up through the roof as a ring of windows. `a` is
+     from the middle to the face of a side. The doors look along +z. */
+  const musicHall = (x, z, a) => {
+    const N = 12, A = PI / N, S = STYLES.eolian, low = { quoin: 0xf6ecd8, lit: 1 }, round = { from: A, to: A + PI * 2 };
+    const H1 = 3.6, H2 = 3.2, eave = H1 + H2, b = a * 0.6, up = eave + 3.2, H3 = 2.5, top = up + H3, R = q => q / Math.cos(A), wide = q => 2 * q * Math.tan(A);
+    const GREEN = 0x2f5a4a, GOLD = 0xd8b45c, OAKEN = S.timber, STONE = low.quoin, TILE = 0x86664c, [plaster, cream] = S.walls[0], [stone, warm] = S.base;
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < N; k++) { const q = at(x + Math.sin(k * A * 2) * a, z + Math.cos(k * A * 2) * a); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+    const floor = hi + 0.1, w = wide(a), v = wide(b);
+    m.place(x, z);
+    m.at(x, floor, z, 0, () => {
+      m.turned(0, 0, 0, [[R(a) + 0.12, lo - floor - 3], [R(a) + 0.12, 0.34], [R(a), 0.42]], N, stone, mix(warm, 0x8a8070, 0.3), { ...round, sh: [0.65, 0.92, 1] });
+      for (let k = 0; k < N; k++) m.at(0, 0, 0, k * A * 2, () => {
+        m.at(0, 0, a, 0, () => {
+          const g = k ? [-1, 1].map(q => ({ x: q * w * 0.24, y: 1.05, w: 1.05, h: 1.45, deep: 0.2, arch: true })) : [];
+          panel(w, H1, g, stone, warm, true);
+          for (const q of g) windowAt(low, q, warm);
+          m.at(0, H1, 0, 0, () => {
+            const f = k ? [-1, 1].map(q => ({ x: q * w * 0.25, y: 0.95, w: 1.15, h: 1.4, deep: 0.16 })) : [];
+            panel(w, H2, f, plaster, cream, false); framing(S, w, H2, f, true);
+            for (const q of f) windowAt(S, q, cream);
+          });
+          if (k === 1 || k === N - 1) banner(0, eave - 0.25, 1.0, 4.3, GREEN, GOLD);
+        });
+        // the third gallery, all window
+        m.at(0, up - 0.5, b, 0, () => {
+          const f = [{ x: 0, y: 1.0, w: v - 1.0, h: 1.5, deep: 0.16 }];
+          panel(v, H3 + 0.5, f, plaster, cream, false); framing(S, v, H3 + 0.5, f, false); windowAt(S, f[0], cream);
+        });
+      });
+      const ring = (q, y, h, out) => m.as('trim', () => m.turned(0, y, 0, [[R(q) - 0.02, 0], [R(q) + out, 0.03], [R(q) + out, h - 0.03], [R(q) - 0.02, h]], N, L.BEAM, OAKEN, { ...round, sh: [0.6, 0.9, 1, 1] }));
+      ring(a, H1 - 0.14, 0.28, 0.16); ring(b, up - 0.02, 0.2, 0.12);
+      // the two roofs, flared at the eaves, and the lantern that lets the heat out
+      m.turned(0, 0, 0, [[R(a) + 0.7, eave - 0.32], [R(a) + 0.72, eave - 0.16], [R(b) - 0.05, up + 0.05]], N, L.SLATE, TILE, { ...round, sh: [0.55, 0.95, 0.95] });
+      m.turned(0, 0, 0, [[R(a) - 0.05, eave - 0.02], [R(a) + 0.7, eave - 0.32]], N, L.PLANK, 0x6a5a48, { ...round, sh: 0.45 });
+      m.turned(0, 0, 0, [[R(b) + 0.62, top - 0.3], [R(b) + 0.64, top - 0.15], [1.0, top + 4.5]], N, L.SLATE, TILE, { ...round, sh: [0.55, 0.95, 1.04] });
+      m.turned(0, 0, 0, [[R(b) - 0.05, top - 0.02], [R(b) + 0.62, top - 0.3]], N, L.PLANK, 0x6a5a48, { ...round, sh: 0.45 });
+      const c = top + 4.35;
+      m.turned(0, c, 0, [[1.12, 0], [1.12, 0.3], [0.98, 0.34]], 6, L.BEAM, OAKEN, { lid: L.PLANK });
+      m.turned(0, c + 0.3, 0, [[0.78, 0], [0.78, 1.15]], 6, L.GLASS, 0x9aa49a, { glow: 0.9 });
+      for (let k = 0; k < 6; k++) { const q = k * PI / 3; m.box(Math.sin(q) * 0.88, c + 0.9, Math.cos(q) * 0.88, 0.14, 1.25, 0.14, L.BEAM, OAKEN); }
+      m.turned(0, c + 1.42, 0, [[1.3, -0.08], [1.3, 0.04], [0.09, 1.7]], 6, L.SLATE, TILE, { sh: [0.6, 1, 1] });
+      m.turned(0, c + 3.0, 0, [[0.05, 0], [0.05, 0.4], [0.2, 0.58], [0.05, 0.78], [0.04, 2.3]], 8, L.IRON, GOLD); flag(0, c + 4.5, 0, GREEN, 1.7, 0.8);
+
+      m.at(0, 0, a, 0, () => {
+        // two doors under one oak lintel
+        m.box(0, 1.42, 0.08, 3.1, 2.84, 0.14, L.BEAM, OAKEN, { skip: 'b' });
+        for (const q of [-1, 1]) {
+          m.box(q * 0.66, 1.32, 0.18, 1.26, 2.6, 0.08, L.PLANK, 0x7a4028, { skip: 'b' });
+          m.as('trim', () => { m.box(q * 0.66, 1.8, 0.23, 0.76, 1.1, 0.05, L.GLASS, 0xa0a08c, { glow: 1.1, skip: 'b' }); m.box(q * 0.66, 1.8, 0.27, 0.05, 1.1, 0.03, L.BEAM, OAKEN); m.box(q * 0.66, 1.8, 0.27, 0.76, 0.05, 0.03, L.BEAM, OAKEN); m.box(q * 0.14, 1.1, 0.25, 0.05, 0.5, 0.07, L.IRON, GOLD); });
+        }
+        // a porch on four oak posts, where Deoch stands when it rains
+        const out = 2.7, y = 3.35, W = 3.45, T = 2.8;
+        for (const q of [-1, 1]) for (const e of [1.95, 3.2]) {
+          m.box(q * e, 0.1, out - 0.25, 0.5, 1.0, 0.5, L.ASHLAR, STONE, { foot: 0.7 }); m.box(q * e, 1.95, out - 0.25, 0.27, 2.8, 0.27, L.BEAM, OAKEN);
+        }
+        for (const q of [-1, 1]) { m.box(q * 3.2, y - 0.14, 0.9, 0.24, 0.28, out + 1.3, L.BEAM, OAKEN); m.brace(q * 1.95, y - 0.95, q * 1.25, y - 0.2, out - 0.25, 0.16, 0.16, L.BEAM, OAKEN); m.brace(q * 2.05, y - 0.8, q * 2.6, y - 0.2, out - 0.25, 0.14, 0.14, L.BEAM, OAKEN); }
+        m.box(0, y - 0.12, out - 0.25, W * 2, 0.3, 0.32, L.BEAM, OAKEN);
+        // over it a gable, with a set of pipes on it, which is what people come here to win
+        m.quad([-W, y, out - 0.1], [W, y, out - 0.1], [0, y + T, out - 0.1], [0, y + T, out - 0.1], plaster, cream);
+        const run = W + 0.4, foot = y - 0.1, tip = y + T + 0.24, zf = out + 0.32;
+        for (const q of [-1, 1]) {
+          const p = [q * run, foot, zf], r = [0, tip, zf], s = [0, tip, -0.2], e = [q * run, foot, -1.4];
+          if (q > 0) { m.quad(p, e, s, r, L.SLATE, TILE); m.quad(e, p, r, s, L.PLANK, 0x6a5a48, { sh: 0.45 }); } else { m.quad(e, p, r, s, L.SLATE, TILE); m.quad(p, e, s, r, L.PLANK, 0x6a5a48, { sh: 0.45 }); }
+          m.brace(q * run, foot - 0.06, 0, tip - 0.08, zf - 0.06, 0.26, 0.12, L.BEAM, OAKEN);
+        }
+        const d = out - 0.08, my = y + 1.12;
+        for (let i = 0; i < 16; i++) { const P = k => [Math.cos(k * PI / 8) * 1.3, my + Math.sin(k * PI / 8) * 1.02, d]; m.quad([0, my, d], P(i), P(i + 1), [0, my, d], L.PLASTER, 0x24463a); }
+        m.as('trim', () => { for (let i = 0; i < 6; i++) { const h = 1.55 - i * 0.17; m.turned((i - 2.5) * 0.31, my + 0.68 - h, d + 0.13, [[0.13, 0], [0.13, h]], 8, L.IRON, 0xe4e9ee, { lid: L.IRON, lidTint: 0x30343a }); } m.box(0, my + 0.26, d + 0.22, 2.0, 0.15, 0.2, L.IRON, GOLD); });
+        for (const q of [-1, 1]) { lantern(q * 1.95, 2.35, 0.42, true); lantern(q * 2.58, 2.62, out - 0.25); }
+      });
+    });
+    for (let k = 0; k < N / 2; k++) block(x, z, w / 2 + 0.12, a + 0.2, k * A * 2, lo - 1, floor + eave);
+    for (const q of [-1, 1]) for (const e of [1.95, 3.2]) block(x + q * e, z + a + 2.45, 0.27, 0.27, 0, lo - 1, floor + 3.4);
+    block(x, z + a + 0.2, 1.6, 0.24, 0, lo - 1, floor + 3);              // the doors stand proud
+    light(x, floor + 2.8, z + a + 2.9, 2.4, 34);
+  };
   /* A platform for whoever has something to perform: boards on trestles, a
      cloth behind, and two steps up at the side. */
   const booth = (x, z, yaw) => {
@@ -1374,30 +1452,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     }) });
     block(-17.05, -28.6, 0.6, 3.35, 0, at(-17, -28.6) - 1, at(-17, -28.6) + 4.4);
 
-    /* The Eolian. */
-    const ex = 0, ez = -27.6, ED = 14, front = ED / 2, GREEN = 0x2f5a4a, GOLD = 0xd8b45c, white = 0xf6ecd8;
-    house(ex, ez, 0, 23, ED, STYLES.eolian, { doorX: 0, hip: 4.4, verge: 0.36, back: 'open', extra: ({ eave }) => m.at(0, 0, front, 0, () => {
-      // doors twice as wide as a house's, standing in a ring of cut stone
-      m.box(0, 1.5, 0.12, 3.0, 3.0, 0.16, L.ASHLAR, white, { skip: 'b' });
-      for (const q of [-1, 1]) {
-        m.box(q * 0.62, 1.32, 0.22, 1.2, 2.62, 0.08, L.PLANK, 0x6e3a2a, { skip: 'b' });
-        m.as('trim', () => { m.box(q * 0.62, 1.75, 0.28, 0.72, 1.2, 0.05, L.GLASS, 0xa0a08c, { glow: 1.1, skip: 'b' }); m.box(q * 0.62, 1.75, 0.32, 0.05, 1.2, 0.03, L.BEAM, 0x6e3a2a); m.box(q * 0.14, 1.1, 0.3, 0.05, 0.5, 0.07, L.IRON, GOLD); });
-      }
-      // four columns carrying a balcony over the door
-      for (const q of [-1, 1]) for (const e of [2.0, 4.3]) m.turned(q * e, 0, 2.3, [[0.36, -0.5], [0.36, 0.3], [0.26, 0.38], [0.22, 3.25], [0.36, 3.5]], 10, L.PLASTER, white);
-      m.box(0, 3.62, 1.32, 9.4, 0.26, 2.6, L.ASHLAR, white);
-      m.as('trim', () => { m.box(0, 4.75, 2.5, 9.3, 0.13, 0.2, L.ASHLAR, white); for (const q of [-1, 1]) m.box(q * 4.56, 4.75, 1.3, 0.2, 0.13, 2.5, L.ASHLAR, white); for (let i = 0; i < 19; i++) m.turned((i - 9) * 0.5, 3.75, 2.5, [[0.07, 0], [0.11, 0.3], [0.05, 0.6], [0.09, 0.94]], 6, L.PLASTER, white); });
-      for (const q of [-1, 1]) { banner(q * 6.9, eave - 1.0, 1.5, 5.4, GREEN, GOLD); lantern(q * 1.95, 2.5, 0.55, true); lantern(q * 3.15, 3.12, 2.3); }
-      // over it a gable with a set of pipes on it, which is what people come here to win
-      const y = eave - 0.15, W = 5.2, T = 3.0;
-      m.quad([-W, y, 0.5], [W, y, 0.5], [0, y + T, 0.5], [0, y + T, 0.5], L.ASHLAR, 0xf0dec0); m.box(0, y, 0.28, W * 2 + 0.5, 0.3, 0.75, L.ASHLAR, white);
-      for (const q of [-1, 1]) { const a = [q * (W + 0.35), y + 0.05, 0.75], b = [0, y + T + 0.3, 0.75], c = [0, y + T + 0.3, -4.4], e = [q * (W + 0.35), y + 0.05, -0.3]; if (q > 0) m.quad(a, e, c, b, L.SLATE, 0x56706c); else m.quad(e, a, b, c, L.SLATE, 0x56706c); m.as('trim', () => m.brace(q * (W + 0.3), y + 0.02, 0, y + T + 0.22, 0.5, 0.2, 0.28, L.ASHLAR, white)); }
-      for (let i = 0; i < 12; i++) { const P = k => [Math.cos(k * PI / 6) * 1.5, y + 1.4 + Math.sin(k * PI / 6) * 1.12, 0.53]; m.quad([0, y + 1.4, 0.53], P(i), P(i + 1), [0, y + 1.4, 0.53], L.PLASTER, 0x24463a); }
-      m.as('trim', () => { for (let i = 0; i < 6; i++) { const h = 1.9 - i * 0.2; m.turned((i - 2.5) * 0.36, y + 2.25 - h, 0.68, [[0.15, 0], [0.15, h]], 8, L.IRON, 0xdfe4ea, { lid: L.IRON, lidTint: 0x30343a }); } m.box(0, y + 1.72, 0.76, 2.3, 0.17, 0.26, L.IRON, GOLD); });
-    }) });
-    block(ex, ez + front + 0.15, 1.5, 0.2, 0, at(ex, ez + front) - 1, at(ex, ez + front) + 3);
-    for (const q of [-1, 1]) { for (const e of [2.0, 4.3]) block(q * e, ez + front + 2.3, 0.34, 0.34, 0, at(q * e, ez + front + 2.3), at(q * e, ez + front + 2.3) + 3.6); }
-    light(ex, at(ex, ez + front + 3) + 3.0, ez + front + 2.6, 2.4, 34);
+    musicHall(0, -29.4, 9.4);
 
     playhouse(27.6, -7, 7.6, 6);
     // the court itself
@@ -1418,7 +1473,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     // two piers where the street leaves the road, since there is no gate
     for (const q of [-1, 1]) {
       const px = q * 6.2, pz = H2 + 1.4;
-      stand(px, pz, 0, () => { m.box(0, 1.1, 0, 1.0, 3.4, 1.0, L.ASHLAR, 0xe2d6c0, { foot: 0.7 }); m.box(0, 2.9, 0, 1.24, 0.22, 1.24, L.ASHLAR, white); lantern(0, 3.24, 0); });
+      stand(px, pz, 0, () => { m.box(0, 1.1, 0, 1.0, 3.4, 1.0, L.ASHLAR, 0xe2d6c0, { foot: 0.7 }); m.box(0, 2.9, 0, 1.24, 0.22, 1.24, L.ASHLAR, 0xf6ecd8); lantern(0, 3.24, 0); });
       block(px, pz, 0.62, 0.62, 0, at(px, pz) - 1, at(px, pz) + 3.4);
     }
     light(6.2, at(6.2, H2 + 1.4) + 3.3, H2 + 2.2, 1.5, 26);

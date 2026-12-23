@@ -248,6 +248,12 @@ it playable on a phone.
   greystone. `LAMPS` gives the court its reddish sympathy lamps, `CROWDS` its
   players. The Eolian and the playhouse have no inside yet, and the outside
   stair at the butcher's is solid, not climbed.
+- **The Eolian is a round hall, not a mansion.** J pictured it like the
+  playhouse. The book gives no outside, only the room: a round stage with
+  galleries circling it on three levels. So `musicHall` is twelve sides, the
+  third gallery stands up through the roof as a ring of windows, and the
+  silver pipes hang on the porch. Brown shingle, straight slopes: flared and
+  green, the two roofs read as a pagoda.
 - **Marble figures are one lathe each, with round arms rooted in the shoulder.** Put
   together out of parts, heads and arms came away from the body.
 - **Everything is solid, for everyone.** `pushOutOfSolids` in `bounds.js`
