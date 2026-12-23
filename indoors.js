@@ -441,6 +441,13 @@ export const Indoors = {
         g.obj.position.set(g.x, g.y + (g.sit ? g.drop : 0), g.z); g.obj.rotation.y = g.face;
         poseGuest(g.obj, { t, dt, own: g.own, sit: g.sit, table: g.table, look: g.eye, up: g.lean && front ? -clamp((g.y - front.y) / 14, 0, 0.35) : up, clap: g.plays ? 0 : clamp(g.clapT * 2, 0, 1), drink });
       } else {
+        if (g.tends && u.counter) {                    // whoever minds a long bar comes down it to him
+          const c = u.counter, to = p.y < 1 ? this.counterAt(c) : null, a = (Math.atan2(g.x, g.z) + TAU) % TAU, far = to === null ? 0 : clamp(to, c.a0 + 0.08, c.a1 - 0.08) - a;
+          const go = clamp(far, -dt * 0.24, dt * 0.24), b = a + go;
+          g.pace = Math.abs(far) > 0.02 ? Math.abs(go) * 10 / Math.max(dt, 1e-4) : 0;
+          if (g.pace) { g.x = Math.sin(b) * 10; g.z = Math.cos(b) * 10; }
+          g.yaw = g.pace ? b + Math.sign(go) * PI / 2 : b + PI;
+        }
         const sx = g.x + (g.shoveX || 0), sz = g.z + (g.shoveZ || 0), face = near && !(g.actor !== undefined) ? Math.atan2(p.x - sx, p.z - sz) : g.yaw;
         g.face += wrap(face - g.face) * (1 - Math.exp(-7 * dt));
         g.phase += dt * 0.6;
@@ -466,8 +473,14 @@ export const Indoors = {
     // the bar is wider than a man's reach, and so is whoever stands behind it
     const [bx, bz] = u.bar, at = this.guests.find(g => g.tends), d = Math.hypot(p.x - bx, p.z - bz);
     const who = this.nearestPerson(1.6);
-    if (p.y < 1 && d < (this.indoors.kind === 'eolian' ? 3.6 : 2.5) && (!who || who.tends)) { use(at ? 'ASK AT THE BAR' : 'THE BAR', () => this.atBar(at)); return; }
+    if (p.y < 1 && (u.counter ? this.counterAt(u.counter) !== null : d < 2.5) && (!who || who.tends)) { use(at ? 'ASK AT THE BAR' : 'THE BAR', () => this.atBar(at)); return; }
     this.folkInteraction();
+  },
+
+  /** Where along a bent bar he is standing, or null if he is not at it. */
+  counterAt({ r, a0, a1 }) {
+    const { x, z } = this.p, a = (Math.atan2(x, z) + TAU) % TAU, d = r - Math.hypot(x, z);
+    return d > 0 && d < 1.9 && a > a0 && a < a1 ? a : null;
   },
 
   atBar(rec) {
