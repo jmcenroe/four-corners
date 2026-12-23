@@ -91,7 +91,7 @@ function lightAt(lamps, base, x, y, z, nx, ny, nz) {
     if (dd > q.reach * q.reach) continue;
     const d = Math.sqrt(dd) || 1e-3, face = Math.max(0, (dx * nx + dy * ny + dz * nz) / d);
     const out = 1 - d / q.reach;
-    e += q.power * 0.8 * (0.25 + 0.75 * face) * out * out / (0.35 + dd * 0.06);
+    e += q.power * 0.7 * (0.25 + 0.75 * face) * out * out / (0.35 + dd * 0.06);
   }
   return e < 0.6 ? e : 0.6 + (1 - Math.exp(-(e - 0.6) / 0.4)) * 0.4;       // bright is not white
 }
@@ -508,6 +508,7 @@ export function makeArchive(open) {
   for (const x of [6, 11, 17, 22]) onWall(R.tomes, x, 3.1, -50, 0, 1, 0.6, 9);
   // the one long section of shelving, beside the door, and a stand to read at
   for (const z of [-23, -29, -35]) bookcase(1.62, 0, z, PI / 2, 4.9, 4, false, OAK);
+  for (const z of [-26, -32]) hung(R.tomes, 3.8, z, 3.2, 0.5, 8);          // so the spines can be read
   const reading = { x: 2, z: -29, spots: [-23, -29, -35] };
   // who is where: scattered, no two elbow to elbow
   const taken = [1, 6, 11, 20, 25, 30, 35, 40, 47, 54, 59, 66];
@@ -604,7 +605,7 @@ export function makeArchive(open) {
   m.finish(g);
   const pages = books.mesh();
   g.add(pages);
-  const base = { porch: 0.19, front: 0.19, tomes: 0.19, stacks: 0.23, stair: 0.20, old: 0.18, last: 0.18 };
+  const base = { porch: 0.14, front: 0.17, tomes: 0.14, stacks: 0.18, stair: 0.16, old: 0.14, last: 0.14 };
   const rooms = Object.entries(R).map(([k, r]) => ({ r, base: base[k], lamps: lamps.filter(q => q.room === r) }));
   const roomOf = (x, y, z) => rooms.find(({ r }) => x > r.x0 - 0.45 && x < r.x1 + 0.45 && z > r.z0 - 0.45 && z < r.z1 + 0.45);
   const shine = (mesh, k = 1) => {
@@ -618,7 +619,7 @@ export function makeArchive(open) {
     }
   };
   g.traverse(o => { if (o.isMesh && o.geometry.attributes.aTile) shine(o); });
-  shine(pages, 1.7);                               // dyed leather is dark already: without this the shelves look empty
+  shine(pages, 1.9);                               // dyed leather is dark already: without this the shelves look empty
 
   g.add(lampGlass(bulbs));
 
@@ -645,7 +646,7 @@ export function makeArchive(open) {
     lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, frails: [],
     // what a room has that is not the size of a delve: its own floor, and its own walls
     floor: archiveFloor, own: true,
-    amb: [0xffe6da, 0.76], key: [0xffc8ae, 0.26, [5, 14, 9]], fog: [0x100c0a, 18, 90],
+    amb: [0xffe6da, 0.68], key: [0xffc8ae, 0.2, [5, 14, 9]], fog: [0x100c0a, 18, 90],
     fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door,
   };
   return g;
