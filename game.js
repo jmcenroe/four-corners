@@ -39,11 +39,13 @@ import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
-  setPropGradient, basePad, baseExtent, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
+  setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry,
 } from './props.js';
+import { makeTown } from './town.js';
+import { TOWNLIGHT } from './masonry.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, AIR } from './look.js';
@@ -1530,6 +1532,17 @@ export class Game {
       }
     });
 
+    /* The towns are laid out now and kept. A town takes a fifth of a second
+       to build, which on the road is a stumble at the edge of sight. */
+    await stage('building the towns', () => {
+      for (const node of (this.towns || new Map()).values()) {
+        this.scene.remove(node.obj);
+        node.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      }
+      this.towns = new Map();
+      for (const poi of this.pois) if (poi.kind === POI.TOWN) this.towns.set(poi.id, this.buildProp(poi));
+    });
+
     await stage('sowing the fields', () => {
       if (!this.grass) {
         this.grass = makeGrass(this.scene, this.gradient);
@@ -1658,12 +1671,23 @@ export class Game {
       if (d > range) continue;
       wanted.add(poi.id);
       if (this.propNodes.has(poi.id)) continue;
-      const node = this.buildProp(poi);
+      const node = this.towns.get(poi.id) || this.buildProp(poi);
       if (node) { this.propNodes.set(poi.id, node); this.scene.add(node.obj); }
     }
     for (const [id, node] of this.propNodes) {
       if (!wanted.has(id)) { this.scene.remove(node.obj); this.propNodes.delete(id); }
     }
+  }
+
+  /* What the land put inside a town before the town was laid out: a
+     greystone, a rune, an inn. The plan builds round them. */
+  standingIn(town, c, si) {
+    const R = { waystone: 3.6, inn: 7.5, delve: 4.5, statue: 2.6, camp: 4, chest: 1.6, rune: 1.6 }, out = [];
+    for (const p of this.pois) {
+      const dx = p.x - town.x, dz = p.z - town.z;
+      if (R[p.kind] && Math.hypot(dx, dz) < town.radius * 1.5) out.push([dx * c - dz * si, dx * si + dz * c, R[p.kind]]);
+    }
+    return out;
   }
 
   /* The live prop node for a town, or null if we have not walked close
@@ -1732,7 +1756,7 @@ export class Game {
         const c = Math.cos(poi.gateYaw || 0), si = Math.sin(poi.gateYaw || 0);
         obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
           (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y,
-          poi.through);
+          poi.through, { x: poi.x, y: poi.y, z: poi.z, yaw: poi.gateYaw || 0, keep: this.standingIn(poi, c, si) });
         break;
       }
       default: return null;
@@ -1803,7 +1827,8 @@ export class Game {
         sh.x = x; sh.z = z; sh.yaw += obj.rotation.y;
       }
     }
-    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // a town has settled for itself what is worth a shadow
+    if (!obj.userData.town) obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
     const node = { poi, obj, ...extra };
     // apply remembered state
@@ -1920,6 +1945,7 @@ export class Game {
       }
     }
     this.resize();
+    if (this.sea) this.sea.setQuality(t);
     if (this.post) this.applyPostForStyle();
     if (this.grass && this.grass.bands) {
       // the near band is the expensive one; shorten it before anything visible
@@ -2043,6 +2069,25 @@ export class Game {
     this.ui.tick(this, dt);
   }
 
+  /* Candles are lit at dusk. By day a lamp is a lamp on a post, and the
+     small work on a town is only drawn from where it can be made out. */
+  lightTowns(camPos) {
+    const night = this.sky.uniforms.uNight.value;
+    TOWNLIGHT.value = night;
+    for (const node of this.propNodes.values()) {
+      if (!node.obj.userData.town) continue;
+      for (const l of node.obj.userData.lights || []) l.intensity = l.userData.full * night;
+      const at = this._townAt || (this._townAt = new THREE.Vector3());
+      const reach = [60, 75, 95, 120, 140][this.perfTier], frames = [90, 120, 200, 300, 360][this.perfTier];
+      for (const m of node.obj.children) {
+        const far = m.userData.grade === 'fine' ? reach : m.userData.grade === 'trim' ? frames : 0;
+        if (!far) continue;
+        at.copy(m.geometry.boundingSphere.center).applyMatrix4(node.obj.matrixWorld);
+        m.visible = at.distanceTo(camPos) - m.geometry.boundingSphere.radius < far;
+      }
+    }
+  }
+
   renderWorld(dt, sdt) {
     this._resized = false;
     const camPos = this.camera.position;
@@ -2062,6 +2107,7 @@ export class Game {
       this.sky.hemi.intensity *= 1 - this._shade * 0.34;
       this.sky.sun.color.offsetHSL(0, this._shade * 0.03, 0);
     }
+    this.lightTowns(camPos);
     tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
@@ -2075,7 +2121,8 @@ export class Game {
   /** One place that knows whether the composer is in play. */
   /** Swap the whole pipeline between the ink and the natural look. */
   restyle(mode) {
-    const swap = setStyle(mode, [this.scene, this.delveScene]);
+    const away = this.towns ? [...this.towns.values()].map(n => n.obj).filter(o => !o.parent) : [];
+    const swap = setStyle(mode, [this.scene, this.delveScene, ...away]);
     // the terrain hands its material to every chunk it streams in later, so
     // the stashed reference has to follow the switch too
     if (this.terrain && swap && swap.has(this.terrain.material)) {
@@ -2218,6 +2265,29 @@ export class Game {
   /* ============================================================
      Camera
      ============================================================ */
+  /* How far the boom can run from `org` along `dir` before it meets one of
+     a town's boxes. The slab test, in each box's own frame, with a hand's
+     breadth to spare so the lens does not end up inside the plaster. */
+  boomPastBoxes(poi, boxes, org, dir, dist) {
+    for (const b of boxes) {
+      const dx = org.x - poi.x - b.x, dz = org.z - poi.z - b.z;
+      if (Math.abs(dx) > dist + b.hw + b.hd || Math.abs(dz) > dist + b.hw + b.hd) continue;
+      if (b.hi - b.lo < 1.6) continue;                    // a barrel is not worth a lurch
+      const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      const O = [dx * c - dz * s, org.y - poi.y - (b.lo + b.hi) / 2, dx * s + dz * c];
+      const V = [dir.x * c - dir.z * s, dir.y, dir.x * s + dir.z * c];
+      const E = [b.hw + 0.2, (b.hi - b.lo) / 2, b.hd + 0.2];
+      let t0 = 0, t1 = dist;
+      for (let k = 0; k < 3 && t0 <= t1; k++) {
+        if (Math.abs(V[k]) < 1e-6) { if (Math.abs(O[k]) > E[k]) { t0 = 1; t1 = 0; } continue; }
+        const a = (-E[k] - O[k]) / V[k], e = (E[k] - O[k]) / V[k];
+        t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
+      }
+      if (t0 <= t1 && t0 > 0 && t0 < dist) dist = Math.max(0.9, t0 - 0.1);
+    }
+    return dist;
+  }
+
   updateCamera(dt) {
     const inp = this.input, cam = this.cam, p = this.p;
 
@@ -2343,6 +2413,11 @@ export class Game {
       hits.length = 0;
       for (const [, node] of this.propNodes) {
         const poi = node.poi;
+        /* A town is a list of boxes already, and asking them is exact and
+           costs nothing: its meshes are a hundred thousand triangles, and
+           the distance test below would only ever have tried the square. */
+        const boxes = node.obj.userData.town && node.obj.userData.blockers;
+        if (boxes) { dist = this.boomPastBoxes(poi, boxes, org, dir, dist); continue; }
         const reach = (poi.kind === POI.UNIVERSITY ? 70 : 14) + dist;
         if (Math.hypot(poi.x - p.x, poi.z - p.z) > reach) continue;
         hits.push(node.obj);
@@ -2576,8 +2651,8 @@ export class Game {
            spring, so a fall carries him under and he bobs back. */
         p.rise = p.y - SEA; p.riseV = p.vy * 0.45;
         const hard = clamp(-p.vy / 14, 0, 1);
-        this.sea.splash(p.x, p.z, 0.3 + hard * 0.7);
-        this.audio.sfx('step_water', { vol: 1 + hard * 1.5 });
+        if (hard > 0.15) this.plunge(-p.vy);
+        else { this.sea.splash(p.x, p.z, 0.12, p.vx, p.vz); this.audio.sfx('step_water'); }
       }
       p.y = SEA; p.vy = 0; p.grounded = false; p.fallFrom = p.y;
       const sp = SWIM_SPEED * (this.f.alar > 0 ? 1 : 0.4);
@@ -2709,12 +2784,15 @@ export class Game {
         p.dodgeDir = [dir.x, dir.z];
         p.invuln = Math.max(p.invuln, 0.3);
         this.audio.sfx('jump');
+        if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.45, dir.x * 9, dir.z * 9);
         this.checkPerfectDodge();
       } else if (p.coyote > 0 && p.jumpBuf > 0) {
         p.jumpBuf = 0; p.coyote = 0;
         p.vy = JUMP_V;
         p.y += 0.05;
         this.audio.sfx('jump');
+        // he takes some of it up with him
+        if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.22 + p.wade * 0.12, p.vx, p.vz, true);
       } else if (jumpPressed && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
         p.jumpBuf = 0;
         p.state = 'glide';
@@ -2794,6 +2872,7 @@ export class Game {
     if (p.vy <= 0) p.jumpHeld = false;
     const g = GRAVITY * cut * (p.state === 'glide' ? 0.12 : 1);
     this.moveWithCollision(dt);
+    const wasY = p.y;
     // the half-step term makes the arc the same height at any frame rate
     p.y += p.vy * dt - 0.5 * g * dt * dt;
     p.vy -= g * dt;
@@ -2813,6 +2892,9 @@ export class Game {
       p.y = groundNow;
       p.vy = 0;
     }
+
+    // feet through the surface, whether or not there is ground close under it
+    if (wasAir && wasY > SEA && Math.max(p.y, groundNow) < SEA - 0.05 && p.vy < -2 && this.mode !== 'delve') this.plunge(-p.vy);
 
     if (p.y <= groundNow) {
       if (wasAir && p.vy < -4) p.land = Math.min(1, -p.vy / 18);    // knees take it
@@ -2840,6 +2922,18 @@ export class Game {
   cancelSwing() {
     const p = this.p;
     p.attackT = 0; p.hitDone = false; p.spinHits = 0; p.chargeT = 0;
+  }
+
+  /** Coming down into water from a jump or a fall, `v` metres a second. Once
+      for each time: a fall out of his depth is seen by two parts of the
+      controller, one frame after the other. */
+  plunge(v) {
+    const p = this.p;
+    if (this.time - (p.plungeT ?? -9) < 0.25) return;
+    p.plungeT = this.time;
+    const hard = clamp(v / 8.4, 0.35, 1.7);       // 1 is his own jump on the flat
+    this.sea.splash(p.x, p.z, hard * 1.25, p.vx, p.vz, true);
+    this.audio.sfx('splash', { vol: 0.6 + hard * 0.5 });
   }
 
   finishPlayerFrame(dt, gy, inWater) {
@@ -2882,14 +2976,19 @@ export class Game {
     if (struck && p.state === 'swim') {
       const hand = beat % 2 ? 0.24 : -0.24, going = clamp(p.speed / SWIM_SPEED, 0, 1);
       if (going > 0.35) {
-        this.sea.splash(p.x + sy * 1.15 + cy * hand, p.z + cy * 1.15 - sy * hand, 0.16);
-        this.sea.splash(p.x - sy * 0.75, p.z - cy * 0.75, 0.12);         // and the kick
+        this.sea.splash(p.x + sy * 1.15 + cy * hand, p.z + cy * 1.15 - sy * hand, 0.13, p.vx, p.vz);
+        this.sea.splash(p.x - sy * 0.75, p.z - cy * 0.75, 0.10, 0, 0, true);         // and the kick
         this.audio.sfx('step_water', { vol: 0.6 });
       } else this.sea.ripple(p.x, p.z, 0.35);
     } else if (struck && p.grounded && p.speed > 1.2 && p.state !== 'climb') {
       if (p.wade > 0.06) {
-        this.sea.splash(p.x + sy * 0.3, p.z + cy * 0.3, clamp(0.1 + p.speed * 0.03, 0, 0.4));
-        this.audio.sfx('step_water', { vol: Math.min(1, 0.4 + p.speed / RUN) });
+        /* The faster the foot, the more it throws, and steeply so, so that a
+           sprint is plainly another thing from a walk. Judged by what his
+           legs are doing: deep water slows him without making him gentle. */
+        const pace = p.speed / (1 - 0.55 * clamp((p.wade - 0.2) / 0.9, 0, 1)) / SPRINT;
+        const foot = beat % 2 ? 0.13 : -0.13, size = 0.02 + 0.65 * Math.pow(pace, 2.6);
+        this.sea.splash(p.x + sy * 0.3 + cy * foot, p.z + cy * 0.3 - sy * foot, size, p.vx, p.vz);
+        this.audio.sfx('step_water', { vol: 0.35 + pace * 1.1 });
       } else {
         const b = this.mode === 'delve' ? -1 : biomeAt(p.x, p.z, gy, 0);
         this.audio.sfx(b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH ? 'step_grass' : 'step',
@@ -2901,7 +3000,8 @@ export class Game {
       ? clamp(angDiff(p.yaw, Math.atan2(this.lockTarget.x - p.x, this.lockTarget.z - p.z)), -0.8, 0.8)
       : damp(p.headYaw, 0, 4, dt);
 
-    this.player.position.set(p.x, p.y + p.rise, p.z);
+    // afloat, he goes up and down with the swell
+    this.player.position.set(p.x, p.y + p.rise + (p.state === 'swim' ? this.sea.swell(p.x, p.z, p.y - gy) : 0), p.z);
     this.player.rotation.y = p.yaw;
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
 

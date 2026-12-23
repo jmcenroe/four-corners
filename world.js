@@ -673,6 +673,29 @@ export function roadHeightAt(s) {
   return prof[a] + (prof[b] - prof[a]) * (k - a);
 }
 
+/* Severen is two tiers: the Sheer is a cliff with a city on either side of
+   it. The field cannot hold one, its cells are four metres wide, so the
+   step is worked out here from the plan: up behind the wall, up the stair
+   through the middle of it, and running out into the hill beyond the walls.
+   RISE is the height of it, STAIR the half width of the stair, RUN how far
+   the stair reaches to either side of the wall. */
+export const SHEER = { RISE: 5, BACK: 6.4, STAIR: 5, RUN: 4.4 };
+let TIER = null;
+function tierLift(x, z, back) {
+  if (!TIER) {
+    const t = TOWNS.find(q => q.tier), r = t.r;
+    const yaw = townGate(t).gateYaw;
+    TIER = { x: t.x, z: t.z, c: Math.cos(yaw), s: Math.sin(yaw), at: -r * 1.5 * 0.06, w: r * 1.25 * 0.6, d: r * 1.5 * 0.58 };
+  }
+  const T = TIER, dx = x - T.x, dz = z - T.z;
+  if (Math.abs(dx) > 135 || Math.abs(dz) > 135) return 0;
+  const px = Math.abs(dx * T.c - dz * T.s), up = T.at - (dx * T.s + dz * T.c);     // metres behind the face
+  const out = Math.max(0, px - T.w), S = SHEER;
+  if (!back && px < S.STAIR + 0.35) return S.RISE * Math.max(0, Math.min(1, (up + S.RUN) / (2 * S.RUN)));
+  const wide = 0.3 + Math.min(30, out * 2.2);
+  return S.RISE * smooth(0, 1, (up - back + 0.15 + out * 0.6) / wide) * smooth(34, 2, out) * smooth(34, 2, up + T.at - T.d);
+}
+
 /** The ground the game runs on: eroded rock plus a breath of fine detail. */
 export function heightAt(x, z) {
   if (!FIELD) return rawHeight(x, z);
@@ -686,7 +709,16 @@ export function heightAt(x, z) {
   const nearSea = Math.min(1, Math.abs(h) / 2.2);
   // ...and off the road, which was graded flat on purpose
   const paved = 1 - roadWeight(x, z);
-  return h + fbm(n4, x, z, 2, 0.055) * 0.5 * nearSea * nearSea * paved;
+  return h + fbm(n4, x, z, 2, 0.055) * 0.5 * nearSea * nearSea * paved + tierLift(x, z, 0);
+}
+
+/* The land as it is drawn, which is the land as it is walked except along
+   the foot of the Sheer. The mesh is a 2.4 m lattice: asked for a five
+   metre step it draws a bank three metres wide that comes out through the
+   face of the wall. So the drawn step stands back behind it, and the town
+   lays a stone walk over the difference. */
+export function landAt(x, z) {
+  return heightAt(x, z) - tierLift(x, z, 0) + tierLift(x, z, SHEER.BACK);
 }
 
 /** 0 at a ridge, 1 in a channel that carries real water. */
@@ -1048,7 +1080,7 @@ export const TOWNS = [
      1120, 380 is 344 m from Newarre, never meets the 6 m pad floor on
      any seed tried, and its pad measures 108-128 m by 148-162 m on
      all four. */
-  { x: 1120, z: 380, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0 },
+  { x: 1120, z: 380, r: 72, name: 'SEVEREN', plan: 'terrace', hw: 0.85, hd: 1.0, tier: true },
   /* A nowhere village off the road in the east of Vintas: an inn, a few
      houses, and no reason for anyone to come. Nothing hunts you here.
 
@@ -1068,6 +1100,26 @@ export const TOWNS = [
   { x: 1170, z: 720, r: 52, name: 'NEWARRE', plan: 'ribbon', hw: 0.6, hd: 1.3, safe: true },
 ];
 
+/** Which way a town's gate looks, and where a road through it comes in. */
+export function townGate(t) {
+  let gateYaw = 0, through = null, best = Infinity, k = -1;
+  for (let j = 0; j < ROAD.length; j++) {
+    const d = Math.hypot(ROAD[j][0] - t.x, ROAD[j][1] - t.z);
+    if (d < best) { best = d; k = j; }
+  }
+  if (best < t.r * 2.2) {
+    const nxt = ROAD[k === ROAD.length - 1 ? k - 1 : k + 1];
+    gateYaw = Math.atan2(nxt[0] - t.x, nxt[1] - t.z);
+    /* A town the road runs through is entered from the other side as
+       well, and the main gate can only face one of them. This is the
+       bearing of the way in, in the plan's own space. */
+    if (k > 0 && k < ROAD.length - 1) {
+      through = Math.atan2(ROAD[k - 1][0] - t.x, ROAD[k - 1][1] - t.z) - gateYaw;
+    }
+  }
+  return { gateYaw, through };
+}
+
 /* Distance to the edge of a town, measured against the shape of the town
    rather than a circle: a port laid out in blocks sits on a rectangular
    pad, a village strung along a road sits on a long thin one, and
@@ -1079,9 +1131,19 @@ export function townEdge(t, x, z) {
   return Math.hypot(ox, oz) + Math.min(Math.max(dx, dz), 0);
 }
 
+/* Out from the levelled pad, or from the walls where they reach past it. The
+   pad is set square to the compass and the plan is turned to the road, so
+   at Atur the corners of the city stand on ground the pad never covers. */
 export function townDist(x, z) {
   let best = Infinity;
-  for (const t of TOWNS) best = Math.min(best, townEdge(t, x, z));
+  for (const t of TOWNS) {
+    best = Math.min(best, townEdge(t, x, z));
+    if (t.plan === 'ribbon') continue;
+    const w = t.walls || (t.walls = { yaw: townGate(t).gateYaw, hw: t.r * (t.plan === 'grid' ? 0.837 : 0.75), hd: t.r * (t.plan === 'grid' ? 0.759 : 0.87) });
+    const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = x - t.x, dz = z - t.z;
+    const u = Math.abs(dx * c - dz * s) - w.hw, v = Math.abs(dx * s + dz * c) - w.hd;
+    best = Math.min(best, Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0));
+  }
   return best;
 }
 
@@ -1234,21 +1296,7 @@ export function buildPOIs() {
      plan is turned to put that gate where the road actually leaves —
      otherwise the traffic walks in through the wall. */
   TOWNS.forEach((t, i) => {
-    let gateYaw = 0, through = null, best = Infinity, k = -1;
-    for (let j = 0; j < ROAD.length; j++) {
-      const d = Math.hypot(ROAD[j][0] - t.x, ROAD[j][1] - t.z);
-      if (d < best) { best = d; k = j; }
-    }
-    if (best < t.r * 2.2) {
-      const nxt = ROAD[k === ROAD.length - 1 ? k - 1 : k + 1];
-      gateYaw = Math.atan2(nxt[0] - t.x, nxt[1] - t.z);
-      /* A town the road runs through is entered from the other side as
-         well, and the main gate can only face one of them. This is the
-         bearing of the way in, in the plan's own space. */
-      if (k > 0 && k < ROAD.length - 1) {
-        through = Math.atan2(ROAD[k - 1][0] - t.x, ROAD[k - 1][1] - t.z) - gateYaw;
-      }
-    }
+    const { gateYaw, through } = townGate(t);
     push(POI.TOWN, t.x, t.z, {
       name: t.name, radius: t.r, seed: 101 + i * 37,
       plan: t.plan, safe: !!t.safe, gateYaw, through,

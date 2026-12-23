@@ -63,7 +63,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `humanoid.js` | the parametric body every biped is built from |
 | `cloth.js` | the hero's cloak, simulated |
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
-| `props.js` | waystones, delves, towns, the University, chests, effects |
+| `town.js` | the four towns: houses, walls, shops, street things, plans |
+| `masonry.js` | the town surfaces, and the builder that merges them |
+| `props.js` | waystones, delves, the University, chests, effects |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `money.js` | the two coinages, purses, and which coin is good where |
@@ -189,11 +191,24 @@ it playable on a phone.
   there and the sea bed. Wade to 1.15 m, swim beyond, stand again at 1.0.
   The swim branch returns early, so it calls `moveWithCollision` itself.
   For a long time it did not, and nobody could move in the water at all.
-- **The sea reads depth in metres from a half-float texture.** In bytes a
-  step was over a metre. Wave slopes are x3: at x7 the faces turned from
-  the eye and mirrored only pale horizon, which looked like sheet ice.
-  Rings, foam and the clear patch over a swimmer come from `setBody`,
-  `ripple` and `splash`, and are skipped 20 m away from him.
+- **The sea is one tile and one field.** `wavesTexture` holds slopes, foam
+  lace and wind patches, with mips, so distance needs no fading by hand.
+  `shoreField` holds height, metres out from the waterline and how open the
+  water is, in half floats: in bytes a step of depth was over a metre.
+- **Surf follows the shore distance**, so waves come in square to any beach.
+  The same phase drives lift, foam and the wash up the sand. Ponds have no
+  surf because `open` is 0 there.
+- **Fresnel is the rough-sea curve, not Schlick.** The mirror's curve goes to
+  full sky at the horizon: that was the white glare and the stripes.
+- **The sea shader is premultiplied.** Sky and sparkle are added; only the bed
+  is dimmed. All its map reads come before any branch.
+- **Foam and wave part round a swimmer** (`uBody`, `thin`), or he is lost.
+- **Splash size is `pace^2.6`, by what the legs do**, not by speed through the
+  water. W is 0.15, a sprint 0.5, a jump 1.25. Spray carries part of his
+  velocity, or a sprint outruns it. `plunge` fires once per fall.
+- **The sea costs about twice the old one at tier 1 and three times at tier 4**
+  in a software renderer, 0-14 % and 8-24 % of a frame facing it. Tiers 0-1
+  drop `FINE` and read the maps with less anisotropy.
 - **Figures' origins are at their feet.** To seat someone on a bench at
   height h, set their local y to `h − hipY`, not to `h`.
 - **Riders are parented to what they ride**, not placed alongside by road
@@ -229,14 +244,10 @@ it playable on a phone.
   be seen at Newarre (0) or Tarbean (177). At Atur (41) over half the
   points inside walls and houses were not solid, at Severen (-151)
   three quarters.
-- **Nothing in a town floats.** Walls build in ~5 m lengths, each
-  sampled against `heightAt` and sunk 4 m; a building seats on its
-  *lowest* corner and sinks a plinth past its highest; streets are
-  tiled, not one slab sampled at the middle; gate piers each take their
-  own level; stair steps are solid blocks from under the ground up to
-  the tread. The test that matters compares an object's whole AABB
-  minimum against the *highest* ground under its footprint — a per-mesh
-  check just flags every roof and lintel.
+- **Nothing in a town floats.** City walls build in short lengths, each
+  sampled against the ground; a house is level with the street at its
+  door, is dug into a hill behind, and its plinth goes down 3 m past the
+  lowest corner; streets are laid on the land's own 2.4 m lattice.
 - **A wall segment's yaw is the run direction, with no right angle
   added.** The box is built long in local z and `rotation.y = yaw` maps
   local +z onto `(sin yaw, cos yaw)`. Adding π/2 lays every length
@@ -464,10 +475,26 @@ it playable on a phone.
   3-8 (by tier) are copied into a fixed pool. So hang the lamp on its
   object *before* adding the object, or pass it to `scene.keepLamps`; a
   lamp nobody noticed is a real light, and recompiles every shader.
-- **A town is baked to one mesh per material** by `bakeStatic` at the end
-  of `makeTown`. Tarbean went from about 1470 draw calls to 215-235 with
-  its people taken out. So nothing in a town can be moved or found as its
-  own object afterwards; per-mesh checks have to run before the bake.
+- **A town is one material and a few merged meshes.** `Mason` in
+  `masonry.js` lays every wall, roof and beam straight into shared buffers;
+  each vertex carries the number of its layer in one array texture (15
+  surfaces, 256 px). They are cut by grade (`body` casts the shadow, `trim`
+  and `fine` are hidden with distance by `lightTowns`) and by 46 m of plan.
+  Nothing in a town can be found as its own object. Add a surface as a
+  layer, never as another material.
+- **Towns are built once, while the world loads**, and kept in `game.towns`.
+  One takes about 0.2 s, which on the road was a stumble.
+- **Town lamps are lit at dusk.** `userData.full` is a lamp's night power;
+  `lightTowns` scales it, and the glow in the windows, by the sky.
+- **Severen's upper town is really 5 m up.** `tierLift` adds the step to
+  `heightAt`, with a ramp under the stair. The drawn land cannot turn that
+  sharply, so `landAt` (terrain mesh and paving only) sets the step back
+  behind the wall and `walk` paves over the gap. Things stand on `heightAt`.
+- **Plans build round what the land put there.** `standingIn` hands a town
+  the greystones, inns and runes inside it; ask `fits` or `clear` before
+  standing anything new. `offWay` keeps Atur's second road open.
+- **The camera asks a town's boxes, not its triangles** (`boomPastBoxes`).
+  So every blocker has `lo` and `hi`, and anything tall needs a real one.
 - **No implicit derivatives inside a branch in the ground shader.**
   `triSample` takes explicit gradients and skips projections, turf, cliff
   and relief that contribute nothing. An implicit `texture2D` or `dFdx`
