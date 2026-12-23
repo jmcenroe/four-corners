@@ -16,6 +16,11 @@ export function setPropGradient(g) { GRADIENT = g; }
    down into the hill. Loose things (kerb stones, a ring of rocks, a pole)
    go in `userData.loose`, and each is put on the ground beneath it. A chest
    or a stair takes the pitch of the hill: that is `userData.lie`. */
+/* What stops you is `blockers`, boxes in the prop's own space as the towns
+   have them, and `rounds`, [x, z, r] or [x, z, r, mesh] for one that goes
+   when the mesh does. What you can stand on is a mesh with
+   `userData.tread`. A prop that has neither gets walked through. */
+const solidBox = (x, z, hw, hd, rot = 0, hi = 4) => ({ x, z, hw, hd, rot, lo: -1, hi });
 const FOOTING = 4;                       // metres of foundation under a floor
 
 /* How wide a prop actually meets the ground, measured rather than
@@ -150,7 +155,8 @@ export function makeWaystone() {
   const crownGlow = mesh(shaft, new THREE.SphereGeometry(0.34, 12, 10), glow(RUNE_COLD), 0, 12.9);
   lights.push(crownGlow);
 
-  g.userData = { lights, eye: crownGlow, crownY: 13.2, collide: 1.7, loose };
+  g.userData = { lights, eye: crownGlow, crownY: 13.2, collide: 0, loose,
+    rounds: [[0, 0, 1.72], ...KERB_STONES.map(([x, z, r]) => [x, z, r * 1.15])] };
   return g;
 }
 
@@ -163,7 +169,7 @@ export function makeDelve() {
   const g = new THREE.Group();
   const lights = [];
 
-  mesh(g, new THREE.BoxGeometry(5.4, 0.5 + FOOTING, 5.0), toon(STONE_DK), 0, 0.25 - FOOTING / 2, 0);
+  mesh(g, new THREE.BoxGeometry(5.4, 0.5 + FOOTING, 5.0), toon(STONE_DK), 0, 0.25 - FOOTING / 2, 0).userData.tread = true;
   for (const sx of [-1, 1]) {
     const jamb = mesh(g, new THREE.BoxGeometry(0.8, 3.4, 1.1), toon(STONE), sx * 1.5, 1.95, 1.0);
     jamb.rotation.z = sx * 0.02;
@@ -175,7 +181,7 @@ export function makeDelve() {
   // the dark of the stairwell, and the steps falling into it
   const mouth = mesh(g, new THREE.BoxGeometry(2.2, 3.2, 0.3), toon(0x0d0f12), 0, 1.9, 0.9);
   for (let i = 0; i < 4; i++) {
-    mesh(g, new THREE.BoxGeometry(2.1, 0.26, 0.6), toon(STONE_DK), 0, 0.5 - i * 0.26, 1.7 + i * 0.5);
+    mesh(g, new THREE.BoxGeometry(2.1, 0.26, 0.6), toon(STONE_DK), 0, 0.5 - i * 0.26, 1.7 + i * 0.5).userData.tread = true;
   }
 
   // carved rune band across the lintel
@@ -194,7 +200,7 @@ export function makeDelve() {
      looks downhill and the arch backs into the slope. */
   g.userData = {
     lights, eye: lamp, padOffset: new THREE.Vector3(0, 0, 2.6),
-    collide: 2.1, faceDownhill: true, lie: { over: 5, max: 21, half: 0 },
+    collide: 0, blockers: [solidBox(0, 1.05, 2.0, 0.65)], faceDownhill: true, lie: { over: 5, max: 21, half: 0 },
   };
   return g;
 }
@@ -215,7 +221,7 @@ export function makeChest(ornate) {
   mesh(lid, new THREE.BoxGeometry(1.14, 0.1, 0.1), toon(trim), 0, 0.36, 0.38);
   mesh(g, new THREE.BoxGeometry(1.14, 0.1, 0.8), toon(trim), 0, 0.12);
   mesh(g, new THREE.BoxGeometry(0.22, 0.26, 0.1), toon(trim), 0, 0.5, 0.4);
-  g.userData = { lid, open: false, collide: 0.7, lie: { over: 1, max: 35, half: 0.6 } };
+  g.userData = { lid, open: false, collide: 0, blockers: [solidBox(0, 0, 0.58, 0.44, 0, 1)], lie: { over: 1, max: 35, half: 0.6 } };
   return g;
 }
 
@@ -269,7 +275,7 @@ export function makeStatue() {
   mesh(wheel, new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8), toon(0x55585f)).rotation.x = Math.PI / 2;
 
   const orb = mesh(g, new THREE.SphereGeometry(0.18, 10, 8), glow(0xffd79a), 0, 2.95, 0.72);
-  g.userData = { collide: 1.3, orb };
+  g.userData = { collide: 0, blockers: [solidBox(0, 0, 1.3, 1.3)], orb };
   return g;
 }
 
@@ -306,18 +312,18 @@ export function makeCamp() {
   const pole = new THREE.Group();
   pole.position.set(2.6, 0, -1.4);
   g.add(pole);
-  mesh(pole, new THREE.CylinderGeometry(0.07, 0.09, 3.4, 6), toon(0x6b4a2e), 0, 1.7);
-  const skull = mesh(pole, new THREE.SphereGeometry(0.3, 10, 8), toon(0xe8e0cc), 0, 3.4);
+  mesh(pole, new THREE.CylinderGeometry(0.07, 0.09, 4.6, 6), toon(0x6b4a2e), 0, 2.3);
+  const skull = mesh(pole, new THREE.SphereGeometry(0.3, 10, 8), toon(0xe8e0cc), 0, 4.6);
   skull.scale.set(1, 0.9, 1.15);
-  const cloth = mesh(pole, new THREE.PlaneGeometry(1.3, 1.6), toon(0x8a3a2e, { side: THREE.DoubleSide }), 0.7, 2.3);
+  const cloth = mesh(pole, new THREE.PlaneGeometry(1.3, 1.6), toon(0x8a3a2e, { side: THREE.DoubleSide }), 0.7, 3.7);   // clear of a tall man's head, uphill of it too
 
-  g.userData = { flame, f1, f2, light, cloth, collide: 0, loose: [...ring.children, pole] };
+  g.userData = { flame, f1, f2, light, cloth, collide: 0, rounds: [[0, 0, 1.45], [2.6, -1.4, 0.1]], loose: [...ring.children, pole] };
   return g;
 }
 
 export function makeInn() {
   const g = new THREE.Group();
-  mesh(g, new THREE.BoxGeometry(9, 0.3 + FOOTING, 7), toon(0x8a7a5c), 0, 0.15 - FOOTING / 2);
+  mesh(g, new THREE.BoxGeometry(9, 0.3 + FOOTING, 7), toon(0x8a7a5c), 0, 0.15 - FOOTING / 2).userData.tread = true;
   for (const [x, z] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) {
     mesh(g, new THREE.CylinderGeometry(0.22, 0.26, 4.2, 6), toon(0x6b4a2e), x, 2.1, z);
   }
@@ -333,7 +339,7 @@ export function makeInn() {
   const fire = new THREE.PointLight(0xffc070, 1.6, 20, 1.6);
   fire.position.set(0, 2.2, 0);
   g.add(fire);
-  g.userData = { collide: 0 };
+  g.userData = { collide: 0, rounds: [[-4, -3, 0.26], [4, -3, 0.26], [-4, 3, 0.26], [4, 3, 0.26]] };
   return g;
 }
 
@@ -346,7 +352,7 @@ export function makeInn() {
 export function makeFaeRing(radius = 11) {
   const g = new THREE.Group();
   const stone = toon(0x6e6a63), dark = toon(0x4a4740);
-  const lights = [];
+  const lights = [], blockers = [];
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2;
     const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
@@ -355,15 +361,16 @@ export function makeFaeRing(radius = 11) {
     m.rotation.y = -a;
     m.rotation.z = (i % 2 ? 1 : -1) * (0.05 + (i % 3) * 0.03);
     m.userData.grounded = true;
+    blockers.push(solidBox(x, z, 0.6, 0.36, -a, h));
   }
   // the floor of the ring: beaten bare, nothing has grown here in years
   mesh(g, new THREE.CylinderGeometry(radius * 0.86, radius * 0.9, 0.3, 20),
-    toon(0x4b4336), 0, 0.02);
+    toon(0x4b4336), 0, 0.02).userData.tread = true;
   // and a low light that is not coming from the sky
   const l = new THREE.PointLight(0x7fd8c8, 0.9, radius * 3.4, 1.8);
   l.position.set(0, 1.2, 0);
   g.add(l); lights.push(l);
-  g.userData = { faering: true, lights, collide: 0, radius };
+  g.userData = { faering: true, lights, collide: 0, blockers, radius };
   return g;
 }
 
@@ -412,13 +419,19 @@ export function makeUniversity() {
     beacons.push(l);
   }
 
-  g.userData = { malice: [], beam: lamp, beacons, collide: 40 };
+  g.userData = { malice: [], beam: lamp, beacons,
+    // the terrace spreads as it goes down, so how wide it is depends on where the ground meets it
+    collide: y => 40 + Math.max(0, 8 - y) * 12 / 56 };
   return g;
 }
 
 /* ============================================================
    Delve interiors
    ============================================================ */
+/* The room, as numbers, for whatever moves about in it: the inside faces of
+   the walls and the underside of the roof, and where you come in. He starts
+   well out from the wall behind him, because the camera stands there. */
+export const ROOM = { half: 12.5, high: 8.5, start: 5.6, out: 11 };
 export function makeDelveRoom(variant) {
   const g = new THREE.Group();
   const wallMat = toon(0x24262f);
@@ -439,6 +452,7 @@ export function makeDelveRoom(variant) {
     const b = mesh(g, new THREE.BoxGeometry(0.08, 0.06, D - 2), glow(0x2f6a7a), i * 3.4, 0.02, 0);
     a.castShadow = b.castShadow = false;
   }
+  const lamps = [];
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2;
     const l = new THREE.PointLight(0x6fe8ff, 1.1, 28, 1.5);
@@ -446,6 +460,7 @@ export function makeDelveRoom(variant) {
     g.add(l);
     const lamp = mesh(g, new THREE.SphereGeometry(0.4, 10, 8), glow(0x9ff0ff), Math.cos(a) * 9, 6, Math.sin(a) * 9);
     lamp.castShadow = false;
+    lamps.push([lamp.position.x, 6, lamp.position.z, 0.4]);
   }
 
   // the altar at the far end
@@ -489,7 +504,11 @@ export function makeDelveRoom(variant) {
     pieces.combat = true;
   }
 
-  g.userData = { pieces, altar, monkGlow, orbLight, W, D, H };
+  /* The altar, and whatever bars the way while it still stands. A box is
+     [x, z, half width, half depth, mesh]. */
+  const bar = pieces.barrier || pieces.crackedWall;
+  g.userData = { pieces, altar, monkGlow, orbLight, lamps, W, D, H,
+    rounds: [[0, -9.5, 2.8]], bars: bar ? [{ ...solidBox(0, -6, 3.5, bar.geometry.parameters.depth / 2, 0, 5), mesh: bar }] : [] };
   return g;
 }
 

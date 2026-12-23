@@ -175,7 +175,14 @@ export async function makeComposer(renderer, scene, camera) {
       });
     },
 
-    render() { composer.render(); },
+    render() {
+      // the lens draws in when the camera is close to a wall
+      const u = ssao.ssaoMaterial.uniforms;
+      u.cameraNear.value = ssao.camera.near;
+      u.cameraProjectionMatrix.value.copy(ssao.camera.projectionMatrix);
+      u.cameraInverseProjectionMatrix.value.copy(ssao.camera.projectionMatrixInverse);
+      composer.render();
+    },
   };
   return api;
 }

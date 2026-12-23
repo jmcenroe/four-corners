@@ -17,7 +17,7 @@
    ============================================================ */
 
 import { Mason, L, townFloor } from './masonry.js';
-import { landAt, SHEER } from './world.js';
+import { landAt, SHEER, flightEnds } from './world.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -92,6 +92,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   const m = new Mason();
   const blockers = [], lights = [], shops = [];
   const block = (x, z, hw, hd, rot, lo = 0, hi = 0) => blockers.push({ x, z, hw, hd, rot, lo, hi });
+  const SILL = 0.15;                      // sills, shutters and doorsteps stand proud of a wall
 
   /* Is this plot free? `way` is a second road through the town, a ray from
      the middle; nothing may stand within a coach's width of it. */
@@ -520,7 +521,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       });
       if (o.extra) o.extra({ S, eave, top, wall, tint, dx });
     });
-    block(x, z, w / 2, d / 2, face, lo - 1, floor + eave + (top - eave) * 0.5);
+    block(x, z, w / 2 + SILL, d / 2 + SILL, face, lo - 1, floor + eave + (top - eave) * 0.5);
     return { x, z, floor, eave, top, dx };
   };
 
@@ -576,6 +577,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       });
       const out = o.batter ?? 0.3;
       block(x, z, H + out * 0.7, sg / 2 + 0.05, yaw, y - 1, (t0 + t1) / 2 + (o.teeth || o.rail ? 0.8 : 0));
+      if (o.buttress && i % 2 === 0) block(x - Math.cos(yaw) * (H + 0.3), z + Math.sin(yaw) * (H + 0.3), 0.45, 0.55, yaw, y - 1, t0 - 0.3);
     }
   };
 
@@ -601,7 +603,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       if (o.cap) m.at(0, 0, 0, 0, () => roof({ roof: { lay: o.capLay ?? L.SLATE, pitch: o.cap }, stone: true }, r * 2 + 0.3, r * 2 + 0.3, h + 0.7, S.roof, { hip: r + 0.35, over: 0.5, verge: 0.5 }));
       else for (let k = 0; k < 4; k++) m.at(0, 0, 0, k * PI / 2, () => { for (const q of [-1, 0, 1]) m.box(q * (r * 0.8), h + 1.1, r + 0.18, r * 0.44, 0.85, 0.44, lay, tint, { skip: 'd' }); });
     }
-    if (o.solid !== false) block(x, z, r * (o.round ? 0.98 : 1.0) + 0.1, r * (o.round ? 0.98 : 1.0) + 0.1, o.yaw || 0, at(x, z) + lo - 1, at(x, z) + h);
+    if (o.solid !== false) block(x, z, o.round ? r * 1.06 : r + 0.24, o.round ? r * 1.06 : r + 0.24, o.yaw || 0, at(x, z) + lo - 1, at(x, z) + h);
   });
 
   const flag = (x, y, z, c, w = 1.5, h = 0.7) => {
@@ -653,6 +655,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         lantern(q * (R + 0.35), 3.2, T + 0.35, true);
       }
     });
+    for (const q of [-1, 1]) {
+      const lx = q * (wide / 2 - 0.18), lz = -2.5;
+      block(x + c * lx + si * lz, z - si * lx + c * lz, 0.12, 1.02, face, at(x, z), at(x, z) + 3.9);
+    }
     const gy = at(x, z);
     light(x + si * 2.2, gy + 3.4, z + c * 2.2, 1.6, 26);
   };
@@ -710,7 +716,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       }
       crate(0.15, 0.84, -0.4, 0.5, 0.3);
     });
-    block(x, z, 0.8, 1.15, yaw, at(x, z), at(x, z) + 1.2);
+    block(x, z, 0.82, 1.15, yaw, at(x, z), at(x, z) + 1.2);
+    block(x + Math.sin(yaw) * 1.8, z + Math.cos(yaw) * 1.8, 0.5, 0.72, yaw, at(x, z), at(x, z) + 1);        // the shafts
   };
   const trough = (x, z, yaw, tint = 0xa8a294) => {
     stand(x, z, yaw, () => {
@@ -719,10 +726,13 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     });
     block(x, z, 1.05, 0.45, yaw, at(x, z), at(x, z) + 0.6);
   };
-  const bench = (x, z, yaw, t = OAK) => stand(x, z, yaw, () => m.as('trim', () => {
-    m.box(0, 0.46, 0, 1.6, 0.08, 0.38, L.PLANK, t);
-    for (const q of [-1, 1]) m.box(q * 0.6, 0.2, 0, 0.1, 0.5, 0.32, L.BEAM, t, { skip: 'u' });
-  }));
+  const bench = (x, z, yaw, t = OAK) => {
+    stand(x, z, yaw, () => m.as('trim', () => {
+      m.box(0, 0.46, 0, 1.6, 0.08, 0.38, L.PLANK, t);
+      for (const q of [-1, 1]) m.box(q * 0.6, 0.2, 0, 0.1, 0.5, 0.32, L.BEAM, t, { skip: 'u' });
+    }));
+    block(x, z, 0.8, 0.19, yaw, at(x, z), at(x, z) + 0.5);
+  };
   /* A round-headed tree in a tub, or a cypress in the ground. */
   const tub = (x, z, kind) => {
     stand(x, z, rnd() * 6, () => {
@@ -854,6 +864,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         });
       });
     });
+    for (const q of [-1, 1]) { const px = q * 6.2 * 0.48, a = ahead(4.69), ax = a.x + c * px, az = a.z - si * px; block(ax, az, 0.05, 0.05, face, at(ax, az), at(ax, az) + 2.6); }
     const st = ahead(5.2);                 // where the keeper waits, street side
     shops.push({ kind, x: st.x, z: st.z, yaw: face + PI });
   };
@@ -942,6 +953,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     const G = new THREE.BufferGeometry(), F = (a, k) => new THREE.Float32BufferAttribute(a, k);
     G.setAttribute('position', F(pos, 3)); G.setAttribute('normal', F(nor, 3)); G.setAttribute('color', F(col, 3)); G.setAttribute('aTile', F(tile, 4)); G.setAttribute('aTan', F(tan, 4));
     G.setIndex(idx); G.computeBoundingSphere();
+    for (const i of idx) m.treads.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
     const f = new THREE.Mesh(G, townFloor());
     f.receiveShadow = true; f.castShadow = false; f.userData.grade = 'floor'; f.matrixAutoUpdate = false;
     g.add(f);
@@ -1016,7 +1028,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     // hay, for somebody's cow
     for (const [hx, hz] of [[-13.6, D * 0.375], [13.4, -D * 0.37]]) {
       stand(hx, hz, 0, () => m.turned(0, 0, 0, [[1.35, -0.4], [1.5, 0.5], [1.25, 1.5], [0.6, 2.3], [0.05, 2.7]], 12, L.THATCH, 0xd0b070, { sh: [0.6, 0.85, 1, 1, 1] }));
-      block(hx, hz, 1.2, 1.2, 0, at(hx, hz), at(hx, hz) + 2.2);
+      block(hx, hz, 1.32, 1.32, 0, at(hx, hz), at(hx, hz) + 2.2);
     }
 
     // drystone down each side, open where the road runs, and a field gate
@@ -1029,6 +1041,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         lantern(0, 2.12, 0);
         m.at(-q * 0.4, 0, -0.2, q > 0 ? 2.1 : PI - 2.1, () => { for (let k = 0; k < 4; k++) m.box(1.75, 0.35 + k * 0.28, 0, 3.4, 0.1, 0.06, L.BEAM, GREY_OAK); for (const e of [0.1, 3.4]) m.box(e, 0.75, 0, 0.12, 1.3, 0.09, L.BEAM, GREY_OAK); m.box(1.75, 0.78, 0.04, 3.4, 0.09, 0.05, L.BEAM, GREY_OAK, { lean: 0.25 }); });
       });
+      const swung = q > 0 ? 2.1 : PI - 2.1, gx = q * 4 + Math.cos(swung) * 1.75, gz = D * 0.42 - 0.2 - Math.sin(swung) * 1.75;
+      block(gx, gz, 1.72, 0.06, swung, at(gx, gz), at(gx, gz) + 1.4);
       block(q * 4.4, D * 0.42, 0.42, 0.42, 0, at(q * 4.4, D * 0.42), at(q * 4.4, D * 0.42) + 2);
     }
     light(4.4, at(4.4, D * 0.42) + 2.2, D * 0.42 + 0.6, 1.4, 22);
@@ -1074,13 +1088,18 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
        really does step up behind it (`tierLift` in world.js), and the
        lattice the land is drawn on cannot turn so sharp a corner, so the
        first few metres of the upper town are a built walk. */
-    const { RISE, BACK, STAIR, RUN } = SHEER, lowAt = x => at(x, split + 2.2), wx = w2 - 0.4;
+    const { RISE, BACK, STAIR, RUN, STEPS, WALK } = SHEER, lowAt = x => at(x, split + 2.2), wx = w2 - 0.4;
     const walk = (a, b, from) => {
       const n = Math.max(1, Math.round((b - a) / 2.4)), z0 = split - from, z1 = split - BACK - 3.8;
       m.place((a + b) / 2, split - 4);
       for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {      // the last edge goes to ground, or it flickers with the paving
-        const X = j => a + (b - a) * j / n, Z = j => z0 + (z1 - z0) * j / 4, P = (p, q) => [X(p), at(X(p), Math.min(Z(q), split - RUN - 0.1)) + (q > 3 ? -0.12 : 0.11), Z(q)];
+        const X = j => a + (b - a) * j / n, Z = j => z0 + (z1 - z0) * j / 4, P = (p, q) => [X(p), at(X(p), Math.min(Z(q), split - RUN - 0.1)) + (q > 3 ? -0.12 : WALK), Z(q)];
         m.quad(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), L.FLAG, 0x9a9484, { u0: X(i), v0: k * (z0 - z1) / 4 });
+        m.tread(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1));
+        if (!k) {                      // its front edge, or you look in under the paving
+          const e = P(i, 0), f = P(i + 1, 0), low = p => [p[0], p[1] - 1.2, p[2]];
+          m.quad(low(e), low(f), f, e, L.ASHLAR, white, { u0: X(i), v0: 0, sh: [0.7, 0.7, 1, 1] });
+        }
       }
     };
     const sheer = (a, b) => {
@@ -1089,13 +1108,17 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     };
     sheer(-wx, -STAIR - 0.7); sheer(STAIR + 0.7, wx); walk(-STAIR - 0.75, STAIR + 0.75, RUN);
     /* The stair. Each step is a solid block from under the ground up to its
-       tread, and what you walk on is the slope through the middle of them. */
-    const lowY = lowAt(0), N = 11, going = RUN * 2 / N;
-    for (let i = 0; i < N; i++) {
-      const z = split + RUN - (i + 0.5) * going, t = lowY + (i + 0.5) * RISE / N + 0.04, hgt = t - lowY + 4;
+       tread. What carries you is the slope that lies along their noses
+       (`flightAt` in world.js), so no step ever stands above it, and your
+       feet find the treads for themselves. The first is the street. */
+    const ends = site ? flightEnds() : { foot: lowAt(0), head: lowAt(0) + RISE }, base = site ? site.y : 0;
+    const lowY = ends.foot - base, up = (ends.head - ends.foot) / STEPS, going = RUN * 2 / STEPS;
+    for (let i = 1; i < STEPS; i++) {
+      const z = split + RUN - (i + 0.5) * going, t = lowY + i * up, hgt = t - lowY + 4, X = STAIR + 0.05, a = z + going / 2, b = z - going / 2 - 0.02;
+      m.tread([-X, t, a], [X, t, a], [X, t, b], [-X, t, b]);
       m.place(0, split);
-      m.box(0, t - hgt / 2, z, STAIR * 2 + 0.1, hgt, going + 0.02, L.ASHLAR, 0xa39d8f, { skip: 'dlrb', u0: i * 0.7, v0: i });
-      m.as('trim', () => m.box(0, t - 0.05, z + going / 2, STAIR * 2 + 0.1, 0.11, 0.12, L.ASHLAR, white, { skip: 'blr' }));
+      m.box(0, t - hgt / 2, z, STAIR * 2 + 0.1, hgt, going + 0.02, L.ASHLAR, 0xa39d8f, { skip: 'dlr', u0: i * 0.7, v0: i });
+      m.as('trim', () => m.box(0, t - 0.045, z + going / 2 - 0.03, STAIR * 2 + 0.1, 0.09, 0.09, L.ASHLAR, white, { skip: 'blr' }));
     }
     for (const q of [-1, 1]) {
       m.place(q * STAIR, split);
@@ -1108,8 +1131,16 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         const f = lowY + RISE / 4 + 0.71;
         m.box(0, f + 0.5, RUN - 0.45, 0.8, 1.0, 0.8, L.ASHLAR, white); lantern(0, f + 1.3, RUN - 0.45);
       });
+      m.at(q * (STAIR + 0.98), 0, split, 0, () => {      // a pier to end the wall, which is hollow
+        const t = lowAt(q * (STAIR + 0.98)) + RISE + 1.15;
+        m.box(0, (t + lowY - 2) / 2, 0, 0.62, t - lowY + 2, 1.62, L.ASHLAR, white, { skip: 'd' });
+        m.as('trim', () => m.box(0, t + 0.08, 0, 0.8, 0.16, 1.8, L.ASHLAR, mix(white, 0xffffff, 0.35)));
+      });
+      block(q * (STAIR + 0.98), split, 0.4, 0.9, 0, lowY - 1, lowY + RISE + 1.2);
       block(q * (STAIR + 0.35), split, 0.36, RUN, 0, lowY - 1, lowY + RISE * 0.7);
-      m.at(q * (STAIR + 2.6), lowY, split + 0.72, 0, () => banner(0, RISE - 0.5, 1.0, 2.7, SAPPHIRE, IVORY));
+      // on the first length of wall that has no buttress to stand in front of it
+      const many = Math.max(2, Math.round((wx - STAIR - 0.7) / 4)), length = (wx - STAIR - 0.7) / many, k = q > 0 || many % 2 ? 1 : 0;
+      m.at(q * (STAIR + 0.7 + (k + 0.5) * length), lowY, split + 0.72, 0, () => banner(0, RISE - 0.5, 1.0, 2.7, SAPPHIRE, IVORY));
     }
     light(STAIR + 0.35, lowY + 3.2, split + RUN + 0.3, 0.9, 24);
 
@@ -1132,6 +1163,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       m.box(0, 5.2, 0.5, 7.4, 0.55, 1.2, L.ASHLAR, 0xf0eadc, { skip: 'b' });
       m.quad([-3.7, 5.47, 1.0], [3.7, 5.47, 1.0], [0, 7.0, 1.0], [0, 7.0, 1.0], L.ASHLAR, 0xe6e0d0); for (const q of [-1, 1]) { const a = [q * 3.9, 5.45, 1.15], b = [0, 7.15, 1.15], c = [0, 7.15, 0], e = [q * 3.9, 5.45, 0]; if (q > 0) m.quad(a, e, c, b, L.SLATE, 0x606a7a); else m.quad(e, a, b, c, L.SLATE, 0x606a7a); }
     }) });
+    for (const x of [-3.1, -2.2, 2.2, 3.1]) block(x, pz + 5.2, 0.3, 0.3, 0, at(x, pz + 5.2), at(x, pz + 5.2) + 5);
     for (const q of [-1, 1]) tower(q * 14.6, pz + 2.6, 2.5, 14.5, { wall: [L.ASHLAR, 0xe4ded0], roof: 0x5a6880 }, { round: true, cone: 7, flag: q > 0 ? SAPPHIRE : IVORY });
     for (const [x, z] of [[-7.4, -20], [7.4, -20], [-7.4, -40], [7.4, -40]]) if (clear(x, z, 0.4)) lamp(x, z, x < 0 ? PI / 2 : -PI / 2);
 
@@ -1204,6 +1236,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         }) });
         tower(cx + q * 9.2, cz + 3.2, 2.5, 19, { wall: stone, trim: 0xf2e8d0, roof: 0xb4785a }, { cap: 0.75, capLay: L.PANTILE });
         stand(cx + q * 9.2, cz + 3.2, 0, () => { m.as('trim', () => { for (let k = 0; k < 4; k++) m.at(0, 0, 0, k * PI / 2, () => m.at(0, 14.6, 2.52, 0, () => { m.quad([-0.75, 0, 0], [0.75, 0, 0], [0.75, 2.2, 0], [-0.75, 2.2, 0], L.PLANK, 0x2c2620, { sh: 0.5 }); archStones(0, 2.2, 0.75, L.ASHLAR, 0xf2e8d0, 7); })); wheel(0, 23.2, 0, 0.9); m.box(0, 22, 0, 0.1, 1.8, 0.1, L.IRON, IRON); }); });
+        for (const e of [-1, 1]) block(cx + e * 5.9, cz + 7.8, 0.52, 0.47, 0, at(cx, cz + 7.8) - 1, at(cx, cz + 7.8) + 6.5);
         for (const e of [-1, 1]) if (clear(cx + e * 8.6 - q * 1.5, cz + 11, 1)) tub(cx + e * 7.6 - q * 1.2, cz + 10.4, 'cypress');
       }
       const fx = -church.q * 0 + W * 0.14 * church.q, fz = 0;
@@ -1271,6 +1304,6 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   }
 
   m.finish(g);
-  g.userData = { town: true, lights, blockers, shops, collide: 0 };
+  g.userData = { town: true, lights, blockers, shops, collide: 0, treads: new Float32Array(m.treads) };
   return g;
 }

@@ -12,6 +12,7 @@
    ============================================================ */
 
 import { bodyMaterial } from './humanoid.js';
+import { pushFromBox, pushFromRound } from './solids.js';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -106,6 +107,26 @@ export function makeCloak(chest, colors) {
   };
 }
 
+const _at = [0, 0];
+/* The floor at a place, from the nine points round him. */
+function floorUnder(e, x, z) {
+  const u = clamp((x - e.x) / e.span + 1, 0, 1.999), v = clamp((z - e.z) / e.span + 1, 0, 1.999);
+  const i = u | 0, j = v | 0, f = u - i, g = v - j, F = e.floor, k = j * 3 + i;
+  return (F[k] * (1 - f) + F[k + 1] * f) * (1 - g) + (F[k + 3] * (1 - f) + F[k + 4] * f) * g;
+}
+/* A wall or a post he is standing against: the cloth lies on it, and does
+   not hang through it. */
+const OFF = 0.045;
+function offTheWalls(e, at, i) {
+  _at[0] = at[i]; _at[1] = at[i + 2];
+  const y = at[i + 1];
+  let hit = false;
+  for (const b of e.boxes) if (y > b.lo && y < b.hi) hit = pushFromBox(b, b.x, b.z, OFF, _at) || hit;
+  for (const q of e.rounds) hit = pushFromRound(q[0], q[1], q[2] + OFF, _at) || hit;
+  if (e.wall) for (let k = 0; k < 2; k++) if (Math.abs(_at[k]) > e.wall - OFF) { _at[k] = Math.sign(_at[k]) * (e.wall - OFF); hit = true; }
+  if (hit) { at[i] = _at[0]; at[i + 2] = _at[1]; }
+}
+
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _inv = new THREE.Matrix4();
 
 /* What the cloth can run into: his back, his legs and his arms. */
@@ -128,6 +149,7 @@ export function moveCloak(k, rig, dt, s) {
   const jumped = root.distanceTo(k.home) > 2.5 + dt * 60;
   k.home.copy(root);
   const m = k.chest.matrixWorld, floor = root.y + 0.03;
+  const near = s.near || null;            // what stands round him, from `roundHisCloak`
   const swim = s.state === 'swim', surface = root.y + 0.03;
   if (k.fresh || jumped) {
     for (let i = 0; i < COLS * ROWS; i++) {
@@ -212,7 +234,10 @@ export function moveCloak(k, rig, dt, s) {
             at[i] += qx * e; at[i + 1] += qy * e; at[i + 2] += qz * e;
           }
         }
-        if (!swim && s.ground !== false && at[i + 1] < floor) at[i + 1] = floor;
+        if (near) {
+          offTheWalls(near, at, i);
+          if (!swim) { const g = floorUnder(near, at[i], at[i + 2]) + 0.03; if (at[i + 1] < g) at[i + 1] = g; }
+        } else if (!swim && s.ground !== false && at[i + 1] < floor) at[i + 1] = floor;
       }
     }
   }
