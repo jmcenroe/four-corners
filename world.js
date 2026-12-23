@@ -274,6 +274,12 @@ function carveLandmarks(x, z, h) {
     h = h * (1 - spire) + (150 + 46 * smooth(150, 0, cd)) * spire;
   }
 
+  /* The ring in the Eld stands on dry ground. Where the sea had taken its
+     hollow it was dropped from the world without a word, one seed in
+     twelve. Only ever raises, so a ring that was already dry is unmoved. */
+  const rd = Math.hypot(x - FAE_RING.x, z - FAE_RING.z);
+  if (rd < 70) h = Math.max(h, 5 * smooth(70, 22, rd));
+
   /* Give the sea a floor that goes somewhere.
 
      Measured over 20,000 water cells, 99% sat at exactly 0.00 — the
