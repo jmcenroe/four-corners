@@ -16,7 +16,7 @@
    ============================================================ */
 
 import { surfaceRaw, style } from './look.js';
-import { heightField, leafAtlas } from './textures.js';
+import { heightField, leafAtlas, onAtlas } from './textures.js';
 
 const THREE = window.THREE;
 
@@ -494,11 +494,11 @@ export class Mason {
   /* A card cut from the leaf atlas. kind 0 is broad leaf, 1 needles. */
   card(x, y, z, w, h, yaw, tip, tint, sh = 1, n = null, kind = 0) {
     const H = this.heap(true), cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tip), st = Math.sin(tip);
-    const f = n ? unit(n) : unit([sy * ct, 0.6 + st, cy * ct]), id = [], q = kind ? 0.5 : 0;
+    const f = n ? unit(n) : unit([sy * ct, 0.6 + st, cy * ct]), id = [];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const px = i * w / 2, py = j * h / 2 * ct, pz = -j * h / 2 * st;
       id.push(this.vert(H, [x + px * cy + pz * sy, y + py, z - px * sy + pz * cy], f, null, 0,
-        q + (i + 1) * 0.25, (j + 1) * 0.25, 0, 0, tint, sh * (j < 0 ? 0.82 : 1)));
+        ...onAtlas(kind ? 'needle' : 'leaf', (i + 1) / 2, (j + 1) / 2), 0, 0, tint, sh * (j < 0 ? 0.82 : 1)));
     }
     H.tri(id[0], id[1], id[2]); H.tri(id[0], id[2], id[3]);
   }

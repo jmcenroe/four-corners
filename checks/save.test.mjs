@@ -51,3 +51,14 @@ test('a woken greystone follows its stone when the land moves it', () => {
   resettleWaystones(f, pois);
   assert.deepEqual(f.waystones, { 'waystone:100:100': 1, 'waystone:900:900': 1 });
 });
+
+test('the year turns with the days a file has seen', async () => {
+  const { yearAt, seasonOf, SEASONS, SEASON_DAYS, FIRST_SEASON } = await import('../season.js');
+  assert.equal(BLANK().day, 0);
+  assert.equal(seasonOf(yearAt(undefined)), FIRST_SEASON);      // a file from before there were seasons
+  for (let d = 0; d < SEASON_DAYS * 9; d++) for (const t of [0, 0.5, 0.999]) {
+    const y = yearAt(d, t);
+    assert.ok(y >= 0 && y < 1);
+    assert.equal(seasonOf(y), (FIRST_SEASON + Math.floor(d / SEASON_DAYS)) % SEASONS.length);
+  }
+});

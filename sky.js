@@ -7,6 +7,7 @@
 
 import { isInk, AIR } from './look.js';
 import { WORLD } from './world.js';
+import { yearAt, seasonOf, SEASONS } from './season.js';
 
 const THREE = window.THREE;
 
@@ -134,6 +135,7 @@ export class Sky {
   constructor(scene) {
     this.scene = scene;
     this.time = 0.42;                 // 0..1 across a day; start mid-morning
+    this.day = 0;                     // days this file has seen, which is what turns the year
     this.dayLength = 1080;            // seconds of real time per in-game day
     this.rain = 0;
     this.rainTarget = 0;
@@ -213,9 +215,16 @@ export class Sky {
   }
 
   setTime(t) { this.time = ((t % 1) + 1) % 1; }
+  /** Sleep, or wait, until the next time it is `t`. */
+  wakeAt(t) { if (this.time >= t) this.day++; this.setTime(t); }
+
+  /** 0 to 1 from the first day of spring. */
+  get year() { return yearAt(this.day, this.time); }
+  get season() { return SEASONS[seasonOf(this.year)]; }
 
   update(dt, camPos, wallTime) {
-    this.time = (this.time + dt / this.dayLength) % 1;
+    this.time += dt / this.dayLength;
+    if (this.time >= 1) { this.time %= 1; this.day++; }
 
     // weather drifts in and out over tens of minutes
     if (Math.random() < dt * 0.004) this.rainTarget = Math.random() < 0.34 ? 0.8 + Math.random() * 0.2 : 0;
