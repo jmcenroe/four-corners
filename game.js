@@ -39,11 +39,13 @@ import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
-  setPropGradient, groundSkirt, baseFootprint, basePad, baseExtent, makeTown, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
+  setPropGradient, groundSkirt, baseFootprint, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeInn, makeUniversity, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry,
 } from './props.js';
+import { makeTown } from './town.js';
+import { TOWNLIGHT } from './masonry.js';
 import { Score } from './audio.js';
 import { makeComposer } from './post.js';
 import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, setStyle, updateEnv, applyHulls, style as lookStyle, tickLook, AIR } from './look.js';
@@ -1589,8 +1591,14 @@ export class Game {
     this.enemies = [];
     this.travellers = [];
     this.townsfolk = []; this.projectiles = []; this.effects = []; this.pickups = [];
-    for (const [, node] of this.propNodes) this.scene.remove(node.obj);
+    for (const [, node] of this.propNodes) this.retireProp(node);
     this.propNodes.clear();
+  }
+
+  /* A town's buffers are its own and run to megabytes, so they go back. */
+  retireProp(node) {
+    this.scene.remove(node.obj);
+    if (node.obj.userData.town) node.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
 
   /* ============================================================
@@ -1611,8 +1619,19 @@ export class Game {
       if (node) { this.propNodes.set(poi.id, node); this.scene.add(node.obj); }
     }
     for (const [id, node] of this.propNodes) {
-      if (!wanted.has(id)) { this.scene.remove(node.obj); this.propNodes.delete(id); }
+      if (!wanted.has(id)) { this.retireProp(node); this.propNodes.delete(id); }
     }
+  }
+
+  /* What the land put inside a town before the town was laid out: a
+     greystone, a rune, an inn. The plan builds round them. */
+  standingIn(town, c, si) {
+    const R = { waystone: 3.6, inn: 7.5, delve: 4.5, statue: 2.6, camp: 4, chest: 1.6, rune: 1.6 }, out = [];
+    for (const p of this.pois) {
+      const dx = p.x - town.x, dz = p.z - town.z;
+      if (R[p.kind] && Math.hypot(dx, dz) < town.radius * 1.5) out.push([dx * c - dz * si, dx * si + dz * c, R[p.kind]]);
+    }
+    return out;
   }
 
   /* The live prop node for a town, or null if we have not walked close
@@ -1680,7 +1699,7 @@ export class Game {
         const c = Math.cos(poi.gateYaw || 0), si = Math.sin(poi.gateYaw || 0);
         obj = modelFor('town') || makeTown(poi.seed, poi.radius, poi.plan,
           (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y,
-          poi.through);
+          poi.through, { x: poi.x, y: poi.y, z: poi.z, yaw: poi.gateYaw || 0, keep: this.standingIn(poi, c, si) });
         break;
       }
       default: return null;
@@ -1778,7 +1797,8 @@ export class Game {
         sh.x = x; sh.z = z; sh.yaw += obj.rotation.y;
       }
     }
-    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // a town has settled for itself what is worth a shadow
+    if (!obj.userData.town) obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
     const node = { poi, obj, ...extra };
     // apply remembered state
@@ -2010,6 +2030,25 @@ export class Game {
     this.ui.tick(this, dt);
   }
 
+  /* Candles are lit at dusk. By day a lamp is a lamp on a post, and the
+     small work on a town is only drawn from where it can be made out. */
+  lightTowns(camPos) {
+    const night = this.sky.uniforms.uNight.value;
+    TOWNLIGHT.value = night;
+    for (const node of this.propNodes.values()) {
+      if (!node.obj.userData.town) continue;
+      for (const l of node.obj.userData.lights || []) l.intensity = l.userData.full * night;
+      const at = this._townAt || (this._townAt = new THREE.Vector3());
+      const reach = [60, 75, 95, 120, 140][this.perfTier];
+      for (const m of node.obj.children) {
+        const far = m.userData.grade === 'fine' ? reach : m.userData.grade === 'trim' ? reach * 2.6 : 0;
+        if (!far) continue;
+        at.copy(m.geometry.boundingSphere.center).applyMatrix4(node.obj.matrixWorld);
+        m.visible = at.distanceTo(camPos) - m.geometry.boundingSphere.radius < far;
+      }
+    }
+  }
+
   renderWorld(dt, sdt) {
     const camPos = this.camera.position;
     if (this.mode === 'delve') {
@@ -2028,6 +2067,7 @@ export class Game {
       this.sky.hemi.intensity *= 1 - this._shade * 0.34;
       this.sky.sun.color.offsetHSL(0, this._shade * 0.03, 0);
     }
+    this.lightTowns(camPos);
     tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
@@ -2184,6 +2224,29 @@ export class Game {
   /* ============================================================
      Camera
      ============================================================ */
+  /* How far the boom can run from `org` along `dir` before it meets one of
+     a town's boxes. The slab test, in each box's own frame, with a hand's
+     breadth to spare so the lens does not end up inside the plaster. */
+  boomPastBoxes(poi, boxes, org, dir, dist) {
+    for (const b of boxes) {
+      const dx = org.x - poi.x - b.x, dz = org.z - poi.z - b.z;
+      if (Math.abs(dx) > dist + b.hw + b.hd || Math.abs(dz) > dist + b.hw + b.hd) continue;
+      if (b.hi - b.lo < 1.6) continue;                    // a barrel is not worth a lurch
+      const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      const O = [dx * c - dz * s, org.y - poi.y - (b.lo + b.hi) / 2, dx * s + dz * c];
+      const V = [dir.x * c - dir.z * s, dir.y, dir.x * s + dir.z * c];
+      const E = [b.hw + 0.2, (b.hi - b.lo) / 2, b.hd + 0.2];
+      let t0 = 0, t1 = dist;
+      for (let k = 0; k < 3 && t0 <= t1; k++) {
+        if (Math.abs(V[k]) < 1e-6) { if (Math.abs(O[k]) > E[k]) { t0 = 1; t1 = 0; } continue; }
+        const a = (-E[k] - O[k]) / V[k], e = (E[k] - O[k]) / V[k];
+        t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
+      }
+      if (t0 <= t1 && t0 > 0 && t0 < dist) dist = Math.max(0.9, t0 - 0.1);
+    }
+    return dist;
+  }
+
   updateCamera(dt) {
     const inp = this.input, cam = this.cam, p = this.p;
 
@@ -2309,6 +2372,11 @@ export class Game {
       hits.length = 0;
       for (const [, node] of this.propNodes) {
         const poi = node.poi;
+        /* A town is a list of boxes already, and asking them is exact and
+           costs nothing: its meshes are a hundred thousand triangles, and
+           the distance test below would only ever have tried the square. */
+        const boxes = node.obj.userData.town && node.obj.userData.blockers;
+        if (boxes) { dist = this.boomPastBoxes(poi, boxes, org, dir, dist); continue; }
         const reach = (poi.kind === POI.UNIVERSITY ? 70 : 14) + dist;
         if (Math.hypot(poi.x - p.x, poi.z - p.z) > reach) continue;
         hits.push(node.obj);
