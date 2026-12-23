@@ -346,6 +346,65 @@ export function makeInn() {
 /* ============================================================
    the Four Corners University — the thing on the horizon you keep looking at
    ============================================================ */
+/* The Great Stone Bridge over the Omethi. It is built along z with its
+   paving at y = 0, `half` metres to either end, and the road is graded to
+   come in level. One wall with three arches cut through it, thick enough
+   for a coach each way. */
+export function makeBridge(half) {
+  const g = new THREE.Group();
+  const stone = toon(0x8f8878), pale = toon(0xa29a88), dark = toon(0x6c665a), paving = toon(0x837d71);
+  const WIDE = 9.2, BED = -14, WATER = -6.6;
+  const arches = [[14, 5, 4.2], [0, 6, 4.9], [-14, 5, 4.2]];      // middle, half its span, its rise
+
+  const side = new THREE.Shape();
+  side.moveTo(-half, 0); side.lineTo(half, 0); side.lineTo(half, BED);
+  for (const [at, w, rise] of arches) {
+    side.lineTo(at + w, BED); side.lineTo(at + w, WATER);
+    side.absellipse(at, WATER, w, rise, 0, Math.PI, false);
+    side.lineTo(at - w, BED);
+  }
+  side.lineTo(-half, BED);
+  const wall = new THREE.ExtrudeGeometry(side, { depth: WIDE, bevelEnabled: false, curveSegments: 16 });
+  wall.rotateY(-Math.PI / 2);
+  mesh(g, wall, stone, WIDE / 2, 0, 0);
+
+  // a ring of cut stones round each arch, standing a little proud of the face
+  for (const [at, w, rise] of arches) for (const x of [-1, 1]) {
+    const n = 13;
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.5) / n * Math.PI;
+      const s = mesh(g, new THREE.BoxGeometry(0.3, 0.95, (w + 0.4) * Math.PI / n * 0.93), i % 2 ? pale : dark,
+        x * WIDE / 2, WATER + Math.sin(a) * (rise + 0.42), at + Math.cos(a) * (w + 0.42));
+      s.rotation.x = Math.atan2(Math.cos(a) * rise, Math.sin(a) * w);
+    }
+  }
+  // the piers point up and down the river, to split the water
+  for (const z of [-7.5, 7.5]) for (const x of [-1, 1]) {
+    mesh(g, new THREE.BoxGeometry(2.1, WATER - BED + 2.6, 2.1), stone, x * WIDE / 2, (BED + WATER + 2.6) / 2, z).rotation.y = Math.PI / 4;
+    mesh(g, new THREE.CylinderGeometry(0.1, 1.5, 1.1, 4), pale, x * WIDE / 2, WATER + 3.1, z);
+  }
+
+  mesh(g, new THREE.BoxGeometry(WIDE + 0.6, 0.32, half * 2), pale, 0, -0.2);
+  mesh(g, new THREE.BoxGeometry(WIDE - 1, 0.1, half * 2), paving, 0, 0.02).userData.tread = true;
+  const blockers = [];
+  for (const x of [-1, 1]) {
+    mesh(g, new THREE.BoxGeometry(0.5, 1, half * 2), stone, x * (WIDE / 2 - 0.25), 0.45);
+    mesh(g, new THREE.BoxGeometry(0.72, 0.16, half * 2), pale, x * (WIDE / 2 - 0.25), 1.02);
+    blockers.push({ x: x * (WIDE / 2 - 0.25), z: 0, hw: 0.36, hd: half, rot: 0, lo: -1, hi: 1.1 });
+    for (const z of [-1, 1]) {
+      mesh(g, new THREE.BoxGeometry(1.1, 1.9, 1.1), dark, x * (WIDE / 2 - 0.25), 0.75, z * (half - 0.5));
+      mesh(g, new THREE.BoxGeometry(1.3, 0.2, 1.3), pale, x * (WIDE / 2 - 0.25), 1.78, z * (half - 0.5));
+      blockers.push({ x: x * (WIDE / 2 - 0.25), z: z * (half - 0.5), hw: 0.65, hd: 0.65, rot: 0, lo: -1, hi: 1.9 });
+    }
+  }
+  // what stops a swimmer, or somebody walking along the bank below
+  const under = (z, hd) => blockers.push({ x: 0, z, hw: WIDE / 2, hd, rot: 0, lo: BED, hi: -1.5 });
+  under(-7.5, 1.5); under(7.5, 1.5);
+  under(-(half + 19) / 2, (half - 19) / 2); under((half + 19) / 2, (half - 19) / 2);
+  g.userData = { span: true, collide: 0, blockers };
+  return g;
+}
+
 /* A ring of greystones where the Eld is oldest. Eight leaning stones
    and nothing growing between them — the kind of place the stories say
    you should walk around, not through. */

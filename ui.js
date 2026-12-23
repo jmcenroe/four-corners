@@ -26,6 +26,7 @@ const MARK = {
     <rect x="-2" y="-2" width="4" height="4" fill="#3a2b1e" stroke="none"/></g>`,
   wheel: `<circle r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`,
   university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
+  bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
   place: `<circle r="2.6" fill="#3a2b1e"/>`,
   you: `<path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/>`,
   road: `<path d="M-11 0H11" stroke="#e8dcc2" stroke-width="4.2"/><path d="M-11 0H11" stroke="#3e2e20" stroke-width="1.5"/>
@@ -44,6 +45,7 @@ const MAP_KEY = [
   ['wheel', 'Iron wheel'],
   ['town', 'Town'],
   ['university', 'The University'],
+  ['bridge', 'Great Stone Bridge'],
   ['place', 'Named place'],
   ['road', 'Great Stone Road'],
   ['route', 'Your route'],
@@ -62,6 +64,7 @@ function mapNote(poi, f) {
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
     case POI.UNIVERSITY: return 'The four-plate door is here';
+    case POI.BRIDGE: return 'The road\'s end, and the way to the University';
   }
   return '';
 }
@@ -995,13 +998,13 @@ export class UI {
   ensureBaseMap(game) {
     const hm = game.heightmap;
     if (this.baseMap && this.baseMapOf === hm) return this.baseMap;
-    const n = hm.size;
+    const { w: n, h: m } = hm;
     const cv = document.createElement('canvas');
-    cv.width = n; cv.height = n;
+    cv.width = n; cv.height = m;
     const ctx = cv.getContext('2d');
-    const img = ctx.createImageData(n, n);
+    const img = ctx.createImageData(n, m);
     const d = img.data;
-    for (let j = 0; j < n; j++) {
+    for (let j = 0; j < m; j++) {
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
         const h = hm.data[k];
@@ -1015,7 +1018,7 @@ export class UI {
           const hl = hm.data[j * n + Math.max(0, i - 1)];
           const hr = hm.data[j * n + Math.min(n - 1, i + 1)];
           const hu = hm.data[Math.max(0, j - 1) * n + i];
-          const hd = hm.data[Math.min(n - 1, j + 1) * n + i];
+          const hd = hm.data[Math.min(m - 1, j + 1) * n + i];
           const sx = (hl - hr) / (2 * hm.step), sz = (hu - hd) / (2 * hm.step);
           const shade = Math.max(0.35, Math.min(1.5, 1 + (sx * 0.9 + sz * 0.9) * 2.4));
           r = Math.min(255, r * shade); g = Math.min(255, g * shade); bl = Math.min(255, bl * shade);
@@ -1039,9 +1042,8 @@ export class UI {
     c.fillRect(0, 0, S, S);
     // 420 m across the dial
     const span = 260;
-    const px = (game.p.x + hm.half) / (hm.half * 2) * base.width;
-    const pz = (game.p.z + hm.half) / (hm.half * 2) * base.width;
-    const srcSpan = span / (hm.half * 2) * base.width;
+    const px = (game.p.x + hm.halfX) / hm.step, pz = (game.p.z + hm.halfZ) / hm.step;
+    const srcSpan = span / hm.step;
     c.translate(S / 2, S / 2);
     c.rotate(-(game.cam.yaw + Math.PI));
     c.scale(1, -1);                  // flip z so right stays right
@@ -1051,15 +1053,14 @@ export class UI {
 
     /* the road, drawn as the line it is: without it the dial is a green
        disc with dots on it and tells you nothing about where you are */
-    if (game.roadPoints) {
+    {
       c.lineWidth = 7; c.strokeStyle = 'rgba(146,138,122,.85)';
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
-      let started = false;
-      for (const [rx, rz] of game.roadPoints) {
+      for (const line of game.roads) line.forEach(([rx, rz], i) => {
         const dx = (rx - game.p.x) * scale, dz = (rz - game.p.z) * scale;
-        if (!started) { c.moveTo(dx, dz); started = true; } else c.lineTo(dx, dz);
-      }
+        if (i) c.lineTo(dx, dz); else c.moveTo(dx, dz);
+      });
       c.stroke();
       c.lineWidth = 2.4; c.strokeStyle = 'rgba(196,188,170,.6)';
       c.stroke();
@@ -1252,9 +1253,9 @@ export class UI {
 
   /** The three sizes that matter: the whole sheet, how it opens, and how close it goes. */
   mapSides() {
-    const { w, h } = this.mapSize;
-    const all = Math.min(w, h);
-    const open = Math.max(all, 1000, innerWidth * 0.75);
+    const { w, h } = this.mapSize, { halfX, halfZ } = this.game.heightmap;
+    const all = Math.min(w, h * halfX / halfZ);
+    const open = Math.max(all, 2000, innerWidth * 1.5);
     return { all, open, max: open * 2.5 };
   }
 
@@ -1263,7 +1264,7 @@ export class UI {
     const v = this.mapView;
     if (!v) return;
     const { w, h } = this.mapSize, s = this.mapSides();
-    const world = this.game.heightmap.half * 2;
+    const world = this.game.heightmap.halfX * 2;
     const next = Math.max(s.all, Math.min(s.max, v.side * by));
     if (ax !== undefined) {
       const k = world / v.side - world / next;
@@ -1278,13 +1279,13 @@ export class UI {
   panMap(dx, dy) {
     const v = this.mapView;
     if (!v) return;
-    const { w, h } = this.mapSize, half = this.game.heightmap.half;
-    const per = half * 2 / v.side;
-    const hold = (at, span) => {
+    const { w, h } = this.mapSize, { halfX, halfZ } = this.game.heightmap;
+    const per = halfX * 2 / v.side;
+    const hold = (at, span, half) => {
       const room = half - (span / 2) * per;
       return room <= 0 ? 0 : Math.max(-room, Math.min(room, at));
     };
-    v.x = hold(v.x + dx * per, w); v.z = hold(v.z + dy * per, h);
+    v.x = hold(v.x + dx * per, w, halfX); v.z = hold(v.z + dy * per, h, halfZ);
     if (this._mapFrame) return;
     this._mapFrame = requestAnimationFrame(() => {
       this._mapFrame = 0;
@@ -1402,11 +1403,11 @@ export class UI {
   ensureParchment(game) {
     const hm = game.heightmap;
     if (this.parchment && this.parchmentOf === hm) return this.parchment;
-    const n = hm.size;
+    const { w: n, h: m } = hm;
     const cv = document.createElement('canvas');
-    cv.width = n; cv.height = n;
+    cv.width = n; cv.height = m;
     const ctx = cv.getContext('2d');
-    const img = ctx.createImageData(n, n);
+    const img = ctx.createImageData(n, m);
     const d = img.data;
 
     const PAPER = [226, 211, 180];      // the page
@@ -1436,10 +1437,10 @@ export class UI {
       [BIOME.DESERT]: 0.05, [BIOME.VOLCANO]: 0.30, [BIOME.OCEAN]: 0,
     };
 
-    const at = (i, j) => hm.data[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+    const at = (i, j) => hm.data[Math.max(0, Math.min(m - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
     const sea = WORLD.seaLevel;
 
-    for (let j = 0; j < n; j++) {
+    for (let j = 0; j < m; j++) {
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
         const h = hm.data[k];
@@ -1510,13 +1511,13 @@ export class UI {
   /** The land with unsurveyed country papered over, made once per opening. */
   makeSheet(game) {
     const base = this.ensureParchment(game);
-    const hm = game.heightmap, S = 1024;
+    const hm = game.heightmap, S = 2048, H = Math.round(S * hm.halfZ / hm.halfX);
     const cv = document.createElement('canvas');
-    cv.width = S; cv.height = S;
+    cv.width = S; cv.height = H;
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(base, 0, 0, S, S);
+    c.drawImage(base, 0, 0, S, H);
 
     /* Unsurveyed country goes back to bare paper rather than black.
        A map does not darken what the cartographer never saw — it just
@@ -1524,31 +1525,32 @@ export class UI {
        all the louder for the space around them. Whole pixels only, or
        the translucent squares show a seam where they meet. */
     c.fillStyle = 'rgba(224,209,178,.86)';
-    const px = cell => Math.round(((cell - 0.5) * 128 + hm.half) / (hm.half * 2) * S);
-    const reach = Math.ceil(hm.half / 128) + 1;
-    for (let cz = -reach; cz <= reach; cz++) {
-      for (let cx = -reach; cx <= reach; cx++) {
+    const px = (cell, half) => Math.round(((cell - 0.5) * 128 + half) / (hm.halfX * 2) * S);
+    const nx = Math.ceil(hm.halfX / 128) + 1, nz = Math.ceil(hm.halfZ / 128) + 1;
+    for (let cz = -nz; cz <= nz; cz++) {
+      for (let cx = -nx; cx <= nx; cx++) {
         let lit = false;
         for (let j = -1; j <= 1 && !lit; j++) for (let i = -1; i <= 1; i++) {
           if (game.f.seen[(cx + i) + ',' + (cz + j)]) { lit = true; break; }
         }
-        if (!lit) c.fillRect(px(cx), px(cz), px(cx + 1) - px(cx), px(cz + 1) - px(cz));
+        if (!lit) c.fillRect(px(cx, hm.halfX), px(cz, hm.halfZ), px(cx + 1, 0) - px(cx, 0), px(cz + 1, 0) - px(cz, 0));
       }
     }
     return cv;
   }
 
-  /* Everything on the sheet is placed in sheet pixels, 0 to `side`, and
+  /* Everything on the sheet is placed in sheet pixels, 0 to `side` across, and
      the window slides over that. Marks and lettering are laid out again
      only when the zoom changes; a pan just moves them. */
   drawBigMap(game) {
     const { w, h, dpr } = this.mapSize;
     const v = this.mapView, S = v.side;
     const hm = game.heightmap;
-    const toX = x => ((x + hm.half) / (hm.half * 2)) * S;
-    const ox = w / 2 - toX(v.x), oy = h / 2 - toX(v.z);
+    const k = S / (hm.halfX * 2), H = hm.halfZ * 2 * k;
+    const toX = x => (x + hm.halfX) * k, toY = z => (z + hm.halfZ) * k;
+    const ox = w / 2 - toX(v.x), oy = h / 2 - toY(v.z);
     // ink and lettering grow with the sheet, but only between legible and loud
-    const u = Math.max(1.15, Math.min(w < 600 ? 1.3 : 1.6, S / 640));
+    const u = Math.max(1.15, Math.min(w < 600 ? 1.3 : 1.6, S / 1280));
 
     const c = $('mapcanvas').getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1556,14 +1558,14 @@ export class UI {
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(this.mapSheet, 0, 0, S, S);
+    c.drawImage(this.mapSheet, 0, 0, S, H);
 
-    // the Great Stone Road, drawn as a surveyed line: a pale bed under ink
-    if (game.roadPoints) {
+    // the roads, drawn as a surveyed line: a pale bed under ink
+    {
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
-      game.roadPoints.forEach(([rx, rz], i) =>
-        i ? c.lineTo(toX(rx), toX(rz)) : c.moveTo(toX(rx), toX(rz)));
+      for (const line of game.roads) line.forEach(([rx, rz], i) =>
+        i ? c.lineTo(toX(rx), toY(rz)) : c.moveTo(toX(rx), toY(rz)));
       c.lineWidth = 4.2 * u; c.strokeStyle = 'rgba(232,220,194,.85)'; c.stroke();
       c.lineWidth = 1.5 * u; c.strokeStyle = 'rgba(62,46,32,.75)'; c.stroke();
       c.setLineDash([u, 5 * u]); c.lineWidth = 3.4 * u;
@@ -1579,7 +1581,7 @@ export class UI {
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
       for (let i = 0; i < tr.length; i += 2) {
-        const x = toX(tr[i]), y = toX(tr[i + 1]);
+        const x = toX(tr[i]), y = toY(tr[i + 1]);
         if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
       }
       c.stroke();
@@ -1587,8 +1589,8 @@ export class UI {
 
     // a ruled frame, inside the paper rather than around it
     c.strokeStyle = 'rgba(62,46,32,.8)';
-    c.lineWidth = 2.4; c.strokeRect(7, 7, S - 14, S - 14);
-    c.lineWidth = 0.9; c.strokeRect(14, 14, S - 28, S - 28);
+    c.lineWidth = 2.4; c.strokeRect(7, 7, S - 14, H - 14);
+    c.lineWidth = 0.9; c.strokeRect(14, 14, S - 28, H - 28);
 
     if (this._mapMarksDirty) {
       this._mapMarksDirty = false;
@@ -1630,11 +1632,16 @@ export class UI {
     const hm = game.heightmap;
     // markers and lettering
     const marks = $('mapWorld');
-    const toPx = (x, z) => [((x + hm.half) / (hm.half * 2)) * S, ((z + hm.half) / (hm.half * 2)) * S];
+    const per = S / (hm.halfX * 2), H = hm.halfZ * 2 * per;
+    const toPx = (x, z) => [(x + hm.halfX) * per, (z + hm.halfZ) * per];
     let marked = '', written = '';      // lettering goes under the symbols
     const add = html => { marked += html; };
-    const mark = (k, x, y, turn = 0) =>
-      `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${u})">${MARK[k]}</g>`;
+    const mark = (k, x, y, turn = 0, size = u) =>
+      `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${MARK[k]}</g>`;
+    /* With the whole sheet in the window there are two hundred small places
+       on it. They go down to dots without names, or the country is lost
+       under them. */
+    const far = S < this.mapSides().open * 0.7;
 
     /* Lettering is laid down in one pass at the end, not as each thing
        is drawn, because a map that lets its names overlap is unreadable
@@ -1662,7 +1669,7 @@ export class UI {
     const letter = (text, st, spots, most = Infinity) => {
       const w = widthOf(text, st), size = st.size * u, gap = 3 * u;
       const boxes = spots(w, size).map(([x, y, far = 0]) => ({ x, y, far, box: [x - gap, y - size * 0.8 - gap, w + gap * 2, size + gap * 2] }))
-        .filter(({ x, y, box }) => x > 18 && x + w < S - 18 && y - size > 16 && y < S - 20 && !crossed(placed, box));
+        .filter(({ x, y, box }) => x > 18 && x + w < S - 18 && y - size > 16 && y < H - 20 && !crossed(placed, box));
       let to = null, least = most;
       for (const b of boxes) {
         const n = crossed(pins, b.box) + b.far;
@@ -1707,8 +1714,9 @@ export class UI {
       const cx = Math.round(poi.x / 128), cz = Math.round(poi.z / 128);
       if (!game.f.seen[cx + ',' + cz] && poi.kind !== POI.UNIVERSITY) continue;
       const put = (k, r) => {
-        add(mark(k, mx, my)); pin(mx, my, r);
-        if (poi.title) small.push([mx, my, poi.title, r, RANK.indexOf(poi.kind)]);
+        if (far && poi.title) { r *= 0.5; add(mark(k, mx, my, 0, u * 0.5)); }
+        else { add(mark(k, mx, my)); pin(mx, my, r); }
+        if (poi.title && !far) small.push([mx, my, poi.title, r, RANK.indexOf(poi.kind)]);
         tips.push({ x: mx, y: my, r: r * u, name: poi.title || poi.name, note: mapNote(poi, game.f) });
       };
       if (poi.kind === POI.WAYSTONE) {
@@ -1724,7 +1732,7 @@ export class UI {
       } else if (poi.kind === POI.UNIVERSITY) {
         put('university', 10);
         built.push([mx, my, 'THE UNIVERSITY', LABEL.univ, 10]);
-      }
+      } else if (poi.kind === POI.BRIDGE) put('bridge', 6);
     }
     const [px, py] = toPx(game.p.x, game.p.z);
     pin(px, py, 10);
@@ -1765,7 +1773,7 @@ export class UI {
     for (let d = 0; d <= 98; d += 14) {
       for (const oy of d ? [-d, d] : [0]) for (const ox of [0, -21, 21, -42, 42]) HUNT.push([ox, oy]);
     }
-    const k = S / 640;                  // the hunt is over ground, not over paper
+    const k = S / 1000;                 // the hunt is over ground, not over paper
     for (const pl of PLACES) {
       if (pl.kind === 'city' || pl.kind === 'town') continue;
       if (taken.has(pl.name)) continue;

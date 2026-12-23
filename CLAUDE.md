@@ -52,7 +52,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `main.js` | boot; puts `three` on `window` before anything imports |
 | `game.js` | the game: input, camera, player, combat, props, traffic, moods |
 | `world.js` | height field, erosion bake, biomes, POIs, the road, towns |
-| `erode.js` | hydraulic + thermal erosion, flow map, ocean/lake resolution |
+| `atlas.js` | the map in the front of the book, plotted: coast, islands, lakes, ranges, the Eld, the road |
+| `erode.js` | hydraulic + thermal erosion, flow map |
 | `terrain.js` | clipmap terrain, the sea shader |
 | `textures.js` | procedural albedo/normal maps, triplanar application, paving |
 | `look.js` | the material factory; ink vs natural pipelines, env probe |
@@ -79,30 +80,41 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 
 Plus `LORE.md` — the setting, and the reading of *The Doors of Stone*
 that the waystones, the signs and the four-plate door are built on —
-and `NEXT.md`, the roadmap: the economy, the book's map, a connected
-Underthing, Stonebridge, towns worth stopping in, seasons, and making
+and `NEXT.md`, the roadmap: the economy, a connected
+Underthing, towns worth stopping in, seasons, and making
 it playable on a phone.
 
 ## Decisions worth knowing
 
-- **Per-file world seed.** Each save rolls its own seed; the land is rebuilt
-  when a file's seed differs from what is loaded. Noise *and* the coordinate
-  hash fold the seed in, so POI placement moves with the terrain.
+- **Per-file world seed, one map.** The shape of the world is `atlas.js` and
+  is the same in every file. The seed bends the coast by some thirty metres
+  and decides the hills, the weather and where the small places are.
+- **J: "Do not interpret. I want the map from the picture I sent."** The
+  coast, islands, lakes, ranges, road and marked places were plotted from
+  the photo of the book's map, on a sheet of 1860 by 1270 units; `onSheet`
+  turns units to metres. Do not tidy it. Not on that map, and placed by
+  Claude with J's yes: Trebon, Levinshir, Haert, Severen, Newarre, the
+  starting hill and the lane to Tarbean. The University, Imre and Tarbean
+  stand a little apart from their dots, or they and the river overlap.
 - **Erosion is the terrain.** `rawHeight()` is only a starting point; the
-  playable field is a 1024² grid, eroded, then sampled. Detail noise fades
+  playable field is a grid of 2048 by 1400, four metres to a cell, eroded, then sampled. Detail noise fades
   out near sea level — without that it re-cuts the coastline into puddles.
-- **`resolveWater`** floods from the map edge to find the real ocean; closed
-  basins become lakes if large, filled ground if small.
+- **The map says where the water is, not the rain.** `shoreAt` is metres in
+  from the nearest water. `carveLandmarks` holds land above the line and
+  water below it after erosion, so nothing silts up and no pit is a pond.
+  `STILL` keeps the bend small where a channel is narrow, and at the bridge.
+- **The Omethi lies at sea level**, from its lake to the Reft. That is why it
+  works where the river tried before did not: one waterline, one sea shader.
 - **Gullies are bare earth, and they wander.** `flowMap` shares each cell's
   water among all its lower neighbours; giving it all to one of four ruled
   straight dark stripes down every hill. `washAt` bends the line, breaks
   its edge and thins the grass. It is about 5-9% of the land. Flow is read
   after `carveLandmarks`, or a carved hill wears the old ground's streams.
-- **The road is geometry, not a colour.** `textures.js` takes the road
-  polyline as uniforms and measures distance per fragment. Never infer
+- **The road is geometry, not a colour.** `textures.js` takes each
+  straight piece of `ROADS` as a uniform and measures distance per fragment. Never infer
   "this is road" from the vertex colour — that paved every grey rock in the
   world and was the cause of a long bug.
-- **The road is surveyed, not draped.** `gradeRoad` in `world.js` runs
+- **The road is surveyed, not draped.** `gradeRoads` in `world.js` runs
   after erosion and after `carveLandmarks`: it samples the eroded land
   along the centreline, smooths it with three wide box blurs, caps the
   embankment at 11 m, then holds it to 8.5 % in two exact min-sweeps.
@@ -251,7 +263,8 @@ it playable on a phone.
 - **A town the road runs through has two gates.** The main gate faces
   the road's next leg; `poi.through` is the plan-space bearing of the
   leg behind it, and the `grid` plan opens the wall there and leaves
-  out any house standing in the carriageway. Only Atur has one.
+  out any house standing in the carriageway. No town has one at present:
+  Atur stands beside the road and faces it.
 - **Test collision at an angle that is not 0 or 90.** `pushOutOfSolids`
   turned blocker boxes the wrong way for a long time, and it could not
   be seen at Newarre (0) or Tarbean (177). At Atur (41) over half the
@@ -624,7 +637,7 @@ it playable on a phone.
 
 ## Working style
 
-- **`node --test checks/*.test.mjs` before pushing** (about 15 s, no
+- **`node --test checks/*.test.mjs` before pushing** (about 35 s, no
   install). GitHub runs the same on every pull request. It covers syntax,
   imports, the land on the four seeds, greystones, the road, the stair,
   `solids.js` and saves. It
@@ -684,13 +697,9 @@ it playable on a phone.
   water sheet drew below -0.45, swimming needed -0.75, and the field
   inside the playable radius never goes below 0.00 at all — so the
   sea was unreachable and a third of the map was flat dead ground
-  that looked like grass. The coast falloff puts the real ocean past
-  d = 1.12 (2072 m), outside the 1850 m you can walk; what is inside
-  is a shelf, and the waterline was raised to meet it rather than the
-  land dug down. Anything testing for water reads `WORLD.seaLevel`.
-- **The seabed is shelved in `carveLandmarks`, not `rawHeight`**, so
-  the rain does not fill it back in. Without it the floor is a dead
-  slab at exactly 0.00 and the sea reads as a flooded car park.
+  that looked like grass. Anything testing for water reads `WORLD.seaLevel`.
+- **The seabed shelves by distance from the shore** (`seabed`), and is put
+  back after the rain, or the bays fill and the sea reads as a flooded car park.
 - **`steep` is `1 - cos(angle)`, not a gradient.** It is a much
   smaller number than it feels like: 0.22 is a thirty-nine degree
   hillside. Every building placement threshold had been written as if
@@ -713,8 +722,7 @@ it playable on a phone.
   it writes each site's new `y` back, so anything holding a height
   sampled earlier is stale.
   The flat is 1.5x the footprint and blends out to 2.6x — not for
-  looks, but because the field is a 1024 grid over 4.2 km, so a cell is
-  four metres. A pad the size of a five-metre slab spans one cell and
+  looks, but because a cell of the field is four metres. A pad the size of a five-metre slab spans one cell and
   bilinear sampling puts the slope straight back inside the footprint.
   Measured: worst relief under a delve went 3.55 m to 0.84 m.
 - **A building is sited at its own scale.** `slopeAt(x, z)` samples at
@@ -739,60 +747,41 @@ it playable on a phone.
   shrub there. A new kind of standing thing goes in `footOf`.
 - **A grass sector must hold all that is sown in it.** `perSector` was
   1400 against 2080 sown, and the overflow was bare squares of field.
-- **One km of map is two hundred km of world.** The compression is
-  deliberate and stated once at the top of `world.js`. Places are
-  positioned for the relationships between them, never for distance.
+- **The sheet is 8.4 km by 5.7**, wide enough for the marks round Imre to
+  stand clear of each other. The land runs on off the east and south edges;
+  he is stopped 90 m short of them.
 - **Nations are an elliptical mask in `world.js`, not noise.**
   `nationAt()` names the country; `climateAt()` pulls temperature and
   moisture toward what that country should be. Without it the
   Commonwealth came out desert on some seeds. `money.js` `coinageAt()`
   reads the same mask — do not reintroduce a coordinate test there.
-- **The Stormwal lives in `rawHeight`, not `carveLandmarks`**, so
-  erosion gets to cut it. Anything mountainous belongs there;
-  `carveLandmarks` is for the flat places that must survive the rain.
-- **The Stormwal is added to the country, not laid over it.** It was a
-  straight box put on with `max`, and showed on the map as a separate
-  strip with a square end, a third of it out at sea. `raiseStormwal`
-  wanders the crest, bends the edge with noise and first lifts the ground
-  for 560 m in front, which is what joins it to the land. It runs before
-  the towns are levelled. `southReach` carries the foothills past Newarre,
-  which is an island on two seeds of four without them.
-- **East is the Stormwal; west is open water.** The range closes off
-  the eastern edge of the world with Ademre and Haert high in it, and
-  Modeg sits north over the top of the Eld. It was all mirrored once —
-  the range down the west, Ademre with it, Modeg north-west — which
-  put the Adem on the far side of the world from Vintas. If a place
-  needs moving, move the coordinates and leave `WAYSTONE_SITES` in
-  order: a greystone's `region` is its index in that list. A save
-  records a woken stone by its *position*, so anything that moves one
-  relies on `resettleWaystones` in `save.js`, which carries the record
-  to the nearest stone within 160 m when a file is opened.
-- **A road stops at a town's gate, not in its middle.** `gradeRoad`
-  runs after the town flatten and cuts the carriageway through
-  whatever it crosses, so a road polyline that ends at a town centre
-  trenches that town's own floor. Ending the road at Severen's centre
-  cost it its pad on two seeds of four and left an 11.6 m step
-  between street and floor; ending it 140 m short, outside the
-  flattened region (which reaches ~132 m out), gave steps under 2.5 m
-  and the pad back — but it leaves the ground between road and gate as
-  steep as it falls: 40 m of it at Severen on the default seed.
-- **`meetsRoad` brings the road in at the town's level instead.**
-  Tarbean and Atur carry it. `gradeRoad` holds the line to the pad across
-  the footprint and lets it stray by no more than `ROAD_GRADE` beyond, so
-  the 8.5% still holds exactly; the 11 m fill cap does not. Do not set it
-  on Severen: that stands up to 118 m above Atur and the road between can
-  climb 48, so the last one clamped wins and Atur loses its floor.
-- **Imre to Severen is one straight line**, aimed at the middle of Severen.
-  Anilin, Atur and the Great Stone Road's greystone are places *on* it:
-  move an end and they move too. The Fae ring was put 279 m north of it,
-  because the line would have passed 30 m from where it stood.
-- **The east of the map holds no fifth town.** Putting the Stormwal
-  on the eastern edge filled the country past the Eld with mountain.
-  Every site out there that clears the pad floor on four seeds was
-  searched and the flattest still fell 52 m across a footprint,
-  against Severen's 6. Tinue was built there, measured, and demoted
-  to a name. Measure a new town site on several seeds before building
-  it: one seed cannot tell a plain from a mountainside.
+- **Mountains live in `rawHeight`, not `carveLandmarks`**, so erosion gets to
+  cut them. `RANGES` says where; `mountains` bends the line and lifts the
+  country in front of it, or a range stands on the map as a separate strip.
+- **`WAYSTONE_SITES` keeps its order**: a greystone's `region` is its index. A
+  save records a woken stone by its *position*, so `resettleWaystones` carries
+  it to the nearest stone within 160 m.
+- **`f.land` is the layout a file was last open on.** `resettle` brings a file
+  from the old round world over: stones by name, him to the stone he was
+  nearest, and the map he had walked is cleared, since it is of somewhere
+  else. Move the whole world again and `LAND` goes up.
+- **A road stops at a town's gate, not in its middle**, or the grading
+  trenches the town's own floor, unless the town carries `meetsRoad`.
+- **`meetsRoad` names the road brought in at the town's level.** `gradeRoads`
+  pins the line to the pad across the footprint and lets it stray by no more
+  than `ROAD_GRADE` beyond, so 8.5% still holds; the 11 m fill cap does not.
+  The bridge and the mouth of the lane are pinned the same way. Two pins too
+  close for the grade between them cannot both hold.
+- **The Great Stone Road is one straight line**, from the foot of the Stormwal
+  to the bridge. Traffic, `roadProject` and `roadPointAt` mean that road;
+  `roadDist` means any.
+- **A bridge has two places to be: on it and under it.** A prop with
+  `userData.span` is asked with the height of whoever asks (`from` in
+  `standAt`, `footAt`, `slopeUnder`, `pushOutOfSolids`). Leave it out and you
+  are on the paving. Without it a swimmer below was lifted onto the deck.
+- **Measure a new town site on several seeds** before building it: one seed
+  cannot tell a plain from a mountainside. Severen now stands on ground that
+  falls 5 to 7 m across it, Atur and Newarre under 2.
 - **`PLACES` is names, `TOWNS` is buildings.** A place with a name,
   a position and nothing standing on it lives in `PLACES` and is only
   ever a label; when something gets built there it moves to `TOWNS`
@@ -819,8 +808,8 @@ it playable on a phone.
 - **The map opens close, on you.** Fitted whole into the window it came
   out near 400 px on a laptop and could not be read. `mapView` is
   `{x, z, side}`: a world position and the sheet's size in CSS pixels.
-  It opens at 75% of the browser's width, never under 1000 px. ALL shows
-  the whole sheet. Names are laid out again on a zoom, only moved on a pan.
+  It opens at one and a half times the browser's width, never under 2000 px. ALL shows
+  the whole sheet, with the small places as dots. Names are laid out again on a zoom, only moved on a pan.
 - **The mini map is the button for the big one**, on every device; Tab and
   the pad's Select still work. A locked mouse has no pointer to click with.
 - **On a touchpad every swipe on the map pans**, whatever its size; a

@@ -10,7 +10,7 @@
    through, not walked through.
    ============================================================ */
 
-import { heightAt, flightAt, WORLD } from './world.js';
+import { heightAt, slopeAt, flightAt, WORLD } from './world.js';
 import { drawnAt } from './terrain.js';
 import { Hull, pushFromBox, pushFromRound } from './solids.js';
 import { ROOM } from './props.js';
@@ -59,6 +59,7 @@ export function measureProp(node, yaw) {
   const steps = u.treads ? carried(u.treads, obj.matrixWorld) : trianglesOf(obj, o => o.userData.tread);
   node.treads = steps.length ? new Hull(steps) : null;
   node.town = !!u.town;
+  node.span = !!u.span;          // stands over somewhere else a body can be
   node.boxes = (u.blockers || []).map(b => {
     /* A thing pitched to the hill leans over its own footprint. So the box
        is fitted again round where its corners are up to head height. */
@@ -132,6 +133,9 @@ function shapeOf(scatter) {
   return scatter.shape;
 }
 const LOW = 0.34;
+/* A bridge has two places to be, on it and under it. You are on it if its
+   paving is no more than a stride above where your feet were. */
+const STEP_UP = 1.4;
 /* Holly and gorse stop you once they stand as high as you do. A small one
    you push through, at the price of a bramble. */
 const HEAD = 1.8, THORNS = 0.6;
@@ -151,10 +155,10 @@ export const Bounds = {
 
   /** The surface a foot meets at (x, z): the land as it is drawn, or
       whatever has been built or lies on top of it. */
-  footAt(x, z) {
+  footAt(x, z, from = Infinity) {
     if (this.mode === 'delve') return this.delveFloor(x, z);
     let y = drawnAt(x, z);
-    for (const node of this.paved) y = Math.max(y, node.treads.top(x, z, -1e9, 1e9));
+    for (const node of this.paved) y = Math.max(y, node.treads.top(x, z, -1e9, node.span ? from + STEP_UP : 1e9));
     const bump = (scatter, sx, sy) => {
       const { r, top } = shapeOf(scatter);
       eachStone(scatter, x, z, 3, it => {
@@ -167,17 +171,26 @@ export const Bounds = {
     return y;
   },
 
+  /** The slope of whatever is underfoot, which on a bridge is not the slope
+      of the river bank under it. */
+  slopeUnder(x, z, from) {
+    for (const node of this.paved) {
+      if (node.span && node.treads.top(x, z, -1e9, from + STEP_UP) > -1e9) return { nx: 0, ny: 1, nz: 0, steep: 0 };
+    }
+    return slopeAt(x, z, 1.2);
+  },
+
   /** Where a body rides over that. The same, but it does not jump: it goes
       up a flight along the noses of the steps, and begins to rise a
       little before it comes to the edge of a slab. */
-  standAt(x, z) {
+  standAt(x, z, from = Infinity) {
     if (this.mode === 'delve') return this.delveFloor(x, z);
     const flight = flightAt(x, z);
     if (flight !== null) return flight;
-    let y = this.footAt(x, z);
+    let y = this.footAt(x, z, from);
     for (const node of this.paved) {
       const t = node.treads;
-      if (node.town || x < t.x0 - 0.5 || x > t.x1 + 0.5 || z < t.z0 - 0.5 || z > t.z1 + 0.5) continue;
+      if (node.town || node.span || x < t.x0 - 0.5 || x > t.x1 + 0.5 || z < t.z0 - 0.5 || z > t.z1 + 0.5) continue;
       for (let i = 0; i < 8; i++) for (const d of [0.15, 0.3, 0.45]) {
         const a = i * PI / 4;
         y = Math.max(y, t.top(x + Math.cos(a) * d, z + Math.sin(a) * d, -1e9, 1e9) - d * 1.1);
@@ -190,7 +203,7 @@ export const Bounds = {
 
   /** Everything solid within `near` of a place, into `_boxes` and `_rounds`.
       Gives how hard the shrubs drag there. */
-  gatherSolids(x, z, near) {
+  gatherSolids(x, z, near, from) {
     _boxes.length = _rounds.length = 0;
     let drag = 0;
     if (this.mode === 'delve') {
@@ -218,7 +231,8 @@ export const Bounds = {
       for (const node of this.propNodes.values()) {
         const { poi } = node, d = Math.hypot(x - poi.x, z - poi.z);
         if (d > node.reach + near || !node.obj.visible) continue;
-        for (const b of node.boxes) if (Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
+        const high = node.span ? from ?? poi.y : null;       // nobody said: he is on it
+        for (const b of node.boxes) if ((high === null || (high > b.lo && high < b.hi)) && Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
         for (const q of node.rounds) if (!q[3] || q[3].visible) _rounds.push(q);
         const wide = node.obj.userData.collide;
         if (wide) _rounds.push([poi.x, poi.z, wide(heightAt(x, z) - poi.y), null]);
@@ -231,8 +245,8 @@ export const Bounds = {
       trees, stones and props. Everybody goes through this. Writes the place
       it comes to into `out`; false if there is no room there at all. How
       hard the shrubs drag at it is left in `this.drag`. */
-  pushOutOfSolids(x, z, r, out) {
-    this.drag = this.gatherSolids(x, z, r + 1.6);
+  pushOutOfSolids(x, z, r, out, from) {
+    this.drag = this.gatherSolids(x, z, r + 1.6, from);
     out[0] = x; out[1] = z;
     /* Out of one thing can be into the next, in a corner or between two
        houses, so it goes round until nothing moves. */
@@ -254,12 +268,12 @@ export const Bounds = {
       cloth down a flight of steps. */
   roundHisCloak() {
     const p = this.p, k = this._brush || (this._brush = { boxes: [], rounds: [], floor: new Float32Array(9), x: 0, z: 0, span: 0.9 });
-    this.gatherSolids(p.x, p.z, 1.5);
+    this.gatherSolids(p.x, p.z, 1.5, p.y);
     k.boxes.length = k.rounds.length = 0;
     for (const b of _boxes) k.boxes.push(b);
     for (const q of _rounds) if (Math.hypot(q[0] - p.x, q[1] - p.z) < q[2] + 1.5) k.rounds.push(q);
     k.x = p.x; k.z = p.z;
-    for (let i = 0; i < 9; i++) k.floor[i] = this.standAt(p.x + (i % 3 - 1) * k.span, p.z + ((i / 3 | 0) - 1) * k.span);
+    for (let i = 0; i < 9; i++) k.floor[i] = this.standAt(p.x + (i % 3 - 1) * k.span, p.z + ((i / 3 | 0) - 1) * k.span, p.y);
     k.wall = this.mode === 'delve' ? ROOM.half : 0;
     return k;
   },

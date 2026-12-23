@@ -19,15 +19,18 @@ Two rules hold throughout:
 
 ## Part one — the published world
 
-The map compresses the Four Corners onto about four kilometres square.
-Scale is sacrificed; relative position is kept.
+The map is the one in the front of the books, plotted: its coast, islands,
+lakes, ranges, forest and road, on a sheet 8.4 km by 5.7. Trebon,
+Levinshir, Haert, Severen and Newarre are not marked on it and stand where
+the books talk about them, as near as can be told.
 
 | Place | What it is here |
 |---|---|
 | **The University** | The centre of the map and the end of the game's long thread. Archives, Mains, the Fishery, the Medica, and one blunt tower. |
 | **Imre** | Across the Omethi from the University. Music, money, and the Eolian. |
-| **Tarbean** | Southern terminus of the Great Stone Road, on the Centhe coast. Docks, Waterside and Hillside as two halves of one unhappy town. |
-| **Severen** | Eastern terminus. The Maer's city, built on a cliff in two tiers. |
+| **The Great Stone Bridge** | Where the Great Stone Road crosses the Omethi, between Imre and the University. |
+| **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. |
+| **Severen** | The Maer's city, in the south of Vintas, built on a cliff in two tiers. |
 | **Trebon** | Hill-country mining town north of the road. The Mauthen farm is out past it. |
 | **Levinshir** | A small town that minds its own business and should not have had to. |
 | **Haert** | In Ademre, high and cold. The Latantha school. |

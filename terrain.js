@@ -145,7 +145,8 @@ export class Terrain {
         for (let i = 0; i < SPAN; i++) {
           const ox = minX + i * size, oz = minZ + j * size;
           if (l > 0 && ox >= holeMinX && ox + size <= holeMaxX && oz >= holeMinZ && oz + size <= holeMaxZ) continue;
-          if (Math.hypot(ox + size / 2, oz + size / 2) > WORLD.extent * 0.62) continue;
+          // a kilometre and a half past the edge of the sheet is further than anyone sees
+          if (ox > WORLD.halfX + 1500 || ox + size < -WORLD.halfX - 1500 || oz > WORLD.halfZ + 1500 || oz + size < -WORLD.halfZ - 1500) continue;
           want.set(l + ':' + ox + ':' + oz, { l, ox, oz, size, segs });
         }
       }
@@ -229,11 +230,11 @@ const SWELL_DEPTH = 5, SURF = 9.5, SURF_T = 5.6;
 const f1 = n => n.toFixed(4);
 const WATER_LIE = `
 uniform sampler2D uField;   // height, metres out from the shore, openness
-uniform float uTime, uHalf, uRange, uTexel, uSea;
-// half a texel in: a sample sits at the middle of its texel, and without
-// this the sea bed lay four metres off to one side of the shore
+uniform float uTime, uSea;
+uniform vec2 uCorner, uSpan;
+// a sample sits at the middle of its texel, so the corner is half a cell out
 vec3 seaField(vec2 p) {
-  vec2 uv = (p + uHalf) / uRange + uTexel * 0.5;
+  vec2 uv = (p - uCorner) / uSpan;
   vec3 f = texture2D(uField, uv).rgb;
   vec2 off = step(vec2(0.0), uv) * step(uv, vec2(1.0));
   return mix(vec3(uSea - 60.0, 60.0, 1.0), f, off.x * off.y);
@@ -534,58 +535,31 @@ function wavesTexture() {
   return (WAVES = tex);
 }
 
-/* Metres to the waterline from every point of the field, out to sea counted
-   up and inland counted down, and how open the water is round about. */
-function shoreField(data, N, step, sea) {
-  const wet = i => data[i] < sea;
-  const near = new Int32Array(N * N).fill(-1), dist = new Float32Array(N * N).fill(1e9);
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-    const i = y * N + x, w = wet(i);
-    if (w === wet(i + 1) && w === wet(i - 1) && w === wet(i + N) && w === wet(i - N)) continue;
-    // the line runs between samples, so say how far from this one
-    let d = 1;
-    for (const j of [i + 1, i - 1, i + N, i - N]) {
-      if (wet(j) !== w) d = Math.min(d, (sea - data[i]) / (data[j] - data[i]));
-    }
-    near[i] = i; dist[i] = Math.max(0, d);
-  }
-  const own = Float32Array.from(dist);
-  const pass = (i, x, y, j) => {
-    const q = near[j];
-    if (q < 0) return;
-    const d = Math.hypot(x - q % N, y - (q / N | 0)) + own[q];
-    if (d < dist[i]) { dist[i] = d; near[i] = q; }
-  };
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-    const i = y * N + x;
-    pass(i, x, y, i - 1); pass(i, x, y, i - N); pass(i, x, y, i - N - 1); pass(i, x, y, i - N + 1);
-  }
-  for (let y = N - 2; y > 0; y--) for (let x = N - 2; x > 0; x--) {
-    const i = y * N + x;
-    pass(i, x, y, i + 1); pass(i, x, y, i + N); pass(i, x, y, i + N + 1); pass(i, x, y, i + N - 1);
-  }
+/* What the sea has to know about every point of the field: how high the bed
+   is, how far out from the waterline it lies, and how open the water is
+   round about. `shore` is metres in from the water, from the map itself. */
+function shoreField({ data, shore, w: W, h: H }) {
   const blur = (src, r) => {
-    const out = new Float32Array(N * N), tmp = new Float32Array(N * N);
-    for (const [from, to, along, across] of [[src, tmp, 1, N], [tmp, out, N, 1]]) {
-      for (let l = 0; l < N; l++) {
-        const at = k => from[l * across + Math.min(N - 1, Math.max(0, k)) * along];
+    const out = new Float32Array(W * H), tmp = new Float32Array(W * H);
+    for (const [from, to, along, across, long, lines] of [[src, tmp, 1, W, W, H], [tmp, out, W, 1, H, W]]) {
+      for (let l = 0; l < lines; l++) {
+        const at = k => from[l * across + Math.min(long - 1, Math.max(0, k)) * along];
         let sum = 0;
         for (let k = -r; k <= r; k++) sum += at(k);
-        for (let k = 0; k < N; k++) { to[l * across + k * along] = sum / (2 * r + 1); sum += at(k + r + 1) - at(k - r); }
+        for (let k = 0; k < long; k++) { to[l * across + k * along] = sum / (2 * r + 1); sum += at(k + r + 1) - at(k - r); }
       }
     }
     return out;
   };
-  const metres = new Float32Array(N * N), open = new Float32Array(N * N);
-  for (let i = 0; i < N * N; i++) {
-    const m = Math.min(60, dist[i] * step);
-    metres[i] = wet(i) ? m : -m;
-    open[i] = wet(i) ? 1 : 0;
+  const metres = new Float32Array(W * H), open = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    metres[i] = Math.max(-60, Math.min(60, -shore[i]));
+    open[i] = shore[i] > 0 ? 0 : 1;
   }
   // corners in the line would send corners running up the beach
   const soft = blur(metres, 2), wide = blur(blur(open, 14), 9);
-  const half = THREE.DataUtils.toHalfFloat, out = new Uint16Array(N * N * 4);
-  for (let i = 0; i < N * N; i++) {
+  const half = THREE.DataUtils.toHalfFloat, out = new Uint16Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
     out[i * 4] = half(data[i]);
     out[i * 4 + 1] = half(soft[i]);
     // a straight beach has water on one side of it: half
@@ -725,25 +699,22 @@ function makeDrops(scene, u) {
 }
 
 export class Sea {
-  constructor(scene, heightmap) {
-    const size = heightmap.size;
+  constructor(scene, field) {
+    const { w, h, step, x0, z0 } = field;
     /* Metres, in half floats. Bytes spread over the height of the mountains
        come out more than a metre to a step, and the whole shelf this sea
        lies on is only a few deep. */
-    const tex = new THREE.DataTexture(shoreField(heightmap.data, size, heightmap.step, WORLD.seaLevel),
-      size, size, THREE.RGBAFormat, THREE.HalfFloatType);
+    const tex = new THREE.DataTexture(shoreField(field), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
-    this.map = heightmap;
 
     this.uniforms = {
       uField: { value: tex },
       uWaves: { value: wavesTexture() },
       uTime: { value: 0 },
-      uHalf: { value: heightmap.half },
-      uRange: { value: heightmap.step * size },
-      uTexel: { value: 1 / size },
+      uCorner: { value: new THREE.Vector2(x0 - step / 2, z0 - step / 2) },
+      uSpan: { value: new THREE.Vector2(w * step, h * step) },
       ...AIR,
       uSea: { value: WORLD.seaLevel },
       uRain: { value: 0 },
