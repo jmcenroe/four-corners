@@ -1526,6 +1526,17 @@ export class Game {
       }
     });
 
+    /* The towns are laid out now and kept. A town takes a fifth of a second
+       to build, which on the road is a stumble at the edge of sight. */
+    await stage('building the towns', () => {
+      for (const node of (this.towns || new Map()).values()) {
+        this.scene.remove(node.obj);
+        node.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      }
+      this.towns = new Map();
+      for (const poi of this.pois) if (poi.kind === POI.TOWN) this.towns.set(poi.id, this.buildProp(poi));
+    });
+
     await stage('sowing the fields', () => {
       if (!this.grass) {
         this.grass = makeGrass(this.scene, this.gradient);
@@ -1636,14 +1647,8 @@ export class Game {
     this.enemies = [];
     this.travellers = [];
     this.townsfolk = []; this.projectiles = []; this.effects = []; this.pickups = [];
-    for (const [, node] of this.propNodes) this.retireProp(node);
+    for (const [, node] of this.propNodes) this.scene.remove(node.obj);
     this.propNodes.clear();
-  }
-
-  /* A town's buffers are its own and run to megabytes, so they go back. */
-  retireProp(node) {
-    this.scene.remove(node.obj);
-    if (node.obj.userData.town) node.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
 
   /* ============================================================
@@ -1660,11 +1665,11 @@ export class Game {
       if (d > range) continue;
       wanted.add(poi.id);
       if (this.propNodes.has(poi.id)) continue;
-      const node = this.buildProp(poi);
+      const node = this.towns.get(poi.id) || this.buildProp(poi);
       if (node) { this.propNodes.set(poi.id, node); this.scene.add(node.obj); }
     }
     for (const [id, node] of this.propNodes) {
-      if (!wanted.has(id)) { this.retireProp(node); this.propNodes.delete(id); }
+      if (!wanted.has(id)) { this.scene.remove(node.obj); this.propNodes.delete(id); }
     }
   }
 
@@ -2092,9 +2097,9 @@ export class Game {
       if (!node.obj.userData.town) continue;
       for (const l of node.obj.userData.lights || []) l.intensity = l.userData.full * night;
       const at = this._townAt || (this._townAt = new THREE.Vector3());
-      const reach = [60, 75, 95, 120, 140][this.perfTier];
+      const reach = [60, 75, 95, 120, 140][this.perfTier], frames = [90, 120, 200, 300, 360][this.perfTier];
       for (const m of node.obj.children) {
-        const far = m.userData.grade === 'fine' ? reach : m.userData.grade === 'trim' ? reach * 2.6 : 0;
+        const far = m.userData.grade === 'fine' ? reach : m.userData.grade === 'trim' ? frames : 0;
         if (!far) continue;
         at.copy(m.geometry.boundingSphere.center).applyMatrix4(node.obj.matrixWorld);
         m.visible = at.distanceTo(camPos) - m.geometry.boundingSphere.radius < far;
@@ -2135,7 +2140,8 @@ export class Game {
   /** One place that knows whether the composer is in play. */
   /** Swap the whole pipeline between the ink and the natural look. */
   restyle(mode) {
-    const swap = setStyle(mode, [this.scene, this.delveScene]);
+    const away = this.towns ? [...this.towns.values()].map(n => n.obj).filter(o => !o.parent) : [];
+    const swap = setStyle(mode, [this.scene, this.delveScene, ...away]);
     // the terrain hands its material to every chunk it streams in later, so
     // the stashed reference has to follow the switch too
     if (this.terrain && swap && swap.has(this.terrain.material)) {

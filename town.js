@@ -1078,9 +1078,9 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     const walk = (a, b, from) => {
       const n = Math.max(1, Math.round((b - a) / 2.4)), z0 = split - from, z1 = split - BACK - 3.8;
       m.place((a + b) / 2, split - 4);
-      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
-        const X = j => a + (b - a) * j / n, Z = j => z0 + (z1 - z0) * j / 3, P = (p, q) => [X(p), at(X(p), Math.min(Z(q), split - 0.6)) + 0.07, Z(q)];
-        m.quad(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), L.FLAG, 0x9a9484, { u0: X(i), v0: k * (z0 - z1) / 3 });
+      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {      // the last edge goes to ground, or it flickers with the paving
+        const X = j => a + (b - a) * j / n, Z = j => z0 + (z1 - z0) * j / 4, P = (p, q) => [X(p), at(X(p), Math.min(Z(q), split - RUN - 0.1)) + (q > 3 ? -0.12 : 0.11), Z(q)];
+        m.quad(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), L.FLAG, 0x9a9484, { u0: X(i), v0: k * (z0 - z1) / 4 });
       }
     };
     const sheer = (a, b) => {
@@ -1094,8 +1094,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     for (let i = 0; i < N; i++) {
       const z = split + RUN - (i + 0.5) * going, t = lowY + (i + 0.5) * RISE / N + 0.04, hgt = t - lowY + 4;
       m.place(0, split);
-      m.box(0, t - hgt / 2, z, STAIR * 2 + 0.1, hgt, going + 0.02, L.ASHLAR, white, { skip: 'dlrb', u0: i * 0.7, v0: i });
-      m.as('trim', () => m.box(0, t - 0.05, z + going / 2, STAIR * 2 + 0.1, 0.11, 0.12, L.ASHLAR, mix(white, 0xffffff, 0.12), { skip: 'blr' }));
+      m.box(0, t - hgt / 2, z, STAIR * 2 + 0.1, hgt, going + 0.02, L.ASHLAR, 0xa39d8f, { skip: 'dlrb', u0: i * 0.7, v0: i });
+      m.as('trim', () => m.box(0, t - 0.05, z + going / 2, STAIR * 2 + 0.1, 0.11, 0.12, L.ASHLAR, white, { skip: 'blr' }));
     }
     for (const q of [-1, 1]) {
       m.place(q * STAIR, split);
@@ -1111,7 +1111,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       block(q * (STAIR + 0.35), split, 0.36, RUN, 0, lowY - 1, lowY + RISE * 0.7);
       m.at(q * (STAIR + 2.6), lowY, split + 0.72, 0, () => banner(0, RISE - 0.5, 1.0, 2.7, SAPPHIRE, IVORY));
     }
-    light(STAIR + 0.35, lowY + 3.2, split + RUN + 0.3, 1.5, 24);
+    light(STAIR + 0.35, lowY + 3.2, split + RUN + 0.3, 0.9, 24);
 
     /* Above. Four houses in a court with the palace closing the end. */
     for (const q of [-1, 1]) {
@@ -1123,7 +1123,9 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       for (const zz of [-26.5, -42.5]) if (clear(q * 15.4, zz, 0.6)) tub(q * 15.4, zz);
       for (const [a, b] of [[10, -15.5], [31, -17], [31, -36], [44, -44]]) if (clear(q * a, b, 0.7)) tub(q * a, b, 'cypress');
     }
-    const pz = -53.5, pal = { ...hi, storey: 3.7, lit: 1 };
+    let pz = -53.5;
+    while (pz < -49 && !fits(0, pz, 13.5, 4.75)) pz += 0.5;      // a greystone can stand behind it
+    const pal = { ...hi, storey: 3.7, lit: 1 };
     house(0, pz, 0, 27, 9.5, pal, { floors: 3, hip: 4.2, verge: 0.36, doorX: 0, back: 'wall', extra: ({ eave }) => m.at(0, 0, 4.75, 0, () => {
       // a frontispiece, two banners, and steps up to the door
       for (const q of [-1, 1]) { banner(q * 5.4, eave - 0.9, 1.5, 6.2, SAPPHIRE, IVORY); for (const e of [2.2, 3.1]) m.turned(q * e, 0, 0.45, [[0.32, 0], [0.32, 0.3], [0.25, 0.36], [0.22, 4.6], [0.34, 4.9]], 10, L.PLASTER, 0xf0eadc, { sh: 1 }); }

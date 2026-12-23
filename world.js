@@ -677,7 +677,7 @@ export function roadHeightAt(s) {
    through the middle of it, and running out into the hill beyond the walls.
    RISE is the height of it, STAIR the half width of the stair, RUN how far
    the stair reaches to either side of the wall. */
-export const SHEER = { RISE: 5, BACK: 3.6, STAIR: 5, RUN: 4.4 };
+export const SHEER = { RISE: 5, BACK: 6.4, STAIR: 5, RUN: 4.4 };
 let TIER = null;
 function tierLift(x, z, back) {
   if (!TIER) {
