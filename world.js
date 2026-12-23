@@ -133,13 +133,17 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
    where the books talk about them: Trebon, Levinshir, Haert, Severen,
    Newarre, and the hill you start on. And three marks stand so close on
    the page that the things themselves would overlap: the University is
-   moved 190 m west of its dot, Imre 30 m east and Tarbean 150 m
+   moved 190 m west of its dot and into line with the road, Imre 30 m east and Tarbean 150 m
    south-east, so that the river and its bridge have room between them.
 
    North is -z, east is +x, which is the handedness the compass and
    the minimap arrow already use.
    ============================================================ */
-export const UNIVERSITY = { ...onSheet(496, 738), top: 56, flat: 60, foot: 200 };    // the University and its Archives
+/* The University and its Archives, `tall` metres to the roof. It lies in the
+   country behind the canyon, low enough that the bridge hides it from the
+   road until you reach the crest. For the same reason it stands exactly in
+   line with the road. */
+export const UNIVERSITY = { ...onSheet(496, along(496)), top: 12, flat: 60, foot: 200, tall: 43 };
 export const IMRE = onSheet(573, along(573));              // across the Omethi from it
 export const PLATEAU = { ...onSheet(652, 776), r: 100, top: 44 };   // the hill below Imre, where you start
 /** On the brow of it, looking across the canyon at the University. */
@@ -516,9 +520,6 @@ function gradeRoads(f) {
   // the bridge is flat, and both banks come up to it
   const [main, lane] = ROADS;
   pins[0].push({ s: BRIDGE.s, y: BRIDGE.deck, r: BRIDGE.half + 6, over: true });
-  /* and beyond it the road climbs to meet the University hill. Left to the
-     average it sank toward the river, and its end was cut into a bank. */
-  pins[0].push({ s: 0, y: BRIDGE.deck + 2.5, r: 0 });
   SURVEYS = [survey(f, main, pins[0])];
   // the lane leaves the road at whatever height the road is there
   const from = main.project(...lane.line[lane.line.length - 1]).s;
@@ -580,8 +581,8 @@ function survey(f, road, pins) {
   for (let i = 0; i < n; i++) {
     const depth = Math.abs(prof[i] - ground[i]);
     reach[i] = ROAD_EDGE + Math.min(130, 9 + depth * 1.9);
-    // at the foot of the University hill the works run out as a ramp, not a bank
-    if (road === ROADS[0]) reach[i] += 40 * Math.max(0, 1 - i * ds / 40);
+    // past the bridge the works run out toward the University as a ramp, not a bank
+    if (road === MAIN) reach[i] += 40 * Math.max(0, 1 - i * ds / 40);
   }
 
   return { n, ds, prof, reach };
@@ -854,6 +855,7 @@ export function biomeAt(x, z, h, steep) {
      forest only existed on seeds whose noise happened to put forest
      there. */
   if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
+  if (universityWood(x, z) > 0.3) return BIOME.FOREST;
   if (h > 168) return BIOME.SNOW;
   if (temp > 0.42 && h > 90) return BIOME.VOLCANO;
   if (h > 112 || (steep !== undefined && steep > 0.30)) return BIOME.HIGHLAND;
@@ -1082,13 +1084,28 @@ export function roadDist(x, z) {
 /* The Great Stone Bridge, where the road crosses the canyon of the Omethi.
    `half` is half its length, `deck` how high the paving is at either end,
    where the road is graded to it, and `crown` how much higher it stands in
-   the middle. */
+   the middle. It climbs to a crest: straight up from either end, and rounded
+   over the last `turn` metres. */
 export const BRIDGE = (() => {
   const [x, z] = xz(548.4, along(548.4)), { s } = MAIN.project(x, z), { dx, dz } = MAIN.at(s);
-  return { x, z, s, half: 40, deck: 28, crown: 3.6, yaw: Math.atan2(dx, dz) };
+  return { x, z, s, half: 40, deck: 28, crown: 12, turn: 26, yaw: Math.atan2(dx, dz) };
 })();
-/** How steeply the paving climbs `s` metres along the road; flat off the bridge. */
-export const bridgeGrade = s => Math.abs(s - BRIDGE.s) < BRIDGE.half ? -2 * BRIDGE.crown * (s - BRIDGE.s) / BRIDGE.half ** 2 : 0;
+const CLIMB = BRIDGE.crown / (BRIDGE.half - BRIDGE.turn / 2);
+/** How far the paving stands above its ends, `t` metres from the crest. */
+export function bridgeRise(t) {
+  const a = Math.abs(t), { half, crown, turn } = BRIDGE;
+  return a >= half ? 0 : a > turn ? CLIMB * (half - a) : crown - CLIMB * a * a / (2 * turn);
+}
+/** How steeply it climbs `s` metres along the road; flat off the bridge. */
+export function bridgeGrade(s) {
+  const t = s - BRIDGE.s;
+  return Math.abs(t) < BRIDGE.half ? -CLIMB * Math.max(-1, Math.min(1, t / BRIDGE.turn)) : 0;
+}
+/** The slope a body feels on it: half of what it is, because the paving is cut to hold a foot and a wheel. */
+export function bridgeSlope(s) {
+  const up = bridgeGrade(s) / 2, { dx, dz } = MAIN.at(s), k = 1 / Math.hypot(1, up);
+  return { nx: -up * dx * k, ny: k, nz: -up * dz * k, steep: 1 - k };
+}
 
 /** The straight pieces of road that lie on the ground: all but the bridge. */
 export const PAVED = ROADS.flatMap(({ line }) => line.slice(1).map((b, i) => [line[i], b])).flatMap(([a, b], i) => {
@@ -1374,6 +1391,13 @@ export function eldDepth(x, z) {
    nothing growing inside it, and the air is wrong. It is on no map. */
 export const FAE_RING = { ...onSheet(1258, 702), r: 11 };
 
+/** The woods round the University, which the Archives stand up out of: 1 in
+    them, 0 on its own ground and beyond. */
+function universityWood(x, z) {
+  const d = Math.hypot(x - UNIVERSITY.x, z - UNIVERSITY.z);
+  return d > 250 ? 0 : smooth(62, 78, d) * smooth(250, 190, d);
+}
+
 export function treeDensity(x, z, h, b) {
   if (h < WORLD.seaLevel + 1.6 || h > 150) return 0;
   let d;
@@ -1394,6 +1418,7 @@ export function treeDensity(x, z, h, b) {
      and the crowns run together into one roof. */
   const eld = eldDepth(x, z);
   if (eld > 0) d = Math.min(1, d + eld * 1.1);
+  d = Math.max(d, universityWood(x, z));
   return d;
 }
 

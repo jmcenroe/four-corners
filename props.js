@@ -348,13 +348,12 @@ export function makeInn() {
    ============================================================ */
 /* The Great Stone Bridge over the Omethi: one arch from wall to wall of the
    canyon, older than anybody's guess at it. It is built along z with its
-   paving at y = 0 at either end, `half` metres out, and `crown` higher in the
-   middle. Everything that follows the paving is a box bent over it. */
-export function makeBridge({ half, crown }) {
+   paving at y = 0 at either end, `half` metres out, and `over` says how much
+   higher it is `z` metres from the crest. Everything that follows the paving is a box bent over it. */
+export function makeBridge({ half, crown }, over) {
   const g = new THREE.Group();
   const stone = toon(0x8f8878), pale = toon(0xa29a88), dark = toon(0x6c665a), paving = toon(0x837d71);
-  const WIDE = 10.6, BED = -34, SPRING = -21, SPAN = 25, RISE = crown - 2.6 - SPRING;
-  const over = z => crown * (1 - (z / half) ** 2);
+  const WIDE = 10.6, BED = -34, SPRING = -17, SPAN = 25, RISE = crown - 2.6 - SPRING;
   const bent = (w, h, mat, x, y) => {
     const box = new THREE.BoxGeometry(w, h, half * 2, 1, 1, 40), p = box.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + over(p.getZ(i)));
@@ -398,19 +397,19 @@ export function makeBridge({ half, crown }) {
   for (const z of [-1, 1]) {
     mesh(g, new THREE.BoxGeometry(WIDE + 2.4, SPRING - BED, 4.4), dark, 0, (SPRING + BED) / 2, z * (SPAN + 1.6));
     mesh(g, new THREE.BoxGeometry(WIDE + 1.8, 1, 4), pale, 0, SPRING + 0.3, z * (SPAN + 1.7));
-    const top = over(SPAN + 5) - 0.6;
+    const top = over(SPAN + 7) - 0.6;
     mesh(g, new THREE.BoxGeometry(WIDE + 1.6, top - BED, 3.4), stone, 0, (top + BED) / 2, z * (SPAN + 5));
   }
 
   bent(WIDE + 1, 0.5, pale, 0, -0.3);
   bent(WIDE - 1.4, 0.1, paving, 0, 0.02).userData.tread = true;
-  const blockers = [], edge = WIDE / 2 - 0.35, PARTS = 10;
+  const blockers = [], edge = WIDE / 2 - 0.35, PARTS = 20;
   for (const x of [-1, 1]) {
     bent(0.7, 1.1, stone, x * edge, 0.5);
     bent(0.95, 0.2, pale, x * edge, 1.12);
     for (let i = 0; i < PARTS; i++) {
       const hd = half / PARTS, z = -half + hd * (2 * i + 1), y = over(z);
-      blockers.push({ x: x * edge, z, hw: 0.48, hd, rot: 0, lo: y - 1.6, hi: y + 1.25 });
+      blockers.push({ x: x * edge, z, hw: 0.48, hd, rot: 0, lo: y - 2, hi: y + 2 });
     }
     for (const z of [-1, 1]) {
       mesh(g, new THREE.BoxGeometry(1.5, 3, 1.5), dark, x * edge, 1, z * (half - 0.7));
@@ -456,7 +455,7 @@ export function makeFaeRing(radius = 11) {
   return g;
 }
 
-export function makeUniversity() {
+export function makeUniversity(tall) {
   // The University: a long stone range of halls and workshops with the
   // Archives standing windowless over all of it.
   const g = new THREE.Group();
@@ -480,16 +479,16 @@ export function makeUniversity() {
   hall(24, -8, 12, 18, 10, 0.5);
 
   // the Archives: a blunt windowless block, taller than anything near it
-  const arch = mesh(g, new THREE.BoxGeometry(22, 54, 22), stone, -2, 35, -2);
-  mesh(g, new THREE.BoxGeometry(24, 2.2, 24), dark, -2, 62.5, -2);
+  const arch = mesh(g, new THREE.BoxGeometry(16, tall - 9, 16), stone, -2, (tall + 7) / 2, -2);
+  mesh(g, new THREE.BoxGeometry(17.6, 2.2, 17.6), dark, -2, tall - 1.1, -2);
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2;
-    mesh(g, new THREE.BoxGeometry(3, 50, 3), dark, -2 + Math.cos(a) * 11, 35, -2 + Math.sin(a) * 11);
+    mesh(g, new THREE.BoxGeometry(3, tall - 13, 3), dark, -2 + Math.cos(a) * 7.8, (tall + 7) / 2, -2 + Math.sin(a) * 7.8);
   }
   // one lit door at its foot
-  const door = mesh(g, new THREE.BoxGeometry(4, 7, 1), toon(0x3a2a1c), -2, 11.5, 9.2);
+  const door = mesh(g, new THREE.BoxGeometry(4, 7, 1), toon(0x3a2a1c), -2, 11.5, 7.4);
   const lamp = new THREE.PointLight(0xffc070, 2.4, 40, 1.5);
-  lamp.position.set(-2, 13, 11);
+  lamp.position.set(-2, 13, 9.4);
   g.add(lamp);
 
   // lamps along the ranges

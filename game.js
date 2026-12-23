@@ -7,7 +7,7 @@
 
 import {
   WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
-  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, townEdge,
+  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, bridgeRise, bridgeSlope, townEdge,
   eldDepth, FAE_RING, levelSites, bakedField,
 } from './world.js';
 
@@ -1159,11 +1159,11 @@ export class Game {
       const here = roadPointAt(tr.s);
       // on the bridge it is the paving that counts, not the bed of the river
       const up = bridgeGrade(tr.s);
-      const sl = up ? { nx: -up * here.dx, ny: 1, nz: -up * here.dz } : slopeAt(here.x, here.z, 1.2);
+      const sl = up ? bridgeSlope(tr.s) : slopeAt(here.x, here.z, 1.2);
       const grade = gradeMul(sl, here.dx * tr.dir, here.dz * tr.dir, tr.load || 1);
       const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * tr.hold * grade;
       // what the road is doing underfoot, for the pitch below
-      tr.pitch = Math.atan(-(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
+      tr.pitch = Math.atan(up ? up * tr.dir : -(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
       tr.s += tr.dir * pace * dt;
       /* The road runs out at a town. They stand there until nobody is
          looking and the other side is clear, and then they are on their
@@ -1675,7 +1675,7 @@ export class Game {
       ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
       makeTraveller(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), makeStatue(),
-      makeCamp(), makeInn(), makeUniversity(), makeBridge(BRIDGE), makeFaeRing(FAE_RING.r),
+      makeCamp(), makeInn(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeDraught(), makeBladeDrop(0),
     ];
@@ -1912,8 +1912,8 @@ export class Game {
       case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
       case POI.CAMP: obj = makeCamp(); break;
       case POI.INN: obj = modelFor('inn') || makeInn(); break;
-      case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(); break;
-      case POI.BRIDGE: obj = makeBridge(BRIDGE); break;
+      case POI.UNIVERSITY: obj = modelFor('university') || makeUniversity(UNIVERSITY.tall); break;
+      case POI.BRIDGE: obj = makeBridge(BRIDGE, bridgeRise); break;
       case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
       case POI.TOWN: {
         /* The plan asks for the ground in its own space and is turned to

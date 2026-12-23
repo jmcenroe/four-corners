@@ -773,8 +773,8 @@ it playable on a phone.
   The bridge and the mouth of the lane are pinned the same way. Two pins too
   close for the grade between them cannot both hold.
 - **`levelled` runs twice**, before the rain and after it, so a blend in it
-  bites twice. The University hill is written as half a slope for that reason:
-  written whole it was a 54 degree bank at the end of the bridge.
+  bites twice. The University's ground is written as half a slope for that
+  reason: written whole, a hill there was a 54 degree bank.
 - **The Great Stone Road is one straight line**, from the foot of the Stormwal
   to the bridge. Traffic, `roadProject` and `roadPointAt` mean that road;
   `roadDist` means any.
@@ -784,7 +784,14 @@ it playable on a phone.
   wagons wide. The country comes up to the deck, so the road reaches it on the
   level and stays straight on the map. `survey` ignores the drop (`over`),
   `dig` stays out of it, and `PAVED` is the road without the bridge, or the
-  walls below are painted as carriageway. `bridgeGrade` is the hump.
+  walls below are painted as carriageway.
+- **The Archives are first seen from the crest of the bridge.** J, from the
+  book. The paving climbs 12 m at about 24 degrees (`bridgeRise`), and three
+  things keep the rest of it true: the University stands exactly in line with
+  the road, low in the country behind the canyon, and `UNIVERSITY.tall` is no
+  more than the crest can hide. Raise any of them and they show from the road.
+  `universityWood` is the trees they stand up out of. A body feels half that
+  slope (`bridgeSlope`), or a loaded cart takes two minutes to cross.
 - **A bridge has two places to be: on it and under it.** A prop with
   `userData.span` is asked with the height of whoever asks (`from` in
   `standAt`, `footAt`, `slopeUnder`, `pushOutOfSolids`). Leave it out and you

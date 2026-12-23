@@ -129,6 +129,21 @@ export function checkLand(seed) {
       for (const e of [-1, 1]) for (const on of [-1, 0, 1, 3]) assert.ok(Math.abs(h(e * (B.half + on), 0) - B.deck) < 0.35, 'a step onto the bridge');
     });
 
+    await t.test('the crest of the bridge is where the Archives come into view', () => {
+      const B = W.BRIDGE, U = W.UNIVERSITY, far = Math.hypot(B.x - U.x, B.z - U.z), roof = W.heightAt(U.x, U.z) + U.tall;
+      const y = d => { const p = W.roadPointAt(B.s + d); return Math.abs(d) < B.half ? B.deck + W.bridgeRise(d) : W.heightAt(p.x, p.z); };
+      assert.ok(W.roadPointAt(0).dz * (B.x - U.x) - W.roadPointAt(0).dx * (B.z - U.z) < 3, 'the University stands to one side of the bridge');
+      // the lowest thing over the University that an eye `d` metres short of the crest can see
+      const seen = d => {
+        const eye = y(d) + 1.7;
+        let m = -9;
+        for (let q = d - 2; q > -B.half; q -= 2) m = Math.max(m, (y(q) - eye) / (d - q));
+        return eye + m * (d + far);
+      };
+      assert.ok(roof - seen(0) > 30, 'the Archives cannot be seen from the crest');
+      for (let d = 30; d <= 300; d += 10) assert.ok(roof - seen(d) < 6, `${(roof - seen(d)).toFixed(0)} m of the Archives show ${d} m short of the crest`);
+    });
+
     await t.test('the coast is where the map draws it', () => {
       // points well clear of any shore, by the rings themselves
       const inside = (u, v) => COAST.reduce((n, ring) => n + ring.filter((a, i) => {

@@ -10,7 +10,7 @@
    through, not walked through.
    ============================================================ */
 
-import { heightAt, slopeAt, flightAt, WORLD } from './world.js';
+import { heightAt, slopeAt, flightAt, WORLD, bridgeSlope, roadProject } from './world.js';
 import { drawnAt } from './terrain.js';
 import { Hull, pushFromBox, pushFromRound } from './solids.js';
 import { ROOM } from './props.js';
@@ -175,7 +175,7 @@ export const Bounds = {
       of the river bank under it. */
   slopeUnder(x, z, from) {
     for (const node of this.paved) {
-      if (node.span && node.treads.top(x, z, -1e9, from + STEP_UP) > -1e9) return { nx: 0, ny: 1, nz: 0, steep: 0 };
+      if (node.span && node.treads.top(x, z, -1e9, from + STEP_UP) > -1e9) return bridgeSlope(roadProject(x, z).s);
     }
     return slopeAt(x, z, 1.2);
   },
