@@ -91,7 +91,7 @@ function lightAt(lamps, base, x, y, z, nx, ny, nz) {
     if (dd > q.reach * q.reach) continue;
     const d = Math.sqrt(dd) || 1e-3, face = Math.max(0, (dx * nx + dy * ny + dz * nz) / d);
     const out = 1 - d / q.reach;
-    e += q.power * (0.25 + 0.75 * face) * out * out / (0.35 + dd * 0.06);
+    e += q.power * 0.8 * (0.25 + 0.75 * face) * out * out / (0.35 + dd * 0.06);
   }
   return e < 0.6 ? e : 0.6 + (1 - Math.exp(-(e - 0.6) / 0.4)) * 0.4;       // bright is not white
 }
@@ -101,7 +101,7 @@ function lightAt(lamps, base, x, y, z, nx, ny, nz) {
    inside, held in brass, with a still haze of light round it.
    ------------------------------------------------------------ */
 const FACETS = [[0.25, -1.75], [0.80, -1.05], [1.0, 0.15], [0.74, 1.15], [0.40, 1.5]];   // how wide at what height, times the lamp's size
-const HEART = new THREE.Color(0xffc2a0), GLASS = new THREE.Color(0xff6a42), EDGE = new THREE.Color(0xc42e1c);
+const HEART = new THREE.Color(0xf4a47c), GLASS = new THREE.Color(0xe65a36), EDGE = new THREE.Color(0xc42e1c);
 const BRASS = 0x9a7040;
 let HAZE = null;
 function haze() {
@@ -287,7 +287,7 @@ export class Doors {
 const part = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
 /** Oak planks on two rails, strapped with iron, a ring to pull. */
 function oakLeaf(g, w, h, side) {
-  const oak = solid(0x6a4a2e, 'wood'), dark = solid(0x4c3420, 'wood'), iron = solid(0x2c2a29, 'metal'), x = -side * w / 2;
+  const oak = solid(0x452e1c, 'wood'), dark = solid(0x322214, 'wood'), iron = solid(0x2c2a29, 'metal'), x = -side * w / 2;
   const n = 5;
   for (let i = 0; i < n; i++) part(g, new THREE.BoxGeometry((w - 0.03) / n - 0.012, h - 0.04, 0.09), oak, x + (i - (n - 1) / 2) * (w - 0.03) / n, h / 2, 0);
   part(g, new THREE.BoxGeometry(w - 0.05, h - 0.06, 0.05), dark, x, h / 2, 0);
@@ -604,21 +604,21 @@ export function makeArchive(open) {
   m.finish(g);
   const pages = books.mesh();
   g.add(pages);
-  const base = { porch: 0.30, front: 0.32, tomes: 0.36, stacks: 0.27, stair: 0.24, old: 0.21, last: 0.20 };
+  const base = { porch: 0.19, front: 0.19, tomes: 0.19, stacks: 0.23, stair: 0.20, old: 0.18, last: 0.18 };
   const rooms = Object.entries(R).map(([k, r]) => ({ r, base: base[k], lamps: lamps.filter(q => q.room === r) }));
   const roomOf = (x, y, z) => rooms.find(({ r }) => x > r.x0 - 0.45 && x < r.x1 + 0.45 && z > r.z0 - 0.45 && z < r.z1 + 0.45);
-  const shine = mesh => {
+  const shine = (mesh, k = 1) => {
     const { position: P, normal: N, color: C } = mesh.geometry.attributes;
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
       const at = roomOf(x + nx * 0.5, y, z + nz * 0.5) || roomOf(x, y, z);
-      const e = at ? lightAt(at.lamps, at.base, x, y, z, nx, ny, nz) : 0.05;
+      const e = k * (at ? lightAt(at.lamps, at.base, x, y, z, nx, ny, nz) : 0.05);
       // toward red as it fades: the last of the light from such a lamp is the colour of embers
       C.setXYZ(i, C.getX(i) * Math.min(1, e), C.getY(i) * Math.min(1, e * (0.71 + e * 0.12)), C.getZ(i) * Math.min(1, e * (0.60 + e * 0.16)));
     }
   };
   g.traverse(o => { if (o.isMesh && o.geometry.attributes.aTile) shine(o); });
-  shine(pages);
+  shine(pages, 1.7);                               // dyed leather is dark already: without this the shelves look empty
 
   g.add(lampGlass(bulbs));
 
@@ -645,7 +645,7 @@ export function makeArchive(open) {
     lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, frails: [],
     // what a room has that is not the size of a delve: its own floor, and its own walls
     floor: archiveFloor, own: true,
-    amb: [0xffe6da, 0.92], key: [0xffc8ae, 0.42, [5, 14, 9]], fog: [0x100c0a, 18, 90],
+    amb: [0xffe6da, 0.76], key: [0xffc8ae, 0.26, [5, 14, 9]], fog: [0x100c0a, 18, 90],
     fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door,
   };
   return g;
@@ -660,7 +660,7 @@ export function lendLamps(u, x, y, z) {
   u.lent.forEach((l, i) => {
     const { q, d } = near[i];
     l.position.set(q.x, q.y, q.z);
-    l.intensity = q.power * 0.7 * clamp((edge - d) / 2.5, 0, 1);
+    l.intensity = q.power * 0.6 * clamp((edge - d) / 2.5, 0, 1);
   });
 }
 

@@ -320,7 +320,8 @@ it playable on a phone.
   from every lamp in that room; `Fine` cuts the stone small enough to hold it.
   They are sympathy lamps, every one, J's word: red cut glass in
   brass from `lampGlass`, no flame, no flicker, red light. Too much red and
-  the grey stone reads as pink brick.
+  the grey stone reads as pink brick. J wants it dim: pools of light, dark
+  between them.
   Five real lights follow him (`lendLamps`) for the people. What is not
   `Mason` work is not baked, so it is given a darker colour by hand.
 - **Nobody follows him underground.** `leaveAbove` sets the enemies and
