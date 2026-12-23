@@ -696,12 +696,13 @@ export class UI {
   /* The tune he is playing, coming to him along a line. Each note is due
      when it reaches the ring. The whole of it can be tapped. */
   strip(r, game) {
-    if (!r) { if (this.strp) this.strp.remove(); this.strp = null; return; }
+    if (!r) { if (this.strp) this.strp.remove(); this.strp = null; document.body.classList.remove('playing'); return; }
     if (!this.strp) {
       const el = this.strp = document.createElement('canvas');
       el.id = 'strip';
       el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); game.input.pressed.KeyE = true; });
       document.body.appendChild(el);
+      document.body.classList.add('playing');
     }
     const el = this.strp, W = el.clientWidth, H = el.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
     if (el.width !== Math.round(W * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); }
@@ -726,7 +727,7 @@ export class UI {
     c.globalAlpha = 1;
     c.fillStyle = '#efe7d4'; c.font = "600 13px 'Barlow Semi Condensed',system-ui,sans-serif"; c.textAlign = 'center';
     const good = r.notes.filter(n => n.hit > 0).length;
-    c.fillText((document.body.classList.contains('touch') ? 'TAP HERE' : 'PRESS E') + ' AS EACH NOTE REACHES THE LINE   ·   ' + good + ' OF ' + r.notes.length, W / 2, 18);
+    c.fillText((W < 480 ? 'TAP ON THE LINE' : (document.body.classList.contains('touch') ? 'TAP HERE' : 'PRESS E') + ' AS EACH NOTE REACHES THE LINE') + '   ·   ' + good + ' OF ' + r.notes.length, W / 2, 18);
   }
 
   clearSpeech() {

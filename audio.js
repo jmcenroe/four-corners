@@ -633,7 +633,8 @@ export class Score {
     const chord = m.chords[this.bar % m.chords.length];
     const nextChord = m.chords[(this.bar + 1) % m.chords.length];
     if (m.quiet) { this.bar++; return; }
-    if (m.solo) { this._soloBar(t, beat, m, chord); this.bar++; return; }
+    // a piece is played once: the bars after it would be heard under the clapping
+    if (m.solo) { if (m.tabor || this.bar < THEMES[this.mood].length) this._soloBar(t, beat, m, chord); this.bar++; return; }
 
     // strings: a sustained bed with a slow swell
     for (let i = 0; i < chord.length; i++) {
