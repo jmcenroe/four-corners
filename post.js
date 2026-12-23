@@ -33,7 +33,12 @@ export async function makeComposer(renderer, scene, camera) {
      but read the cap off the renderer every time, because the quality
      governor moves the base pixel ratio underneath us and a ratio
      captured once at boot pins post to whatever the first frame used. */
-  const fxRatio = () => Math.min(renderer.getPixelRatio(), 1.5);
+  /* Pixels again and not a ratio: a flat 1.5 is plenty on a monitor and
+     half the sharpness of a phone, so it never cuts below 1.4 megapixels. */
+  const fxRatio = () => {
+    renderer.getSize(size);
+    return Math.min(renderer.getPixelRatio(), Math.max(1.5, Math.sqrt(1.4e6 / Math.max(1, size.x * size.y))));
+  };
   composer.setPixelRatio(fxRatio());
   composer.setSize(size.x, size.y);
 

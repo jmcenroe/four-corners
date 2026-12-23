@@ -544,6 +544,22 @@ it playable on a phone.
 - **`backdrop-filter` over a WebGL canvas is not free.** It makes the
   compositor copy the canvas every frame. Six of them in the HUD; all
   are turned off under `body.touch` in favour of opaque panels.
+- **Leaving is the only warning a phone gives.** It drops a hidden page when
+  it wants the memory, so `save(false, true)` writes quietly on
+  `visibilitychange` and `pagehide`. Sound stops then too, and `resume`
+  wakes any state but 'running': an iPhone says 'interrupted' after a call.
+- **The frame round an artifact answers `confirm()` with no.** ERASE FILE did
+  nothing for as long as it asked that way. Ask on the page.
+- **Overlays carry the safe area, panels fill what is left.** The Claude app
+  draws the page under its top bar, and the map's CLOSE was beneath it.
+- **On touch the way out of a panel is sticky**, or RESUME is 2000 px down.
+- **The tray has three shapes**: a column on a tall phone, two by two under
+  720 px, beside the cluster on its side. As a column it left the screen in
+  landscape and lay over MAP and MENU.
+- **Thirty frames a second may be a phone saving its battery.** If tier 0
+  still runs at exactly thirty, `governQuality` goes back to where it fell from.
+- **The land built at boot is the last file's**, or a new file's own. It used
+  to be a guess, thrown away on BEGIN: the whole wait, twice.
 
 ## Working style
 
