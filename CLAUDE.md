@@ -374,13 +374,23 @@ it playable on a phone.
   Bramble is boosted in the Eld; selas is tended rather than wild, so
   it is rare everywhere except around Newarre. Grass stands near a
   metre, so a shrub that does not clear it is just a dark patch.
-- **Species are chosen by height, not just biome.** Each entry in
-  `SPECIES` carries a `weight(h)` that the scatter multiplies into the
-  biome density: broadleaf gives out on the shoulders, pine takes over
-  as it climbs and is the only thing left high, palm sits just above
-  the tideline, deadwood is commonest where nothing else grows. There
-  is also a hard treeline — everything fades out past 120 m whatever
-  the biome says.
+- **Twelve trees, told apart by outline first.** `SPECIES` in `flora.js`:
+  oak, birch, beech, maple, poplar, willow, rowan, spruce, larch, hill
+  pine, palm, deadwood. A broadleaf is `crown()` filled to a `shape(t)`:
+  how wide it is from bottom to top. Crowns start low; one sitting on top
+  of a bare trunk is a lollipop whatever its leaves are like. The far tree
+  is the same call with `far` set. Colour is about a third of the wood
+  (birch, maple, larch, rowan). With copper beeches as well, Newarre was
+  all red over summer grass.
+- **One set of places for all trees.** `standOf` finds the spots in a cell
+  and `like(h, b, eld)` weighs the species against each other for each, so
+  a new species changes what a wood is made of and never how thick it is;
+  `thickness` does that. `grove` keeps a kind to its own patches. There is
+  still a hard treeline past 120 m.
+- **Tree rings refill three kinds a frame**, near and far together. The far
+  tiles are 156 m because every kind is a draw call a tile.
+- **Leaves within 4.6 m of the eye dissolve** (`partLeaves`), trunks do
+  not: boughs now hang at the height the camera rides.
 - **A swept limb needs a fallback frame at its base.** `limbGeo` takes
   its side vector from the axis, and the axis is exactly vertical at
   t=0 for every limb (the bend grows as t²) — so the frame collapsed

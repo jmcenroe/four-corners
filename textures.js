@@ -425,19 +425,20 @@ export function textures() { return CACHE; }
 /* ============================================================
    The leaf atlas
 
-   Four quarters: a spray of broad leaves, a bough of needles, bark, and a
-   palm frond. Everything that grows is cut out of this with an alpha test.
+   Eight squares: a spray of broad leaves, a bough of needles, small leaves
+   on open twigs, a willow's strands; bark, a palm frond, a pine's tufts,
+   and the pale bark of a birch. Everything that grows is cut out of this with an alpha test.
 
    The mips are made by hand. Averaging alpha shrinks what passes the test
    a little at every level, so a wood thins out to bare poles as it goes
    away; each level here is scaled until as much of it is leaf as there was
-   in the first. The chain stops at sixteen, before the quarters run
-   together.
+   in the first. The chain stops at eight pixels a square,
+   before they run together.
    ============================================================ */
 let ATLAS = null;
 export function leafAtlas() {
   if (ATLAS) return ATLAS;
-  const S = 512, Q = S / 2, px = new Float32Array(S * S * 4);
+  const S = 1024, Q = S / 4, px = new Float32Array(S * S / 2 * 4);     // four across, two down
   let seed = 0x1eaf;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -504,38 +505,95 @@ export function leafAtlas() {
     const k = ((Q + y) * S + x) * 4;
     px[k] = v; px[k + 1] = v * 0.98; px[k + 2] = v * 0.95; px[k + 3] = 1;
   }
+  /* The second four. A birch, a willow and an oak in the same leaves are
+     the same tree at three widths, whatever is done to the trunk. */
+  // a spray: small leaves with daylight between them, on twigs you can see
+  const twig = (ox, oy, x0, y0, x1, y1, w) => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    for (let i = 0; i <= n; i++) {
+      const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+      for (let a = 0; a < w; a++) {
+        if (x + a < 3 || y < 3 || x + a >= Q - 3 || y >= Q - 3) continue;
+        const k = ((oy + y) * S + ox + x + a) * 4;
+        px[k] = 0.46; px[k + 1] = 0.36; px[k + 2] = 0.27; px[k + 3] = 1;
+      }
+    }
+  };
+  for (let i = 0; i < 15; i++) {
+    const a = 0.15 + i / 14 * 2.84 + (rnd() - 0.5) * 0.2, l = Q * (0.66 + rnd() * 0.24) * (0.62 + 0.38 * Math.sin(a));
+    const ex = Q / 2 + Math.cos(a) * l * 0.62, ey = 8 + Math.sin(a) * l;
+    twig(Q * 2, 0, Q / 2, 8, ex, ey, 2);
+    for (let k = 3; k < 15; k++) {
+      const f = k / 14, la = a + (k % 2 ? 0.8 : -0.8) + (rnd() - 0.5) * 0.6;
+      leaf(Q * 2, 0, Q / 2 + (ex - Q / 2) * f + Math.cos(la) * 9, 8 + (ey - 8) * f + Math.sin(la) * 9,
+        la, 20 + rnd() * 7, 12 + rnd() * 4, 0.60 + f * 0.24 + rnd() * 0.16);
+    }
+  }
+  // strands: whips hung in a curtain, with a long narrow leaf each side
+  for (let i = 0; i < 9; i++) {
+    const x = 20 + i / 8 * (Q - 40), l = Q * (0.70 + rnd() * 0.27), sway = (rnd() - 0.5) * 22;
+    for (let k = 0; k < 30; k++) {
+      const f = k / 30, d = k % 2 ? 1 : -1, xx = x + sway * f * f, y = 4 + f * l;
+      if (k) twig(Q * 3, 0, xx, y - l / 30, xx, y, 2);
+      leaf(Q * 3, 0, xx + d * 5, y + 9, Math.PI / 2 - d * (0.32 + rnd() * 0.16), 30 * (1 - f * 0.3), 7.5,
+        0.56 + f * 0.26 + rnd() * 0.16);
+    }
+  }
+  // tufts: needles in bursts at the ends of twigs, which is a pine's way
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.4, d = Math.sqrt((i + 0.3) / 17) * Q * 0.36, x = Q / 2 + Math.cos(a) * d, y = Q / 2 + Math.sin(a) * d;
+    twig(Q * 2, Q, Q / 2, Q / 2, x, y, 2);
+    for (let k = 0; k < 34; k++) {
+      const na = k / 34 * Math.PI * 2 + rnd() * 0.2, nl = 27 + rnd() * 12;
+      leaf(Q * 2, Q, x + Math.cos(na) * nl * 0.45, y + Math.sin(na) * nl * 0.45, na, nl, 5.0, 0.52 + rnd() * 0.36);
+    }
+  }
+  // pale bark: paper with dark dashes across it
+  for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
+    const v = 0.90 + (fine[y * Q + x] - 0.5) * 0.12 + (wob[y * Q + x] - 0.5) * 0.12, k = ((Q + y) * S + Q * 3 + x) * 4;
+    px[k] = v; px[k + 1] = v * 0.98; px[k + 2] = v * 0.93; px[k + 3] = 1;
+  }
+  for (let i = 0; i < 85; i++) {
+    const cx = rnd() * Q, cy = rnd() * Q, big = i < 9, hw = big ? 16 + rnd() * 16 : 5 + rnd() * 17, hh = big ? 6 + rnd() * 5 : 1.2 + rnd() * 1.5;
+    for (let j = Math.floor(-hh); j <= hh; j++) for (let q = Math.floor(-hw); q <= hw; q++) {
+      const e = 1 - (q / hw) ** 2 - (j / hh) ** 2, y = Math.floor(cy + j);
+      if (e <= 0 || y < 0 || y >= Q) continue;
+      const k = ((Q + y) * S + Q * 3 + ((Math.floor(cx + q) + Q) % Q)) * 4, m = 1 - Math.min(1, e * 2.4) * 0.72;
+      px[k] *= m; px[k + 1] *= m; px[k + 2] *= m;
+    }
+  }
   // under the holes, the colour of a leaf, so an edge does not go dark
-  for (let i = 0; i < S * S; i++) if (px[i * 4 + 3] === 0) { px[i * 4] = 0.79; px[i * 4 + 1] = 0.72; px[i * 4 + 2] = 0.53; }
+  for (let i = 0; i < S * S / 2; i++) if (px[i * 4 + 3] === 0) { px[i * 4] = 0.79; px[i * 4 + 1] = 0.72; px[i * 4 + 2] = 0.53; }
 
   const covered = (a, n, qx, qy, k) => {
-    let c = 0; const h = n / 2;
+    let c = 0; const h = n / 4;
     for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) if (a[((qy * h + j) * n + qx * h + i) * 4 + 3] * k >= 0.5) c++;
     return c / (h * h);
   };
   const want = [];
-  for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) want.push([qx, qy, covered(px, S, qx, qy, 1)]);
+  for (let qy = 0; qy < 2; qy++) for (let qx = 0; qx < 4; qx++) want.push([qx, qy, covered(px, S, qx, qy, 1)]);
   const mips = [];
-  for (let n = S, a = px; n >= 16; n /= 2) {
-    const out = new Uint8Array(n * n * 4);
+  for (let n = S, a = px; n >= 32; n /= 2) {
+    const out = new Uint8Array(n * n / 2 * 4);
     for (const [qx, qy, goal] of want) {
       let lo = 0.5, hi = 6;
       for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (covered(a, n, qx, qy, m) < goal) lo = m; else hi = m; }
-      const k = n === S ? 1 : Math.max(1, hi), h = n / 2;   // never less, or bark goes with it
+      const k = n === S ? 1 : Math.max(1, hi), h = n / 4;   // never less, or bark goes with it
       for (let j = qy * h; j < qy * h + h; j++) for (let i = qx * h; i < qx * h + h; i++) {
         const o = (j * n + i) * 4;
         for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, a[o + c] * 255);
         out[o + 3] = Math.min(255, a[o + 3] * k * 255);
       }
     }
-    mips.push({ data: out, width: n, height: n });
-    const half = new Float32Array(n * n);
-    for (let j = 0; j < n / 2; j++) for (let i = 0; i < n / 2; i++) for (let c = 0; c < 4; c++) {
+    mips.push({ data: out, width: n, height: n / 2 });
+    const half = new Float32Array(n * n / 2);
+    for (let j = 0; j < n / 4; j++) for (let i = 0; i < n / 2; i++) for (let c = 0; c < 4; c++) {
       const p = (x, y) => a[((j * 2 + y) * n + i * 2 + x) * 4 + c];
       half[(j * n / 2 + i) * 4 + c] = (p(0, 0) + p(1, 0) + p(0, 1) + p(1, 1)) / 4;
     }
     a = half;
   }
-  const t = new THREE.DataTexture(mips[0].data, S, S, THREE.RGBAFormat);
+  const t = new THREE.DataTexture(mips[0].data, S, S / 2, THREE.RGBAFormat);
   t.mipmaps = mips;
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearMipmapLinearFilter;
