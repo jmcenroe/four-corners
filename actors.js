@@ -585,6 +585,19 @@ export function makeTraveller(kind = 0, lute = false) {
   return rig;
 }
 
+/** Someone from the University: bareheaded, in a long plain coat, with ink
+    on the cuffs and nothing on their back. */
+const GOWNS = [0x3f4a44, 0x4a3b30, 0x39425a, 0x5a4a3a, 0x54343a, 0x3a3a40, 0x5c5642];
+export function makeStudent(kind = 0) {
+  const gown = GOWNS[kind % GOWNS.length], long = kind % 3 === 0;
+  return enemyBody(gown, {
+    ...FOLK_FRAME, height: 1.60, waist: [0.150, 0.160, 0.146, 0.168][kind % 4], skirt: 0.44,
+    skinTone: [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
+    pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3], belt: 0x2f241a, boot: 0x2c211a, trim: 0xd8cfb8, cuff: 0xc9bfa4,
+    hair: HAIRS[(kind * 2 + 1) % 5], hairStyle: long ? 'long' : 'short', beard: kind % 7 === 5 ? HAIRS[(kind * 2 + 1) % 5] : 0,
+  });
+}
+
 /* ============================================================
    Horses, carts and coaches
 

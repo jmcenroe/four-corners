@@ -40,12 +40,13 @@ import {
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
-  makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArchive, PLATES, makeArrow, makeBomb, makeSlash,
+  makeCamp, makeInn, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
-import { pushFromRound } from './solids.js';
+import { pushFromRound, nearestOn } from './solids.js';
+import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
 import { Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Wreck, Pieces } from './wreck.js';
@@ -1094,10 +1095,11 @@ export class Game {
       this.delveScene = new THREE.Scene();
       this.delveScene.background = new THREE.Color(0x05070c);
       this.delveScene.fog = new THREE.Fog(0x05070c, 10, 48);
-      this.delveScene.add(new THREE.AmbientLight(0x4a5f78, 0.8));
-      const key = new THREE.DirectionalLight(0x9fd8ff, 0.55);
-      key.position.set(6, 14, 8);
-      this.delveScene.add(key);
+      this.delveFill = new THREE.AmbientLight();
+      this.delveScene.add(this.delveFill);
+      this.delveKey = new THREE.DirectionalLight();
+      this.delveKey.position.set(6, 14, 8);
+      this.delveScene.add(this.delveKey);
       this.delveRoom = null;
       this.delvePieces = new Pieces(this.delveScene, 60);
     });
@@ -4042,7 +4044,8 @@ export class Game {
     let met = false;
     if (pr.scene === this.delveScene) {
       const x = o.x + v.x * far, z = o.z + v.z * far, u = this.delveRoom && this.delveRoom.userData;
-      met = Math.max(Math.abs(x), Math.abs(z)) > ROOM.half || o.y + v.y * far > ROOM.high
+      if (u && u.own) met = !!u.hull && u.hull.cast(o, v, far) < far || u.bars.some(b => b.mesh && nearestOn(b, x, z).d < 0.1 && o.y > b.lo && o.y < b.hi);
+      else met = Math.max(Math.abs(x), Math.abs(z)) > ROOM.half || o.y + v.y * far > ROOM.high
         || !!u && u.bars.some(b => b.mesh.visible && Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd + 0.1 && o.y < b.hi);
     } else for (const node of this.propNodes.values()) {
       if (node.obj.visible && node.hull && node.hull.cast(o, v, far) < far) { met = true; break; }
@@ -4442,9 +4445,14 @@ export class Game {
           this.ui.toast('THE DOORS OF THE ARCHIVES ARE TO THE '
             + [...this.compass(doorX - p.x, doorZ - p.z)].map(c => ({ N: 'NORTH', E: 'EAST', S: 'SOUTH', W: 'WEST' })[c]).join('-'));
         } else if (away < 30) this._toldDoors = true;
-        if (away < 4.5) {
-          this.ui.setPrompt('GO DOWN  ·  THE ARCHIVES', 'KeyE');
-          if (inp.hit('KeyE', 'Pad_a')) this.enterDelve(node);
+        /* The stone doors swing in, and he goes through once they are open.
+           They close behind him, and on anybody who thinks better of it. */
+        if (away > 7) u.entry.want = 0;
+        u.entry.tick(dt);
+        if (u.entry.want && u.entry.ajar === 1) this.enterDelve(node);
+        else if (away < 4.5 && !u.entry.want) {
+          this.ui.setPrompt('OPEN THE DOORS  ·  THE ARCHIVES', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) { u.entry.way = 1; u.entry.want = 1; this.audio.sfx('door_stone'); }
         }
       }
       if (poi.kind === POI.WAYSTONE && this.f.waystones[id] && node.light) {
@@ -5465,13 +5473,20 @@ export class Game {
     if (this.delveRoom) this.clearAway(this.delveRoom, this.delveScene);
     this.delveRoom = archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant);
     this.delveScene.add(this.delveRoom);
+    // dry and red-gold in a library; blue and close in a delve
+    this.delveFill.color.setHex(archive ? 0xffe2c4 : 0x4a5f78); this.delveFill.intensity = archive ? 1.5 : 0.8;
+    this.delveKey.color.setHex(archive ? 0xffd9b0 : 0x9fd8ff); this.delveKey.intensity = archive ? 0.5 : 0.55;
+    const air = archive ? 0x120c08 : 0x05070c;
+    this.delveScene.background.setHex(air); this.delveScene.fog.color.setHex(air);
+    this.delveScene.fog.near = archive ? 16 : 10; this.delveScene.fog.far = archive ? 80 : 48;
+    this._leaving = false; this._archiveRoom = '';
     (this.delveRoom.userData.frails || []).forEach((q, i) => this.setBroken({}, q, (this.f.smashed || {})[poi.id + '#' + i] !== undefined));
 
     this.leaveAbove();
 
     this.scene.remove(this.player);
     this.delveScene.add(this.player);
-    this.p.x = 0; this.p.z = ROOM.start; this.p.y = 0;
+    this.p.x = 0; this.p.z = archive ? START_IN.z : ROOM.start; this.p.y = 0;
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.p.yaw = Math.PI;
     this.cancelSwing();
@@ -5491,7 +5506,7 @@ export class Game {
     } else {
       this.delvePuzzleDone = !pieces.barrier && !pieces.crackedWall && !pieces.combat;
     }
-    if (archive) this.ui.bigTitle('THE ARCHIVES', 'AS FAR DOWN AS THE STAIR GOES');
+    if (archive) this.ui.bigTitle('THE ARCHIVES', 'EVERY BOOK THERE IS, OR NEARLY');
     else this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
       UNDERTHING[poi.variant % UNDERTHING.length][1]);
   }
@@ -5518,11 +5533,12 @@ export class Game {
     return [poi.x + x * c + z * s, poi.z - x * s + z * c];
   }
 
-  delveFloor(x, z) { return 0; }
+  delveFloor(x, z) { const u = this.delveRoom && this.delveRoom.userData; return u && u.floor ? u.floor(x, z) : 0; }
 
   updateDelve(dt) {
     const room = this.delveRoom;
     if (!room) return;
+    if (this.inArchive) { this.updateArchive(dt); return; }
     const pieces = room.userData.pieces;
     // rolling ball onto the plate
     for (const b of pieces.balls) {
@@ -5569,14 +5585,9 @@ export class Game {
 
   delveInteractions(dt) {
     const p = this.p, inp = this.input;
-    if (this.inArchive) {
-      if (Math.hypot(p.x, p.z - PLATES.z) < 4) {
-        this.ui.setPrompt('THE FOUR-PLATE DOOR', 'KeyE');
-        if (inp.hit('KeyE', 'Pad_a')) this.fourPlateDoor();
-      }
-    }
+    if (this.inArchive) { this.archiveInteractions(); return; }
     const altarD = Math.hypot(p.x - 0, p.z + 9.5);
-    if (!this.inArchive && altarD < 4.2 && this.delvePuzzleDone) {
+    if (altarD < 4.2 && this.delvePuzzleDone) {
       if (this.f.delves[this.delveId]) {
         this.ui.setPrompt('CLIMB OUT', 'KeyE');
         if (inp.hit('KeyE', 'Pad_a')) this.exitDelve();
@@ -5612,6 +5623,7 @@ export class Game {
     this.delveGuard = null;
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
+    if (node && node.obj.userData.entry) { node.obj.userData.entry.put(1); node.obj.userData.entry.want = 0; }      // and they swing to behind him
     const [x, z] = this.savedOverworldPos || [START.x, START.z];
     // where he was standing when he went down, with the way in behind him
     [this.p.x, this.p.z] = this.standingGround(x, z);
@@ -5646,13 +5658,13 @@ export class Game {
   }
   get weaponName() { return WEAPONS[this.f.weapon].name; }
   get regionName() {
-    if (this.mode === 'delve' && this.inArchive) return 'THE ARCHIVES';
+    if (this.mode === 'delve' && this.inArchive) return (archiveRoom(this.p.x, this.p.z) || { name: 'THE ARCHIVES' }).name;
     // underground, p.x and p.z are places in the room: go by where its mouth is
     const [x, z] = (this.mode === 'delve' && this.savedOverworldPos) || [this.p.x, this.p.z];
     return placeNameAt(x, z, this.pois);
   }
 }
 
-Object.assign(Game.prototype, Bounds, Wreck);
+Object.assign(Game.prototype, Bounds, Wreck, Archive);
 
 export { WEAPONS, ENEMY_STATS };
