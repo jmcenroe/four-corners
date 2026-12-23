@@ -124,7 +124,7 @@ const NAMED = [
     ],
   },
   {
-    key: 'deoch', town: 'IMRE', plan: [3.1, -16.9], yaw: -0.15, build: makeDeoch,
+    key: 'deoch', town: 'IMRE', plan: [2.55, -16.7], yaw: -0.15, build: makeDeoch,
     name: 'DEOCH',
     note: '<b>KEEPS THE DOOR OF THE EOLIAN</b>',
     lines: [
