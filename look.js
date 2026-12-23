@@ -313,6 +313,7 @@ function build(req) {
   }
   if (MODE !== 'ink') addAir(m);
   live.add(m);
+  m.addEventListener('dispose', () => live.delete(m));
   if (key) TRI_CACHE.set(key, m);
   return m;
 }
@@ -464,13 +465,22 @@ export function updateEnv(r, sky, force) {
   envUniforms.uSunDir.value.copy(u.uSunDir.value);
   envUniforms.uNight.value = u.uNight.value;
 
-  if (!pmrem) { pmrem = new THREE.PMREMGenerator(r); pmrem.compileEquirectangularShader(); }
-  const prev = ENV;
+  if (!pmrem) {
+    pmrem = new THREE.PMREMGenerator(r);
+    /* It makes a new picture every time, and a new picture has three look
+       up every material's program again in the same frame. Painting over the
+       old one changes nothing the materials can see. (A private method, but
+       the version of three is pinned.) */
+    const make = pmrem._allocateTargets;
+    let kept = null;
+    pmrem._allocateTargets = function () { return kept || (kept = make.call(this)); };
+  }
+  const was = ENV;
   ENV = pmrem.fromScene(envScene, 0.04).texture;
+  if (ENV === was) return;
   for (const m of live) {
     if (m.isMeshStandardMaterial) { m.envMap = ENV; m.needsUpdate = true; }
   }
-  if (prev) prev.dispose();
 }
 
 export function env() { return ENV; }

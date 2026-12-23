@@ -791,6 +791,13 @@ export class Sea {
     this.mesh.material.needsUpdate = true;
   }
 
+  /** Something to compile the water of a tier with, before it is wanted. */
+  shape(tier) {
+    const mat = this.mesh.material.clone();
+    if (tier > 1) mat.defines.FINE = 1; else delete mat.defines.FINE;
+    return new THREE.Mesh(this.mesh.geometry, mat);
+  }
+
   /** How far the swell has lifted the water here, for things afloat on it. */
   swell(x, z, depth) {
     const t = this.uniforms.uTime.value, k = Math.min(1, Math.max(0, depth / SWELL_DEPTH));
