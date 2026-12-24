@@ -7,6 +7,7 @@
 import { buildHumanoid, palmOf, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
 import { buildBody, skinnedOutline, inked } from './skin.js';
 import { makeCloak, moveCloak } from './cloth.js';
+import { makeLute } from './instruments.js';
 import { solid, isInk } from './look.js';
 import {
   walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim, limber,
@@ -546,39 +547,6 @@ export function makeSkarpi() {
   });
 }
 
-/* A lute, with the middle of its bowl at the origin and its face to -z. */
-export function makeLute() {
-  const lute = new THREE.Group(), bowl = new THREE.SphereGeometry(0.17, 18, 12);
-  bowl.scale(1, 1.28, 0.55);
-  const back = new THREE.Mesh(bowl, toon(0x9a6236, 'wood')), neck = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.40, 0.034), toon(0x4a3020, 'wood'));
-  neck.position.set(0, 0.38, 0.03);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.03), toon(0x4a3020, 'wood'));
-  head.position.set(0, 0.62, -0.03); head.rotation.x = -0.9;
-  lute.add(back, neck, head);
-  return lute;
-}
-
-/** A fiddle and its bow, the fiddle's chin end at the origin and the
-    scroll out along +y. */
-export function makeFiddle() {
-  const g = new THREE.Group(), wood = toon(0x7a3a1e, 'wood'), dark = toon(0x1e1614, 'wood');
-  for (const [y, r] of [[0.09, 0.095], [0.25, 0.078]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.045, 18), wood); b.rotation.x = Math.PI / 2; b.position.set(0, y, 0); g.add(b); }
-  const waist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.044), wood); waist.position.y = 0.17;
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.36, 0.022), dark); neck.position.set(0, 0.40, 0.022);
-  const scroll = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), dark); scroll.position.set(0, 0.59, 0.016);
-  g.add(waist, neck, scroll);
-  const bow = new THREE.Group(), stick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.66, 6), dark), hair = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.62, 0.008), toon(0xe8e0cc, 'cloth'));
-  hair.position.z = 0.03; bow.add(stick, hair);
-  return { fiddle: g, bow };
-}
-
-/** A wooden pipe held across the mouth, along x. */
-export function makePipe() {
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.62, 10), toon(0x5a3a24, 'wood'));
-  p.rotation.z = Math.PI / 2;
-  const g = new THREE.Group(); g.add(p); return g;
-}
-
 /** Something to drink out of. */
 export function makeMug() {
   const g = new THREE.Group(), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.04, 0.11, 12), toon(0x8a6a48, 'wood'));
@@ -588,7 +556,7 @@ export function makeMug() {
 /* The same lute slung across the back, bowl outward, neck up over the shoulder. */
 function luteOnBack(rig) {
   const lute = makeLute();
-  lute.position.set(0, 0.04, -0.27); lute.rotation.z = 0.62;
+  lute.position.set(0, 0.02, -0.19); lute.rotation.z = 0.62;
   rig.userData.chest.add(lute);
 }
 

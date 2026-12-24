@@ -71,6 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the five towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `rooms.js` | the insides: the Eolian, the playhouse and seven kinds of taproom, each one built whole |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
+| `instruments.js` | the fiddle, lute and flute, and how a body holds each |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
@@ -280,6 +281,13 @@ it playable on a phone.
 - **What he plays at the Eolian is judged on 54 notes**, three quarters to win,
   and a string goes two thirds through. A talent to try, once a day; after
   that he plays for coin. `f.pipes`. The jot at the door is never a bar.
+- **A hand closes on a thing; it is not put near one.** `grip` in
+  `instruments.js` takes the point held, the way the shaft runs and the way
+  the fingers go, and works the wrist back from the palm. The bow is laid on the
+  strings first and the hand follows it. Placed apart, the bow floated.
+- **An actor has a mark and stays on it.** He crosses on his own line (`CROSS`).
+  When the mark drifted he took a two-centimetre step every other frame and
+  spun to face it. What he does with his arms is eased in and out.
 - **Marble figures are one lathe each, with round arms rooted in the shoulder.** Put
   together out of parts, heads and arms came away from the body.
 - **Everything is solid, for everyone.** `pushOutOfSolids` in `bounds.js`
