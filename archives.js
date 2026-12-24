@@ -8,7 +8,8 @@
      Tomes             the reading room: long, high, lit by dozens of lamps
      the Stacks        cases past counting, and very few lamps
      the long stair    down from the far end of them
-     the old rooms     where the cases stop, and the Four-Plate Door
+     the old rooms     a maze of them, and in one bare stretch of wall the
+                       Four-Plate Door
 
    He comes in at z = 0 facing -z, and it all lies ahead of him. No two
    rooms are one above the other, so one height to a place is enough.
@@ -38,13 +39,12 @@ export const ROOMS = {
   tomes: { x0: 1, x1: 27, z0: -50, z1: -14, y: 0, high: 11, name: 'TOMES' },
   stacks: { x0: -47, x1: -1, z0: -50, z1: -14, y: 0, high: 7.4, name: 'THE STACKS' },
   stair: { x0: -7.4, x1: -3.4, z0: -63.4, z1: -50.8, y: 0, high: 4.4, name: 'THE STACKS' },
-  old: { x0: -18.4, x1: 7.6, z0: -84, z1: -64, y: DEEP, high: 5.6, name: 'THE OLD STACKS' },
-  last: { x0: -11.4, x1: 0.6, z0: -97, z1: -85.4, y: DEEP, high: 7.6, name: 'UNDER THE ARCHIVES' },
+  old: { x0: -18.4, x1: 7.6, z0: -97, z1: -64, y: DEEP, high: 5.6, name: 'THE OLD STACKS' },
 };
 const FLIGHT = { top: -51.4, foot: -62.8, steps: 36 };
 export const START_IN = { x: 0, z: 2.4 };
 export const WAY_OUT = { x: 0, z: 8.2 };
-export const PLATES = { x: -5.4, z: -96.2, y: DEEP };
+export const PLATES = { x: 7.6, z: -91.4, y: DEEP };          // flush with the east wall of the old rooms
 const DESK = { x: 0, z: -9.4 };
 const SIDE = { x: -18.6, z: -82.4 };            // a small door in the old rooms, for whoever sees to the air
 
@@ -563,53 +563,63 @@ export function makeArchive(open) {
   onWall(R.stair, x0, 1.4, -52.6, 1, 0, 0.4, 7); onWall(R.stair, x1, -2.2, -57.4, -1, 0, 0.4, 7); onWall(R.stair, x0, DEEP + 2.6, -62.6, 1, 0, 0.4, 7);
 
   /* ---- the old rooms ---- */
-  slab(R.old); slab(R.last);
+  slab(R.old);
   const D = DEEP, top = D + R.old.high;
   wall('x', -19.2, 8.4, -64, -63.4, D, top, [[-5.4, wide, 4.2]], DARKER);
-  wall('z', -84.8, -63.4, -19.2, -18.4, D, top, [[SIDE.z, 1.5, 2.3]], DARKER); wall('z', -84.8, -63.4, 7.6, 8.4, D, top, [], DARKER);
-  wall('x', -19.2, 8.4, -85.4, -84, D, D + 7.6, [[-5.4, 3.4, 4]], DARKER);
-  for (const s of [-1, 1]) for (const z of [-67.6, -71.8, -76, -80.2]) bookcase(-5.4 + s * 7.8, D, z, 0, 8.4, 6);
+  wall('z', -97.8, -63.4, -19.2, -18.4, D, top, [[SIDE.z, 1.5, 2.3]], DARKER);
+  wall('x', -19.2, 8.4, -97.8, -97, D, top, [], DARKER);
+  /* Books from the stair to the far wall, and no straight way through them:
+     the middle aisle runs into a case, and the rows beyond it do not line up.
+     [middle, z, length] */
+  for (const z of [-68.2, -72.4, -76.6, -80.4]) for (const [x, w] of [[-12.9, 7.8], [1.9, 7]]) bookcase(x, D, z, 0, w, 6);
+  for (const [x, z, w] of [[-5.9, -84.6, 14.2], [-10, -88.8, 12.8], [2.6, -88.8, 5.6], [-3.3, -94, 17.4]]) bookcase(x, D, z, 0, w, 6);
+  // and round the walls, but for one piece of the east one
+  for (const [z, w] of [[-67.4, 5.6], [-73.2, 5.6], [-88.2, 5.2], [-93.8, 5.2]]) bookcase(-18.12, D, z, PI / 2, w, 7, false);
+  for (const [z, w] of [[-67.6, 6], [-73.8, 6], [-80, 6], [-85.8, 5.2]]) bookcase(7.32, D, z, -PI / 2, w, 7, false);
+  for (const [x, w] of [[-14.8, 6], [-8.6, 6], [-2.4, 6], [3.8, 6]]) bookcase(x, D, -96.72, 0, w, 7, false);
+  for (const [x, w] of [[-12.9, 9], [2.2, 8.6]]) bookcase(x, D, -64.28, PI, w, 7, false);
   { const small = new Doors(g, { x: SIDE.x - 0.1, y: D, z: SIDE.z, yaw: PI / 2, w: 1.5, h: 2.3, leaf: oakLeaf });
     bars.push(...small.bars); }
   onWall(R.old, -18.4, D + 2.7, SIDE.z + 1.9, 1, 0, 0.34, 6);
-  hung(R.old, -5.4, -69.6, D + 3.4, 0.42, 9); hung(R.old, -5.4, -78.2, D + 3.4, 0.42, 9);
-  for (const z of [-74, -82.4]) m.as('trim', () => m.box(-5.4, top - 0.25, z, 26, 0.5, 0.7, L.ASHLAR, STONE, { skip: 'u' }));
-  wall('z', -98, -85, -12.2, -11.4, D, D + 7.6, [], DARKER); wall('z', -98, -85, 0.6, 1.4, D, D + 7.6, [], DARKER);
-  wall('x', -12.2, 1.4, -98, -97, D, D + 7.6, [], DARKER);
-  hung(R.last, -9.2, -92.4, D + 3.6, 0.5, 9); hung(R.last, -1.6, -92.4, D + 3.6, 0.5, 9);
+  for (const [x, z] of [[-5.4, -69.6], [-5.4, -78.2], [-10.6, -86.7]]) hung(R.old, x, z, D + 3.4, 0.5, 10);
+  hung(R.old, 4.3, -90, D + 3.3, 1.1, 9);           // and one that somebody saw fit to hang by the door
+  for (const z of [-74, -82.4, -90.2]) m.as('trim', () => m.box(-5.4, top - 0.25, z, 26, 0.5, 0.7, L.ASHLAR, STONE, { skip: 'u' }));
 
-  /* The door. One slab of grey stone with no hinge and no handle, and
-     four plates of copper let into it, each with its keyhole. */
-  const door = new THREE.Group();
-  door.position.set(PLATES.x, D, PLATES.z);
+  /* The door. J, from the book: come on by chance among the shelves, in the
+     one piece of wall with no books against it. One slab of the wall's own
+     grey in a frame eight inches wide, all of it flush, so that a hand would
+     hardly find the lines. No hinge and no handle; four plates of copper, a
+     round hole in each, and the word between them. */
+  const DW = 2.3, DH = 3.5, FRAME = 0.2, LINE = 0.014, half = DW / 2 + FRAME;
+  wall('z', -97.8, -63.4, 7.6, 8.4, D, top, [], DARKER);         // whole: the door is laid on it by millimetres, so no joint gives it away
+  const SAME = 0xb4aea6;                            // smooth stone, to match dressed stone beside it
+  m.at(PLATES.x, D, PLATES.z, -PI / 2, () => {
+    const face = (x, y, w, h, lay, tint, out = 0.006) => m.quad([x - w / 2, y - h / 2, out], [x + w / 2, y - h / 2, out], [x + w / 2, y + h / 2, out], [x - w / 2, y + h / 2, out], lay, tint);
+    face(0, (DH + FRAME) / 2, half * 2, DH + FRAME, L.PLASTER, 0x141210, 0.003);       // the dark in the cracks
+    for (const s of [-1, 1]) face(s * (DW / 2 + FRAME / 2), DH / 2, FRAME - LINE, DH, L.PLASTER, SAME);
+    face(0, DH + FRAME / 2, half * 2 - LINE, FRAME - LINE, L.PLASTER, SAME);
+    face(0, DH / 2, DW - LINE, DH - LINE, L.PLASTER, SAME);
+    for (const x of [-1, 1]) for (const y of [0.95, 2.55]) face(x * 0.68, y, 0.46, 0.46, L.PLASTER, 0xffa468, 0.009);
+  });
+  const door = new THREE.Group(), dark = glow(0x050403);
+  door.position.set(PLATES.x, D, PLATES.z); door.rotation.y = -PI / 2;
   g.add(door);
-  const trim = solid(0x4c4a46, 'rock'), grey = solid(0x484a4c, 'rock'), dark = glow(0x050403);
-  const copper = new THREE.MeshLambertMaterial({ color: 0x6e412c, emissive: 0x100804 });
-  for (const s of [-1, 1]) part(door, new THREE.BoxGeometry(0.9, 6, 1.3), trim, s * 2.35, 3, -0.1);
-  part(door, new THREE.BoxGeometry(5.6, 0.9, 1.3), trim, 0, 6.2, -0.1);
-  part(door, new THREE.BoxGeometry(3.8, 5.8, 0.9), grey, 0, 2.9, -0.2);
-  for (const x of [-1, 1]) for (const y of [1.45, 3.35]) {
-    part(door, new THREE.BoxGeometry(1.05, 1.05, 0.12), copper, x * 1.05, y, 0.28);
-    for (const i of [-1, 1]) for (const j of [-1, 1]) part(door, new THREE.SphereGeometry(0.055, 8, 6), copper, x * 1.05 + i * 0.42, y + j * 0.42, 0.35);
-    part(door, new THREE.CylinderGeometry(0.075, 0.075, 0.02, 14), dark, x * 1.05, y + 0.08, 0.345).rotation.x = PI / 2;
-    part(door, new THREE.BoxGeometry(0.075, 0.24, 0.02), dark, x * 1.05, y - 0.08, 0.345);
-  }
-  const word = carved('VALARITAS', 3.1, 0.58, 124);
-  word.position.set(0, 4.75, 0.262); door.add(word);
+  for (const x of [-1, 1]) for (const y of [0.95, 2.55]) part(door, new THREE.CircleGeometry(0.045, 16), dark, x * 0.68, y, 0.012).castShadow = false;
+  const word = carved('VALARITAS', 1.72, 0.32, 150);
+  word.position.set(0, 1.75, 0.012); door.add(word);
   // what shows round the edge of it once it is no longer holding
   const seam = new THREE.Group();
-  for (const [x, y, w, h] of [[-1.87, 2.9, 0.07, 5.8], [1.87, 2.9, 0.07, 5.8], [0, 5.72, 3.8, 0.07]]) {
-    part(seam, new THREE.BoxGeometry(w, h, 0.04), glow(0xfff4d8), x, y, 0.27).castShadow = false;
+  for (const [x, y, w, h] of [[-DW / 2, DH / 2, 0.035, DH], [DW / 2, DH / 2, 0.035, DH], [0, DH, DW, 0.035]]) {
+    part(seam, new THREE.PlaneGeometry(w, h), glow(0xfff4d8), x, y, 0.014).castShadow = false;
   }
   seam.visible = !!open;
   door.add(seam);
-  bars.push(box(PLATES.x, PLATES.z - 0.1, 2.8, 0.65, D, D + 6.6));
 
   /* ---- light it, and put it up ---- */
   m.finish(g);
   const pages = books.mesh();
   g.add(pages);
-  const base = { porch: 0.14, front: 0.17, tomes: 0.14, stacks: 0.18, stair: 0.16, old: 0.14, last: 0.14 };
+  const base = { porch: 0.14, front: 0.17, tomes: 0.14, stacks: 0.18, stair: 0.16, old: 0.17 };
   const rooms = Object.entries(R).map(([k, r]) => ({ r, base: base[k], lamps: lamps.filter(q => q.room === r) }));
   const roomOf = (x, y, z) => rooms.find(({ r }) => x > r.x0 - 0.45 && x < r.x1 + 0.45 && z > r.z0 - 0.45 && z < r.z1 + 0.45);
   const shine = (mesh, k = 1) => {
@@ -781,7 +791,7 @@ export const Archive = {
       if (this.f.under.open && node) this.enterUnder(node, true);
       else { this.audio.sfx('error'); this.ui.toast('LOCKED, AND THERE IS WIND UNDER IT'); }
     });
-    offer(PLATES.x, PLATES.z, 4, 'THE FOUR-PLATE DOOR', () => this.fourPlateDoor());
+    offer(PLATES.x, PLATES.z, 2.6, 'THE FOUR-PLATE DOOR', () => this.fourPlateDoor());
     for (const z of u.reading.spots) offer(u.reading.x, z, 2.1, 'TAKE DOWN A BOOK', () => {
       const i = this._volume = ((this._volume ?? Math.floor(Math.random() * VOLUMES.length)) + 1) % VOLUMES.length;
       this.ui.dialog(...VOLUMES[i]);
