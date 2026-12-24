@@ -48,6 +48,7 @@ import {
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
+import { TOWN_MUSIC } from './tunes.js';
 import { DOOR as HAVEN_DOOR } from './haven.js';
 import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
 import { pushFromRound, nearestOn } from './solids.js';
@@ -2886,9 +2887,10 @@ export class Game {
     const fighting = this.enemies.some(e => this.contends(e) && Math.hypot(e.x - px, e.z - pz) < 40);
     const nearInn = [...this.propNodes.values()].some(n => n.poi.kind === POI.INN && Math.hypot(n.poi.x - px, n.poi.z - pz) < 26);
     const nearUniversity = Math.hypot(px - UNIVERSITY.x, pz - UNIVERSITY.z) < 300;
-    const inTown = TOWNS.some(t => Math.hypot(t.x - px, t.z - pz) < t.r + 40);
-    const mood = fighting ? 'combat' : nearUniversity ? 'university'
-      : (inTown || nearInn) ? 'inn' : this.sky.isNight ? 'night' : 'field';
+    // of two towns side by side, the one he is nearer to
+    const [town, off] = TOWNS.map(t => [t, townEdge(t, px, pz)]).sort((a, b) => a[1] - b[1])[0];
+    const mood = fighting ? 'combat' : off < 40 ? TOWN_MUSIC[town.name] : nearUniversity ? 'university'
+      : nearInn ? 'inn' : eldDepth(px, pz) > 0.35 ? 'eld' : this.sky.isNight ? 'night' : 'field';
     this.audio.setMood(mood);
   }
 
@@ -5927,7 +5929,7 @@ export class Game {
     this.delveId = poi.id;
     this.delveDone = !!this.f.delves[poi.id];
     this.audio.sfx('warp');
-    this.audio.setMood(archive ? 'university' : 'delve');
+    this.audio.setMood(archive ? 'archives' : 'delve', archive);
     this.ui.flash('#e8c89a', 0.8);
 
     this.stepInto(archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant), 0, archive ? START_IN.z : ROOM.start, Math.PI);

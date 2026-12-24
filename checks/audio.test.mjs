@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOMS } from '../warren.js';
+import { TOWNS } from '../world.js';
+import { TUNES, CHORDS, TOWN_MUSIC } from '../tunes.js';
 import { Score, MOOD_NAMES, UNDER_KINDS } from '../audio.js';
 
 const ok = v => assert.ok(Number.isFinite(v), `not a number: ${v}`);
@@ -49,4 +51,26 @@ test('the tune comes home in Mantle and nowhere else', () => {
     // what she hums in the last bar
     assert.equal(heard.some(h => Math.abs(h.f - D4) < 0.1 && Math.abs(h.t - 0.05) < 1e-9), kind === 'home', kind);
   }
+});
+
+test('the tune of each place is written out in full', () => {
+  for (const [k, m] of Object.entries(TUNES)) {
+    const long = m.three ? 3 : 4;
+    assert.equal(m.chords.length, m.tune.length, k);
+    for (const c of m.chords) assert.ok(CHORDS[c], `${k}: no chord called ${c}`);
+    m.tune.forEach((bar, i) => {
+      assert.equal(bar.reduce((a, q) => a + q[1], 0), long, `${k}, bar ${i + 1}`);
+      for (const [deg] of bar) assert.ok(deg === -1 || m.scale[deg], `${k}, bar ${i + 1}: ${deg}`);
+    });
+    for (const [b] of m.comp || []) assert.ok(b < long);
+    for (const b of m.drum || []) assert.ok(b < long);
+  }
+});
+
+test('every town has music, and starts it from the first bar', () => {
+  for (const t of TOWNS) assert.ok(MOOD_NAMES.includes(TOWN_MUSIC[t.name]), t.name);
+  const { s } = listening();
+  s.setMood('field'); for (let i = 0; i < 6; i++) s._nextBar();
+  s.setMood('imre'); s._nextBar();
+  assert.equal(s.mood, 'imre'); assert.equal(s.bar, 1);
 });

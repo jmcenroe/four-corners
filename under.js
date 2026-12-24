@@ -648,7 +648,7 @@ export const Under = {
     this.ui.clearSpeech();
     this.audio.setWeather(0, 0.4);
     this.audio.sfx('door_oak');
-    this.audio.setMood('university');
+    this.audio.setMood('archives', true);
     this.ui.flash('#0a0604', 0.9);
     this.stepInto(room, room.userData.side.x + 1.3, room.userData.side.z, PI / 2, node ? this.archiveDoors(node) : this.savedOverworldPos);
     this.p.y = this.p.fallFrom = DEEP;

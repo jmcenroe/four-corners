@@ -87,6 +87,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |
 | `audio.js` | generative score, the lute voice, sound effects |
+| `tunes.js` | the tune each town, the Archives and the Eld play, as numbers |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |
@@ -1197,6 +1198,13 @@ the place in the tune. A new kind of room needs a row there. It stops one note
 short of home everywhere but Mantle (`HOMED`), and Auri hums it when he is by
 her. Keep it 2 or 3 dB under the other moods: it is a quiet place.
 `checks/audio.test.mjs` plays every mood to a stand-in for Web Audio.
+
+**Each place has a tune of its own, in `tunes.js`**: a bar is a list of [degree,
+beats], and who plays it and what goes under it are fields beside it.
+`TOWN_MUSIC` says which town plays which, and a new town needs a line there. A
+place's tune starts at its first bar. Trebon's is a dance gone slow that breaks off;
+Haven's cannot settle between major and minor. Those are meant. `streamWorld`
+picks the mood: a fight, then the nearest town, the University, an inn, the Eld.
 
 To audition a change without hunting in-game, render offline with an
 `OfflineAudioContext` in the preview, mirror the bus filters, and hand the

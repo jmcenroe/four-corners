@@ -5,6 +5,8 @@
    long rides across the field never wear a groove.
    ============================================================ */
 
+import { TUNES, CHORDS } from './tunes.js';
+
 const NOTE = {};
 (() => {
   const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -232,6 +234,8 @@ const MOODS = {
   },
   quiet: { bpm: 80, chords: [['C3']], scale: ['C4'], quiet: true, harp: 0, strings: 0, bright: 0 },
 };
+// and the tune of each place, from `tunes.js`
+Object.assign(MOODS, TUNES);
 /** How long a piece takes to play through, in seconds. */
 export const lengthOf = mood => THEMES[mood].length * 4 * 60 / MOODS[mood].bpm;
 /** What there is to play, for `checks/audio.test.mjs`. */
@@ -675,13 +679,17 @@ export class Score {
 
   _scheduleBar(t) {
     // a mood change lands on a bar line, never mid-phrase
-    if (this.pendingMood !== this.mood && this.bar % 2 === 0) this.mood = this.pendingMood;
+    if (this.pendingMood !== this.mood && this.bar % 2 === 0) {
+      this.mood = this.pendingMood;
+      if (MOODS[this.mood].tune) this.bar = 0;         // a place begins at the beginning
+    }
     const m = MOODS[this.mood];
     const beat = 60 / m.bpm;
     const barLen = beat * 4;
     const chord = m.chords[this.bar % m.chords.length];
     const nextChord = m.chords[(this.bar + 1) % m.chords.length];
     if (m.quiet) { this.bar++; return; }
+    if (m.tune) { this._placeBar(t, beat, m); this.bar++; return; }
     if (m.three) { this._underBar(t, beat, m); this.bar++; return; }
     // a piece is played once: the bars after it would be heard under the clapping
     if (m.solo) { if (m.tabor || this.bar < THEMES[this.mood].length) this._soloBar(t, beat, m, chord); this.bar++; return; }
@@ -787,9 +795,12 @@ export class Score {
     this._voice(f * 2, t, dur * 0.95, { type: 'sine', vol: vol * 0.10, attack: 0.18, release: Math.min(0.3, dur * 0.4) });
   }
 
-  /** One note of the tune, by whoever has it in this room. */
-  _underNote(lead, f, t, dur, vol) {
-    if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
+  /** One note of a tune, by whoever has it. */
+  _say(lead, f, t, dur, vol) {
+    if (lead === 'fiddle' || lead === 'flute') this.sound(lead, f, t, dur, vol);
+    else if (lead === 'reed') {          // pinched, and not quite in tune with itself
+      for (const cents of [-9, 8]) this._voice(f, t, dur * 0.98, { type: 'square', vol: 0.022 * vol, attack: 0.035, release: Math.min(0.12, dur * 0.35), filter: 1500, q: 1.6, detune: cents });
+    } else if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
     else if (lead === 'lute') this._pluck(f, t, Math.min(dur * 1.5, 2.6), 0.115 * vol, 0.6);
     else if (lead === 'horn') {          // big, and a long way off
       for (const cents of [-6, 6]) this._voice(f, t, dur * 1.08, { type: 'sawtooth', vol: 0.048 * vol, attack: 0.35, release: dur * 0.5, filter: 520, q: 0.6, detune: cents });
@@ -801,6 +812,45 @@ export class Score {
     }
   }
 
+  /** An iron bell: its partials do not agree. */
+  _bell(f, t, vol) {
+    for (const [n, a, d] of [[1, 1, 5], [2, 0.5, 3.6], [2.4, 0.4, 2.8], [3.0, 0.2, 2.0], [5.4, 0.08, 0.7]]) this._voice(f * n, t, d, { type: 'sine', vol: 0.05 * vol * a, attack: 0.006, release: d * 0.97 });
+  }
+
+  /** Two notes that are always there, leaning on each other. */
+  _drone(pair, t, long, vol) {
+    pair.forEach((n, i) => { for (const cents of [-5, 6]) this._voice(N(n), t, long * 1.5, { type: 'triangle', vol: 0.028 * (i ? 0.45 : 1) * vol, attack: long * 0.45, release: long * 0.6, filter: 520, detune: cents + Math.random() * 4 - 2 }); });
+  }
+
+  /** Bowed notes, one bar long. */
+  _pad(notes, t, long, vol) {
+    notes.forEach((f, i) => this._voice(f, t, long * 1.15, { type: 'sawtooth', vol: 0.020 * vol, attack: long * 0.4, release: long * 0.5, filter: 620, q: 0.6, detune: i * 5 - 5 }));
+  }
+
+  /* ---------------- a place ----------------
+     A bar of the tune in `tunes.js` that belongs to wherever he is. */
+  _placeBar(t, beat, m) {
+    const at = this.bar % m.tune.length, pass = Math.floor(this.bar / m.tune.length), long = beat * (m.three ? 3 : 4);
+    const notes = CHORDS[m.chords[at]].map(N), lead = pass % 2 && m.then || m.lead, late = () => Math.random() * 0.02;
+    if (m.drone) this._drone(m.drone, t, long, 0.8);
+    if (m.pad) this._pad(notes, t, long, m.pad);
+    for (const [b, c, v] of m.comp || []) this._pluck(notes[c], t + b * beat + late(), beat * 1.3, 0.055 * v, 0.7);
+    for (const b of m.drum || []) {
+      this._noiseHit(t + b * beat, 0.09, { vol: b ? 0.03 : 0.045, hp: 90, lp: 700, bus: this.musicBus });
+      this._voice(92, t + b * beat, 0.2, { type: 'sine', vol: b ? 0.05 : 0.08, attack: 0.002, release: 0.19, slide: 0.7 });
+    }
+    if (m.bell && at % m.bell[0] === m.bell[0] - 1) this._bell(N(m.bell[1]), t, m.bell[2]);
+    let when = t;
+    for (const [deg, beats] of m.tune[at]) {
+      const dur = beats * beat, f = N(m.scale[deg]) * m.up, v = m.vol * (0.9 + Math.random() * 0.2);
+      if (deg >= 0) {
+        this._say(lead, f, when + late(), dur, v);
+        if (m.fifth) this._say(lead, f / 1.5, when + late(), dur, v * 0.6);
+      }
+      when += dur;
+    }
+  }
+
   _underBar(t, beat, m) {
     const u = UNDER[this.place], theme = THEMES.under, long = beat * 3, R = (a, b) => a + Math.random() * (b - a);
     /* At half speed each bar of the tune fills two, so the second of the pair
@@ -809,11 +859,8 @@ export class Score {
     const homed = u.homed && at === 15;
     const line = homed ? HOMED : theme[at], notes = m.chords[homed ? 0 : at].map(N);
 
-    // the pipes: two notes that are always there, leaning on each other
-    if (u.hum) for (const [n, a] of [['D3', 1], ['A3', 0.45]]) for (const cents of [-5, 6]) {
-      this._voice(N(n), t, long * 1.5, { type: 'triangle', vol: 0.028 * a * u.hum, attack: long * 0.45, release: long * 0.6, filter: 520, detune: cents + R(-2, 2) });
-    }
-    if (u.pad) notes.forEach((f, i) => this._voice(f, t, long * 1.15, { type: 'sawtooth', vol: 0.020 * u.pad, attack: long * 0.4, release: long * 0.5, filter: 620, q: 0.6, detune: i * 5 - 5 }));
+    if (u.hum) this._drone(['D3', 'A3'], t, long, u.hum);          // the pipes
+    if (u.pad) this._pad(notes, t, long, u.pad);
     if (u.iron && this.bar % 8 === 0) {  // something heavy, that has finished moving
       this._voice(73.4, t, 4.5, { type: 'sine', vol: 0.10, attack: 0.02, release: 4.2 });
       this._voice(203, t, 2.6, { type: 'triangle', vol: 0.022, attack: 0.01, release: 2.5 });
@@ -828,8 +875,8 @@ export class Score {
         b += beats;
         if (deg < 0 || start < 0 || start >= 3) continue;
         const f = N(m.scale[deg]) * u.up, when = t + start * beat + R(0, 0.03), v = u.vol * R(0.88, 1.08);
-        this._underNote(u.lead, f, when, dur, v);
-        for (let e = 1; e <= u.echo; e++) this._underNote(u.lead, f, when + e * beat * 0.75, dur * 0.8, v * 0.3 ** e);
+        this._say(u.lead, f, when, dur, v);
+        for (let e = 1; e <= u.echo; e++) this._say(u.lead, f, when + e * beat * 0.75, dur * 0.8, v * 0.3 ** e);
       }
     }
     // she knows how it goes, whatever the room is doing with it
