@@ -120,7 +120,7 @@ buildings rather than being added beside them, because that row is
 placed with a seeded jitter and its gaps are not knowable from outside.
 
 **Named people.** `NAMED` in `game.js`: Trapis in
-Tarbean, Bredon in Severen, Deoch at the door of the Eolian in Imre and Count Threpe in the court. A named figure is a role with a
+Tarbean, Bredon in Severen, Deoch at the door of the Eolian in Imre, Count Threpe in the court, and eight people at the University. A named figure is a role with a
 fixed short script instead of a shuffled deck, and its own footer —
 they say the same thing twice because they are the same person twice.
 
@@ -179,6 +179,10 @@ inns included (`rooms.js`, `indoors.js`).
 - Deoch and Threpe stay outside in the court, whatever is on.
 
 ---
+
+**The University and its town are built** (`college.js`). Still open: the insides
+of the halls (J has interiors on hold), the inside of Haven (`haven.js` is the outside),
+admissions, classes, and any work to be had at the Fishery or the Medica.
 
 ## 6. Seasons
 

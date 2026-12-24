@@ -8,6 +8,7 @@ import { solid } from './look.js';
 import { boulderGeometry, courtyardGreen } from './flora.js';
 import { COURT } from './world.js';
 import { makeFire } from './fire.js';
+import { Mason, L } from './masonry.js';
 import { Doors, stoneLeaf, carved, lampGlass } from './archives.js';
 
 const THREE = window.THREE;
@@ -26,7 +27,8 @@ export function setPropGradient(g) { GRADIENT = g; }
    `userData.tread`. A prop that has neither gets walked through. */
 const solidBox = (x, z, hw, hd, rot = 0, hi = 4) => ({ x, z, hw, hd, rot, lo: -1, hi });
 const FOOTING = 4;                       // metres of foundation under a floor
-const PORCH = 46;                        // how far out the doors of the Archives stand
+const BLOCK = 15;                        // half the Archives, from the middle to a wall
+const PORCH = BLOCK + 8.6;               // how far out its doors stand
 
 /* How wide a prop actually meets the ground, measured rather than
    declared: `collide` is how far you are pushed back from it, which is
@@ -460,45 +462,29 @@ export function makeFaeRing(radius = 11) {
   return g;
 }
 
-/** `way` is where the doors of the Archives look, in the prop's own space. */
+/** The Archives, and the forgotten courtyard behind Mains. The rest of the
+    University and the town round it are `college.js`. `way` is where the doors
+    look, in the prop's own space.
+
+    It is one block of grey stone with no window in it anywhere, which is the
+    whole of what there is to say about the outside. */
 export function makeUniversity(tall, way = 0) {
-  // The University: a long stone range of halls and workshops with the
-  // Archives standing windowless over all of it.
   const g = new THREE.Group();
-  const stone = toon(0x8a8172), dark = toon(0x645d52), slate = toon(0x45505c);
-
-  // a solid terrace cut deep into the rise: the top carries the ranges, the
-  // body of it is buried, so there is no underside to see from the valley
-  mesh(g, new THREE.CylinderGeometry(40, 52, 56, 14), dark, 0, -20);
-
-  // the ranges
-  const hall = (x, z, w, d, h, rot) => {
-    const b = mesh(g, new THREE.BoxGeometry(w, h, d), stone, x, h / 2 + 8, z);
-    b.rotation.y = rot || 0;
-    const roof = mesh(g, new THREE.BoxGeometry(w * 1.08, 1.6, d * 1.08), slate, x, h + 8.6, z);
-    roof.rotation.y = rot || 0;
-    return b;
-  };
-  hall(-16, 10, 26, 13, 13);
-  hall(16, 12, 22, 12, 11, 0.18);
-  hall(-4, -16, 30, 12, 15, -0.1);
-  hall(24, -8, 12, 18, 10, 0.5);
-
-  // the Archives: a blunt windowless block, taller than anything near it
-  const arch = mesh(g, new THREE.BoxGeometry(16, tall - 9, 16), stone, -2, (tall + 7) / 2, -2);
-  mesh(g, new THREE.BoxGeometry(17.6, 2.2, 17.6), dark, -2, tall - 1.1, -2);
-  for (let i = 0; i < 4; i++) {
-    const a = i / 4 * Math.PI * 2;
-    mesh(g, new THREE.BoxGeometry(3, tall - 13, 3), dark, -2 + Math.cos(a) * 7.8, (tall + 7) / 2, -2 + Math.sin(a) * 7.8);
+  const stone = toon(0x86837c), dark = toon(0x6c6a65), slate = toon(0x45505c);
+  /* The block itself: four faces of dressed grey stone, no window in any of
+     them, with weathered courses a long way apart and a coping. */
+  const block = new THREE.Group(), W = BLOCK * 2, m = new Mason(1e6);
+  block.rotation.y = way;
+  g.add(block);
+  const courses = [-FOOTING, 1.5, tall * 0.36, tall * 0.70, tall - 1.3], GREY = 0x8c8a85, WORN = 0x73726e;
+  for (let i = 1; i < courses.length; i++) {
+    const lo = courses[i - 1], h = courses[i] - lo, base = i === 1 ? 1.4 : 0;
+    m.box(0, lo + h / 2, 0, W + base, h, W + base, L.ASHLAR, base ? WORN : GREY, { foot: i === 2 ? 0.72 : 0.94, head: 1, skip: 'b' });
   }
-  // one lit door at its foot
-  const door = mesh(g, new THREE.BoxGeometry(4, 7, 1), toon(0x3a2a1c), -2, 11.5, 7.4);
-  const lamp = new THREE.PointLight(0xff8458, 2.4, 40, 1.5);
-  lamp.position.set(-2, 13, 9.4);
-  g.add(lamp);
+  for (const [y, h, out] of [[tall * 0.36, 0.5, 0.36], [tall * 0.70, 0.5, 0.36], [tall - 0.6, 1.4, 1.1]]) m.box(0, y, 0, W + out, h, W + out, L.ASHLAR, WORN);
+  m.finish(block);
 
-  /* The way in, at the foot of the terrace: a stone porch and the great
-     double doors. The Archives go down as far as they go up, and what is
+  /* The way in: a stone porch and the great double doors. The Archives go down as far as they go up, and what is
      worth seeing is at the bottom. */
   const porch = new THREE.Group(), pale = toon(0xa39a88), brass = toon(0x8a6236);
   porch.rotation.y = way;
@@ -536,29 +522,17 @@ export function makeUniversity(tall, way = 0) {
   const sn = Math.sin(way), cs = Math.cos(way), out = (x, z) => [x * cs + z * sn, z * cs - x * sn];
   const blockers = [[0, PORCH - 4.6, 5.2, 4.6], [-3.1, PORCH + 0.45, 0.6, 0.6], [3.1, PORCH + 0.45, 0.6, 0.6]]
     .map(([x, z, hw, hd]) => solidBox(...out(x, z), hw, hd, way, 8));
+  blockers.push(solidBox(0, 0, BLOCK + 0.7, BLOCK + 0.7, way, tall));
 
   const yard = courtyard(g, way + COURT.turn, stone, slate, pale);
   blockers.push(...yard.blockers);
 
-  // lamps along the ranges
-  const beacons = [];
-  for (const [lx, lz] of [[-16, 18], [16, 19], [-4, -23], [26, -8]]) {
-    const l = new THREE.PointLight(0xff8458, 1.6, 34, 1.6);
-    l.position.set(lx, 22, lz);
-    g.add(l);
-    beacons.push(l);
-  }
-
-  g.userData = { malice: [], beam: lamp, beacons, blockers, rounds: yard.rounds, grate: yard.grate, night, entry, doors: out(0, PORCH + 1.4),
-    // the terrace spreads as it goes down, so how wide it is depends on where the ground meets it
-    collide: y => 40 + Math.max(0, 8 - y) * 12 / 56 };
+  g.userData = { blockers, rounds: yard.rounds, grate: yard.grate, night, entry, doors: out(0, PORCH + 1.4), collide: 0 };
   return g;
 }
 
-
-
 /* A courtyard in Mains that was built all the way round and forgotten: three
-   ranges against the terrace, windows that are dark or shuttered, a hedge gone
+   ranges against the back of the oldest part, windows that are dark or shuttered, a hedge gone
    hollow, a bench, an apple tree in one corner, and in the other an iron
    grate a good deal older than the walls. One low arch goes in. */
 function courtyard(g, yaw, stone, slate, pale) {

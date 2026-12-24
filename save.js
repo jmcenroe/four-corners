@@ -133,6 +133,8 @@ export const BLANK = () => ({
   playedDay: 0,         //   last played there on: 0 is never
   storyDay: 0,          // the same, for a story from Skarpi
   stories: 0,           // how many he has heard
+  cloak: 0,             // which colour the tailor dyed it, 0 as it came
+  booksRead: 0,         // second-hand books bought, so the next is another
   news: {},             // inn -> the same, for what the keeper had heard
   tonics: 0,            // Medica glass: mends you
   draughts: 0,          // and the blue one, which fills your Alar

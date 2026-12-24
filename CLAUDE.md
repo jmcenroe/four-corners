@@ -70,7 +70,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
 | `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
-| `rooms.js` | the insides: the Eolian, the playhouse and eight kinds of taproom, each one built whole |
+| `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
+| `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
+| `rooms.js` | the insides: the Eolian, the playhouse and twelve kinds of taproom, each one built whole |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `instruments.js` | the fiddle, lute and flute, and how a body holds each |
 | `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |
@@ -350,7 +352,7 @@ it playable on a phone.
   the Stacks (Claude's own) a stair goes down 7.2 m to older rooms and the
   Four-Plate Door, whose plates have keyholes: the book. `ROOMS` is the plan;
   no room lies over another, so `archiveFloor` needs only x and z. The way in
-  is the porch at the foot of the terrace, turned to face the bridge;
+  is the porch on the front of the block, turned to face the bridge;
   `outsideDoors` keeps trees and shrubs off the ride up to it.
 - **A room with `userData.own` has its own walls.** `ROOM.half` does not apply;
   the hull and `bars` stop everything. A bar with no `mesh` never moves.
@@ -379,6 +381,43 @@ it playable on a phone.
   `indoors` does. The three stairs are why; `underFloor` is asked with a height.
 - **`shell` in `under.js` is what the lens asks about.** Vaulted tunnels are thin
   strips, and the camera ignores a triangle under half a square metre.
+- **The University is a town as well as a building.** The Archives (a windowless
+  grey block, seen from far off) and the courtyard are the `university` prop in
+  `props.js`; the halls, streets, shops and inns are a town with the plan
+  `college`, at the same place, in `college.js`. The terrace and the ranges that
+  stood there are gone: the book's Archives stand on the ground.
+- **Its town is not round the Archives but behind them.** `UNIVERSITY.mid` is the
+  middle of the level ground, plan (12, -22), and `townEdge` measures from it.
+  The road side has to stay short, or roofs show before the crest of the bridge.
+- **The streets of `college.js` are lists.** `STREETS` says what stands down each
+  side in order, and each lot goes in wherever it next fits; what finds no room
+  passes to the next street and in the end into `userData.over`, which has to be
+  empty. `checks/university.test.mjs` lays the whole plan on paper.
+- **What the book gives the town**: three apothecaries, four booksellers, two
+  binders, two glassblowers, the inns by name, the Bent Penny, the baker beside
+  Anker's, the tavern with a sign against sympathy, the pole in the square. Ours:
+  the streets, that tavern's name (the Cold Candle), and every word said.
+- **Two brothels and Haven, on J's word.** The book counts the houses and gives
+  neither a name, so neither has one here: good stone, drawn curtains, a red lamp,
+  and somebody fully dressed on the step (`posts`). Kvothe is not grown, so nobody
+  lets him in and there is nothing behind the door. Keep it that way.
+- **Haven is a town with nobody in it.** An entry in `TOWNS` with `still` (no
+  crowd) and `lawn` (the grass comes down 3 m to the gate), at `HAVEN` in
+  `world.js`, 295 m north-west of the University at the end of the last of
+  `TRACKS`. `havenLawn` keeps the trees out, `universityWood` closes them round
+  it. Outside only: the door is locked, because interiors are on hold. The piece
+  of paler wall by the balcony on the east wing is the one somebody walked out of.
+- **A wide town keeps people only near you.** Over 100 m across, nobody is planted
+  beyond 62 m and everybody goes at 78, and they walk between `userData.haunts`,
+  because the middle of this town is a solid block of stone. `quiet` keeps
+  wanderers out without making it Newarre, which `safe` would.
+- **Two pavings meet along the edge of a square.** The layer number is carried by
+  the corners, so between flags and cobbles it ran through every surface that
+  lies between them and drew a stripe of planks. `floorOf` splits such squares.
+- **The pawnbroker pays.** A line of stock with `pays` gives coin. Keep it under the
+  cheapest price anybody asks for the thing on market day.
+- **A tailor's dye is `f.cloak`**, an index into `CLOAKS` in `actors.js`; do not
+  reorder them. `dressPlayer` builds him again, so never hold on to `game.player`.
 - **The courtyard in Mains is `COURT` in `world.js`**, set by its bearing from the
   Archives' porch. Plants and grass read it, so move it there and nowhere else.
 - **Auri stands by the owl until you have met, then in Mantle.** She moves only when
@@ -977,7 +1016,7 @@ it playable on a phone.
   things keep the rest of it true: the University stands exactly in line with
   the road, low in the country behind the canyon, and `UNIVERSITY.tall` is no
   more than the crest can hide. Raise any of them and they show from the road.
-  `universityWood` is the trees they stand up out of. A body feels half that
+  `universityWood` is the trees round the town. A body feels half that
   slope (`bridgeSlope`), or a loaded cart takes two minutes to cross.
 - **A bridge has two places to be: on it and under it.** A prop with
   `userData.span` is asked with the height of whoever asks (`from` in

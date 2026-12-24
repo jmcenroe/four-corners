@@ -132,8 +132,16 @@ const PANT = 0xb9ae92, LINEN = 0xe7dec8;
 
 /* The hood of the cloak lies back on his shoulders: a roll of cloth round
    the neck, open at the throat, and the bag of it hanging behind. */
-const CLOAK = 0x5a4a3a, CLOAK_DK = 0x41352a, CLOAK_LT = 0x766350;
-function cowl(y) {
+/* His cloak as it came, and what a tailor will make of it. */
+export const CLOAKS = [
+  { name: 'YOUR CLOAK, ROAD BROWN', cost: 30, mid: 0x5a4a3a, dark: 0x41352a, light: 0x766350, trim: 0x8a6f45 },
+  { name: 'YOUR CLOAK, DYED GREEN', cost: 45, mid: 0x2f5238, dark: 0x213b29, light: 0x43704e, trim: 0xa08a4c },
+  { name: 'YOUR CLOAK, DYED BURGUNDY', cost: 60, mid: 0x6a2430, dark: 0x4a1822, light: 0x8a3642, trim: 0xb0904e },
+  { name: 'YOUR CLOAK, DYED BLUE', cost: 60, mid: 0x2c3f66, dark: 0x1e2c4a, light: 0x40588a, trim: 0xb8b4a4 },
+  { name: 'YOUR CLOAK, DYED BLACK', cost: 75, mid: 0x26262c, dark: 0x1a1a1f, light: 0x3a3a42, trim: 0x5c5a62 },
+];
+const cowl = dye => y => {
+  const { mid: CLOAK, dark: CLOAK_DK, light: CLOAK_LT } = dye;
   const w = [['chest', 1]], ny = y.yNeck;
   const roll = [], bag = [];
   for (let i = 0; i <= 12; i++) {
@@ -154,9 +162,10 @@ function cowl(y) {
     // and one on the belt
     { w: [['hips', 0.8], ['spine', 0.2]], c: BUCKLE, shape: new THREE.TorusGeometry(0.026, 0.007, 6, 14), at: new THREE.Matrix4().makeTranslation(0, y.yHips + 0.057, 0.139) },
   ];
-}
+};
 
-export function makePlayer() {
+export function makePlayer(dye = 0) {
+  const cloth = CLOAKS[dye] || CLOAKS[0];
   const h = buildHumanoid({
     fine: true,
     hipY: 0.86, torso: 0.60, neckLen: 0.205, headR: 0.142,
@@ -171,12 +180,12 @@ export function makePlayer() {
       body: TUNIC, bodyDark: TUNIC_DK, limb: PANT, skin: SKIN,
       belt: BELT, boot: BOOT, accent: BOOT_CUFF, trim: LINEN,
     },
-    extra: cowl,
+    extra: cowl(cloth),
   });
   const b = h.bones;
   const root = h.root;
 
-  const cloak = makeCloak(b.chest, { light: CLOAK_LT, mid: CLOAK, dark: CLOAK_DK, trim: 0x8a6f45 });
+  const cloak = makeCloak(b.chest, cloth);
   root.add(cloak.mesh);
 
   // gear
@@ -215,7 +224,7 @@ export function makePlayer() {
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    sword, bow, glider, sheath, cloak,
+    sword, bow, glider, sheath, cloak, dye,
   };
   return root;
 }
@@ -647,6 +656,46 @@ export function makeStudent(kind = 0) {
     skinTone: [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
     pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3], belt: 0x2f241a, boot: 0x2c211a, trim: 0xd8cfb8, cuff: 0xc9bfa4,
     hair: HAIRS[(kind * 2 + 1) % 5], hairStyle: long ? 'long' : 'short', beard: kind % 7 === 5 ? HAIRS[(kind * 2 + 1) % 5] : 0,
+  });
+}
+
+/* The people the book puts at the University, as it describes them. The
+   masters wear black, and one of them wears no shoes. */
+const SCHOLARS = {
+  simmon: { coat: 0x55708a, height: 1.63, waist: 0.150, skirt: 0.40, skinTone: 0xeabb96, eyeIris: 0x5a7fa0, hair: 0xb08a4e, browColor: 0x94713e, pants: 0x4a3f38, cuff: 0xc9bfa4 },
+  wilem: { coat: 0x40464e, height: 1.66, waist: 0.186, chest: 0.206, shoulderX: 0.200, armR: 0.068, skirt: 0.34, skinTone: 0xb47a52, eyeIris: 0x2e2620, hair: 0x1e1814, browColor: 0x1e1814, pants: 0x33363e, cuff: 0x8a8272 },
+  kilvin: { ...TALL, coat: 0x23222a, hipY: 0.95, torso: 0.68, neckLen: 0.20, headR: 0.154, waist: 0.206, chest: 0.258, neckR: 0.084, shoulderX: 0.250, upper: 0.33, fore: 0.31, armR: 0.090, stance: 0.114, thigh: 0.49, shin: 0.42, legR: 0.114,
+    height: 2.06, skirt: 0.52, skinTone: 0xa87048, eyeIris: 0x2e2620, hair: 0x3a322c, beard: 0x4a4038, beardLong: true, browColor: 0x2e2620, sleeve: 0xa87048, cuff: 0x23222a, pants: 0x2c2a2e },
+  elodin: { coat: 0x5c6a54, height: 1.68, waist: 0.146, skirt: 0.30, skinTone: 0xe0ae88, eyeIris: 0x4c7a4a, hair: 0x33241a, browColor: 0x33241a, sleeve: 0xe4dcc6, cuff: 0xe4dcc6, pants: 0x6a5f4c, boot: 0xe0ae88 },
+  mola: { coat: 0x6e7480, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xe6b890, eyeIris: 0x4a6a5a, hair: 0xc8a868, hairStyle: 'long', browColor: 0xa88a50, pants: 0x3a3a42, cuff: 0xe4e0d4 },
+  manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
+  fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
+};
+export function makeScholar(who) {
+  const { coat, ...of } = SCHOLARS[who];
+  return enemyBody(coat, { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of });
+}
+
+/** Haven's men: big, clean and dressed alike, with keys. 0 has the door, the
+    other two the gate. */
+export function makePorter(which = 0) {
+  return enemyBody(0xb9bcb4, {
+    ...TALL, hipY: 0.92, torso: 0.62, neckLen: 0.19, headR: 0.148, waist: which ? 0.178 : 0.204, chest: which ? 0.222 : 0.246, neckR: 0.076, shoulderX: which ? 0.218 : 0.240, upper: 0.32, fore: 0.30, armR: 0.080, stance: 0.108,
+    thigh: 0.47, shin: 0.41, legR: 0.104, height: which ? 1.86 : 1.96, skirt: 0.34, skinTone: [0xd8a27c, 0xb47a52, 0xe2b188][which], eyeIris: [0x54606a, 0x2e2620, 0x4a5a34][which],
+    hair: [0x6a4e34, 0x1e1814, 0x9a8460][which], hairStyle: which === 1 ? 'bald' : 'short', beard: which === 2 ? 0x9a8460 : 0, browColor: [0x5a4028, 0x1e1814, 0x84704e][which],
+    sleeve: 0xd6d6cc, cuff: 0xd6d6cc, pants: 0x4c5054, belt: 0x2a2018, boot: 0x24201c, trim: 0x7c8480,
+  });
+}
+
+/** Who answers for the two houses with the red lamps: 0 the one who owns hers,
+    in a long dark dress with a high collar, 1 the man on the other's step. */
+export function makeHouseholder(which = 0) {
+  return which ? enemyBody(0x3a3040, {
+    ...FOLK_FRAME, height: 1.74, waist: 0.176, chest: 0.206, shoulderX: 0.200, skirt: 0.40, skinTone: 0x9a6a48, eyeIris: 0x3a2d22, hair: 0x2a221e, hairStyle: 'short', beard: 0x2a221e, browColor: 0x2a221e,
+    pants: 0x2c2a30, belt: 0x141214, boot: 0x1c1816, trim: 0xb09a62, cuff: 0xb09a62,
+  }) : enemyBody(0x2e4238, {
+    ...FOLK_FRAME, height: 1.62, waist: 0.150, chest: 0.172, shoulderX: 0.166, armR: 0.052, legR: 0.078, neckR: 0.050, skirt: 1.0, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x8c867c, hairStyle: 'long', browColor: 0x6e685e,
+    pants: 0x26302a, belt: 0x1c1c1a, boot: 0x201a16, trim: 0xc8b88c, sleeve: 0x2e4238, cuff: 0xc8b88c,
   });
 }
 

@@ -65,8 +65,8 @@ function mapNote(poi, f) {
     case POI.INN: return 'Inn. Sleep, heal and save';
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.FARM: return 'A burnt farm on Barrow Hill. Nobody in Trebon will take you there';
-    case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
-    case POI.UNIVERSITY: return 'The four-plate door is under the Archives, through the doors that face the road. Behind Mains is a courtyard nobody uses';
+    case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. Go up and knock, and expect to stay outside' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
+    case POI.UNIVERSITY: return 'A town of inns and booksellers round the Archives. The four-plate door is under them, through the doors that face the road. Behind Mains is a courtyard nobody uses';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
   }
   return '';
@@ -1113,6 +1113,7 @@ export class UI {
       const [mx, mz] = node && node.obj.userData.doors ? game.archiveDoors(node) : [poi.x, poi.z];
       const dx = mx - hx, dz = mz - hz;
       if (Math.abs(dx) > span / 2 || Math.abs(dz) > span / 2) continue;
+      if (poi.kind === POI.TOWN && poi.plan === 'college') continue;       // the mark at the Archives' doors is enough
       let col = null, r = 4;
       if (poi.kind === POI.WAYSTONE) { col = '#ffb44a'; r = 6; }
       else if (poi.kind === POI.DELVE) col = game.f.delves[poi.id] ? '#ffb44a' : '#9a8f7a';
@@ -1754,6 +1755,7 @@ export class UI {
       const [mx, my] = toPx(poi.x, poi.z);
       const cx = Math.round(poi.x / 128), cz = Math.round(poi.z / 128);
       if (!game.f.seen[cx + ',' + cz] && poi.kind !== POI.UNIVERSITY) continue;
+      if (poi.kind === POI.TOWN && poi.plan === 'college') continue;       // the University has a mark of its own
       const put = (k, r) => {
         if (far && poi.title) { r *= 0.5; add(mark(k, mx, my, 0, u * 0.5)); }
         else { add(mark(k, mx, my)); pin(mx, my, r); }

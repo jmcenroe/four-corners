@@ -137,8 +137,16 @@ export function checkLand(seed) {
       }
     });
 
+    await t.test('the town at the University is level to its last house', () => {
+      const U = W.UNIVERSITY;
+      for (let r = 0; r <= 100; r += 10) for (let a = 0; a < 24; a++) {
+        const x = U.mid.x + Math.sin(a * Math.PI / 12) * r, z = U.mid.z + Math.cos(a * Math.PI / 12) * r, y = W.heightAt(x, z);
+        assert.ok(Math.abs(y - U.top) < 0.6, `${y.toFixed(1)}, ${r} m out at ${a * 15} degrees`);
+      }
+    });
+
     await t.test('nothing is built on the road, or in a town that did not ask for it', () => {
-      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE];
+      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE, W.POI.UNIVERSITY];      // the Archives are the middle of their town
       for (const p of pois) if (!free.includes(p.kind)) {
         assert.ok(W.roadDist(p.x, p.z) >= 24, `${p.id} is on the road`);
         assert.ok(W.townDist(p.x, p.z) >= 12, `${p.id} is in a town`);
@@ -257,13 +265,24 @@ export function checkLand(seed) {
       for (let a = 0; a < 12; a++) assert.ok(Math.abs(W.heightAt(farm.x + Math.sin(a) * 18, farm.z + Math.cos(a) * 18) - farm.y) < 1.5, 'the yard is not level');
       assert.ok(!pois.some(p => p !== farm && Math.hypot(p.x - farm.x, p.z - farm.z) < 26), 'something else is in the yard');
       W.TRACKS.forEach(({ line }, k) => {
-        assert.ok(Math.max(Math.abs(line[0][0] - T.x), Math.abs(line[0][1] - T.z)) < 61, `track ${k} does not begin in the town`);
+        if (k < 3) assert.ok(Math.max(Math.abs(line[0][0] - T.x), Math.abs(line[0][1] - T.z)) < 61, `track ${k} does not begin in the town`);
         for (let i = 1; i < line.length; i++) {
           const [ax, az] = line[i - 1], [bx, bz] = line[i], h = W.heightAt(bx, bz), g = Math.abs(h - W.heightAt(ax, az)) / Math.hypot(bx - ax, bz - az);
           assert.ok(h > W.WORLD.seaLevel + 1, `track ${k} is under water`);
           assert.ok(g < 0.55, `track ${k} climbs ${g.toFixed(2)}`);
         }
       });
+    });
+
+    await t.test('Haven stands level in its grounds, and the track from the University comes to its gate', () => {
+      const H = W.HAVEN, T = W.TOWNS.find(q => q.name === 'HAVEN'), c = Math.cos(H.yaw), s = Math.sin(H.yaw), P = (x, z) => [H.x + x * c + z * s, H.z - x * s + z * c];
+      for (let x = -36; x <= 36; x += 6) for (let z = -24; z <= 0; z += 6) assert.ok(Math.abs(W.heightAt(...P(x, z)) - T.base) < 1.3, `the house is not on the level at ${x}, ${z}: ${(W.heightAt(...P(x, z)) - T.base).toFixed(1)}`);
+      for (let z = 0; z < 60; z += 2) assert.ok(Math.abs(W.heightAt(...P(0, z + 2)) - W.heightAt(...P(0, z))) < 0.7, `a step in the drive ${z} m out`);
+      const line = W.TRACKS[3].line, a = line[0], b = line.at(-1), gate = P(0, H.gate), U = W.UNIVERSITY.mid;
+      assert.ok(Math.hypot(b[0] - gate[0], b[1] - gate[1]) < 8, 'the track misses the gate');
+      assert.ok(Math.hypot(a[0] - U.x, a[1] - U.z) < 106, 'the track does not begin in the town');
+      for (const p of pois) if (p.name !== 'HAVEN') assert.ok(Math.hypot(p.x - H.x, p.z - H.z) > 55, `${p.id} is in the grounds of Haven`);
+      for (const [x, z] of [[20, 20], [-30, 10], [0, 35]]) assert.equal(W.treeDensity(...P(x, z), 20, W.BIOME.FIELD), 0, 'a wood on the lawn');
     });
 
     await t.test('the road is one a cart can take, and meets Tarbean, Atur and Imre level', () => {
