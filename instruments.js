@@ -223,3 +223,62 @@ export const HELD = {
     grip(u, 'R', on(k, -0.165, 0, 0), ACROSS, _at.set(0, 1, 0.1 - f), _pole.set(0.6, -1, 0.3));
   },
 };
+
+/* ------------------------------------------------------------
+   Between tunes
+   ------------------------------------------------------------ */
+const ARMS = ['neck', 'armL', 'elbowL', 'handL', 'armR', 'elbowR', 'handR'];
+const _was = ARMS.map(() => new THREE.Quaternion()), _k = new THREE.Quaternion(), _p = V(), _bk = new THREE.Quaternion(), _bp = V();
+const LOW = V(0, 0.92, 0.38), ASIDE = V(1, 0, 0), KNUCKLES = V(-0.55, 0, 0.84), BACKWARD = V(0.3, -1, -0.9);
+
+/** Playing it, or going somewhere with it. `carry` is 0 up and playing and 1
+    down at his side by the neck, in the one hand, with the other free. */
+export function hold(u, beat, busy, carry) {
+  const k = u.tool, b = k.userData.bow;
+  if (carry <= 0) { HELD[u.plays](u, k, beat, busy); return; }
+  ARMS.forEach((j, i) => _was[i].copy(u[j].quaternion));
+  const up = [];
+  if (carry < 1) {
+    HELD[u.plays](u, k, beat, busy);
+    for (const j of ARMS) up.push(u[j].quaternion.clone());
+    _p.copy(k.position); _k.copy(k.quaternion);
+    if (b) { _bp.copy(b.position); _bk.copy(b.quaternion); }
+  }
+  ARMS.forEach((j, i) => u[j].quaternion.copy(_was[i]));
+  const at = V(0.275, u.armR.position.y - 0.475, 0.07);
+  grip(u, 'R', at, LOW, KNUCKLES, BACKWARD);
+  if (u.plays === 'flute') {                              // it runs along x, so it is stood on that
+    _x.copy(LOW).normalize(); _y.crossVectors(ASIDE, _x).normalize(); _z.crossVectors(_x, _y);
+    k.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); k.position.copy(at).addScaledVector(_x, 0.165);
+  } else {
+    const held = u.plays === 'lute' ? 0.40 : 0.41;
+    lay(k, at, LOW, ASIDE); k.position.addScaledVector(_y.copy(LOW).normalize(), -held);
+    if (b) { lay(b, at, _w.copy(LOW).negate(), ASIDE); b.position.x += 0.030; }
+  }
+  if (carry < 1) {
+    ARMS.forEach((j, i) => u[j].quaternion.slerp(up[i], 1 - carry));
+    k.position.lerp(_p, 1 - carry); k.quaternion.slerp(_k, 1 - carry);
+    if (b) { b.position.lerp(_bp, 1 - carry); b.quaternion.slerp(_bk, 1 - carry); }
+  }
+}
+
+/** Put a person's own right hand out to a point in the world: to take a hand
+    that is there, or flat on a shoulder. `k` is how far out it has come. */
+export function reachOut(obj, x, y, z, k, flat) {
+  const u = obj.userData;
+  ['armL', 'elbowL', 'handL'].forEach((j, i) => _was[i].copy(u[j].quaternion));
+  obj.updateMatrixWorld(true);
+  const at = u.chest.worldToLocal(V(x, y, z));
+  grip(u, 'L', at, flat ? ACROSS : V(0, 1, 0), V(0, 0, 1), V(-0.5, -1, -0.2));
+  ['armL', 'elbowL', 'handL'].forEach((j, i) => u[j].quaternion.slerp(_was[i], 1 - k));
+}
+
+/** A set of silver pipes, on the breast of whoever has won them. */
+export function makePin(u) {
+  const parts = [block(0.066, 0.008, 0.008, 0, -0.010, 0.002, 0xb08a48)];
+  for (let i = 0; i < 6; i++) { const h = 0.052 - i * 0.006; parts.push(rod([[(i - 2.5) * 0.0105, 0.010 - h, 0], [(i - 2.5) * 0.0105, 0.010, 0]], 0.0050, 0.0050, 0xe4e8ee, 7)); }
+  const pin = made(parts);
+  pin.position.set(0.075, u.armL.position.y - 0.10, 0.150);
+  u.chest.add(pin);
+  return pin;
+}

@@ -514,6 +514,11 @@ export function makeEolian() {
   return finish(k, {
     kind: 'eolian', sides: sidesOf(12, A), high: 14, start: [0, 9.6, PI], out: [0, 11.4], see: [-6.6, 0],
     stage: { x: -6.5, y: SY, z: 0, yaw: PI / 2, from: [-10.3, 0], players: 'music' }, bar: [kx, kz, g(100) + PI], counter: { r: RB, a0: b0, a1: b1 },
+    /* The way Stanchion goes: from his stool, round the front of the stage and
+       up the steps. Then a place beside him for whoever he brings back, and
+       the way out between the tables. */
+    walk: [[-5.15, -3.9], [-4.5, -2.0], [-4.35, 0], [-4.6, 2.1], [-5.55, 4.05], [-6.1, 3.64], [-6.8, 2.43]],
+    beside: [-5.5, -5.35, g(228)], leave: [[-5.15, -3.9], [-4.5, -2.0], [-4.2, -0.2], [-2.3, 0.7], [-1.2, 2.4], [-1.4, 4.8], [-0.7, 8.0], [0, 10.8]],
     host: [tx, tz, Math.atan2(-6.5 - tx, -tz) + 0.35], view: { from: [-0.6, 3.2, 3.6], at: [-6.4, 1.9, 0] },
     amb: [0xd8b8a8, 0.30], key: [0xffe0b8, 0.10, [4, 14, 5]], fog: [0x1a100a, 18, 60],
   });
