@@ -45,6 +45,24 @@ boot, fails instantly inside the artifact, and falls through to the
 procedural builders. Drop GLBs in `assets/` and serve locally to see model
 versions. Slots: player, waystone, delve, chest, statue, inn, university.
 
+## The standalone version
+
+`standalone/` makes the same game into one page that asks nobody else for
+anything (three, fonts and modules all inside `index.html`), for family to play
+outside Claude. J: "It needs to perpetually include any updates we make here."
+
+- A host that is connected to the repository builds it from `master`:
+  `npm --prefix standalone ci && npm --prefix standalone run build`, out of
+  `standalone/dist`. So a merge is a release. Publishing the artifact is still
+  a separate step. Nothing in `dist` is committed.
+- `build.mjs` reads the repo's own `index.html` and `main.js` and stops if the
+  few lines it swaps have changed. The checks on GitHub run it.
+- `wrap.js` is what only that page has: full screen, the home screen note, and
+  `look`, which asks `version.txt` whether there is a newer build and changes over
+  on the title page only. `sw.js` keeps the last version for playing offline.
+- Saves there are in the browser (`save.js` finds no `window.claude`), apart
+  from the artifact's, and never leave that device.
+
 ## The files
 
 | File | What lives there |

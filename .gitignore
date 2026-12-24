@@ -8,3 +8,7 @@ assets/*.fbx
 assets/manifest.json
 
 .DS_Store
+
+# the standalone build
+standalone/node_modules/
+standalone/dist/
