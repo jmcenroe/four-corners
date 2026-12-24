@@ -15,6 +15,7 @@ import { solid } from './look.js';
 import { L } from './masonry.js';
 import { Fine, Doors, oakLeaf, makeArchive, DEEP } from './archives.js';
 import { makeShade } from './rooms.js';
+import { recallUnder, underSpot } from './undermap.js';
 import { makeAuri, poseEnemy } from './actors.js';
 import { ROOMS, PASSAGES, TUNNELS, BLOCKED, STAIRS, FLIGHT, CRACKS, CANAL, BRIDGE, BANKS, FINDS, AURI_AT, START_IN, LADDER, LAST_DOOR, BACK_IN,
   TWELVE, LOW, THROUGH, BILLOW, side, roomAt, nameOf, underFloor, crackAt } from './warren.js';
@@ -622,6 +623,8 @@ export const Under = {
   /** Down, by the ladder or, with `back`, by the door out of the Archives. */
   enterUnder(node, back) {
     const f = this.f, u = f.under = { found: {}, given: {}, ...f.under };
+    recallUnder(u);
+    this._underSteps = [];
     this.delveId = node.poi.id;
     this.inArchive = false; this.inUnder = true; this._leaving = false;
     this.ui.clearSpeech();
@@ -662,6 +665,11 @@ export const Under = {
 
     const name = nameOf(p.x, p.z), room = roomAt(p.x, p.z);
     if (name !== this._underName) { if (this._underName && name !== 'THE UNDERTHING') this.ui.toast(name); this._underName = name; }
+
+    // what he has stood in goes on his map, and the last hundred and eighty metres of how he came
+    const spot = underSpot(p.x, p.z), steps = this._underSteps, n = steps.length;
+    if (spot) this.f.under.seen[spot] = 1;
+    if (!n || Math.hypot(p.x - steps[n - 2], p.z - steps[n - 1]) > 1.2) { steps.push(p.x, p.z); if (n > 300) steps.splice(0, 2); }
 
     /* Down a crack in Vaults: he catches something on the way and is back on
        the edge he left, a little the worse for it. It never kills him. */

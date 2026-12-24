@@ -127,7 +127,7 @@ export const BLANK = () => ({
   nameLost: 0,          // dying costs your name; a greystone gives it back
   box: 0,               // the Lackless box — carried, never opened
   doorOpened: 0,        // the four-plate door, and what it was holding
-  under: {},            // the Underthing: what was found and given, the key, and whether the last door is open
+  under: {},            // the Underthing: what was found and given, the key, whether the last door is open, and `seen`, his map of it
   pipes: 0,             // the silver pipes of the Eolian
   eolianDay: 0,         // the day after the one he last paid at its door on, and
   playedDay: 0,         //   last played there on: 0 is never
