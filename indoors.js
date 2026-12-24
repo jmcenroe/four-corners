@@ -14,10 +14,11 @@
 import { makeRoom, makeShade } from './rooms.js';
 import { TOWNLIGHT } from './masonry.js';
 import { lengthOf } from './audio.js';
+import { settle } from './motion.js';
+import { HELD, makeLute, makeFiddle, makePipe } from './instruments.js';
 import { tickFire, flicker } from './fire.js';
-import { reachHand, settle } from './motion.js';
 import {
-  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeLute, makeFiddle, makePipe, makeMug,
+  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeMug,
 } from './actors.js';
 import * as Money from './money.js';
 
@@ -25,6 +26,7 @@ const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
+const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
 const pick = a => a[(Math.random() * a.length) | 0];
 const MOST = 48;            // people in a room, at the very most
@@ -101,6 +103,10 @@ export const INSIDE = {
   houseplayer: { key: 'houseplayer', name: 'WHOEVER IS PLAYING', note: '<b>PLAYS FOR SUPPER</b>', lines: ['I will take requests when I know more than six songs.', 'One more, and then the soup, and then one more.', 'If you know the words, keep them to yourself. Everybody knows different ones.'] },
 };
 /* The plays. Each is a few lines to and fro, and nobody ever sees the end. */
+/** Where an actor crosses to on his lines, from his first mark: in toward the
+    other, and down toward the house. */
+const CROSS = [[0, 0], [-0.55, 0.40], [0.10, 0.10], [-0.35, 0.55]];
+
 const PLAYS = [
   { name: 'THE DUKE WHO SOLD HIS NAME', lines: [
     [0, 'Who knocks so late, and wears my face to do it?'], [1, 'The man you sold, my lord. I have come about the price.'], [0, 'I had a fair one! Ten good years and rain in each of them.'],
@@ -116,7 +122,6 @@ const PLAYS = [
 /* ------------------------------------------------------------
    How people hold themselves indoors
    ------------------------------------------------------------ */
-const _at = new THREE.Vector3(), _pole = new THREE.Vector3();
 /** Sit, lean, drink, clap, or watch. Every joint is written every frame. */
 function poseGuest(rig, s) {
   const u = rig.userData, { t, own } = s, slow = Math.sin(t * 0.9 + own * 7), sway = Math.sin(t * 0.43 + own * 5);
@@ -149,39 +154,6 @@ function poseGuest(rig, s) {
   settle(u, s.sit ? 'sat' : 'leaning', 0.3, s.dt);
 }
 
-/* Hands on an instrument. The body is posed first by whatever carries it;
-   then the arms are solved to where the strings are. A person's left hand
-   is on the +x side. */
-const HELD = {
-  lute(u, k, beat, busy) {
-    const y = u.armL.position.y;
-    k.position.set(-0.03, y - 0.25, 0.235); k.rotation.set(0.12, PI, 1.12);
-    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.07 + Math.sin(beat * TAU * 2) * 0.016 * busy, y - 0.19 + Math.cos(beat * TAU * 2) * 0.045 * busy, 0.36), _pole.set(-0.9, -0.5, -0.4));
-    reachHand(u.armR, u.elbowR, u.handR, _at.set(0.33 - 0.05 * Math.sin(beat * 1.7) * busy, y - 0.055 + 0.02 * Math.sin(beat * 1.7), 0.27), _pole.set(0.5, -1, -0.2));
-    u.handL.rotation.set(-0.35, 0, 0.5); u.handR.rotation.set(-0.5, 0, -0.3);
-  },
-  fiddle(u, k, beat, busy) {
-    const y = u.armL.position.y;
-    k.position.set(0.085, y + 0.075, 0.10); k.rotation.set(1.42, 0.28, -0.52);
-    u.neck.rotation.z = -0.24; u.neck.rotation.y = 0.34;
-    reachHand(u.armR, u.elbowR, u.handR, _at.set(0.33, y + 0.035 + Math.sin(beat * 3) * 0.006, 0.44), _pole.set(0.1, -1, -0.1));
-    u.handR.rotation.set(-0.7, 0, -0.4);
-    const d = Math.sin(beat * PI) * 0.15 * busy;
-    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.13 - d, y + 0.02 - Math.abs(d) * 0.3, 0.34 + d * 0.35), _pole.set(-1, -0.35, 0));
-    u.handL.rotation.set(-0.4, 0, 0);
-    // the bow is laid on the strings from where his hand has come to
-    const b = k.userData.bow;
-    b.position.set(-0.13 - d + 0.22, y + 0.115, 0.36 + d * 0.3); b.rotation.set(0.3, 0, PI / 2 - 0.12);
-  },
-  flute(u, k, beat, busy) {
-    const y = u.neck.position.y + u.head.position.y;
-    k.position.set(-0.20, y - 0.075, 0.15); k.rotation.set(0, 0, 0.05);
-    u.neck.rotation.y = 0.12;
-    reachHand(u.armL, u.elbowL, u.handL, _at.set(-0.36, y - 0.13 + 0.004 * Math.sin(beat * 9) * busy, 0.17), _pole.set(-0.7, -1, 0));
-    reachHand(u.armR, u.elbowR, u.handR, _at.set(-0.12, y - 0.125 + 0.004 * Math.cos(beat * 8) * busy, 0.20), _pole.set(0.6, -1, 0.3));
-    u.handL.rotation.set(-0.5, 0, 0); u.handR.rotation.set(-0.5, 0, 0);
-  },
-};
 function arm(obj, what) {
   const u = obj.userData;
   let k;
@@ -401,19 +373,26 @@ export const Indoors = {
     } else if (s.act === 'play') {
       if (s.piece) {
         const i = Math.floor((s.t - 1) / 4.4);
-        if (i >= s.piece.lines.length + 0.5) { this.clapFor(0.8); next('clap'); } else if (i > s.line && i >= 0 && s.piece.lines[i]) { s.line = i; const [who, what] = s.piece.lines[i]; s.says = who; this.ui.bark(actors[who], what, 4.2); }
+        if (i >= s.piece.lines.length + 0.5) { this.clapFor(0.8); next('clap'); } else if (i > s.line && i >= 0 && s.piece.lines[i]) { s.line = i; const [who, what] = s.piece.lines[i]; s.says = who; if (i) actors[who].cross = (actors[who].cross || 0) + 1; this.ui.bark(actors[who], what, 4.2); }
       } else if (s.t > lengthOf(s.what) + 0.4) { this.clapFor(1); next('clap'); }
     } else if (s.act === 'clap' && s.t > 4) next('off');
     else if (s.act === 'off' && s.t > 2.6) { s.up = null; s.wait = 9 + Math.random() * 8; next('quiet'); }
-    // to the front of the stage, and back behind the cloth
+    /* To the front of the stage, and back behind the cloth. A mark stays put
+       until there is a line to cross on: when it drifted, every other frame
+       was a step two centimetres long, and he spun round to take it. */
+    const pair = S.players === 'play';
     for (const a of actors) {
-      const on = s.up && s.up.includes(a) && s.act !== 'quiet', pair = S.players === 'play';
-      const tx = on && s.act !== 'off' ? S.x + (pair ? (a.actor ? 1.3 : -1.3) + Math.sin(this.time * 0.35 + a.actor * 2) * 0.5 : 0) : pair ? (a.actor ? 1 : -1) * 0.3 : S.from[0];
-      const tz = on && s.act !== 'off' ? S.z + (pair ? Math.sin(this.time * 0.27 + a.actor) * 0.4 : 0) : pair ? S.from[1] - 1.0 : S.from[1] + (a.actor - 1) * 0.5;
-      const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), go = Math.min(d, dt * 1.6);
-      a.pace = d > 0.02 ? go / Math.max(dt, 1e-4) : 0;
-      if (d > 0.02) { a.x += dx / d * go; a.z += dz / d * go; }
-      a.yaw = a.pace > 0.8 ? Math.atan2(dx, dz) : pair && on ? (a.actor ? -0.75 : 0.75) : S.yaw;
+      const on = s.up && s.up.includes(a) && s.act !== 'quiet', out = on && s.act !== 'off', side = a.actor ? 1 : -1;
+      if (!on) a.cross = 0;
+      const [cx, cz] = CROSS[(a.cross || 0) % CROSS.length];
+      const tx = out ? S.x + (pair ? side * (1.3 + cx) : 0) : pair ? side * 0.3 : S.from[0];
+      const tz = out ? S.z + (pair ? cz : 0) : pair ? S.from[1] - 1.0 : S.from[1] + (a.actor - 1) * 0.5;
+      const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
+      // up to a walk, and down out of it as he gets there
+      const top = s.act === 'play' && d > 0.15 ? clamp(Math.cos(Math.atan2(dx, dz) - a.face), 0.1, 1) : 1.6, pace = Math.min(top, (a.pace || 0) + 4 * dt, Math.sqrt(5 * d) + 0.05), go = Math.min(d, dt * pace);
+      a.pace = d > 1e-3 ? pace : 0;
+      if (a.pace) { a.x += dx / d * go; a.z += dz / d * go; }
+      a.yaw = d > 0.15 ? Math.atan2(dx, dz) : pair && on ? -0.75 * side : S.yaw;
       a.obj.visible = !!on; a.away = !on;
     }
   },
@@ -447,18 +426,26 @@ export const Indoors = {
           g.yaw = g.pace ? b + Math.sign(go) * PI / 2 : b + PI;
         }
         const sx = g.x + (g.shoveX || 0), sz = g.z + (g.shoveZ || 0), face = near && !(g.actor !== undefined) ? Math.atan2(p.x - sx, p.z - sz) : g.yaw;
-        g.face += wrap(face - g.face) * (1 - Math.exp(-7 * dt));
-        g.phase += dt * 0.6;
+        const most = g.actor === undefined ? 99 : 4.5 * dt;      // nobody spins on his heel in front of a house
+        g.face += clamp(wrap(face - g.face) * (1 - Math.exp(-7 * dt)), -most, most);
+        g.phase += dt * (g.pace ? g.pace * 2.8 : 0.6);
         g.obj.position.set(sx, g.y, sz); g.obj.rotation.y = g.face; g.wx = sx; g.wz = sz;
         poseEnemy(g.obj, { t: t + g.own * 9, dt, speed: g.pace || 0, phase: g.phase, yaw: 0, attack: 0, alert: false, squash: 0 });
         const q = g.obj.userData;
-        if (S && S.players === 'play' && g.actor !== undefined && s.act === 'play') {      // he talks with his arms
-          const mine = s.says === g.actor, k = mine ? 1 : 0.25, w = Math.sin(t * 2.1 + g.actor), v = Math.sin(t * 1.3);
-          q.armL.rotation.set(-0.5 * k - 0.5 * k * w, 0.2, -0.35 * k); q.elbowL.rotation.x = -0.5 - 0.4 * k * v; q.armR.rotation.set(-0.7 * k + 0.4 * k * v, -0.2, 0.4 * k); q.elbowR.rotation.x = -0.5 + 0.3 * k * w; q.neck.rotation.x = mine ? -0.1 + 0.05 * w : 0;
+        if (S && S.players === 'play' && g.actor !== undefined) {      // he talks with his arms
+          /* Into it and out of it by degrees. `talk` is how far his arms have
+             left the pose he was put in, `k` how much of the talking is his. */
+          const ease = (v, to, r) => v + (to - v) * (1 - Math.exp(-r * dt)), mine = s.act === 'play' && s.says === g.actor;
+          g.talk = ease(g.talk || 0, s.act === 'play' ? 1 : 0, 4); g.mine = ease(g.mine || 0, mine ? 1 : 0, 4);
+          const k = 0.25 + 0.75 * g.mine, w = Math.sin(t * 2.1 + g.actor), v = Math.sin(t * 1.3);
+          const to = (j, x, y, z) => j.quaternion.slerp(_q.setFromEuler(_e.set(x, y, z)), g.talk);
+          to(q.armL, -0.5 * k - 0.5 * k * w, 0.2, -0.35 * k); to(q.elbowL, -0.5 - 0.4 * k * v, 0, 0);
+          to(q.armR, -0.7 * k + 0.4 * k * v, -0.2, 0.4 * k); to(q.elbowR, -0.5 + 0.3 * k * w, 0, 0);
+          to(q.neck, g.mine * (-0.1 + 0.05 * w), 0, 0);
         }
       }
       const q = g.obj.userData;
-      if (q.plays) { const busy = g.band || s.act === 'play' ? 1 : 0; HELD[q.plays](q, q.tool, t * { lute: 1.4, fiddle: 1.2, flute: 1.6 }[q.plays], busy); }
+      if (q.plays) { const busy = q.busy = lerp(q.busy || 0, g.band || s.act === 'play' ? 1 : 0, 1 - Math.exp(-5 * dt)); HELD[q.plays](q, q.tool, t * { lute: 1.4, fiddle: 1.2, flute: 1.6 }[q.plays], busy); }
     }
   },
 
