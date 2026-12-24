@@ -71,6 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the five towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `rooms.js` | the insides: the Eolian, the playhouse and seven kinds of taproom, each one built whole |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
+| `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
@@ -274,6 +275,12 @@ it playable on a phone.
   `u.hull` is a few hundred triangles given by hand for the camera.
 - **Nothing throws a shadow in there.** `makeShade` lays a soft dark place under
   every piece of furniture and everybody, in two draws. Without it all floats.
+- **A fire is cards worked out in a shader, among real logs.** `makeFire` in
+  `fire.js` serves hearth and camp; the logs cut across the flames, which is
+  what makes them sit in the wood. The game moves only `tickFire`'s clock. The
+  cards' `position` is all zeros and the corners are in `corner`, or the SSAO
+  pass draws a square there. Hide `userData.lit` for a dead fire. Hearth cards
+  stand straight (`uLean`), or from above they go through the bricks.
 - **Five lamps in every room**, as in a delve, or the shaders are written again.
 - **A tavern in a town takes a house that was there** (`tavern` in `town.js`),
   the nearest to where it is wanted whose door is clear, and rolls no dice.

@@ -6,6 +6,7 @@
 
 import { solid } from './look.js';
 import { boulderGeometry } from './flora.js';
+import { makeFire } from './fire.js';
 import { Doors, stoneLeaf, carved, lampGlass } from './archives.js';
 
 const THREE = window.THREE;
@@ -325,17 +326,8 @@ export function makeCamp() {
     r.userData.bed = 0.28;
     r.scale.setScalar(0.7 + (i % 3) * 0.2);
   }
-  for (let i = 0; i < 5; i++) {
-    const log = mesh(g, new THREE.CylinderGeometry(0.09, 0.12, 1.0, 5), toon(0x4a3524), 0, 0.3, 0);
-    log.rotation.z = Math.PI / 2 - 0.5;
-    log.rotation.y = i / 5 * Math.PI * 2;
-  }
-  const flame = new THREE.Group();
-  flame.position.y = 0.45;
-  g.add(flame);
-  const f1 = mesh(flame, new THREE.ConeGeometry(0.4, 1.1, 7), glow(0xff9a3a, { transparent: true, opacity: 0.92 }), 0, 0.55);
-  const f2 = mesh(flame, new THREE.ConeGeometry(0.22, 0.7, 6), glow(0xffe08a), 0, 0.4);
-  f1.castShadow = false; f2.castShadow = false;
+  const fire = makeFire('camp', 1.15);
+  g.add(fire);
   const light = new THREE.PointLight(0xff9a40, 2.4, 22, 1.6);
   light.position.y = 1.2;
   g.add(light);
@@ -350,8 +342,8 @@ export function makeCamp() {
   const cloth = mesh(pole, new THREE.PlaneGeometry(1.3, 1.6), toon(0x8a3a2e, { side: THREE.DoubleSide }), 0.7, 3.7);   // clear of a tall man's head, uphill of it too
 
   const frails = stores(g, [['crate', -3.2, -1.5, 0.75], ['jar', -2.5, -2.4, 1.05], ['jar', -1.9, -2.8, 0.85], ['crate', 3.3, 1.5, 0.6]]);
-  g.userData = { flame, f1, f2, light, cloth, collide: 0, frails, rounds: [[0, 0, 1.45], [2.6, -1.4, 0.1], ...roundsOf(frails)],
-    loose: [...ring.children, pole, ...frails.map(f => f.mesh)] };
+  g.userData = { fire, light, cloth, collide: 0, frails, rounds: [[0, 0, 1.45], [2.6, -1.4, 0.1], ...roundsOf(frails)],
+    loose: [...ring.children, fire, pole, ...frails.map(f => f.mesh)] };
   return g;
 }
 

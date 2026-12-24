@@ -19,6 +19,7 @@
 
 import { Mason, L } from './masonry.js';
 import { Hull } from './solids.js';
+import { makeFire } from './fire.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -117,15 +118,17 @@ function kit(seed) {
     for (const q of [-1, 1]) m.box(q * (W - J / 2), H / 2, d / 2, J, H, d, lay, tint, { skip: 'bd' });
     m.box(0, H + 0.24, d / 2, w, 0.48, d, lay, tint, { skip: 'b' });
     m.as('trim', () => m.box(0, H + 0.53, d / 2 + 0.06, w + 0.24, 0.11, d + 0.16, L.BEAM, o.mantel || DARK));
-    m.quad([-W + J, 0, 0.03], [W - J, 0, 0.03], [W - J, H, 0.03], [-W + J, H, 0.03], L.BRICK, 0x3a2c26, { sh: 0.6 });
+    // the back of it stands clear of the wall's own boards, which came through it; black with soot, and blackest at the top
+    m.quad([-W + J, 0, 0.12], [W - J, 0, 0.12], [W - J, H, 0.12], [-W + J, H, 0.12], L.BRICK, 0x3a2c26, { sh: [0.75, 0.75, 0.22, 0.22] });
     m.box(0, 0.03, d / 2 + 0.35, w + 0.1, 0.1, d + 0.7, L.FLAG, o.flag || 0x8a8478, { skip: 'd' });
     const c = o.ceiling || 3.6;                          // the breast goes on up to the ceiling, narrower
     m.quad([-W * 0.8, H + 0.58, d * 0.75], [W * 0.8, H + 0.58, d * 0.75], [W * 0.62, c, d * 0.55], [-W * 0.62, c, d * 0.55], lay, tint);
     m.quad([W * 0.8, H + 0.58, d * 0.75], [W * 0.8, H + 0.58, 0], [W * 0.62, c, 0], [W * 0.62, c, d * 0.55], lay, tint, { sh: 0.85 });
     m.quad([-W * 0.8, H + 0.58, 0], [-W * 0.8, H + 0.58, d * 0.75], [-W * 0.62, c, d * 0.55], [-W * 0.62, c, 0], lay, tint, { sh: 0.85 });
     k.mind([-W, 0, d], [W, 0, d], [W, c, d * 0.8], [-W, c, d * 0.8]); k.mind([W, 0, d], [W, 0, 0], [W, c, 0], [W, c, d]); k.mind([-W, 0, 0], [-W, 0, d], [-W, c, d], [-W, c, 0]);
-    m.as('fine', () => { for (let i = 0; i < 4; i++) m.box((i - 1.5) * 0.14, 0.17 + (i % 2) * 0.1, d * 0.45, 0.13, 0.13, 0.8, L.BEAM, 0x3a2a20, { yaw: PI / 2 + (i - 1.5) * 0.35 }); });
-    k.fires.push([m.o[0] + d * 0.45 * m.s, 0.2, m.o[2] + d * 0.45 * m.c]);
+    const wide = (W - J) * 1.24, z = d * 0.5;              // the fire, and the pair of irons it is laid across
+    m.as('fine', () => { for (const q of [-1, 1]) { m.box(q * wide * 0.36, 0.115, z + 0.02, 0.03, 0.03, 0.62, L.IRON, 0x26241f); m.turned(q * wide * 0.36, 0.08, z + 0.33, [[0.03, 0], [0.018, 0.06], [0.018, 0.27], [0.034, 0.30], [0.03, 0.35], [0.001, 0.37]], 8, L.IRON, 0x26241f); } });
+    k.fires.push([m.o[0] + z * m.s, m.o[1] + 0.08, m.o[2] + z * m.c, Math.atan2(m.s, m.c), wide]);
   };
   /* A window, looked at from inside: the light of the day in a frame. */
   k.window = (x, y, w, h, tint = DARK) => {
@@ -348,10 +351,8 @@ function floorOf(k) {
   };
 }
 
-/* Tongues of fire, candle flames and daylight, which light themselves. */
+/* Candle flames and daylight, which light themselves. */
 const FLAME = new THREE.SphereGeometry(1, 7, 6).scale(1, 1.7, 1);
-// one lick of a hearth fire: full near the foot, and drawn out to a point
-const TONGUE = new THREE.LatheGeometry([[0, 0], [0.7, 0.25], [0.95, 0.8], [0.8, 1.5], [0.45, 2.4], [0.16, 3.2], [0, 3.8]].map(([r, y]) => new THREE.Vector2(r, y)), 8);
 let BLOT = null;
 /** `n` soft shadows on the floor, in one draw. `put(i, x, y, z, rx, rz, yaw)`
     lays one down. */
@@ -395,11 +396,7 @@ function finish(k, o) {
     panes = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: 0xbfd4e6, side: THREE.DoubleSide }));
     g.add(panes);
   }
-  const fires = k.fires.map(([x, y, z]) => {
-    const f = new THREE.Group(); f.position.set(x, y, z);
-    for (let i = 0; i < 9; i++) { const t = new THREE.Mesh(TONGUE, new THREE.MeshBasicMaterial({ color: [0xd8480c, 0xf07818, 0xe8a040][i % 3], transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); t.userData.at = [(i - 4) * 0.075, 0, (i % 3) * 0.07 - 0.07, 0.115 - Math.abs(i - 4) * 0.014]; f.add(t); }
-    g.add(f); return f;
-  });
+  const fires = k.fires.map(([x, y, z, yaw, wide], i) => { const f = makeFire('hearth', wide, i + 1); f.position.set(x, y, z); f.rotation.y = yaw; g.add(f); return f; });
   /* As many lamps as a delve has, so that shaders already written will do. */
   const lights = [];
   for (let i = 0; i < 5; i++) {
