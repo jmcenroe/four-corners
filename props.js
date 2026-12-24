@@ -479,7 +479,7 @@ export function makeUniversity(tall, way = 0) {
   const courses = [-FOOTING, 1.5, tall * 0.36, tall * 0.70, tall - 1.3], GREY = 0x8c8a85, WORN = 0x73726e;
   for (let i = 1; i < courses.length; i++) {
     const lo = courses[i - 1], h = courses[i] - lo, base = i === 1 ? 1.4 : 0;
-    m.box(0, lo + h / 2, 0, W + base, h, W + base, L.ASHLAR, base ? WORN : GREY, { foot: i === 2 ? 0.72 : 0.94, head: 1, skip: 'b' });
+    m.box(0, lo + h / 2, 0, W + base, h, W + base, L.ASHLAR, base ? WORN : GREY, { foot: i === 2 ? 0.72 : 0.94, head: 1, skip: 'd' });
   }
   for (const [y, h, out] of [[tall * 0.36, 0.5, 0.36], [tall * 0.70, 0.5, 0.36], [tall - 0.6, 1.4, 1.1]]) m.box(0, y, 0, W + out, h, W + out, L.ASHLAR, WORN);
   m.finish(block);
