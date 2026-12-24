@@ -118,6 +118,7 @@ function ridged(fn, x, y, oct, freq) {
   }
   return sum / norm;
 }
+const TAU = Math.PI * 2;
 const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 /* ---- fixed landmarks the terrain bends around ---- */
@@ -147,6 +148,16 @@ export const UNIVERSITY = { ...onSheet(496, along(496)), top: 12, flat: 60, foot
 export const IMRE = onSheet(575, along(575) - 15);         // across the Omethi from it, on the north side of the road
 export const PLATEAU = { ...onSheet(652, 776), r: 100, top: 44 };   // the hill below Imre, where you start
 /** On the brow of it, looking across the canyon at the University. */
+/* Trebon is not on the photo of the map; its place was put to J and approved.
+   It lies in a bowl of wooded hills, `stone` is the bare knoll its greystones
+   stand on, `farm` is Barrow Hill with what is left of the Mauthens' on it, and
+   `fields` are the patches of wheat between the trees: x, z, and half across
+   each way. Everything is in metres from the middle of the town. */
+export const TREBON = (() => {
+  const p = onSheet(470, 640), x = p.x + 110, z = p.z + 75, off = (u, v) => ({ x: x + u, z: z + v });
+  return { x, z, stone: off(-140, -145), farm: off(-240, 25), wide: 390,
+    fields: [[-128, 66, 30, 20], [52, 186, 25, 20], [-308, 84, 27, 21]] };
+})();
 export const START = { x: PLATEAU.x - 88, z: PLATEAU.z - 34, yaw: -1.2 };
 
 /* ============================================================
@@ -256,6 +267,31 @@ function gorge(x, z, h, d) {
   return Math.max(h, rim * smooth(1, 0.4, q) * wall);
 }
 
+/** The country round Trebon: a ring of low hills with the town in the bottom,
+    Barrow Hill, and the knoll. */
+function trebonHills(x, z, h, d) {
+  const T = TREBON, dx = x - T.x, dz = z - T.z, out = Math.hypot(dx, dz);
+  if (out > T.wide || T.floor === undefined) return h;
+  // the rim. Only ever raises, and lets the tracks out where they go
+  const way = smooth(5, 30, trackDist(x, z)) * 0.75 + 0.25;
+  const rim = smooth(80, 122, out) * smooth(196, 140, out) * smooth(0, 60, d) * way;
+  if (rim > 0) h = Math.max(h, T.floor + rim * (11 + fbm(n3, x, z, 2, 0.013) * 6));
+  // two hills, each a level top on what was there. Asked for twice, as the University's is
+  const hill = (p, top, flat, foot, lumps) => {
+    const q = Math.hypot(x - p.x, z - p.z) + fbm(n2, x, z, 2, 0.02) * 9 * smooth(flat, flat + 14, Math.hypot(x - p.x, z - p.z));
+    if (q > foot) return;
+    const w = 1 - Math.sqrt(1 - smooth(foot, flat, q));
+    let up = top;
+    for (const [u, v, r, tall] of lumps) up += tall * smooth(r, 0, Math.hypot(x - p.x - u, z - p.z - v));
+    h = h * (1 - w) + up * w;
+  };
+  hill(T.farm, T.barrow, 27, 82, BARROWS);
+  hill(T.stone, T.knoll, 10, 52, []);
+  return h;
+}
+/* The mounds that give Barrow Hill its name: across, along, how wide, how high. */
+const BARROWS = [[-31, -14, 11, 2.4], [-27, 17, 10, 2.0], [4, -35, 12, 2.6], [31, -20, 10, 2.0], [24, 29, 9, 1.8]];
+
 /** The places that are flat, or a hill, because somebody has to stand there. */
 function levelled(x, z, h, d) {
   h = gorge(x, z, h, d);
@@ -279,7 +315,7 @@ function levelled(x, z, h, d) {
     const hill = 1 - Math.sqrt(1 - smooth(U.foot, U.flat, cd));
     h = h * (1 - hill) + U.top * hill;
   }
-  return h;
+  return trebonHills(x, z, h, d);
 }
 
 /* ============================================================
@@ -321,12 +357,18 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
   /* A new seed is a new land: the height a town is levelled to is taken from
      the ground it stands on, before there is a town in it. */
   for (const t of TOWNS) delete t.base;
+  delete TREBON.floor;               // the ground as it was before any of this
   for (const t of TOWNS) {
     let sum = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += rawHeight(t.x + a * t.r * 0.7, t.z + b * t.r * 0.7);
     t.level = Math.max(6, Math.min(t.highest ?? Infinity, sum / 9));
   }
   for (const t of TOWNS) t.base = t.level;
+  {
+    const T = TREBON, mean = (p, r) => { let q = 0; for (let i = 0; i < 12; i++) q += rawHeight(p.x + Math.sin(i * TAU / 12) * r, p.z + Math.cos(i * TAU / 12) * r); return q / 12; };
+    const barrow = mean(T.farm, 45) + 13, knoll = mean(T.stone, 30) + 9;
+    Object.assign(T, { floor: TOWNS.find(t => t.name === 'TREBON').base, barrow, knoll });
+  }
 
   tick('laying down the bedrock');
   let dry = 0;
@@ -866,6 +908,7 @@ export function biomeAt(x, z, h, steep) {
      there. */
   if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
   if (universityWood(x, z) > 0.3) return BIOME.FOREST;
+  if (h < 112 && trebonWood(x, z) > 0.4) return wheatAt(x, z) > 0.5 ? BIOME.FIELD : BIOME.FOREST;
   if (h > 168) return BIOME.SNOW;
   if (temp > 0.42 && h > 90) return BIOME.VOLCANO;
   if (h > 112 || (steep !== undefined && steep > 0.30)) return BIOME.HIGHLAND;
@@ -939,6 +982,12 @@ export function colorAt(x, z, h, steep) {
     }
   }
 
+  if (h > 1.5 && Math.hypot(x - TREBON.x, z - TREBON.z) < 520) {
+    const wheat = wheatAt(x, z), bare = 1 - offTrack(x, z);
+    if (wheat > 0) c = mixHex(c, hash2(Math.floor(x / 3), Math.floor(z / 3), 5) > 0.5 ? 0xb3934c : 0xa88a48, wheat * 0.9);
+    if (bare > 0) c = mixHex(c, hash2(Math.floor(x / 2), Math.floor(z / 2), 9) > 0.5 ? 0x86704f : 0x7a6547, bare * 0.95);
+  }
+
   // where water runs it takes the turf off and leaves the earth, darker
   // and stonier as the channel grows
   if (h > WORLD.seaLevel + 1 && b !== BIOME.SNOW && b !== BIOME.BEACH) {
@@ -965,7 +1014,7 @@ function mixHex(a, b, t) {
 export const POI = {
   WAYSTONE: 'waystone', DELVE: 'delve', CAMP: 'camp', CHEST: 'chest',
   RUNE: 'rune', BRIDGE: 'bridge', STATUE: 'statue', INN: 'inn', UNIVERSITY: 'university', TOWN: 'town',
-  FAERING: 'faering',
+  FAERING: 'faering', FARM: 'farm',
 };
 
 /* Waystones stand at the old crossroads of the Four Corners. Each one you
@@ -985,7 +1034,7 @@ const WAYSTONE_SITES = [
   { ...onSheet(585, 797), name: 'TARBEAN', here: true },
   { ...onSheet(1566, 912), name: 'SEVEREN', here: true },
   { ...onSheet(1610, 200), name: 'HAERT' },
-  { ...onSheet(470, 640), name: 'TREBON' },
+  { ...TREBON.stone, name: 'TREBON', here: true },                 // on the bald hill north of the farm
 ];
 
 /* ============================================================
@@ -1149,6 +1198,50 @@ export function bridgeSlope(s) {
   return { nx: -up * dx * k, ny: k, nz: -up * dz * k, steep: 1 - k };
 }
 
+/* Trebon has no road, only tracks one cart wide: down to the end of the Great
+   Stone Road, out to the Mauthens' and up Barrow Hill, and to the greystones.
+   They are bare earth and nothing else: not graded, not in `ROADS`, and not on
+   the map. Points are metres from the middle of the town. */
+export const TRACKS = (() => {
+  const end = xz(533.6, along(533.6)), T = TREBON;
+  return [
+    [[0, 52], [-6, 84], [-16, 116], [6, 156], [16, 200], [54, 240], [72, 290], [122, 330], [end[0] - T.x, end[1] - T.z]],
+    [[-52, 4], [-86, 4], [-118, 14], [-152, 22], [-178, 44], [-206, 70], [-240, 74], [-266, 60], [-266, 44], [-250, 40]],
+    [[-26, -50], [-44, -84], [-82, -96], [-120, -94], [-158, -104], [-180, -128], [-176, -152], [-154, -157]],
+  ].map(line => {
+    // bent through its points, in pieces of about five metres
+    const at = i => line[Math.max(0, Math.min(line.length - 1, i))], out = [];
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], n = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 5);
+      for (let k = 0; k < n; k++) {
+        const t = k / n, f = q => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
+        out.push([T.x + f(0), T.z + f(1)]);
+      }
+    }
+    const e = line[line.length - 1]; out.push([T.x + e[0], T.z + e[1]]);
+    const X = out.map(q => q[0]), Z = out.map(q => q[1]);
+    return { line: out, x0: Math.min(...X) - 30, x1: Math.max(...X) + 30, z0: Math.min(...Z) - 30, z1: Math.max(...Z) + 30 };
+  });
+})();
+/** Distance to the middle of the nearest track, or Infinity well away from one. */
+export function trackDist(x, z) {
+  let best = Infinity;
+  for (const { line, x0, x1, z0, z1 } of TRACKS) {
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [ax, az] = line[i], dx = line[i + 1][0] - ax, dz = line[i + 1][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+  }
+  return best;
+}
+/** 0 in the middle of a cart track, 1 off it. The edge is ragged. */
+export const offTrack = (x, z) => {
+  const d = trackDist(x, z);
+  return d > 6 ? 1 : smooth(1.3, 2.7, d + fbm(n4, x, z, 2, 0.16) * 0.9);
+};
+
 /** The straight pieces of road that lie on the ground: all but the bridge. */
 export const PAVED = ROADS.flatMap(({ line }) => line.slice(1).map((b, i) => [line[i], b])).flatMap(([a, b], i) => {
   if (i) return [[a, b]];
@@ -1181,6 +1274,9 @@ export const TOWNS = [
   /* The city of the arts, over the bridge from the University. `highest` is
      as far as the road can have come down from the bridge when it gets here. */
   { ...IMRE, r: 62, name: 'IMRE', plan: 'court', hw: 0.85, hd: 0.85, highest: 31, meetsRoad: 'THE GREAT STONE ROAD', front: 12 },
+  /* A hundred low houses in a bowl in the hills: half of it digs iron and the
+     other half farms. No wall, and no road but a cart track. */
+  { x: TREBON.x, z: TREBON.z, r: 66, name: 'TREBON', plan: 'bowl', hw: 0.92, hd: 0.92, highest: 24, faces: 0 },
 ];
 
 /** Which way a town's gate looks, and where a road through it comes in. */
@@ -1217,7 +1313,7 @@ export function townEdge(t, x, z) {
    pad is set square to the compass and the plan is turned to the road, so
    at Atur the corners of the city stand on ground the pad never covers. */
 /** How far a plan is built out from its middle, across and along, in radii. */
-const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75] };
+const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75], bowl: [0.92, 0.92] };
 export function townDist(x, z) {
   let best = Infinity;
   for (const t of TOWNS) {
@@ -1340,6 +1436,8 @@ export function buildPOIs() {
     });
   });
 
+  push(POI.FARM, TREBON.farm.x, TREBON.farm.z, { name: 'THE MAUTHEN FARM', r: 17 });
+
   const nx = Math.ceil(WORLD.halfX / CELL), nz = Math.ceil(WORLD.halfZ / CELL);
   for (let cz = -nz; cz <= nz; cz++) {
     for (let cx = -nx; cx <= nx; cx++) {
@@ -1355,6 +1453,8 @@ export function buildPOIs() {
       // clear of the carriageway, and nobody camps in the market square
       if (roadDist(px, pz) < 24 || townDist(px, pz) < 12) continue;
       if (list.some(p => p.kind === POI.WAYSTONE && Math.hypot(p.x - px, p.z - pz) < 14)) continue;
+      // nor on Barrow Hill, in the wheat, or across a cart track
+      if (Math.hypot(px - TREBON.farm.x, pz - TREBON.farm.z) < 62 || trackDist(px, pz) < 14 || wheatAt(px, pz) > 0) continue;
       const st = slopeAt(px, pz).steep;
       /* A building is five metres across and the default slope sample
          is one and a half, so it was being sited by ground it does not
@@ -1390,7 +1490,8 @@ export function buildPOIs() {
         const kz = cz * CELL + (hash2(cx, cz + k, 59) - 0.5) * CELL;
         if (off(kx, kz)) continue;
         if (heightAt(kx, kz) < 2) continue;
-        if (roadDist(kx, kz) < 9) continue;     // nobody hides a thing in the road
+        if (roadDist(kx, kz) < 9 || trackDist(kx, kz) < 5) continue;     // nobody hides a thing in the road
+        if (Math.hypot(kx - TREBON.farm.x, kz - TREBON.farm.z) < 26) continue;
         push(POI.RUNE, kx, kz, { style: Math.floor(hash2(cx + k, cz + k, 61) * 3) });
       }
     }
@@ -1446,6 +1547,38 @@ function universityWood(x, z) {
   return d > 250 ? 0 : smooth(62, 78, d) * smooth(250, 190, d);
 }
 
+/** The forest Trebon is cut out of: 1 in it, 0 well away. */
+export function trebonWood(x, z) {
+  const d = Math.hypot(x - TREBON.x, z - TREBON.z);
+  return d > TREBON.wide ? 0 : smooth(TREBON.wide, 270, d);
+}
+/** 1 in a field of wheat, 0 out of it. */
+export function wheatAt(x, z) {
+  const dx = x - TREBON.x, dz = z - TREBON.z;
+  if (Math.abs(dx) > 340 || Math.abs(dz) > 230) return 0;
+  let best = 0;
+  for (const [u, v, a, b] of TREBON.fields) {
+    const p = (dx - u) / a, q = (dz - v) / b;
+    if (Math.abs(p) < 1.2 && Math.abs(q) < 1.2) best = Math.max(best, smooth(1.06, 0.98, Math.pow(p * p * p * p + q * q * q * q, 0.25) + fbm(n4, x, z, 2, 0.05) * 0.05));
+  }
+  return best * offTrack(x, z);
+}
+/** Ground nothing at all grows on round there, and ground kept clear of
+    boulders and shrubs. */
+export const trodden = (x, z) => Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 15 || offTrack(x, z) < 0.55;
+export const tended = (x, z) => trackDist(x, z) < 4 || wheatAt(x, z) > 0 || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 25;
+
+/** What is kept clear there: the tracks, the fields, the top of Barrow Hill
+    and the bald knoll, which has a ring of trees round it. */
+function trebonTrees(x, z) {
+  const F = TREBON.farm, S = TREBON.stone;
+  if (trackDist(x, z) < 4.5 || wheatAt(x, z) > 0) return 0;
+  const f = Math.hypot(x - F.x, z - F.z), k = Math.hypot(x - S.x, z - S.z);
+  // a stand of trees was left at the back of the yard; the rest of the hill is grass
+  if (f < 66) return z < F.z - 24 && x < F.x + 6 && f > 30 ? 0.8 : f < 40 ? 0 : 0.06;
+  return k < 19 ? 0 : k < 32 ? 1 : 0.86 * smooth(66, 84, Math.hypot(x - TREBON.x, z - TREBON.z));
+}
+
 /** The courtyard in Mains that everybody has forgotten: how far round the
     terrace from the doors of the Archives, and how much ground it takes. */
 export const COURT = { turn: 1.95, half: 13.5, far: 60, grate: [5.4, 45.4] };
@@ -1488,6 +1621,9 @@ export function treeDensity(x, z, h, b) {
      and the crowns run together into one roof. */
   const eld = eldDepth(x, z);
   if (eld > 0) d = Math.min(1, d + eld * 1.1);
+  const wood = trebonWood(x, z);
+  if (wood > 0) d = d * (1 - wood) + trebonTrees(x, z) * wood;
+  if (trackDist(x, z) < 4) return 0;
   return Math.max(d, universityWood(x, z)) * outsideDoors(x, z);
 }
 

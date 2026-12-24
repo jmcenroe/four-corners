@@ -6,7 +6,7 @@
    ============================================================ */
 
 import {
-  WORLD, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
+  WORLD, TREBON, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
   reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, bridgeRise, bridgeSlope, townEdge,
   eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
@@ -39,7 +39,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -92,7 +92,9 @@ const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
   'townsfolk', 'student', 'trouper', 'tinker', 'changer'];
 /* Imre lives by its players, so a third of the people in it are carrying
    something to play. */
-const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musician', 'musician', 'musician', 'student', 'changer'] };
+const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musician', 'musician', 'musician', 'student', 'changer'],
+  // nobody comes to Trebon who does not live there, bar a tinker
+  TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'] };
 const roleFrom = t => t[(Math.random() * t.length) | 0];
 
 /* Each person keeps their own shuffled hand of these, so two travellers
@@ -151,6 +153,50 @@ const NAMED = [
       'I know every good player in this city, and most of the bad ones are friends of mine.',
     ],
   },
+  /* Trebon, the week after the wedding. The pages it comes from are the
+     books'; none of what anybody says is. */
+  {
+    key: 'nina', town: 'TREBON', plan: [3.4, -10.2], yaw: 0.35, build: makeNina,
+    name: 'VERAINIA GREYFLOCK',
+    note: '<b>CALLED NINA</b> · <b>SAW WHAT THEY DUG UP</b>',
+    lines: [
+      'Everybody calls me Nina. I stay by the church. The wheel is as big as a cart, so I think it must keep off big things.',
+      'They dug it out of the hill when they were laying a wall. A pot, taller than my brother. There were people painted on it, and I wish I had not looked.',
+      'One of them on the pot had no face. I do not mean it was rubbed off.',
+      'I told the constable, and I told my mother, and they both told me I had dreamt it.',
+    ],
+  },
+  {
+    key: 'constable', town: 'TREBON', plan: [14.2, 3.4], yaw: -1.3, build: () => makeElder(0),
+    name: 'THE CONSTABLE',
+    note: '<b>KEEPS THE PEACE IN TREBON</b>',
+    lines: [
+      'A lamp went over. That is what happened, and that is what I wrote down.',
+      'I went up and I looked and I came back. There is nothing on that hill that wants you.',
+      'You ask a lot of questions for a lad with no mud on him.',
+    ],
+  },
+  {
+    key: 'mayor', town: 'TREBON', plan: [14.6, -2.6], yaw: -1.8, build: () => makeElder(1),
+    name: 'THE MAYOR',
+    note: '<b>HAS THE KEY TO THE TOWN HALL</b>',
+    lines: [
+      'We had a harvest fire planned. We have the wood stacked. We find we are not in the mood.',
+      'There is water on the roof for every pump in this street. If you are looking for something to admire, admire that.',
+      'People will talk, and in a month they will talk about something else. I am counting the days.',
+    ],
+  },
+  {
+    key: 'schiem', town: 'TREBON', dx: -146, dz: 15.6, yaw: 1.4, build: makeSwineherd,
+    name: 'SCHIEM',
+    note: '<b>KEEPS PIGS</b> · <b>THE FARM</b> IS UP THE TRACK',
+    lines: [
+      'Mind thee step, there be pigs in them trees. They will not bite. The big one will.',
+      'That be Borrorill up there, and I never took the herd on it. Pigs do not like it, and a pig is no fool.',
+      'Saw the fire that night, I did, from down here. It were the wrong colour, and I went home.',
+      'Folk build on a barrow and then folk wonder. My gran would have told them for nothing.',
+    ],
+  },
 ];
 const NAMED_BY_KEY = { ...Object.fromEntries(NAMED.map(n => [n.key, n])), ...INSIDE };
 
@@ -173,7 +219,7 @@ const SHOPS = {
     who: 'A PROVISIONER',
     greet: 'Everything a road eats. Arrows, powder, and something hot.',
     broke: 'No coin, no sack. That is the whole of the arrangement.',
-    again: 'The cart comes Thursday. Until then you are buying off my own shelf.',
+    again: 'The cart comes at the end of the span. Until then you are buying off my own shelf.',
   },
   changer: {
     who: 'A MONEY-CHANGER',
@@ -282,6 +328,28 @@ const FOLK_LINES = {
     'In Haert we would not have this conversation. We would both be working.',
     'A sword with a name has a history. Yours does not have either.',
   ],
+  trebonfolk: [
+    'We do not get many through. The road stops short of us, and so does everybody on it.',
+    'If it is about the wedding, I was not there. Nobody was there. Ask anybody.',
+    'We ought to have had the shamble-men down by now. You take yours down first and tell me how you sleep.',
+    'Straw man on the step, iron over the door, and I still get up twice a night to look.',
+    'Best wheat in the valley is on the south side. Best iron is on the north. We eat one and sell the other.',
+    'That church took three summers. Every stone in it was cut by somebody buried behind it.',
+    'It is quiet for harvest. Somebody should be playing something. Nobody wants to be the one to start.',
+    'There is a bed at the inn, if you do not mind being looked at.',
+    'They were good people up there. That is all I will say, and I have said it.',
+    'The rust has been bad this year. Do not lean on that hinge.',
+  ],
+  miner: [
+    'Iron. All of it, all the way down. You stop tasting it after a year or so.',
+    'You sleep sound with good black ore under the bed. That is what my father told me, and he slept like a stone.',
+    'Every wheel on the Great Stone Road has a bit of this hill in it.',
+    'It is warmer below than up here in winter, and nobody asks you how your day was.',
+    'Dark rock is honest rock. It is the pale sort that comes down on you.',
+    'We found an old working last spring that none of us dug. We bricked it up again.',
+    'I would sooner be half a mile underground than up on that hill after dark.',
+    'Pay is every span, and it is gone by the second night. That is what the inn is for.',
+  ],
   imrefolk: [
     'There are three plays on tonight and I have promised to be at all of them.',
     'The lamps came from across the river. We do not ask what makes them burn.',
@@ -364,6 +432,16 @@ const BUMP_LINES = {
     'Mind the neck! Not mine. The lute\'s.',
     'I have a performance tonight and only the two elbows.',
     'If that is out of tune now, I will find you.',
+  ],
+  trebonfolk: [
+    'Watch it. We are none of us at our best.',
+    'You will wake the neighbours, and they only just got off.',
+    'Mud all over town and you walk into me.',
+  ],
+  miner: [
+    'I have been hit by bigger rocks than you.',
+    'Mind the pick, lad.',
+    'That will be black by morning. Yours, not mine.',
   ],
   imrefolk: [
     'Oh! You have quite spoiled my entrance.',
@@ -1434,9 +1512,9 @@ export class Game {
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    if (!arrived && live.length < Math.max(2, 9 - (this.f.folkSlain || 0))) {
+    if (!arrived && live.length < Math.max(2, (town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0))) {
       const kind = (Math.random() * 5) | 0;
-      const noble = Math.random() < 0.25;
+      const noble = town.name !== 'TREBON' && Math.random() < 0.25;       // nobody dresses up to dig iron
       const role = roleFrom(CROWDS[town.name] || TOWN_ROLES);
       const obj = role === 'musician' ? makeTraveller(kind, true) : noble ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
@@ -1664,6 +1742,7 @@ export class Game {
           poi.yaw = n.steep > 0.04 ? Math.atan2(n.nx, n.nz)
             : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
         }
+        if (poi.kind === POI.FARM) sites.push(poi);      // it carries its own `r`
         const make = PADDED[poi.kind];
         if (!make) continue;
         if (radius[poi.kind] === undefined) {
@@ -1701,7 +1780,7 @@ export class Game {
         node.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
       }
       this.towns = new Map();
-      for (const poi of this.pois) if (poi.kind === POI.TOWN) this.towns.set(poi.id, this.buildProp(poi));
+      for (const poi of this.pois) if (poi.kind === POI.TOWN || poi.kind === POI.FARM) this.towns.set(poi.id, this.buildProp(poi));
     });
 
     await stage('sowing the fields', () => {
@@ -1874,7 +1953,7 @@ export class Game {
     const wanted = new Set();
     for (const poi of this.pois) {
       const d = Math.hypot(poi.x - px, poi.z - pz);
-      const range = poi.kind === POI.UNIVERSITY ? FAR : poi.kind === POI.TOWN ? 900
+      const range = poi.kind === POI.UNIVERSITY ? FAR : poi.kind === POI.TOWN || poi.kind === POI.FARM ? 900
         : poi.kind === POI.WAYSTONE ? 1500 : poi.kind === POI.BRIDGE ? 1200 : RANGE;
       if (d > range) continue;
       wanted.add(poi.id);
@@ -1924,6 +2003,7 @@ export class Game {
   /** Most props are turned by a hash, which is as good as any other answer. */
   yawOf(poi) {
     if (poi.kind === POI.TOWN) return poi.gateYaw || 0;
+    if (poi.kind === POI.FARM) return 0;
     return poi.yaw !== undefined ? poi.yaw : hash2(Math.round(poi.x), Math.round(poi.z), 77) * TAU;
   }
 
@@ -1983,6 +2063,7 @@ export class Game {
           (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y);
         break;
       }
+      case POI.FARM: obj = makeTown(77, 20, 'farm', (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y, null, { x: poi.x, y: poi.y, z: poi.z, yaw: 0, keep: [] }); break;
       case POI.UNIVERSITY: obj = modelFor('university')
         || makeUniversity(UNIVERSITY.tall, Math.atan2(BRIDGE.x - poi.x, BRIDGE.z - poi.z) - this.yawOf(poi)); break;
       case POI.BRIDGE: obj = makeBridge(BRIDGE, bridgeRise); break;
@@ -4419,6 +4500,11 @@ export class Game {
         }
       }
 
+      if (poi.kind === POI.FARM && Math.hypot(p.x - poi.x + 5.2, p.z - poi.z - 5.6) < 2) {
+        this.ui.setPrompt('TRY THE PUMP', 'KeyE');
+        if (inp.hit('KeyE', 'Pad_a')) { this.audio.sfx('step'); this.ui.toast('IT COMES APART IN YOUR HAND  ·  RUST, ALL THE WAY THROUGH'); }
+      }
+
       // campfire flicker
       if (poi.kind === POI.CAMP) {
         const u = node.obj.userData;
@@ -4581,6 +4667,8 @@ export class Game {
       bast: 'BAST',
       townsfolk: 'A TOWNSFOLK',
       imrefolk: 'A TOWNSFOLK',
+      trebonfolk: 'A TOWNSFOLK',
+      miner: 'A MINER',
       musician: 'A MUSICIAN',
       noble: 'A RIDER IN GOOD CLOTH',
       farmer: 'A CARTER',
@@ -4633,6 +4721,12 @@ export class Game {
         bits.push(`<b>CUT</b> ${Math.round(Money.changeRate(town ? town.r : 50) * 100)}%`);
         break;
       }
+      case 'trebonfolk':                       // they will not say where it is, but they look
+        bits.push(place('BARROW HILL', TREBON.farm.x, TREBON.farm.z));
+        break;
+      case 'miner':
+        bits.push(place('GREYSTONES', TREBON.stone.x, TREBON.stone.z));
+        break;
       default:
         if (town) bits.push(place(town.name, town.x, town.z));
     }

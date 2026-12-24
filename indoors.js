@@ -83,6 +83,7 @@ const HOSTS = {
   atur: { who: 'THE KEEPER OF THE THIRD BELL', hi: 'You have until the third bell. Then the Church would like us to be quiet. What will you have?' },
   severen: { who: 'THE KEEPER OF THE UNDER STAIR', hi: 'Up the stair they drink wine and say nothing. Down here it is the other way about. What will you have?' },
   imre: { who: 'THE KEEPER OF THE SPARE STRING', hi: 'If you play, there is a corner. If you do not, there is a bar. What will it be?' },
+  trebon: { who: 'THE INNKEEPER AT TREBON', hi: 'If you are buying, sit. If you are asking about the farm, there is the door. What will you have?' },
   newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out in the yard, and would tell you to help yourself.' },
   eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
   playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
@@ -238,7 +239,7 @@ export const Indoors = {
     this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
     this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
     this.moodIndoors(true);
-    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
+    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
   },
 
   /** A jot at the door of the Eolian, once a day. Nobody is turned away for

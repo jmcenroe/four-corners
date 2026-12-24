@@ -528,6 +528,35 @@ export function makeThrepe() {
   });
 }
 
+/** Nina, of Trebon: a girl of thirteen or so with mousy curls. */
+export function makeNina() {
+  const DRESS = 0x5d6b7c;
+  return enemyBody(DRESS, {
+    ...FOLK_FRAME, hipY: 0.76, thigh: 0.38, shin: 0.34, waist: 0.118, chest: 0.142, shoulderX: 0.146, armR: 0.045, legR: 0.064, neckR: 0.046, stance: 0.072, headR: 0.138, height: 1.47,
+    skirt: 0.92, skinTone: 0xe4b594, eyeIris: 0x6a5a40, pants: 0xcfc4ac, boot: 0x4a382a, sleeve: 0xd6cdb8, cuff: 0xd6cdb8, belt: 0x8a7a5c, trim: 0xc8bda4,
+    hair: 0x7d6549, hairStyle: 'long', hairBody: 1.3, browColor: 0x6a543c,
+  });
+}
+
+/** The two old men who have the running of Trebon, each with a stomach:
+    0 the constable, 1 the mayor. */
+export function makeElder(which) {
+  const [coat, hair, trim] = which ? [0x4c4a3c, 0xc9c5bb, 0xa8925a] : [0x5a4632, 0x8c867c, 0x7a7e84];
+  return enemyBody(coat, {
+    ...FOLK_FRAME, hipY: 0.82, torso: 0.53, thigh: 0.41, shin: 0.37, height: which ? 1.62 : 1.70, waist: 0.212, chest: 0.198, shoulderX: 0.192, armR: 0.066,
+    skirt: which ? 0.42 : 0.24, skinTone: which ? 0xe6b092 : 0xd49c78, eyeIris: 0x54606a, hair, hairStyle: which ? 'bald' : 'short', beard: which ? 0 : hair, browColor: hair,
+    pants: 0x3a332c, belt: 0x2a2018, boot: 0x2a211a, trim, cuff: trim,
+  });
+}
+
+/** Schiem, who keeps pigs in the woods and smells of it. */
+export function makeSwineherd() {
+  return enemyBody(0x6e5d44, {
+    ...FOLK_FRAME, height: 1.66, waist: 0.164, skirt: 0.30, skinTone: 0xc08860, eyeIris: 0x5a4a34, hair: 0x5a4a38, hairStyle: 'long', beard: 0x64523e, browColor: 0x4c3e2e,
+    pants: 0x54483a, belt: 0x8a7650, boot: 0x3c3026, trim: 0x54483a, sleeve: 0x8a7a60, cuff: 0x6e5d44,
+  });
+}
+
 /** Stanchion, who has the music end of the Eolian: a round, bearded man in
     green and black, with something of a stomach. */
 export function makeStanchion() {

@@ -34,7 +34,7 @@ the books talk about them, as near as can be told.
 | **The Great Stone Bridge** | Where the Great Stone Road crosses the canyon of the Omethi, between Imre and the University. One vast old arch. |
 | **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. |
 | **Severen** | The Maer's city, in the south of Vintas, built on a cliff in two tiers. |
-| **Trebon** | Hill-country mining town north of the road. The Mauthen farm is out past it. |
+| **Trebon** | Built. Iron and wheat, a hundred low board houses in a bowl in the hills north of the road, round a stone church with an iron wheel over its doors. The Mauthen farm is on Barrow Hill to the west. The game finds it in the week after the wedding: the wheel is still up and nobody will talk. |
 | **Levinshir** | A small town that minds its own business and should not have had to. |
 | **Haert** | In Ademre, high and cold. The Latantha school. |
 | **The Eld** | Old forest. Bandits in it, and worse things under it. |

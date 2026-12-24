@@ -27,6 +27,7 @@ const MARK = {
   wheel: `<circle r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`,
   university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
   bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
+  farm: `<path d="M-5 5 V-1 L0 -5.5 L5 -1 V5 Z" fill="#57483a" stroke="#3a2b1e" stroke-width="1.3"/>`,
   place: `<circle r="2.6" fill="#3a2b1e"/>`,
   you: `<path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/>`,
   road: `<path d="M-11 0H11" stroke="#e8dcc2" stroke-width="4.2"/><path d="M-11 0H11" stroke="#3e2e20" stroke-width="1.5"/>
@@ -46,6 +47,7 @@ const MAP_KEY = [
   ['town', 'Town'],
   ['university', 'The University'],
   ['bridge', 'Great Stone Bridge'],
+  ['farm', 'Burnt farm'],
   ['place', 'Named place'],
   ['road', 'Great Stone Road'],
   ['route', 'Your route'],
@@ -62,6 +64,7 @@ function mapNote(poi, f) {
       + (poi.size >= 4 && poi.y > 110 ? ' and a draccus' : '');
     case POI.INN: return 'Inn. Sleep, heal and save';
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
+    case POI.FARM: return 'A burnt farm on Barrow Hill. Nobody in Trebon will take you there';
     case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
     case POI.UNIVERSITY: return 'The four-plate door is under the Archives, through the doors that face the road. Behind Mains is a courtyard nobody uses';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
@@ -1771,6 +1774,10 @@ export class UI {
         put('university', 10);
         built.push([mx, my, 'THE UNIVERSITY', LABEL.univ, 10]);
       } else if (poi.kind === POI.BRIDGE) put('bridge', 6);
+      else if (poi.kind === POI.FARM) {
+        put('farm', 5);
+        built.push([mx, my, poi.name, LABEL.spot, 5]);
+      }
     }
     const [px, py] = toPx(...game.here);
     pin(px, py, 10);

@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, outsideDoors } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, outsideDoors, trodden, tended, wheatAt, trebonWood } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
 
@@ -671,7 +671,7 @@ export function makeGrass(scene, gradient) {
         const h = heightAt(x, z);
         if (h < 0.8) return;
         if (roadDist(x, z) < 6.0) return;      // the road is walked bare
-        if (townDist(x, z) < 4) return;        // nor does grass grow in a street
+        if (townDist(x, z) < 4 || trodden(x, z)) return;        // nor does grass grow in a street
         if (washAt(x, z) > 0.15 + hash2(cx * 29, cz * 23 + i, 41) * 0.5) return;   // nor in a washed-out gully
         const s = slopeAt(x, z, 2.0);
         if (s.steep > 0.22 + hash2(cx * 17 + i, cz * 19, 37) * 0.10) return;   // thins out as the soil does
@@ -683,13 +683,15 @@ export function makeGrass(scene, gradient) {
         const dry = hash2(cx * 5 + i, cz * 7 - i, 23);
         if (dry > 0.70) tint.lerp(DRY, (dry - 0.70) / 0.30 * 0.62);
         else if (dry < 0.20) tint.lerp(LUSH, (0.20 - dry) / 0.20 * 0.45);
+        const wheat = wheatAt(x, z) > 0.5;
+        if (wheat) tint.setRGB(1.42, 0.88, 0.86);              // over one, because the blade itself is green
         const v = 0.76 + hash2(cx + i, cz - i, 9) * 0.46;
         /* Height moves in broad swathes across the field, not per
            plant. That slow banding is most of what makes a meadow look
            like a meadow instead of a texture of identical clumps. */
         const swathe = 0.74 + (Math.sin(x * 0.047 + Math.cos(z * 0.031) * 1.7) * 0.5 + 0.5) * 0.52;
         const sw = 0.80 + hash2(cx * 3 + i, cz * 5, 19) * 0.55;
-        const sh = swathe * (0.80 + hash2(cx * 3 + i, cz * 5, 29) * 0.48);
+        const sh = wheat ? 1.05 + hash2(cx * 3 + i, cz * 5, 29) * 0.2 : swathe * (0.80 + hash2(cx * 3 + i, cz * 5, 29) * 0.48);
         /* And they are combed. A slow-turning direction field means
            neighbours lean together and the lean sweeps across the
            ground; fully random yaw is what reads as scattered litter. */
@@ -1573,10 +1575,10 @@ export function makeRocks(scene, gradient) {
         const z = cz * c + hash2(cx, cz + i, 911) * c;
         const h = heightAt(x, z);
         if (h < 1.4) continue;
-        if (townDist(x, z) < 2 || roadDist(x, z) < 8) continue;      // cleared for the streets and the road
+        if (townDist(x, z) < 2 || roadDist(x, z) < 8 || tended(x, z)) continue;      // cleared for the streets and the road
         const sl = slopeAt(x, z, 3).steep;
         if (sl > 0.62) continue;
-        const v = 0.8 + hash2(cx + i, cz - i, 1013) * 0.4;
+        const v = (0.8 + hash2(cx + i, cz - i, 1013) * 0.4) * (1 - 0.42 * trebonWood(x, z));     // the rock is dark round Trebon
         out.push({
           x, y: h - 0.35, z,
           rot: hash2(cx * 5, cz * 3 + i, 1021) * Math.PI * 2,
@@ -1898,7 +1900,7 @@ export function makeBushes(scene, gradient) {
           const h = heightAt(x, z);
           if (h < 1.6) continue;
           if (roadDist(x, z) < 8) continue;
-          if (townDist(x, z) < 6 || !outsideDoors(x, z)) continue;
+          if (townDist(x, z) < 6 || !outsideDoors(x, z) || tended(x, z)) continue;
           const sl = slopeAt(x, z, 2.5).steep;
           if (sl > 0.52) continue;
           const b = biomeAt(x, z, h, sl);
@@ -1929,7 +1931,7 @@ export function makeBushes(scene, gradient) {
               const a = hash2(Math.round(fx) + k * 11, Math.round(fz), 1201 + si) * Math.PI * 2;
               const x = fx + Math.cos(a) * (r + 0.7), z = fz + Math.sin(a) * (r + 0.7);
               const h = heightAt(x, z), sl = slopeAt(x, z, 2.5).steep;
-              if (h < 1.6 || sl > 0.52 || roadDist(x, z) < 8 || townDist(x, z) < 6) continue;
+              if (h < 1.6 || sl > 0.52 || roadDist(x, z) < 8 || townDist(x, z) < 6 || tended(x, z)) continue;
               if (!sp.biomes.includes(biomeAt(x, z, h, sl))) continue;
               if (hash2(Math.round(fx), Math.round(fz) + k, 1213 + si) > sp.weight(h) * 0.5) continue;
               const v = 0.84 + hash2(Math.round(fx) + k, Math.round(fz), 1217 + si) * 0.3;
