@@ -833,6 +833,17 @@ export class Score {
         this._voice(92, t + 0.08, 0.7, { type: 'sawtooth', vol: 0.018 * v, attack: 0.2, release: 0.3, slide: 1.35 });
         this._noiseHit(t + 0.95, 0.14, { vol: 0.14 * v, hp: 90, lp: 700 });
         break;
+      case 'cricket':
+        for (let i = 0; i < 3; i++) this._voice(4100 + Math.random() * 400, t + i * 0.055, 0.035, { type: 'triangle', vol: 0.020 * v, attack: 0.006, release: 0.02 });
+        break;
+      case 'drip':
+        this._voice(880 + Math.random() * 500, t, 0.07, { type: 'sine', vol: 0.05 * v, attack: 0.002, release: 0.06, slide: 1.7 });
+        break;
+      case 'iron':                               // a heavy grate, up and over
+        this._voice(138, t, 0.8, { type: 'sawtooth', vol: 0.02 * v, attack: 0.15, release: 0.4, slide: 1.25 });
+        this._noiseHit(t + 0.75, 0.2, { vol: 0.22 * v, hp: 200, lp: 2400 });
+        this._voice(310, t + 0.75, 0.5, { type: 'triangle', vol: 0.06 * v, attack: 0.001, release: 0.45 });
+        break;
       case 'door_stone':
         this._noiseHit(t, 1.25, { vol: 0.24 * v, hp: 50, lp: 420 });
         this._voice(46, t, 1.2, { type: 'triangle', vol: 0.12 * v, attack: 0.2, release: 0.5, slide: 0.85 });

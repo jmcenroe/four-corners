@@ -5,7 +5,8 @@
    ============================================================ */
 
 import { solid } from './look.js';
-import { boulderGeometry } from './flora.js';
+import { boulderGeometry, courtyardGreen } from './flora.js';
+import { COURT } from './world.js';
 import { makeFire } from './fire.js';
 import { Doors, stoneLeaf, carved, lampGlass } from './archives.js';
 
@@ -168,7 +169,7 @@ export function makeWaystone() {
    Delve entrance
    ============================================================ */
 export function makeDelve() {
-  // A way down into the Underthing: a stone arch over steps that go under the
+  // A way down into an old cellar: a stone arch over steps that go under the
   // hill, and a lamp someone lit a long time ago and never came back for.
   const g = new THREE.Group();
   const lights = [];
@@ -536,6 +537,9 @@ export function makeUniversity(tall, way = 0) {
   const blockers = [[0, PORCH - 4.6, 5.2, 4.6], [-3.1, PORCH + 0.45, 0.6, 0.6], [3.1, PORCH + 0.45, 0.6, 0.6]]
     .map(([x, z, hw, hd]) => solidBox(...out(x, z), hw, hd, way, 8));
 
+  const yard = courtyard(g, way + COURT.turn, stone, slate, pale);
+  blockers.push(...yard.blockers);
+
   // lamps along the ranges
   const beacons = [];
   for (const [lx, lz] of [[-16, 18], [16, 19], [-4, -23], [26, -8]]) {
@@ -545,13 +549,86 @@ export function makeUniversity(tall, way = 0) {
     beacons.push(l);
   }
 
-  g.userData = { malice: [], beam: lamp, beacons, blockers, night, entry, doors: out(0, PORCH + 1.4),
+  g.userData = { malice: [], beam: lamp, beacons, blockers, rounds: yard.rounds, grate: yard.grate, night, entry, doors: out(0, PORCH + 1.4),
     // the terrace spreads as it goes down, so how wide it is depends on where the ground meets it
     collide: y => 40 + Math.max(0, 8 - y) * 12 / 56 };
   return g;
 }
 
 
+
+/* A courtyard in Mains that was built all the way round and forgotten: three
+   ranges against the terrace, windows that are dark or shuttered, a hedge gone
+   hollow, a bench, an apple tree in one corner, and in the other an iron
+   grate a good deal older than the walls. One low arch goes in. */
+function courtyard(g, yaw, stone, slate, pale) {
+  const c = new THREE.Group(), iron = toon(0x2e2d2e), rust = toon(0x5e4030), oak = toon(0x5a4632), pane = glow(0x0c0f14), shut = toon(0x4c4436);
+  c.rotation.y = yaw; g.add(c);
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), at = (x, z) => [x * cs + z * sn, z * cs - x * sn], blockers = [], rounds = [];
+  const HIGH = 6.4, NEAR = 39, FAR = 53, ARCH = 4.4;
+  const stop = (x, z, hw, hd, hi) => blockers.push(solidBox(...at(x, z), hw, hd, yaw, hi));
+  const block = (x, z, w, d, lo, hi, solidToo = true) => { mesh(c, new THREE.BoxGeometry(w, hi - lo, d), stone, x, (lo + hi) / 2, z); if (solidToo) stop(x, z, w / 2, d / 2, hi); };
+  /* A roof with its ridge along the longer side. */
+  const roof = (x, z, w, d) => {
+    const turned = d > w, l = (turned ? d : w) + 0.5, half = (turned ? w : d) / 2 + 0.35, up = half * 0.85;
+    const s = new THREE.Shape(); s.moveTo(-half, 0); s.lineTo(half, 0); s.lineTo(0, up);
+    const m = mesh(c, new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false }).translate(0, 0, -l / 2), slate, x, HIGH, z);
+    m.rotation.y = turned ? 0 : PI / 2;
+  };
+  for (const e of [-1, 1]) { block(e * 10, (NEAR + FAR + 4) / 2, 4, FAR + 4 - NEAR, -FOOTING, HIGH); roof(e * 10, (NEAR + FAR + 4) / 2, 4, FAR + 4 - NEAR); }
+  block((-8 + ARCH - 1) / 2, FAR + 2, 8 + ARCH - 1, 4, -FOOTING, HIGH); block((8 + ARCH + 1) / 2, FAR + 2, 8 - ARCH - 1, 4, -FOOTING, HIGH);
+  block(ARCH, FAR + 2, 2, 4, 2.7, HIGH, false); roof(0, FAR + 2, 16, 4);
+  for (const z of [FAR - 0.06, FAR + 4.06]) { for (const e of [-1, 1]) mesh(c, new THREE.BoxGeometry(0.26, 2.7 + FOOTING, 0.2), pale, ARCH + e * 1.1, 1.35 - FOOTING / 2, z); mesh(c, new THREE.BoxGeometry(2.9, 0.36, 0.2), pale, ARCH, 2.84, z); }
+  // windows, looking in and looking out, and nobody at any of them
+  const window_ = (x, y, z, turn, dark) => {
+    const w = new THREE.Group(); w.position.set(x, y, z); w.rotation.y = turn; c.add(w);
+    mesh(w, new THREE.PlaneGeometry(0.95, 1.5), dark ? pane : shut, 0, 0, 0.05).castShadow = false;
+    mesh(w, new THREE.BoxGeometry(1.3, 0.16, 0.2), pale, 0, -0.84, 0.05); mesh(w, new THREE.BoxGeometry(1.3, 0.2, 0.14), pale, 0, 0.86, 0.04);
+    for (const e of [-1, 1]) mesh(w, new THREE.BoxGeometry(0.16, 1.6, 0.12), pale, e * 0.56, 0, 0.03);
+    mesh(w, new THREE.BoxGeometry(dark ? 0.05 : 0.04, 1.5, 0.04), dark ? pale : iron, 0, 0, 0.07);
+  };
+  for (const y of [1.75, 4.7]) {
+    for (const z of [44.6, 47.8, 51]) for (const e of [-1, 1]) { window_(e * 8, y, z, -e * PI / 2, (z * 10 + y * 4 | 0) % 3 > 0); window_(e * 12, y, z, e * PI / 2, (z * 10 + y * 7 | 0) % 3 > 0); }
+    for (const x of [-6, -2.8, 0.4]) { window_(x, y, FAR, PI, (x * 10 + y | 0) % 3 !== 0); window_(x, y, FAR + 4, 0, true); }
+  }
+  // the grate, on a kerb of older stone, with something cut in every bar
+  const [GX, GZ] = COURT.grate;
+  for (const [x, z, w, d] of [[0, -1.05, 2.5, 0.4], [0, 1.05, 2.5, 0.4], [-1.05, 0, 0.4, 1.7], [1.05, 0, 0.4, 1.7]]) mesh(c, new THREE.BoxGeometry(w, 0.7, d), pale, GX + x, -0.17, GZ + z).userData.tread = true;
+  mesh(c, new THREE.PlaneGeometry(1.75, 1.75).rotateX(-PI / 2), glow(0x040506), GX, 0.06, GZ).castShadow = false;
+  for (let i = -3; i <= 3; i++) {
+    mesh(c, new THREE.BoxGeometry(0.1, 0.1, 1.8), iron, GX + i * 0.25, 0.17, GZ);
+    for (let k = -2; k <= 2; k++) mesh(c, new THREE.BoxGeometry(0.025, 0.012, k & 1 ? 0.12 : 0.05), rust, GX + i * 0.25, 0.222, GZ + k * 0.33 + i * 0.03).castShadow = false;
+  }
+  for (const z of [-0.55, 0.55]) mesh(c, new THREE.BoxGeometry(1.8, 0.08, 0.1), iron, GX, 0.13, GZ + z);
+  for (const e of [-0.6, 0.6]) mesh(c, new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8).rotateX(PI / 2), iron, GX + 0.95, 0.2, GZ + e);
+  // a bench nobody has sat on lately
+  for (const e of [-0.75, 0.75]) mesh(c, new THREE.BoxGeometry(0.3, 1.0, 0.42), stone, -1.4 + e, -0.08, 51.6);
+  mesh(c, new THREE.BoxGeometry(2.1, 0.12, 0.5), pale, -1.4, 0.47, 51.6); stop(-1.4, 51.6, 1.05, 0.25, 0.6);
+  // the hedge has a hollow in the middle of it, big enough to sit in
+  const hedge = [];
+  for (let i = 0; i < 9; i++) if (i !== 4 && i !== 5) hedge.push([-6.9 + (i % 2) * 0.35, 43.4 + i * 0.62, 1.5 + (i * 7 % 4) * 0.12, i * 1.9]);
+  for (let i = 0; i < 6; i++) hedge.push([-5.6 + i * 0.95, 43.2 + (i % 2) * 0.3, 1.45 + (i * 5 % 4) * 0.12, i * 2.3]);
+  for (const [x, z, s] of hedge) rounds.push([...at(x, z), s * 0.42]);
+  /* It is seen from half a mile off, so all of one stone is one draw. */
+  c.updateMatrixWorld(true);
+  const back = c.matrixWorld.clone().invert(), kinds = new Map();
+  c.traverse(o => { if (o.isMesh && !o.userData.tread) kinds.set(o.material, [...(kinds.get(o.material) || []), o]); });
+  for (const [mat, list] of kinds) {
+    const P = [], N = [], U = [];
+    for (const o of list) {
+      const k = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(back.clone().multiply(o.matrixWorld));
+      for (const [to, name] of [[P, 'position'], [N, 'normal'], [U, 'uv']]) for (const v of k.attributes[name].array) to.push(v);
+      o.removeFromParent();
+    }
+    const b = new THREE.BufferGeometry();
+    for (const [name, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) b.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
+    mesh(c, b, mat);
+  }
+  for (const o of [...c.children]) if (o.isGroup && !o.children.length) c.remove(o);
+  const tree = [-5.3, 50.6];
+  c.add(courtyardGreen(...tree, hedge)); rounds.push([...at(...tree), 0.34]);
+  return { blockers, rounds, grate: at(GX, GZ) };
+}
 
 /* ============================================================
    Delve interiors

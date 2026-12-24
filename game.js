@@ -51,6 +51,8 @@ import { makeTown } from './town.js';
 import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
 import { pushFromRound, nearestOn } from './solids.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
+import { Under } from './under.js';
+import { nameOf } from './warren.js';
 import { Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Wreck, Pieces } from './wreck.js';
@@ -237,6 +239,8 @@ const FOLK_LINES = {
     'Naming is not a subject. It is a thing that occasionally happens to you.',
     'There is a door down in the Archives with four copper plates on it.',
     'Nobody has opened it. Not the Chancellor. Not anyone.',
+    'There is a courtyard in Mains with an apple tree in it, and no door to it from inside. You have to walk round.',
+    'Somebody lives under this place. I left half a loaf on the grate and in the morning there was a button.',
     'I spent a term reading about the Amyr and came out knowing less.',
     'Sympathy is just believing two things at once. The trick is the believing.',
     'If you have Alar you have everything. I have about half of one.',
@@ -390,14 +394,14 @@ const BUMP_LINES = {
   ],
 };
 
-/* The Underthing: the drowned architecture under the University, which
-   is what a delve is here. */
-const UNDERTHING = [
-  ['THE DOWNINGS', 'WATER SOMEWHERE BELOW, AND NO WAY TO IT'],
-  ['THROUGHBOTTOM', 'SOMETHING DOWN HERE STILL TURNS'],
-  ['THE MANTLE', 'THE WEIGHT OF THE WHOLE UNIVERSITY'],
-  ['CANDLEBEAR', 'A CRACK, AND COLD AIR COMING THROUGH IT'],
-  ['THE BELOWS', 'OLDER THAN THE SCHOOL ABOVE IT'],
+/* What the holes in the hills are called when you are down one. The
+   Underthing is a place of its own, under the University: see warren.js. */
+const DELVES = [
+  ['A DRY WELL', 'WATER SOMEWHERE BELOW, AND NO WAY TO IT'],
+  ['AN OLD CELLAR', 'SOMEBODY LEFT IN A HURRY, LONG AGO'],
+  ['A LOW VAULT', 'THE WHOLE HILL IS RESTING ON IT'],
+  ['A CRACKED ROOM', 'A CRACK, AND COLD AIR COMING THROUGH IT'],
+  ['A DEEP PLACE', 'OLDER THAN THE ROAD ABOVE IT'],
 ];
 
 /* Seven of them, and nobody who talks about them lives where they can be
@@ -2803,7 +2807,7 @@ export class Game {
 
     /* Where he is asked to go, and where he goes: round whatever is in the
        way, and back onto the line he was given once he is past it. */
-    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && this.inArchive);
+    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder));
     p.skirtT = Math.max(0, (p.skirtT || 0) - dt);
     if (dir && p.state !== 'climb') {
       p.askYaw = Math.atan2(dir.x, dir.z);
@@ -4458,6 +4462,7 @@ export class Game {
         } else if (away < 30) this._toldDoors = true;
         /* The stone doors swing in, and he goes through once they are open.
            They close behind him, and on anybody who thinks better of it. */
+        this.grateInteraction(node);
         if (away > 7) u.entry.want = 0;
         u.entry.tick(dt);
         if (u.entry.want && u.entry.ajar === 1) this.enterDelve(node);
@@ -5482,6 +5487,7 @@ export class Game {
      ============================================================ */
   enterDelve(node) {
     const poi = node.poi, archive = this.inArchive = poi.kind === POI.UNIVERSITY;
+    this.inUnder = false;
     this.delveId = poi.id;
     this.delveDone = !!this.f.delves[poi.id];
     this.audio.sfx('warp');
@@ -5504,8 +5510,8 @@ export class Game {
       this.delvePuzzleDone = !pieces.barrier && !pieces.crackedWall && !pieces.combat;
     }
     if (archive) this.ui.bigTitle('THE ARCHIVES', 'EVERY BOOK THERE IS, OR NEARLY');
-    else this.ui.bigTitle(UNDERTHING[poi.variant % UNDERTHING.length][0],
-      UNDERTHING[poi.variant % UNDERTHING.length][1]);
+    else this.ui.bigTitle(DELVES[poi.variant % DELVES.length][0],
+      DELVES[poi.variant % DELVES.length][1]);
   }
 
   /** Whoever is about when he goes down stays up there, and stands still
@@ -5535,6 +5541,7 @@ export class Game {
     if (!room) return;
     if (this.indoors) { this.updateRoom(dt); return; }
     if (this.inArchive) { this.updateArchive(dt); return; }
+    if (this.inUnder) { this.updateUnder(dt); return; }
     const pieces = room.userData.pieces;
     // rolling ball onto the plate
     for (const b of pieces.balls) {
@@ -5583,6 +5590,7 @@ export class Game {
     if (this.indoors) { this.roomInteractions(); return; }
     const p = this.p, inp = this.input;
     if (this.inArchive) { this.archiveInteractions(); return; }
+    if (this.inUnder) { this.underInteractions(); return; }
     const altarD = Math.hypot(p.x - 0, p.z + 9.5);
     if (altarD < 4.2 && this.delvePuzzleDone) {
       if (this.f.delves[this.delveId]) {
@@ -5609,7 +5617,9 @@ export class Game {
   exitDelve(silent) {
     const venue = this.indoors;
     if (venue) this.shutRoom();
-    if (this.inArchive && !venue) { this.undressRoom(); this.ui.clearSpeech(); }
+    const below = this.inUnder && !venue;
+    this.inUnder = false;
+    if ((this.inArchive || below) && !venue) { this.undressRoom(); this.ui.clearSpeech(); }
     this.mode = null;
     this.delveScene.remove(this.player);
     this.scene.add(this.player);
@@ -5623,7 +5633,7 @@ export class Game {
     this.delveGuard = null;
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
-    if (node && node.obj.userData.entry) { node.obj.userData.entry.put(1); node.obj.userData.entry.want = 0; }      // and they swing to behind him
+    if (node && node.obj.userData.entry && !below) { node.obj.userData.entry.put(1); node.obj.userData.entry.want = 0; }      // and they swing to behind him
     const [x, z] = this.savedOverworldPos || [START.x, START.z];
     // where he was standing when he went down, with the way in behind him
     [this.p.x, this.p.z] = this.standingGround(x, z);
@@ -5631,7 +5641,7 @@ export class Game {
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
-    if (!silent) { this.audio.sfx(venue ? 'door' : this.inArchive ? 'door_stone' : 'warp'); this.ui.flash(venue ? '#140c06' : '#e8c89a', 0.7); }
+    if (!silent) { this.audio.sfx(venue ? 'door' : below ? 'iron' : this.inArchive ? 'door_stone' : 'warp'); this.ui.flash(venue ? '#140c06' : '#e8c89a', 0.7); }
     this.audio.setMood(this.sky.isNight ? 'night' : 'field');
     this.terrain.prime(this.p.x, this.p.z);
     if (venue) this.p.yaw = venue.yaw;
@@ -5660,11 +5670,12 @@ export class Game {
   get weaponName() { return WEAPONS[this.f.weapon].name; }
   get regionName() {
     if (this.indoors) return this.indoors.name;
+    if (this.mode === 'delve' && this.inUnder) return nameOf(this.p.x, this.p.z);
     if (this.mode === 'delve' && this.inArchive) return (archiveRoom(this.p.x, this.p.z) || { name: 'THE ARCHIVES' }).name;
     return placeNameAt(...this.here, this.pois);
   }
 }
 
-Object.assign(Game.prototype, Bounds, Wreck, Indoors, Archive);
+Object.assign(Game.prototype, Bounds, Wreck, Indoors, Archive, Under);
 
 export { WEAPONS, ENEMY_STATS };

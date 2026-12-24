@@ -1469,6 +1469,42 @@ export function makeTrees(scene, gradient) {
   };
 }
 
+/* One old apple tree, leaning, wider than it is high. It is not a kind that
+   grows about the country: there is one of it, in the courtyard in Mains. */
+function apple() {
+  const parts = [], trunk = [[0, -0.3, 0], [0.12, 0.7, 0.05], [0.42, 1.5, 0.12], [0.62, 2.3, 0.1]], bark = 0x6e6256;
+  parts.push(tube(trunk, 0.26, 0.15, 8, bark));
+  [[2.3, 3.5, 0.6], [-1.3, 3.3, 1.2], [0.2, 4.2, -1.5], [1.2, 4.5, 1.4]].forEach((to, i) => {
+    const bough = limbPath(trunk[2 + (i & 1)], to, 0.3, 4, rng(0xa9 + i), 0.3);
+    parts.push(tube(bough, 0.12, 0.04, 5, bark));
+    crown(parts, false, { seed: 0xa17 + i * 53, trunk: bough, lo: 2.3, hi: to[1] + 0.5, clumps: 8, cards: 5, size: 1.15, barkHex: bark, bough: 0.03, rise: 0.5,
+      shape: t => 1.45 * Math.sin(Math.PI * (0.22 + t * 0.6)), hexes: [0x6f8f42, 0x7f9c4a, 0x638238] });
+    crown(parts, false, { seed: 0xa71 + i * 53, trunk: bough, lo: 2.2, hi: to[1], clumps: 5, cards: 2, size: 0.40, q: 'berry', barkHex: 0, bough: 0,
+      shape: () => 1.4, inner: 0.8, fruit: 1, hexes: [0xffffff] });
+  });
+  return treeOf(parts, 0.55);
+}
+const APPLE_YEAR = { summer: 0x6f8f42, late: 0.03, hold: 0.04, spring: 0xb8cc78, autumn: [0xc8963a, 0xa8702c] };
+
+/** What grows in the courtyard: the apple tree at (x, z), and a hedge along
+    `hedge`, [x, z, size, turn] each. Two draws, in the same set of programs
+    as the wood outside. */
+export function courtyardGreen(x, z, hedge) {
+  const g = new THREE.Group(), M = new THREE.Matrix4(), size = new THREE.Vector3();
+  const stand = (geo, mat, list) => {
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([px, pz, s, turn], i) => { M.makeRotationY(turn).scale(size.set(s, s, s)).setPosition(px, -0.08, pz); m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(1, 1, 1)); });
+    m.frustumCulled = false; m.userData.noOutline = true;
+    g.add(m);
+    return m;
+  };
+  const leaf = wind => surfaceRaw({ vertexColors: true, kind: 'foliage', side: THREE.DoubleSide }, m => wind(m));
+  const t = stand(apple(), leaf(m => throughTheYear(dress(m, { pivot: 2.0, amount: 0.22, height: 4.0, sharpness: 1.3 }), APPLE_YEAR)), [[x, z, 1, 0.4]]);
+  t.customDepthMaterial = throughTheYear(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide }), APPLE_YEAR);
+  stand(SHRUBS[0].make(), leaf(m => dress(m, { pivot: 0.15, amount: 0.12, height: 0.9, sharpness: 1.2 })), hedge);
+  return g;
+}
+
 /* ============================================================
    Rocks and bushes
    ============================================================ */

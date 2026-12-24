@@ -75,6 +75,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |
 | `masonry.js` | the town surfaces, and the builder that merges them |
 | `props.js` | waystones, delves, the University, chests, effects |
+| `warren.js` | the plan of the Underthing as numbers: rooms, passages, stairs, floors |
+| `under.js` | the Underthing built from that plan, Auri, and going in and out |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
@@ -87,8 +89,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 
 Plus `LORE.md` — the setting, and the reading of *The Doors of Stone*
 that the waystones, the signs and the four-plate door are built on —
-and `NEXT.md`, the roadmap: the economy, a connected
-Underthing, towns worth stopping in, seasons, and making
+and `NEXT.md`, the roadmap: the economy,
+towns worth stopping in, seasons, and making
 it playable on a phone.
 
 ## Decisions worth knowing
@@ -339,6 +341,24 @@ it playable on a phone.
   between them.
   Five real lights follow him (`lendLamps`) for the people. What is not
   `Mason` work is not baked, so it is given a darker colour by hand.
+- **The Underthing is one room as far as the game knows.** `mode` is 'delve',
+  `inUnder` says which. `warren.js` holds the plan with no drawing in it, so
+  `checks/under.test.mjs` can walk it: every passage meets its walls, nothing
+  overlaps, every find can be reached and he can get back up. Change the plan
+  there and `under.js` follows, holes and all.
+- **Nothing in it is hostile, and a fall never kills.** J: "Nothing hostile for
+  now." A crack in Vaults costs half a heart, never the last one, and puts him
+  back on the edge he left. No weapons, as in the Archives.
+- **Nothing in Throughbottom turns, and its canal is dry.** That is the book.
+  The wheel lies on its side.
+- **`userData.levels`** tells `gatherSolids` that floors lie over one another, as
+  `indoors` does. The three stairs are why; `underFloor` is asked with a height.
+- **`shell` in `under.js` is what the lens asks about.** Vaulted tunnels are thin
+  strips, and the camera ignores a triangle under half a square metre.
+- **The courtyard in Mains is `COURT` in `world.js`**, set by its bearing from the
+  Archives' porch. Plants and grass read it, so move it there and nowhere else.
+- **Auri stands by the owl until you have met, then in Mantle.** She moves only when
+  he is over 24 m off. `f.under` keeps finds, gifts, the key and the last door.
 - **Nobody follows him underground.** `leaveAbove` sets the enemies and
   arrows of the surface aside until `exitDelve`. Left in `game.enemies` they
   were clamped inside the room's walls, undrawn, and killed him unseen.

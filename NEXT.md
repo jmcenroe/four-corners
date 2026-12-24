@@ -67,28 +67,20 @@ this it was a round island with the places in roughly the right relation.
 
 ---
 
-## 3. An interconnected Underthing
+## 3. An interconnected Underthing — done
 
-**Today:** `POI.DELVE` scatters standalone rooms. Entering one swaps to
-`delveScene` with a single `makeDelveRoom`; `UNDERTHING` in `game.js` is
-a table of five names used only for the entry title. There is no
-topology — every delve is the same room with a different caption.
+One connected place under the University, entered by a grate in a courtyard
+in Mains and by a small door in the oldest of the Stacks. `warren.js` is the
+plan, `under.js` builds it and has Auri in it. See `CLAUDE.md`.
 
-**Wanted:** one network under the University that you can move through:
-Downings, Belows, Throughbottom, the Mantle, Candlebear, and the rest,
-connected, with the way between them meaning something.
+**Still open:**
 
-**Where it lands:** a new module is probably right — `under.js` — with
-`game.js` keeping the mode switch. `props.js` `makeDelveRoom` becomes a
-room builder taking a shape and exits.
-
-**Worth knowing:**
-- The delve scene is a separate `THREE.Scene` with its own lighting and
-  a hard ±11.6 m movement clamp in `moveWithCollision`. A connected
-  network breaks that assumption — decide early whether rooms stream
-  into one scene or swap.
-- Auri belongs down here, and she is the one character who should know
-  the shape of it.
+- **Nothing hostile lives there.** J: "Nothing hostile for now."
+- **Auri's lines are Claude's**, and J has not passed them yet.
+- **The delves in the hills are still one room each**, with plain names now.
+- **Rooms the book names and the game does not have:** Tenners, Delving, Belows
+  as a place apart from Billows, Candlebear.
+- **Not checked:** the sound, a real phone, a real graphics card.
 
 ---
 

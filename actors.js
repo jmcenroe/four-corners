@@ -621,6 +621,50 @@ export function makeStudent(kind = 0) {
   });
 }
 
+let WISPS = null;
+/** Single hairs, top to bottom, that repeat across. */
+function wisps() {
+  if (WISPS) return WISPS;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  let s = 77;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 150; i++) {
+    const at = rnd() * 256, bend = (rnd() - 0.5) * 60, to = 120 + rnd() * 130, light = 200 + rnd() * 55 | 0;
+    x.strokeStyle = `rgba(${light},${light},${light},${0.25 + rnd() * 0.4})`; x.lineWidth = 0.6 + rnd() * 0.9;
+    for (const o of [-256, 0, 256]) { x.beginPath(); x.moveTo(at + o, 0); x.bezierCurveTo(at + o + bend, to * 0.35, at + o - bend, to * 0.7, at + o + bend * 0.5, to); x.stroke(); }
+  }
+  WISPS = new THREE.CanvasTexture(c); WISPS.wrapS = THREE.RepeatWrapping; WISPS.anisotropy = 4;
+  return WISPS;
+}
+/** Auri: small and thin, barefoot and bare-armed in what is left of a dress,
+    with fine fair hair that floats round her rather than hanging. */
+export function makeAuri() {
+  const SKIN_A = 0xe2b898, DRESS = 0x74827e, HAIR = 0xd8ba78;
+  const rig = enemyBody(DRESS, {
+    ...FOLK_FRAME, waist: 0.112, chest: 0.142, shoulderX: 0.142, armR: 0.042, legR: 0.060, neckR: 0.044, stance: 0.070, headR: 0.138, height: 1.46,
+    skirt: 1.02, skinTone: SKIN_A, eyeIris: 0x5f9aa8, pants: SKIN_A, boot: SKIN_A, sleeve: SKIN_A, cuff: SKIN_A, belt: 0x6e7c78, trim: 0xa8b6b0,
+    hair: HAIR, hairStyle: 'long', hairBody: 1.25, browColor: 0xc8ac74,
+  });
+  /* The rest of her hair: so fine that the air holds it up. Cards of single
+     strands stand off her head all round but the front, and fall past her
+     shoulders. */
+  const P = [], N = [], U = [], n = 13;
+  for (let i = 0; i < n * 2; i++) {
+    const outer = i >= n, a = 0.75 + (i % n + (outer ? 0.5 : 0)) / n * (Math.PI * 2 - 1.5), x = Math.sin(a), z = Math.cos(a), w = outer ? 0.12 : 0.10;
+    const row = (outer ? [[0.06, 0.25], [0.20, 0.17], [0.235, -0.02], [0.20, -0.27]] : [[0.04, 0.235], [0.165, 0.15], [0.19, -0.04], [0.15, -0.32]]).map(([r, y]) => [x * r, 0.055 + y, z * r - 0.02]);
+    for (let k = 0; k < 3; k++) for (const [q, e] of [[k + 1, -1], [k + 1, 1], [k, 1], [k + 1, -1], [k, 1], [k, -1]]) {
+      const p = row[q]; P.push(p[0] + z * w * e, p[1], p[2] - x * w * e); N.push(x * 0.8, 0.6, z * 0.8); U.push((i * 0.37 + (e + 1) / 2) , 1 - q / 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  const cloud = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: wisps(), color: 0xffecb8, emissive: 0x4a3c20, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+  cloud.userData.noOutline = true;
+  rig.userData.head.add(cloud);
+  return rig;
+}
+
 /* ============================================================
    Horses, carts and coaches
 
