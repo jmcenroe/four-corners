@@ -1,5 +1,5 @@
 /* ============================================================
-   TOWNS — five of them, authored, and no two built alike.
+   TOWNS — six of them, authored, and no two built alike.
 
    TARBEAN   a port. Tall houses leaning out over the street, tarred
              board and grey plaster by the water, brick and timber up
@@ -12,6 +12,8 @@
    IMRE      the city of the arts. No wall round it: painted plaster, brown
              tile, more glass than anywhere, and one short street from the
              road into a cobbled court with the Eolian across the end.
+   TREBON    low board houses and dirt streets round the iron-wheel church.
+             It and the Mauthen farm are laid out in `trebon.js`.
 
    Every plan keeps the same promises: each building sits on the ground
    under it with a plinth down into it, every solid thing puts a box in
@@ -21,6 +23,7 @@
 
 import { Mason, L, townFloor } from './masonry.js';
 import { landAt, SHEER, flightEnds } from './world.js';
+import { trebonPlan, farmPlan } from './trebon.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -480,6 +483,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
             for (let i = 0; i < k; i++) {
               const wx = (i + 0.5 - k / 2) * (len - 0.5) / k + (S.stone ? 0 : span(-0.12, 0.12)), wy = (first ? 0.98 : 0.86);
               if (o.shop && first && what === 'front') continue;
+              if (o.bare && what === 'front' && Math.abs(wx) < o.bare + ww / 2) continue;      // kept for something hung there
               if (holes.some(q => Math.abs(q.x - wx) < (q.w + ww) / 2 + 0.36)) continue;
               if (what !== 'front' && some(0.25)) continue;
               holes.push({ x: wx, y: wy, w: ww, h: Math.min(wh, h - wy - (arch ? 0.8 : 0.42)), deep: 0.16, arch });
@@ -513,7 +517,14 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
       // the roof, and whatever fills the ends of it
       const gw = gable ? w : dTop, rl = gable ? dTop : w, hip = o.hip ?? (S.hipped || 0);
-      m.at(0, 0, zTop, gable ? -PI / 2 : 0, () => {
+      if (o.flat) {                                      // leads, and a parapet round them
+        top = eave + 0.55;
+        m.quad([-w / 2, eave, d / 2], [w / 2, eave, d / 2], [w / 2, eave, -d / 2], [-w / 2, eave, -d / 2], L.FLAG, tint, { sh: 0.85 });
+        for (const e of [-1, 1]) {
+          m.box(0, eave + 0.2, e * (d / 2 - 0.12), w + 0.1, 0.62, 0.34, wall[0], wall[1], { skip: 'd' }); m.box(e * (w / 2 - 0.12), eave + 0.2, 0, 0.34, 0.62, d + 0.1, wall[0], wall[1], { skip: 'd' });
+          m.as('trim', () => { m.box(0, eave + 0.55, e * (d / 2 - 0.12), w + 0.3, 0.12, 0.5, L.ASHLAR, S.quoin); m.box(e * (w / 2 - 0.12), eave + 0.55, 0, 0.5, 0.12, d + 0.3, L.ASHLAR, S.quoin); });
+        }
+      } else m.at(0, 0, zTop, gable ? -PI / 2 : 0, () => {
         const q = Math.min(1, 6.4 / gw), R = roof(S, rl, gw, eave, tint, { hip, pitch: S.roof.pitch * q, verge: o.verge ?? (S.timber ? 0.26 : 0.14), over: gable ? 0.24 : undefined });
         top = eave + R.rise;
         if (S.quoin || S.stone) m.as('trim', () => { for (const e of [-1, 1]) m.box(0, eave - 0.1, e * (gw / 2 + 0.06), rl, 0.24, 0.24, L.ASHLAR, S.quoin, { skip: 'lr' }); });
@@ -1326,6 +1337,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       const rut = Math.exp(-Math.pow((Math.abs(x) - 0.95) / 0.5, 2));
       return { edge: e, stone: -1, lay: L.COBBLE, tint: mix(0xc8b490, 0x9a8464, rut * 0.5) };
     });
+
+  } else if (plan === 'bowl' || plan === 'farm') {
+    (plan === 'farm' ? farmPlan : trebonPlan)({ m, at, stand, house, block, frail, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
+      shopfront, clutter, opens, wheel, archStones, floorOf, ramp, chimney });
 
   } else if (plan === 'wayside') {
     /* AN INN ON THE ROAD, by itself, with a stable lean-to at one end: stone

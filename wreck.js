@@ -32,6 +32,7 @@ export const KINDS = {
   barrel: { bits: 'plank', n: 14, tints: WOOD, sound: 'smash_wood', hard: 5, coin: 0.22, heart: 0.12, tonic: 0.04 },
   crate: { bits: 'plank', n: 16, tints: WOOD, sound: 'smash_wood', hard: 5, coin: 0.28, heart: 0.08, tonic: 0.05 },
   sack: { bits: 'chaff', n: 18, tints: [0xbfa880, 0xd8c48a, 0xa89878], sound: 'cut', coin: 0.06, heart: 0.25 },
+  shamble: { bits: 'chaff', n: 34, tints: [0xc8a862, 0xd8bc74, 0x8a7a5c], sound: 'cut' },
   bench: { bits: 'plank', n: 8, tints: WOOD, sound: 'smash_wood', hard: 5 },
   logs: { bits: 'plank', n: 16, tints: [0xcaa878, 0x8a6c4c, 0xd4b488], sound: 'smash_wood', hard: 14 },
   cart: { bits: 'plank', n: 26, tints: WOOD, sound: 'smash_wood', hard: 16, coin: 0.5, heart: 0.15 },

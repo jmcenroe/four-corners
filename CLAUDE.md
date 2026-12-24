@@ -68,8 +68,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
 | `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
-| `town.js` | the five towns and the wayside inn: houses, walls, shops, doors that open, plans |
-| `rooms.js` | the insides: the Eolian, the playhouse and seven kinds of taproom, each one built whole |
+| `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
+| `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
+| `rooms.js` | the insides: the Eolian, the playhouse and eight kinds of taproom, each one built whole |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `instruments.js` | the fiddle, lute and flute, and how a body holds each |
 | `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |
@@ -254,6 +255,24 @@ it playable on a phone.
   between the bridge and the town, and small places keep 14 m from any
   greystone. `LAMPS` gives the court its reddish sympathy lamps, `CROWDS` its
   players. The outside stair at the butcher's is solid, not climbed.
+- **Trebon is the week after the wedding, before the draccus.** So the wheel is
+  still on the church, the farm is burnt, the harvest fire is stacked and unlit,
+  and the shamble-men are still at the doors. Nobody there says what happened.
+  Its facts come from chapters 71 to 73 and 80 to 82; the words are ours.
+- **Its bowl is made.** `trebonHills` raises a rim round the town, Barrow Hill
+  under the farm and a bald knoll under the greystone. `TREBON` in `world.js`
+  holds all the places. It runs twice like everything in `levelled`.
+- **`TRACKS` are not `ROADS`.** Bare earth one cart wide: no grading, no paving,
+  no traffic, and not on the map, because J's map has no road there. The first
+  three of `STREETS` in `trebon.js` end where they begin.
+- **Trebon's houses are walked into place**: down both sides of each street, a
+  house wherever one fits. Move a street and the houses follow. `lots` keeps
+  them off the church, the hall, the inn, the shops and each other.
+- **`bare` and `flat` in `house`** keep a front clear of windows for something
+  hung there, and give it leads and a parapet in place of a roof.
+- **The farm is a prop laid by `makeTown`** and kept in `game.towns`, so it is
+  built at load. The walls are `burnt` sheets that can be bent, with soot
+  worked out from the holes.
 - **The Eolian is a round hall, not a mansion.** J pictured it like the
   playhouse. The book gives no outside, only the room: a round stage with
   galleries circling it on three levels. So `musicHall` is twelve sides, the

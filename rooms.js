@@ -620,6 +620,7 @@ const INNS = {
   atur: { w: 13, d: 10.5, wall: [L.PLASTER, 0xecdfc0], low: [L.ASHLAR, 0xd0bf98], floor: [L.FLAG, 0xb8a684], hearth: [L.ASHLAR, 0xd6c8a8], bar: 0x7a5a3a, boards: 2, tables: 3, arches: true, music: true },
   severen: { w: 13, d: 10.5, wall: [L.PLASTER, 0xeee8da], low: [L.PLANK, 0x54688a], floor: [L.FLAG, 0x9a9a96], hearth: [L.ASHLAR, 0xd8d4c8], bar: 0x6a4a3a, boards: 1, tables: 5, banners: [0x3a5cae, 0xf0e6cc], music: true },
   imre: { w: 13, d: 10.5, wall: [L.PLASTER, 0xc6d2ba], low: [L.PLANK, 0x7a4a34], floor: [L.PLANK, 0xa07c56], hearth: [L.BRICK, 0xa86c54], bar: MAHOGANY, boards: 1, tables: 5, lutes: true, music: true },
+  trebon: { w: 13, d: 10.5, wall: [L.PLASTER, 0xe2d6bc], low: [L.PLANK, 0x6a523c], floor: [L.PLANK, 0x86694c], hearth: [L.RUBBLE, 0x7c7872], bar: 0x6a4e36, boards: 2, tables: 4 },
 };
 export const INN_KINDS = Object.keys(INNS);
 

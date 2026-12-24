@@ -243,6 +243,29 @@ export function checkLand(seed) {
       for (let z = 40; z < 64; z += 2) assert.ok(Math.abs(h(0, z + 2) - h(0, z)) < 0.5, `a step in the street ${z} m out`);
     });
 
+    await t.test('Trebon lies in a bowl, with the farm on its hill and tracks that can be walked', () => {
+      const T = W.TREBON, town = W.TOWNS.find(q => q.name === 'TREBON'), floor = W.heightAt(T.x, T.z);
+      assert.deepEqual([town.x, town.z], [T.x, T.z]);
+      for (let x = -54; x <= 54; x += 6) for (let z = -54; z <= 54; z += 6) {
+        assert.ok(Math.abs(W.heightAt(T.x + x, T.z + z) - floor) < 1.6, `the floor of the town is not flat at ${x}, ${z}`);
+      }
+      let above = 0;
+      for (let a = 0; a < 48; a++) if (Math.max(...[110, 125, 140].map(r => W.heightAt(T.x + Math.sin(a * Math.PI / 24) * r, T.z + Math.cos(a * Math.PI / 24) * r))) > floor + 4) above++;
+      assert.ok(above >= 34, `only ${above} of 48 bearings have a rim`);
+      const farm = pois.find(p => p.kind === W.POI.FARM);
+      assert.ok(farm && farm.y > floor + 8, 'the farm is not on a hill');
+      for (let a = 0; a < 12; a++) assert.ok(Math.abs(W.heightAt(farm.x + Math.sin(a) * 18, farm.z + Math.cos(a) * 18) - farm.y) < 1.5, 'the yard is not level');
+      assert.ok(!pois.some(p => p !== farm && Math.hypot(p.x - farm.x, p.z - farm.z) < 26), 'something else is in the yard');
+      W.TRACKS.forEach(({ line }, k) => {
+        assert.ok(Math.max(Math.abs(line[0][0] - T.x), Math.abs(line[0][1] - T.z)) < 61, `track ${k} does not begin in the town`);
+        for (let i = 1; i < line.length; i++) {
+          const [ax, az] = line[i - 1], [bx, bz] = line[i], h = W.heightAt(bx, bz), g = Math.abs(h - W.heightAt(ax, az)) / Math.hypot(bx - ax, bz - az);
+          assert.ok(h > W.WORLD.seaLevel + 1, `track ${k} is under water`);
+          assert.ok(g < 0.55, `track ${k} climbs ${g.toFixed(2)}`);
+        }
+      });
+    });
+
     await t.test('the road is one a cart can take, and meets Tarbean, Atur and Imre level', () => {
       let worst = 0;
       for (let s = 0; s + 10 < W.ROAD_LENGTH; s += 10) {
