@@ -81,6 +81,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `props.js` | waystones, delves, the University, chests, effects |
 | `warren.js` | the plan of the Underthing as numbers: rooms, passages, stairs, floors |
 | `under.js` | the Underthing built from that plan, Auri, and going in and out |
+| `undermap.js` | the map of the Underthing, drawn from that plan as he walks it |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
@@ -395,6 +396,15 @@ it playable on a phone.
   `checks/under.test.mjs` can walk it: every passage meets its walls, nothing
   overlaps, every find can be reached and he can get back up. Change the plan
   there and `under.js` follows, holes and all.
+- **The Underthing has its own map**, J's word: it was easy to get lost. Down there
+  Tab and the mini map open it, on the same screen as the big map, and `mapGround`
+  says what ground the sheet covers. `undermap.js` draws it from `warren.js`, so a
+  change to the plan needs nothing here. `f.under.seen` is the rooms and passages he
+  has stood in; `recallUnder` works it out for a file from before. A way seen and
+  not taken is two broken red lines. The dial always shows the way out. His last
+  180 m of steps are drawn and not saved.
+- **`f.trail` is the surface only**, and always was: what he walks in any room is
+  not on the big map.
 - **Nothing in it is hostile, and a fall never kills.** J: "Nothing hostile for
   now." A crack in Vaults costs half a heart, never the last one, and puts him
   back on the edge he left. No weapons, as in the Archives.

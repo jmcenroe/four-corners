@@ -5,6 +5,7 @@
 import { WORLD, BIOME, POI, PLACES } from './world.js';
 import { WEAPONS } from './game.js';
 import * as Money from './money.js';
+import { recallUnder, underKnown, underPaper, underTitle, underNote, underMarks, makePaper, drawUnder, dialUnder } from './undermap.js';
 
 const $ = id => document.getElementById(id);
 const BARK_AT = new window.THREE.Vector3();
@@ -33,6 +34,16 @@ const MARK = {
   road: `<path d="M-11 0H11" stroke="#e8dcc2" stroke-width="4.2"/><path d="M-11 0H11" stroke="#3e2e20" stroke-width="1.5"/>
     <path d="M-10 0H11" stroke="#3e2e20" stroke-opacity=".5" stroke-width="4" stroke-dasharray="1 4"/>`,
   route: `<path d="M-11 5 Q-5 -7 2 -1 T11 -5" stroke="#8a4a22" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  // the grate seen from above, bars and all
+  grate: `<circle r="7.5" fill="#cfe0de" stroke="#1f5a66" stroke-width="2"/><path d="M-3.4 -6.4V6.4M0 -7.2V7.2M3.4 -6.4V6.4" stroke="#1f5a66" stroke-width="1.5"/>`,
+  doorShut: `<path d="M-5 8V-3A5 5 0 0 1 5 -3V8Z" fill="#8a5a34" stroke="#3a2b1e" stroke-width="1.5"/><circle cx="2.2" cy="2" r="1.2" fill="#3a2b1e"/>`,
+  doorOpen: `<path d="M-5 8V-3A5 5 0 0 1 5 -3V8Z" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.5"/><path d="M-5 8V-4L0 -1.5V10Z" fill="#8a5a34" stroke="#3a2b1e" stroke-width="1.2"/>`,
+  auri: `<circle r="6.5" fill="#f4e6b4" stroke="#8a6a2a" stroke-width="1.4"/><path d="M0 -4.4L1.2 -1.2L4.4 0L1.2 1.2L0 4.4L-1.2 1.2L-4.4 0L-1.2 -1.2Z" fill="#c8852a"/>`,
+  untried: `<path d="M-10 -4H10M-10 4H10" stroke="#9e3426" stroke-width="2" stroke-dasharray="3 3.6" stroke-linecap="round"/>`,
+  stopped: `<path d="M-10 -5H3M-10 5H3" stroke="#3a2b1e" stroke-width="1.6"/><path d="M-3 -4L5 4M5 -4L-3 4" stroke="#3a2b1e" stroke-width="2"/>`,
+  stair: `<circle r="8" fill="#e6dabd" stroke="#3a2b1e" stroke-width="1.4"/><path d="M0 -8V8M-8 0H8M-5.7 -5.7L5.7 5.7M-5.7 5.7L5.7 -5.7" stroke="#3a2b1e" stroke-width="1"/>`,
+  crack: `<path d="M-10 -5L-4 -3L1 -5L10 -3V4L3 3L-3 5L-10 3Z" fill="#2a1e15"/>`,
+  steps: `<path d="M-11 5Q-5 -7 2 -1" stroke="#8a4a22" stroke-opacity=".35" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M2 -1T11 -5" stroke="#8a4a22" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
   blank: `<rect x="-10" y="-7" width="20" height="14" fill="#e0d1b2" stroke="#3a2b1e" stroke-width=".8" stroke-dasharray="2 2"/>`,
 };
 const MAP_KEY = [
@@ -52,6 +63,17 @@ const MAP_KEY = [
   ['road', 'Great Stone Road'],
   ['route', 'Your route'],
   ['blank', 'Not surveyed yet'],
+];
+const UNDER_KEY = [
+  ['you', 'You'],
+  ['grate', 'The way out'],
+  ['untried', 'Way not taken'],
+  ['stopped', 'Way that is blocked'],
+  ['stair', 'Iron stair'],
+  ['crack', 'Crack to jump'],
+  ['doorShut', 'Locked door'],
+  ['auri', 'Auri, once you have met'],
+  ['steps', 'Your last steps'],
 ];
 
 /** What a place on the map is, in one short line, as things stand in this file. */
@@ -1080,6 +1102,14 @@ export class UI {
     c.clearRect(0, 0, S, S);
     c.fillStyle = '#0a0d13';
     c.fillRect(0, 0, S, S);
+    if (game.inUnder) {
+      const { x, z } = game.p;
+      c.translate(S / 2, S / 2);
+      c.rotate(game.cam.yaw);
+      dialUnder(c, { x, z, scale: S / 64, reach: S / 2 - 24, seen: recallUnder(game.f.under) });
+      c.restore();
+      return;
+    }
     // 420 m across the dial
     const span = 260;
     const [hx, hz] = game.here;
@@ -1255,15 +1285,17 @@ export class UI {
   */
   openMap(game) {
     $('map').classList.add('on');
-    const f = game.f;
-    $('mapSub').textContent =
-      `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
-    $('mapLegend').innerHTML = MAP_KEY.map(([k, label]) =>
+    const f = game.f, under = game.inUnder;
+    document.querySelector('.maphead h2').textContent = under ? 'MAP OF THE UNDERTHING' : 'MAP OF THE FOUR CORNERS';
+    const known = under && underKnown(recallUnder(f.under)), left = known && known.mouths.length;
+    $('mapSub').textContent = under ? `${known.rooms.length} of ${known.all} rooms walked · ${left} ${left === 1 ? 'way' : 'ways'} not taken`
+      : `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
+    $('mapLegend').innerHTML = (under ? UNDER_KEY : MAP_KEY).map(([k, label]) =>
       `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${MARK[k]}</svg>${label}</span>`).join('');
     $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom · tap a symbol for its name'
       : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom · point at a symbol for its name'
         : 'Drag to move · wheel to zoom · point at a symbol for its name';
-    this.mapSheet = this.makeSheet(game);
+    this.mapSheet = under ? this.underPaper || (this.underPaper = makePaper()) : this.makeSheet(game);
     this.mapView = null;
     this.layoutMap();
   }
@@ -1288,15 +1320,34 @@ export class UI {
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     $('mapmarks').setAttribute('viewBox', `0 0 ${w} ${h}`);
     this.mapSize = { w, h, dpr };
-    const [x, z] = this.game.here;
+    const [x, z] = this.mapMe();
     if (!this.mapView) this.mapView = { x, z, side: this.mapSides().open };
     this.zoomMap(1);
   }
 
+  /** Where he is on the sheet that is up. Below, his place in the room is
+      his place on the plan; in any other room he is at its door. */
+  mapMe() {
+    const g = this.game;
+    return g.inUnder ? [g.p.x, g.p.z] : g.here;
+  }
+
+  /** The ground the sheet covers: half its width and height, and its middle. */
+  mapGround() {
+    if (this.game.inUnder) return underPaper(this.mapSize.w, this.mapSize.h);
+    const { halfX, halfZ } = this.game.heightmap;
+    return { halfX, halfZ, cx: 0, cz: 0 };
+  }
+
   /** The three sizes that matter: the whole sheet, how it opens, and how close it goes. */
   mapSides() {
-    const { w, h } = this.mapSize, { halfX, halfZ } = this.game.heightmap;
+    const { w, h } = this.mapSize, { halfX, halfZ } = this.mapGround();
     const all = Math.min(w, h * halfX / halfZ);
+    if (this.game.inUnder) {
+      // nine pixels to the metre, or seventy metres across a small window
+      const open = Math.max(all, 2 * halfX * Math.max(5.5, Math.min(9, Math.min(w, h) / 70)));
+      return { all, open, max: open * 3 };
+    }
     const open = Math.max(all, 2000, innerWidth * 1.5);
     return { all, open, max: open * 2.5 };
   }
@@ -1306,7 +1357,7 @@ export class UI {
     const v = this.mapView;
     if (!v) return;
     const { w, h } = this.mapSize, s = this.mapSides();
-    const world = this.game.heightmap.halfX * 2;
+    const world = this.mapGround().halfX * 2;
     const next = Math.max(s.all, Math.min(s.max, v.side * by));
     if (ax !== undefined) {
       const k = world / v.side - world / next;
@@ -1321,13 +1372,13 @@ export class UI {
   panMap(dx, dy) {
     const v = this.mapView;
     if (!v) return;
-    const { w, h } = this.mapSize, { halfX, halfZ } = this.game.heightmap;
+    const { w, h } = this.mapSize, { halfX, halfZ, cx, cz } = this.mapGround();
     const per = halfX * 2 / v.side;
     const hold = (at, span, half) => {
       const room = half - (span / 2) * per;
       return room <= 0 ? 0 : Math.max(-room, Math.min(room, at));
     };
-    v.x = hold(v.x + dx * per, w, halfX); v.z = hold(v.z + dy * per, h, halfZ);
+    v.x = cx + hold(v.x - cx + dx * per, w, halfX); v.z = cz + hold(v.z - cz + dy * per, h, halfZ);
     if (this._mapFrame) return;
     this._mapFrame = requestAnimationFrame(() => {
       this._mapFrame = 0;
@@ -1336,9 +1387,9 @@ export class UI {
   }
 
   centreMap() {
-    const v = this.mapView, p = this.game.p;
+    const v = this.mapView;
     if (!v) return;
-    v.x = p.x; v.z = p.z; v.side = this.mapSides().open;
+    [v.x, v.z] = this.mapMe(); v.side = this.mapSides().open;
     this.zoomMap(1);
   }
 
@@ -1575,7 +1626,7 @@ export class UI {
         for (let j = -1; j <= 1 && !lit; j++) for (let i = -1; i <= 1; i++) {
           if (game.f.seen[(cx + i) + ',' + (cz + j)]) { lit = true; break; }
         }
-        if (!lit) c.fillRect(px(cx, hm.halfX), px(cz, hm.halfZ), px(cx + 1, 0) - px(cx, 0), px(cz + 1, 0) - px(cz, 0));
+        if (!lit) c.fillRect(px(cx, hm.halfX), px(cz, hm.halfZ), px(cx + 1, hm.halfX) - px(cx, hm.halfX), px(cz + 1, hm.halfZ) - px(cz, hm.halfZ));
       }
     }
     return cv;
@@ -1587,12 +1638,12 @@ export class UI {
   drawBigMap(game) {
     const { w, h, dpr } = this.mapSize;
     const v = this.mapView, S = v.side;
-    const hm = game.heightmap;
-    const k = S / (hm.halfX * 2), H = hm.halfZ * 2 * k;
-    const toX = x => (x + hm.halfX) * k, toY = z => (z + hm.halfZ) * k;
+    const under = game.inUnder, { halfX, halfZ, cx, cz } = this.mapGround();
+    const k = S / (halfX * 2), H = halfZ * 2 * k;
+    const toX = x => (x - cx + halfX) * k, toY = z => (z - cz + halfZ) * k;
     const ox = w / 2 - toX(v.x), oy = h / 2 - toY(v.z);
     // ink and lettering grow with the sheet, but only between legible and loud
-    const u = Math.max(1.15, Math.min(w < 600 ? 1.3 : 1.6, S / 1280));
+    const u = Math.max(1.15, Math.min(w < 600 ? 1.3 : 1.6, under ? k / 6 : S / 1280));
 
     const c = $('mapcanvas').getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1600,10 +1651,16 @@ export class UI {
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(this.mapSheet, 0, 0, S, H);
+    if (under) {                      // one tile of bare paper, at the same grain whatever the zoom
+      const paper = c.createPattern(this.mapSheet, 'repeat');
+      paper.setTransform(new DOMMatrix().scale(1.5));
+      c.fillStyle = paper; c.fillRect(0, 0, S, H);
+    } else c.drawImage(this.mapSheet, 0, 0, S, H);
+
+    if (under) drawUnder(c, { X: toX, Z: toY, k, u, known: underKnown(recallUnder(game.f.under)), steps: game._underSteps || [] });
 
     // the roads, drawn as a surveyed line: a pale bed under ink
-    {
+    if (!under) {
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
       for (const line of game.roads) line.forEach(([rx, rz], i) =>
@@ -1617,7 +1674,7 @@ export class UI {
 
     /* the route you actually walked, in a different hand from the
        printed road — this part of the map is yours */
-    const tr = game.f.trail;
+    const tr = under ? null : game.f.trail;
     if (tr && tr.length > 3) {
       c.lineWidth = 2.1 * u; c.strokeStyle = 'rgba(138,74,34,.8)';
       c.lineCap = 'round'; c.lineJoin = 'round';
@@ -1636,7 +1693,8 @@ export class UI {
 
     if (this._mapMarksDirty) {
       this._mapMarksDirty = false;
-      this.letterMap(game, S, u);
+      if (under) this.letterUnder(game, S, H, u, toX, toY);
+      else this.letterMap(game, S, u);
     }
     $('mapWorld').setAttribute('transform', `translate(${ox} ${oy})`);
     this.mapAt = { ox, oy };
@@ -1669,22 +1727,9 @@ export class UI {
     tip.style.top = (above > 6 ? above : y + near.r + 8) + 'px';
   }
 
-  letterMap(game, S, u) {
-    const tips = this.mapPins = [];
-    const hm = game.heightmap;
-    // markers and lettering
-    const marks = $('mapWorld');
-    const per = S / (hm.halfX * 2), H = hm.halfZ * 2 * per;
-    const toPx = (x, z) => [(x + hm.halfX) * per, (z + hm.halfZ) * per];
-    let marked = '', written = '';      // lettering goes under the symbols
-    const add = html => { marked += html; };
-    const mark = (k, x, y, turn = 0, size = u) =>
-      `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${MARK[k]}</g>`;
-    /* With the whole sheet in the window there are two hundred small places
-       on it. They go down to dots without names, or the country is lost
-       under them. */
-    const far = S < this.mapSides().open * 0.7;
-
+  /** What puts names on a sheet S by H without one crossing another. */
+  lettering(S, H, u) {
+    let written = '';
     /* Lettering is laid down in one pass at the end, not as each thing
        is drawn, because a map that lets its names overlap is unreadable
        and the only way to stop that is to know about all of them at
@@ -1729,6 +1774,26 @@ export class UI {
       return [[x + g, mid], [x - g - w, mid], [x - w / 2, y + g + size * 0.8], [x - w / 2, y - g],
         [x + g, mid + size], [x + g, mid - size], [x - g - w, mid + size], [x - g - w, mid - size]].map((q, i) => [...q, i * 0.1]);
     };
+    return { pin, letter, beside, written: () => written };
+  }
+
+  letterMap(game, S, u) {
+    const tips = this.mapPins = [];
+    const hm = game.heightmap;
+    // markers and lettering
+    const marks = $('mapWorld');
+    const per = S / (hm.halfX * 2), H = hm.halfZ * 2 * per;
+    const toPx = (x, z) => [(x + hm.halfX) * per, (z + hm.halfZ) * per];
+    let marked = '';                    // lettering goes under the symbols
+    const add = html => { marked += html; };
+    const mark = (k, x, y, turn = 0, size = u) =>
+      `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${MARK[k]}</g>`;
+    /* With the whole sheet in the window there are two hundred small places
+       on it. They go down to dots without names, or the country is lost
+       under them. */
+    const far = S < this.mapSides().open * 0.7;
+
+    const { pin, letter, beside, written } = this.lettering(S, H, u);
 
     /* The names of countries are common knowledge — a map you buy in
        Imre has them on it whether or not you have ever been. Towns and
@@ -1851,7 +1916,51 @@ export class UI {
     const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
     const a = 180 - head * 180 / Math.PI;
     add(mark('you', px, py, a));
-    marks.innerHTML = written + marked;
+    marks.innerHTML = written() + marked;
+  }
+
+  /** The names and symbols on the map of the Underthing. */
+  letterUnder(game, S, H, u, X, Y) {
+    const had = game.f.under, { rooms, ways, mouths } = underKnown(recallUnder(had)), k = S / (this.mapGround().halfX * 2);
+    const tips = this.mapPins = [], { pin, letter, written } = this.lettering(S, H, u);
+    let marked = '';
+    const mark = (m, x, y, turn = 0) => { marked += `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${u})">${MARK[m]}</g>`; };
+    const symbols = underMarks(had), hit = new Set(symbols.map(q => q[3]));
+    for (const [m, x, z, name, note] of symbols) {
+      mark(m, X(x), Y(z)); pin(X(x), Y(z), 9);
+      tips.push({ x: X(x), y: Y(z), r: 9 * u, name, note });
+    }
+    for (const [id, r] of rooms) {
+      const name = underTitle(id, r), x = X(r.x), y = Y(r.z);
+      // a long room is several places to point at
+      const n = Math.max(1, Math.round(r.hz / r.hx)), step = r.hz * 2 / n;
+      for (let i = 0; i < n; i++) if (!hit.has(name)) tips.push({ x, y: Y(r.z - r.hz + step * (i + 0.5)), r: Math.min(r.hx, r.hz) * k, name, note: underNote(id, r) });
+      pin(x, y, Math.min(r.hx, r.hz) * k / u);
+      if (n > 1) for (let i = 0; i < n * 2; i++) pin(x, Y(r.z - r.hz + step * (i + 0.5) / 2), r.hx * k / u);
+    }
+    for (const q of ways) for (let t = 0; t < q.len; t += 1.5) pin(X(q.ax + q.dx * t), Y(q.az + q.dz * t), q.w * 0.6 * k / u);
+    for (const q of mouths) pin(X(q.x + q.dx * 2), Y(q.z + q.dz * 2), 1.8 * k / u);
+    const [mx, mz] = this.mapMe();
+    pin(X(mx), Y(mz), 10);
+
+    const big = { size: S < 700 ? 9.5 : 13, family: 'Cinzel', sp: S < 700 ? 1.2 : 2.2, fill: '#4a3626', op: 0.95 }, small = { size: 9.5, family: 'Barlow Semi Condensed', sp: 1.4, fill: '#3a2b1e', op: 1 };
+    const named = new Set();
+    for (const [id, r] of [...rooms].sort((a, b) => b[1].hx * b[1].hz - a[1].hx * a[1].hz)) {
+      const name = underTitle(id, r);
+      if (named.has(name) || r.kind === 'pipes' && id !== 'grate') continue;
+      named.add(name);
+      const x = X(r.x), y = Y(r.z), W = r.hx * k, D = r.hz * k, g = 13 * u;
+      letter(name, name === 'THE GRATE' || name === 'THE LAST DOOR' || r.hx < 4 ? small : big, (w, size) => {
+        const mid = y + size * 0.35, out = [];
+        if (W * 2 > w + 30 * u) out.push([x - w / 2, y + D * 0.62, -2], [x - w / 2, y - D * 0.62, -1.9]);
+        for (const e of [0, 0.35, -0.35, 0.7, -0.7]) out.push([x + W + g, mid + e * D, Math.abs(e) * 0.4], [x - W - g - w, mid + e * D, 0.1 + Math.abs(e) * 0.4]);
+        out.push([x - w / 2, y + D + g + size, 0.3], [x - w / 2, y - D - g, 0.35], [x + W + g * 2, mid - D, 0.9], [x - W - g * 2 - w, mid + D, 0.9]);
+        return out;
+      });
+    }
+    const p = game.p, head = Math.hypot(p.vx, p.vz) > 0.6 ? Math.atan2(p.vx, p.vz) : p.yaw;
+    mark('you', X(mx), Y(mz), 180 - head * 180 / Math.PI);
+    $('mapWorld').innerHTML = written() + marked;
   }
 
   /* ---------------- game over ---------------- */

@@ -77,3 +77,29 @@ test('a crack can be cleared at a run, with room to land', () => {
     assert.ok(U.underFloor(ROOMS.vaults.x, c.z, U.LOW) < U.LOW - 20);
   });
 });
+
+test('his map of it: every room has a name on file, and an old file remembers', async () => {
+  const M = await import('../undermap.js');
+  for (const [n, r] of Object.entries(ROOMS)) assert.equal(M.underSpot(r.x, r.z), n);
+  for (const q of PASSAGES) assert.equal(M.underSpot(q.ax + q.dx * q.len / 2, q.az + q.dz * q.len / 2), `${q.a}/${q.b}`);
+  // from before there was a map: nothing done, nothing known
+  assert.deepEqual(M.recallUnder({}), {});
+  // through the last door means down every stair, over the cracks and out of the maze, but not into Mantle
+  const u = { found: {}, open: 1 }, seen = M.recallUnder(u);
+  assert.equal(u.seen, seen);
+  for (const n of ['grate', 'stair3', 'twelve', 'vaults', 'through', 'b00', 'b33', 'door', 'grate/fork', 'b33/door']) assert.ok(seen[n], n);
+  for (const n of ['valves', 'mantle', 'cricklet', 'b03']) assert.ok(!seen[n], n);
+  assert.equal(M.recallUnder(u), seen);
+  // a way not taken is open at the end he knows, and gone once he has walked it
+  const at = s => M.underKnown(s).mouths.length;
+  assert.equal(at({ grate: 1 }), 1);
+  assert.equal(at({ grate: 1, 'grate/fork': 1, fork: 1 }), 2);
+  const all = Object.fromEntries([...Object.keys(ROOMS), ...PASSAGES.map(q => `${q.a}/${q.b}`)].map(n => [n, 1]));
+  assert.equal(at(all), 0);
+  assert.equal(M.underKnown(all).rooms.length, M.underKnown(all).all);
+  // and all of it is on the paper, whatever the shape of the window
+  for (const [w, h] of [[1000, 650], [350, 760], [700, 300]]) {
+    const p = M.underPaper(w, h);
+    for (const r of Object.values(ROOMS)) assert.ok(Math.abs(r.x - p.cx) + r.hx < p.halfX - 6 && Math.abs(r.z - p.cz) + r.hz < p.halfZ - 6);
+  }
+});
