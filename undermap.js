@@ -225,7 +225,7 @@ export function drawUnder(c, { X, Z, k, u, known, steps }) {
   c.stroke(); c.setLineDash([]);
 
   // the last of his own steps, the oldest going first
-  c.lineWidth = 2.1 * u;
+  c.lineWidth = 2.1 * u; c.lineCap = 'butt';          // round ends would show as beads where two overlap
   for (let i = 2; i < steps.length; i += 2) {
     if (Math.hypot(steps[i] - steps[i - 2], steps[i + 1] - steps[i - 1]) > 5) continue;      // he fell, and climbed
     c.strokeStyle = `rgba(138,74,34,${(0.15 + 0.7 * i / steps.length).toFixed(2)})`;
