@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="g" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#1b2a40"/><stop offset="1" stop-color="#070a0e"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <!-- the crest off the title page, inside the circle a phone may cut -->
+  <g transform="translate(88 97) scale(3.9)" fill="none" stroke="#d8bd72" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 68V26l6-8h34l6 8v42M14 26h58" stroke-width="3.4"/>
+    <path d="M31 68V44h24v24M43 34v-9" stroke-width="2.4" opacity=".85"/>
+  </g>
+</svg>

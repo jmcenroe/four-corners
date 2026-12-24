@@ -15,3 +15,5 @@ jobs:
         with:
           node-version: 22
       - run: node --test checks/*.test.mjs
+      # the page family plays is made from master by its host; see that it can be
+      - run: npm --prefix standalone ci && npm --prefix standalone run build
