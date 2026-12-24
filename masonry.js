@@ -273,7 +273,9 @@ function layHooks(m, ground) {
           }
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${ground ? '' : `totalEmissiveRadiance += vec3(1.0, 0.56, 0.20) * sheet.a * vTile.w * uTownNight * (0.55 + sheet.r);`}`);
+        ${ground ? '' : `totalEmissiveRadiance += vec3(1.0, 0.56, 0.20) * (vTile.w < 0.0
+          ? -vTile.w * sheet.r * mix(0.55, 1.0, uTownNight)          // a room with a fire in it, which burns by day as well
+          : sheet.a * vTile.w * uTownNight * (0.55 + sheet.r));`}`);
   };
   m.customProgramCacheKey = () => ground ? 'townfloor' : 'town';
   if (ground) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; }
@@ -375,6 +377,8 @@ export class Mason {
     for (const h of this.heaps.values()) { const from = mark.get(h) || 0; if (h.nv > from) out.push([h, from, h.nv]); }
     return out;
   }
+  /* Take away what a list from `since` holds, while it is still being laid. */
+  unlay(spans) { for (const [h, a, b] of spans) for (let i = a + 1; i < b; i++) h.p.copyWithin(i * 3, a * 3, a * 3 + 3); }
   heap(leaf) {
     const k = (leaf ? 'leaf' : this.grade) + '|' + this.ck;
     let h = this.heaps.get(k);

@@ -62,17 +62,17 @@ const S = {
    ground, its ink, and boxes for the picture: [along, up, wide, high]. */
 export const COLLEGE_INNS = {
   anker: { name: "ANKER'S", kind: 'anker', S: 'cedar', w: 10, d: 7.6, floors: 2, board: [0x6a4a30, 0xe8dcc0, [[0, 0, 0.08, 0.6], [0, -0.26, 0.5, 0.08], [0, 0.24, 0.3, 0.07], [-0.22, -0.18, 0.08, 0.16], [0.22, -0.18, 0.08, 0.16]]] },     // an anchor
-  horse: { name: 'THE HORSE AND FOUR', kind: 'fine', S: 'fine', w: 12, d: 8.4, floors: 3, board: [0x25344e, 0xe0c070, [[-0.1, 0.02, 0.44, 0.18], [0.2, 0.18, 0.12, 0.3], [-0.26, -0.18, 0.06, 0.26], [0.06, -0.18, 0.06, 0.26], [0, 0.34, 0.5, 0.05]]] },
-  pony: { name: 'THE GOLDEN PONY', kind: 'fine', S: 'fine', w: 11, d: 8, floors: 3, board: [0x2f4a3a, 0xe6b84c, [[0, -0.02, 0.4, 0.17], [0.22, 0.14, 0.12, 0.26], [-0.14, -0.2, 0.06, 0.22], [0.12, -0.2, 0.06, 0.22]]] },
-  hart: { name: 'THE WHITE HART', kind: 'fine', S: 'fine', w: 10.5, d: 7.8, floors: 3, board: [0x4a2a30, 0xf2eee4, [[0, -0.06, 0.38, 0.16], [0.2, 0.1, 0.1, 0.22], [0.14, 0.28, 0.05, 0.2], [0.28, 0.28, 0.05, 0.2], [-0.13, -0.24, 0.05, 0.24], [0.1, -0.24, 0.05, 0.24]]] },
-  crown: { name: "THE QUEEN'S CROWN", kind: 'fine', S: 'fine', w: 10.5, d: 7.8, floors: 3, board: [0x3a2c54, 0xe4c264, [[0, -0.14, 0.52, 0.14], [-0.22, 0.06, 0.08, 0.28], [0, 0.1, 0.08, 0.36], [0.22, 0.06, 0.08, 0.28]]] },
-  oak: { name: 'THE ROYAL OAK', kind: 'fine', S: 'fine', w: 10.5, d: 7.8, floors: 3, board: [0xe4dcc4, 0x3f5e34, [[0, 0.12, 0.56, 0.38], [0, -0.2, 0.12, 0.34]]] },
-  holly: { name: 'THE HOLLYBUSH', kind: 'fine', S: 'fine', w: 10, d: 7.6, floors: 3, board: [0xeae2cc, 0x2f5a3c, [[0, 0, 0.5, 0.42], [-0.14, 0.02, 0.1, 0.1], [0.12, 0.26, 0.3, 0.16]]] },
-  shepherd: { name: "THE SHEPHERD'S REST", kind: 'plain', S: 'town', w: 9.5, d: 7, floors: 2, board: [0x5a6a48, 0xeee6cc, [[-0.1, 0, 0.06, 0.66], [0.0, 0.3, 0.22, 0.06], [0.1, 0.2, 0.06, 0.18]]] },
-  boar: { name: "THE BOAR'S HEAD", kind: 'plain', S: 'town', w: 9.5, d: 7, floors: 2, board: [0x7a3a2c, 0x1f1c1a, [[0, 0, 0.44, 0.38], [0.24, -0.08, 0.16, 0.16], [-0.12, 0.24, 0.12, 0.16]]] },
-  dog: { name: 'THE DOG IN THE WALL', kind: 'plain', S: 'town', w: 9, d: 7, floors: 2, board: [0x8c8a84, 0x4a3420, [[0.02, 0, 0.28, 0.32], [-0.16, 0.12, 0.08, 0.22], [0.2, 0.12, 0.08, 0.22]]] },
-  staves: { name: 'THE STAVES INN', kind: 'plain', S: 'town', w: 9, d: 7, floors: 2, board: [0x3a4a5a, 0xd8c08a, [[-0.18, 0, 0.07, 0.64], [0, 0, 0.07, 0.64], [0.18, 0, 0.07, 0.64]]] },
-  tabard: { name: 'THE TABARD', kind: 'plain', S: 'town', w: 9, d: 7, floors: 2, board: [0xe0d4b4, 0x8a3038, [[0, -0.04, 0.32, 0.5], [0, 0.14, 0.56, 0.16]]] },
+  horse: { name: 'THE HORSE AND FOUR', kind: 'horse', S: 'fine', w: 12, d: 8.4, floors: 3, board: [0x25344e, 0xe0c070, [[-0.1, 0.02, 0.44, 0.18], [0.2, 0.18, 0.12, 0.3], [-0.26, -0.18, 0.06, 0.26], [0.06, -0.18, 0.06, 0.26], [0, 0.34, 0.5, 0.05]]] },
+  pony: { name: 'THE GOLDEN PONY', kind: 'pony', S: 'fine', w: 11, d: 8, floors: 3, board: [0x2f4a3a, 0xe6b84c, [[0, -0.02, 0.4, 0.17], [0.22, 0.14, 0.12, 0.26], [-0.14, -0.2, 0.06, 0.22], [0.12, -0.2, 0.06, 0.22]]] },
+  hart: { name: 'THE WHITE HART', kind: 'hart', S: 'fine', w: 10.5, d: 7.8, floors: 3, board: [0x4a2a30, 0xf2eee4, [[0, -0.06, 0.38, 0.16], [0.2, 0.1, 0.1, 0.22], [0.14, 0.28, 0.05, 0.2], [0.28, 0.28, 0.05, 0.2], [-0.13, -0.24, 0.05, 0.24], [0.1, -0.24, 0.05, 0.24]]] },
+  crown: { name: "THE QUEEN'S CROWN", kind: 'crown', S: 'fine', w: 10.5, d: 7.8, floors: 3, board: [0x3a2c54, 0xe4c264, [[0, -0.14, 0.52, 0.14], [-0.22, 0.06, 0.08, 0.28], [0, 0.1, 0.08, 0.36], [0.22, 0.06, 0.08, 0.28]]] },
+  oak: { name: 'THE ROYAL OAK', kind: 'oak', S: 'fine', w: 10.5, d: 7.8, floors: 3, board: [0xe4dcc4, 0x3f5e34, [[0, 0.12, 0.56, 0.38], [0, -0.2, 0.12, 0.34]]] },
+  holly: { name: 'THE HOLLYBUSH', kind: 'holly', S: 'fine', w: 10, d: 7.6, floors: 3, board: [0xeae2cc, 0x2f5a3c, [[0, 0, 0.5, 0.42], [-0.14, 0.02, 0.1, 0.1], [0.12, 0.26, 0.3, 0.16]]] },
+  shepherd: { name: "THE SHEPHERD'S REST", kind: 'shepherd', S: 'town', w: 9.5, d: 7, floors: 2, board: [0x5a6a48, 0xeee6cc, [[-0.1, 0, 0.06, 0.66], [0.0, 0.3, 0.22, 0.06], [0.1, 0.2, 0.06, 0.18]]] },
+  boar: { name: "THE BOAR'S HEAD", kind: 'boar', S: 'town', w: 9.5, d: 7, floors: 2, board: [0x7a3a2c, 0x1f1c1a, [[0, 0, 0.44, 0.38], [0.24, -0.08, 0.16, 0.16], [-0.12, 0.24, 0.12, 0.16]]] },
+  dog: { name: 'THE DOG IN THE WALL', kind: 'dog', S: 'town', w: 9, d: 7, floors: 2, board: [0x8c8a84, 0x4a3420, [[0.02, 0, 0.28, 0.32], [-0.16, 0.12, 0.08, 0.22], [0.2, 0.12, 0.08, 0.22]]] },
+  staves: { name: 'THE STAVES INN', kind: 'staves', S: 'town', w: 9, d: 7, floors: 2, board: [0x3a4a5a, 0xd8c08a, [[-0.18, 0, 0.07, 0.64], [0, 0, 0.07, 0.64], [0.18, 0, 0.07, 0.64]]] },
+  tabard: { name: 'THE TABARD', kind: 'tabard', S: 'town', w: 9, d: 7, floors: 2, board: [0xe0d4b4, 0x8a3038, [[0, -0.04, 0.32, 0.5], [0, 0.14, 0.56, 0.16]]] },
   candle: { name: 'THE COLD CANDLE', kind: 'nosympathy', S: 'town', w: 9, d: 7, floors: 2, board: [0x2a3038, 0xf0e8d0, [[0, -0.1, 0.14, 0.42], [0, 0.22, 0.05, 0.1]]] },
 };
 

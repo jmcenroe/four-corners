@@ -4816,15 +4816,10 @@ export class Game {
           this.ui.toast('THE DOORS OF THE ARCHIVES ARE TO THE '
             + [...this.compass(doorX - p.x, doorZ - p.z)].map(c => ({ N: 'NORTH', E: 'EAST', S: 'SOUTH', W: 'WEST' })[c]).join('-'));
         } else if (away < 30) this._toldDoors = true;
-        /* The stone doors swing in, and he goes through once they are open.
-           They close behind him, and on anybody who thinks better of it. */
         this.grateInteraction(node);
-        if (away > 7) u.entry.want = 0;
-        u.entry.tick(dt);
-        if (u.entry.want && u.entry.ajar === 1) this.enterDelve(node);
-        else if (away < 4.5 && !u.entry.want) {
-          this.ui.setPrompt('OPEN THE DOORS  ·  THE ARCHIVES', 'KeyE');
-          if (inp.hit('KeyE', 'Pad_a')) { u.entry.way = 1; u.entry.want = 1; this.audio.sfx('door_stone'); }
+        if (away < 4.5) {
+          this.ui.setPrompt('GO IN  ·  THE ARCHIVES', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) this.enterDelve(node);
         }
       }
       if (poi.kind === POI.WAYSTONE && this.f.waystones[id] && node.light) {
@@ -6069,7 +6064,6 @@ export class Game {
     this.delveGuard = null;
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
-    if (node && node.obj.userData.entry && !below) { node.obj.userData.entry.put(1); node.obj.userData.entry.want = 0; }      // and they swing to behind him
     const [x, z] = this.savedOverworldPos || [START.x, START.z];
     // where he was standing when he went down, with the way in behind him
     [this.p.x, this.p.z] = this.standingGround(x, z);
