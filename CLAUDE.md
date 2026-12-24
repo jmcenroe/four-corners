@@ -1214,8 +1214,9 @@ at work, so it is quick and in G, and the unease is a low E under the oboe and o
 bell. The farm plays the town's own tune, far off, and it stops in the seventh bar.
 There the burnt house explains the silence; in the town it sounded like a fault.
 Haven's cannot settle between major and minor. That is meant.
-J liked it once more but found it too sweeping, so it is a village band: no brass,
-no drum at all, 130 to the minute, and nothing louder than 0.6. J's words, each of them.
+J liked it once more but found it too sweeping, so it is a village band: no brass
+and nothing louder than 0.6, which was Claude's answer. No drum, and a quarter faster
+(130 to the minute), are J's own words; the Eld went a quarter faster with it.
 
 **What J has said of the rest**: Haven is the best of them, Severen great, the
 Archives, Newarre and the farm right as they are. The Eld was too dramatic: it wants
