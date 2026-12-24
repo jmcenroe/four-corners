@@ -384,13 +384,20 @@ export const Indoors = {
     const music = S.players === 'music', free = music ? actors.filter(a => !a.route && !a.atBar) : actors;
     if (music) this.runPipes(dt, s, u, actors, next);
     if (s.act === 'quiet' && s.t > s.wait && free.length) {
-      // not whoever was up last, if there is anybody else
-      const fresh = free.filter(a => a.actor !== s.turn), from = fresh.length ? fresh : free, hopeful = from.filter(a => !a.pin);
-      s.trying = music && s.host && s.n % 3 === 0 && hopeful.length ? { won: Math.random() < 0.3, say: pick(INTRO), line: -1 } : null;
-      s.turn = music ? pick(s.trying ? hopeful : from).actor : s.n % 3; s.n++;
+      // whoever is stood with Stanchion, when it is time; or else not whoever was up last
+      const hopeful = music && s.n >= (s.due || 0) && actors.find(a => a.waiting && !a.route);
+      const fresh = free.filter(a => a.actor !== s.turn);
+      s.trying = hopeful ? { won: Math.random() < 0.3, say: pick(INTRO), line: -1 } : null;
+      s.turn = music ? (hopeful || pick(fresh.length ? fresh : free)).actor : s.n % 3; s.n++;
       if (S.players === 'play') { s.piece = PLAYS[s.turn]; s.up = actors; } else { s.up = [actors.find(a => a.actor === s.turn)]; s.what = ['lute', 'fiddle', 'flute'][s.turn]; }
       s.line = -1;
-      if (s.trying) { this.sendOff(s.host, [...u.walk, [S.x + 0.3, S.z]], S.yaw); next('call'); } else next('on');
+      if (s.trying) {
+        // Stanchion goes ahead, and stops by the steps; the player goes behind him to the middle
+        const a = s.up[0]; a.waiting = false; a.atBar = 0; s.due = s.n + 2;
+        this.sendOff(s.host, [...u.walk, [S.x + 0.15, S.z + 0.95]], S.yaw);
+        this.sendOff(a, [...u.walk, [S.x - 1.0, S.z + 1.2], [S.x - 0.5, S.z + 0.15], [S.x, S.z]], S.yaw, s.host);
+        next('call');
+      } else next('on');
     } else if (s.act === 'on' && s.t > (music ? 4 : 2.6) && !(s.trying && s.host.route && s.t < 14)) {
       if (s.piece) this.ui.toast(s.piece.name);
       next('play');
@@ -416,7 +423,6 @@ export const Indoors = {
         const up = !a.route && !a.atBar && (s.act === 'play' || s.act === 'clap' && s.t < 2 || s.act === 'on' && Math.abs(a.x - S.x) < 0.4);
         a.carry = clamp((a.carry ?? 1) + (up ? -dt : dt) / 0.9, 0, 1);
         if (a.route || a.atBar) { a.away = false; a.obj.visible = true; continue; }
-        if (s.act === 'call' || s.act === 'intro') { a.away = true; a.obj.visible = false; continue; }
       }
       if (!on) a.cross = 0;
       const [cx, cz] = CROSS[(a.cross || 0) % CROSS.length];
@@ -460,7 +466,7 @@ export const Indoors = {
   toTheWings(a) {
     const S = this.delveRoom.userData.stage;
     a.x = S.from[0]; a.z = S.from[1] + (a.actor - 1) * 0.5; a.y = S.y; a.yaw = a.face = S.yaw; a.pace = 0;
-    a.route = null; a.atBar = 0; a.carry = 1; a.away = true; a.obj.visible = false;
+    a.route = null; a.atBar = 0; a.waiting = a.leaving = false; a.carry = 1; a.away = true; a.obj.visible = false;
   },
 
   runPipes(dt, s, u, actors, next) {
@@ -469,12 +475,22 @@ export const Indoors = {
     for (const g of [host, ...actors]) this.walkOn(g, dt);
     // a drink at the bar, and then home by the door like anybody
     for (const g of actors) if (g.atBar && !g.route) {
-      if (g.leaving) { this.toTheWings(g); g.leaving = false; } else if ((g.atBar += dt) > 40) { g.leaving = true; this.sendOff(g, u.leave, 0); }
+      if (g.leaving) this.toTheWings(g); else if (!g.waiting && (g.atBar += dt) > 30) { g.leaving = true; this.sendOff(g, u.leave, 0); }
+    }
+    /* Whoever is next for the pipes is at the bar with him well before. The
+       first is there already; the rest come in by the door when there is room. */
+    if (!k && !actors.some(g => g.atBar || g.route)) {
+      const able = actors.filter(g => !g.pin && g.away), other = able.filter(g => g.actor !== s.turn), g = pick(other.length ? other : able);
+      if (g) {
+        const [x, z, yaw] = u.beside, way = [...u.leave].reverse();
+        g.waiting = true; g.atBar = 1; g.y = 0;
+        if (s.n) { [g.x, g.z] = way[0]; g.face = PI; this.sendOff(g, [...way, [x, z]], yaw); } else { g.x = x; g.z = z; g.yaw = g.face = yaw; }
+      }
     }
     host.onStage = k && (s.act === 'intro' || s.act === 'verdict');
     if (!k) return;
     const say = (i, at, text) => { if (k.line < i && s.t > at) { k.line = i; this.ui.bark(host, text.replace('NAME', PLAYERS[a.actor]), 4.0); } };
-    if (s.act === 'call' && (!host.route || s.t > 40)) { k.line = -1; next('intro'); }
+    if (s.act === 'call' && (!host.route && !a.route || s.t > 45)) { k.line = -1; next('intro'); }
     else if (s.act === 'intro') {
       say(0, 0.5, k.say[0]); say(1, 5.0, k.say[1]);
       if (s.t > 9.2) { this.sendOff(host, [...u.walk.slice(-2).reverse(), u.walk[u.walk.length - 3]], -2.5); next('on'); }
