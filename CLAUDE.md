@@ -71,6 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
+| `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, laid with the kit in `town.js`; the derrick's round |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
@@ -252,6 +253,25 @@ it playable on a phone.
   or `court` (Imre, a street up from the road into a cobbled court). Nothing
   is a ring of houses on a disc, and the levelling pad under a town is a rounded
   rectangle (`townEdge`) rather than a circle.
+- **Tarbean's docks are a place of their own outside its wall**, J's word: the
+  hauling song needed somewhere to be sung. The book gives docks and the name
+  Dockside and no plan of either, so the plan is ours. `DOCKS` in `world.js` is
+  the middle of the quay's edge; `onDocks` turns a place into metres along the
+  quay and out to sea, `docksDist` is how far off they are. The water gate is at
+  the end of the lane at z = -28.5 in the town's plan.
+- **The quay is laid after the rain** (`layQuay`). One more metre of dry land
+  before it and every drop in the world falls somewhere else. The made ground stops
+  short of the edge, because the field is too coarse to stand up straight: the last
+  11.6 m of the quay and the jetties are built, and `deckAt` says where.
+- **The docks are a `span` prop like the bridge**, so a swimmer goes under the
+  jetties and a box only stops whoever is level with it. `level` says the
+  built part is flat. Ground asked for with no height is the top of what is there.
+- **The derrick and its gang keep one clock.** `derrickAt(t)` says where the load is
+  and how far through the heave the men are; `workDocks` runs it only while there
+  is a gang to pull. `haul` in `motion.js` puts their hands on the rope.
+- **`docks: true` in `TOWNS` keeps people only near you**, as in a wide town, going
+  between the haunts of the town and of its docks. `dryAt` keeps everybody out of
+  the water.
 - **Imre has no wall and stands off the road.** Its court is 67 m north of
   the Great Stone Road, just over the bridge, so the road stays straight and
   the Archives still first show from the crest. `front` is how much of the

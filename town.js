@@ -27,6 +27,7 @@ import { landAt, SHEER, flightEnds } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
 import { havenPlan } from './haven.js';
+import { docksPlan } from './docks.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -1427,6 +1428,13 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   } else if (plan === 'haven') {
     havenPlan({ m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, floorOf, ramp });
 
+  } else if (plan === 'docks') {
+    /* It stands over the water, so its boxes are asked how high they are, and
+       a house's own top and bottom are too fine for that: a man stands a little
+       above the foot of a crate and is stopped by it all the same. */
+    const loose = (x, z, hw, hd, rot, lo, hi) => block(x, z, hw, hd, rot, lo - 0.6, hi + 1.5);
+    over.rig = docksPlan({ m, g, at, stand, house, block: loose, solid: block, frail, some, span, pick, mix, light, lantern, lamp, barrel, crate, sack, logs, cart, bench, roof, flag, floorOf, ramp, haunts, posts, styles: STYLES });
+
   } else if (plan === 'college') {
     collegePlan({ m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
       shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts, over });
@@ -1762,7 +1770,13 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       gate(way.x, way.z, face, SPAN, M, { ...g2, flat: 0.62 });
     };
     const gm = 3.5 + g2.r * 1.6;
-    side('back', -w2, -d2, w2, -d2, PI); side('left', -w2, d2, -w2, -d2, -PI / 2); side('right', w2, -d2, w2, d2, PI / 2);
+    side('back', -w2, -d2, w2, -d2, PI); side('left', -w2, d2, -w2, -d2, -PI / 2);
+    if (old) side('right', w2, -d2, w2, d2, PI / 2);
+    else {                          // the water gate, at the end of the lane, and the way down to the docks
+      run(w2, -d2, w2, -28.5 - gm); run(w2, -28.5 + gm, w2, d2);
+      gate(w2, -28.5, PI / 2, 7, M, g2);
+      haunts.push([0, 50], [0, 36], [0, 18], [0, 2], [0, -16], [0, -34], [0, -48], [23, 1], [-23, 1], [36, -1], [-36, 1], [23, 28.5], [-23, 28.5], [23, -28.5], [-23, -28.5], [41, -28.5], [56, -28.5], [-41, 28.5], [41.4, 12], [-41.4, 12], [41.4, -14]);
+    }
     run(-gm, d2, -w2, d2); run(w2, d2, gm, d2);
     gate(0, d2, 0, 7, M, g2);
     // corner towers, because a walled city has them, and one midway along each long side
@@ -1799,5 +1813,6 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   m.finish(g);
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
   g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, posts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
+  if (plan === 'docks') Object.assign(g.userData, { span: true, level: true, rig: over.rig, rounds: [over.rig.round] });
   return g;
 }

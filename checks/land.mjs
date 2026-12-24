@@ -146,7 +146,7 @@ export function checkLand(seed) {
     });
 
     await t.test('nothing is built on the road, or in a town that did not ask for it', () => {
-      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE, W.POI.UNIVERSITY];      // the Archives are the middle of their town
+      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE, W.POI.UNIVERSITY, W.POI.DOCKS];      // the Archives are the middle of their town
       for (const p of pois) if (!free.includes(p.kind)) {
         assert.ok(W.roadDist(p.x, p.z) >= 24, `${p.id} is on the road`);
         assert.ok(W.townDist(p.x, p.z) >= 12, `${p.id} is in a town`);
@@ -272,6 +272,15 @@ export function checkLand(seed) {
           assert.ok(g < 0.55, `track ${k} climbs ${g.toFixed(2)}`);
         }
       });
+    });
+
+    await t.test('the docks of Tarbean are level, with deep water beside them and a way up to the gate', () => {
+      const D = W.DOCKS, c = Math.cos(D.yaw), s = Math.sin(D.yaw), P = (u, v) => [D.x + u * c + v * s, D.z - u * s + v * c], h = (u, v) => W.heightAt(...P(u, v));
+      for (const [u, v] of [[0, 0], [30, -20], [-41, 25]]) { const q = W.onDocks(...P(u, v)); assert.ok(Math.hypot(q[0] - u, q[1] - v) < 1e-6, 'onDocks does not undo it'); }
+      for (let u = -40; u <= 40; u += 4) for (let v = -26; v <= (Math.abs(u) > 30 ? -20 : -12); v += 2) assert.ok(Math.abs(h(u, v) - D.top) < 0.12, `the quay is ${(h(u, v) - D.top).toFixed(2)} m out at ${u}, ${v}`);
+      for (let u = -38; u <= 38; u += 4) for (let v = 2; v <= 30; v += 4) assert.ok(h(u, v) < W.WORLD.seaLevel - 2, `a ship would ground at ${u}, ${v}: ${h(u, v).toFixed(1)}`);
+      for (let v = -62; v < -14; v += 1) assert.ok(Math.abs(h(11.1, v + 1) - h(11.1, v)) < 0.3, `a step in the way up ${-v} m from the water`);
+      assert.ok(!pois.some(p => p.kind !== W.POI.DOCKS && p.kind !== W.POI.TOWN && W.docksDist(p.x, p.z) < 0), 'something else is on the quay');
     });
 
     await t.test('Haven stands level in its grounds, and the track from the University comes to its gate', () => {

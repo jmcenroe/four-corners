@@ -356,6 +356,23 @@ function carveLandmarks(x, z, h, d) {
   return d > 0 ? Math.max(h, WORLD.seaLevel + 0.35 + Math.min(0.5, d * 0.03)) : Math.min(h, seabed(-d));
 }
 
+/* The docks go in after the rain, and not before it: one more metre of dry land
+   and every drop in the world would fall somewhere else. Gives the cells
+   that were made up, and how much. */
+function layQuay(f, shore) {
+  const D = DOCKS, R = 90, made = [];
+  for (let j = Math.floor((D.z - R - Z0) / GRID_STEP); j <= (D.z + R - Z0) / GRID_STEP; j++) {
+    for (let i = Math.floor((D.x - R - X0) / GRID_STEP); i <= (D.x + R - X0) / GRID_STEP; i++) {
+      const x = X0 + i * GRID_STEP, z = Z0 + j * GRID_STEP, k = j * GRID_W + i, d = quayShore(x, z, shore[k]);
+      if (d < 0 && d < shore[k]) f[k] = Math.min(f[k], seabed(-d));
+      shore[k] = d;
+      const w = quayGround(x, z, d);
+      if (w > 0) { f[k] += (D.top - f[k]) * w; made.push([k, w]); }
+    }
+  }
+  return made;
+}
+
 /** Bake the analytic field, then run water and gravity over it. */
 /** 0 on turf, 1 in the bare bed of a gully. The line is bent and its edge
     broken up, because water on a real hillside goes round things the
@@ -426,6 +443,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
       f[k] = carveLandmarks(X0 + i * GRID_STEP, z, f[k], shore[k]);
     }
   }
+  const quay = layQuay(f, shore);
   SHORE = shore;
 
   // after the landmarks: read before them, a carved hill wore the streams
@@ -437,6 +455,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
 
   tick('cutting the road through');
   gradeRoads(f);
+  for (const [k, w] of quay) ROADW[k] = Math.max(ROADW[k], w * 255 | 0);     // laid level, like a road
   await breathe();
 
   FIELD = f; FLOW = flow; FLOW_MAX = fmax;
@@ -1033,7 +1052,7 @@ function mixHex(a, b, t) {
 export const POI = {
   WAYSTONE: 'waystone', DELVE: 'delve', CAMP: 'camp', CHEST: 'chest',
   RUNE: 'rune', BRIDGE: 'bridge', STATUE: 'statue', INN: 'inn', UNIVERSITY: 'university', TOWN: 'town',
-  FAERING: 'faering', FARM: 'farm',
+  FAERING: 'faering', FARM: 'farm', DOCKS: 'docks',
 };
 
 /* Waystones stand at the old crossroads of the Four Corners. Each one you
@@ -1284,8 +1303,8 @@ function pavedDist(x, z) {
    own floor. `highest` cuts a town into its hill where the hill is high.
    `faces` turns the gate of one no road goes to. */
 export const TOWNS = [
-  // the port, on the point below Imre
-  { ...TARBEAN, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9, highest: 13, meetsRoad: 'THE TARBEAN LANE' },
+  // the port, on the point below Imre. `highest` keeps it within a cart's climb of its own docks
+  { ...TARBEAN, r: 78, name: 'TARBEAN', plan: 'grid', hw: 1.0, hd: 0.9, highest: 7, docks: true, meetsRoad: 'THE TARBEAN LANE' },
   // the Empire's own city, just north of the road
   { ...onSheet(1043, along(1043) - 22), r: 74, name: 'ATUR', plan: 'grid', hw: 0.95, hd: 0.95, highest: 60, meetsRoad: 'THE GREAT STONE ROAD' },
   // the Maer's city, looking back toward the road
@@ -1327,6 +1346,47 @@ export function townGate(t) {
   return { gateYaw, through: on && back ? toward(s - out) - gateYaw : null };
 }
 
+/* The docks of Tarbean, outside its water gate, on the shore west of the town
+   where the Omethi meets the Reft. (x, z) is the middle of the quay's edge and
+   `yaw` looks out to sea, so in the docks' own frame u runs along the quay and v
+   out from it: nought at the edge, below it on land. The quay lies along the shore
+   as the map has it, a few metres out, and the ground is made up behind it.
+   `half` is half its length, `apron` how far back it is level at `top`,
+   `ramp` how far back the way up to the gate begins, and `berth` how deep
+   the water is kept beside it. */
+export const DOCKS = (() => {
+  const t = TOWNS[0], a = townGate(t).gateYaw, c = Math.cos(a), s = Math.sin(a), [x, z] = [118, -40];     // in the plan of the town
+  return { x: t.x + x * c + z * s, z: t.z - x * s + z * c, yaw: a + 1.993, half: 42, apron: 27, ramp: 54, wall: 5, top: 2.9, berth: 22 };
+})();
+/** Where (x, z) is on the docks: [along the quay, out from it]. */
+export function onDocks(x, z) {
+  const D = DOCKS, dx = x - D.x, dz = z - D.z, c = Math.cos(D.yaw), s = Math.sin(D.yaw);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+/** Metres outside what is built there, below zero within it. */
+export function docksDist(x, z) {
+  const [u, v] = onDocks(x, z), a = Math.abs(u) - DOCKS.half - 1, b = Math.max(-DOCKS.ramp - v, v - 34);
+  return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0);
+}
+/* How far in from the water a place is once the quay is there. The made ground
+   stops `wall` metres short of the edge, because the field is too coarse to stand
+   up straight: what you see and walk on out there is built (docks.js). In front
+   the sea bed is dug out, which also keeps the surf off the stones. */
+function quayShore(x, z, d) {
+  const D = DOCKS, [u, v] = onDocks(x, z), side = Math.abs(u) - D.half;
+  if (side > 20 || v < -D.apron || v > 62) return d;
+  if (v <= -D.wall) return side < -D.wall ? Math.max(d, Math.min(-side, -v) - D.wall + 1) : d;
+  const w = smooth(18, 0, side) * smooth(62, 34, v), deep = -(D.berth + Math.max(0, v));
+  return Math.min(d, d * (1 - w) + deep * w);
+}
+/** How much of the ground at (x, z) is made up for the docks: 1 on the level,
+    running out up the hill to the gate and along the beach. */
+function quayGround(x, z, d) {
+  if (d <= 0) return 0;
+  const D = DOCKS, [u, v] = onDocks(x, z);
+  return smooth(24, 0, Math.abs(u) - D.half) * smooth(-D.ramp, -D.apron, v) * smooth(20, 0, v);
+}
+
 /* Distance to the edge of a town, measured against the shape of the town
    rather than a circle: a port laid out in blocks sits on a rectangular
    pad, a village strung along a road sits on a long thin one, and
@@ -1345,7 +1405,7 @@ export function townEdge(t, x, z) {
 /** How far a plan is built out from its middle, across and along, in radii. */
 const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75], bowl: [0.92, 0.92], haven: [0.94, 0.86] };
 export function townDist(x, z) {
-  let best = Infinity;
+  let best = docksDist(x, z);
   for (const t of TOWNS) {
     best = Math.min(best, townEdge(t, x, z));
     if (!WALLS[t.plan]) continue;
@@ -1466,6 +1526,8 @@ export function buildPOIs() {
     });
   });
 
+  // its edge stands in the water, as the bridge does
+  list.push({ kind: POI.DOCKS, x: DOCKS.x, z: DOCKS.z, y: DOCKS.top, id: 'docks:tarbean', name: 'THE TARBEAN DOCKS', yaw: DOCKS.yaw });
   push(POI.FARM, TREBON.farm.x, TREBON.farm.z, { name: 'THE MAUTHEN FARM', r: 17 });
 
   const nx = Math.ceil(WORLD.halfX / CELL), nz = Math.ceil(WORLD.halfZ / CELL);

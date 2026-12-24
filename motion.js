@@ -221,6 +221,12 @@ export function walk(u, s, dt) {
     hand.rotation.set(last * lerp(0.16, 0.24, run) * go - 0.10 - 0.12 * run, 0, o * (0.06 - 0.10 * go));
   }
 
+  // a sack on the shoulder, and the arm up round it
+  if (u.load) {
+    _at.copy(u.armR.position).add(_dir.set(0.05, 0.20, 0.20));
+    reachHand(u.armR, u.elbowR, u.handR, _at, _pole.set(1, -0.4, 0.4));
+    u.chest.rotation.z += 0.07; u.neck.rotation.z += 0.10;
+  }
   // a staff or a spear is carried upright, not swung about like the arm
   if (u.pole) {
     u.armR.rotation.x = u.armR.rotation.x * 0.45 - 0.25;
@@ -267,6 +273,26 @@ export function reachHand(arm, elbow, hand, at, pole) {
   _n.makeBasis(_y.set(1, 0, 0), _p.set(0, hy, hz), new THREE.Vector3(0, -hz, hy));
   arm.quaternion.setFromRotationMatrix(_m.multiply(_n.transpose()));
   elbow.rotation.set(-fold, 0, 0);
+}
+
+/** One of a gang on a rope that runs past his `side` hip, `high` off the ground.
+    `pull` is how far through the heave: he reaches up the rope, leans back on
+    it and comes upright again. Null, he is letting it out through his hands. */
+export function haul(rig, s, pull, side, high) {
+  const u = rig.userData, k = frame(u).k, slack = pull === null;
+  const back = slack ? 0.35 + Math.sin(s.t * 0.9 + high) * 0.1 : pull < 0.3 ? 1 - smooth(pull / 0.3) : pull < 0.85 ? smooth((pull - 0.3) / 0.55) : 1;
+  brace(u, s, 0.34, 0.36, 0.10 + back * 0.05, lerp(0.10, -0.16, back));
+  u.hips.rotation.set(lerp(0.16, -0.12, back), -side * 0.12, 0);
+  u.chest.rotation.set(lerp(0.30, -0.24, back), -side * lerp(0.05, 0.30, back), 0);
+  u.neck.rotation.set(lerp(-0.34, 0.14, back), side * 0.2, 0);
+  rig.updateWorldMatrix(true, false); u.body.updateWorldMatrix(true, false); u.chest.updateWorldMatrix(true, false);
+  for (const i of [0, 1]) {
+    // one hand over the other along the rope, and neither ever off it
+    const first = (i ? 1 : -1) === side, z = lerp(0.56, 0.20, back) + (first ? 0 : 0.20);
+    _at.set(side * 0.2, high, z * k); rig.localToWorld(_at); u.chest.worldToLocal(_at);
+    reachHand(i ? u.armR : u.armL, i ? u.elbowR : u.elbowL, i ? u.handR : u.handL, _at, _pole.set((i ? 1 : -1) * 0.7, -1, -0.2));
+    (i ? u.handR : u.handL).rotation.set(-0.4, 0, 0);
+  }
 }
 
 /** Turn a hand so the thing in it points along `dir` (chest space) with

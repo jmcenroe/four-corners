@@ -9,7 +9,7 @@ import { buildBody, skinnedOutline, inked } from './skin.js';
 import { makeCloak, moveCloak } from './cloth.js';
 import { makeLute } from './instruments.js';
 import { solid, isInk } from './look.js';
-import {
+import { haul,
   walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim, limber,
   gallopAlong, horseRate, crawl, lumber, flutter, level,
 } from './motion.js';
@@ -642,6 +642,30 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
     staff.position.copy(palmOf(FOLK_FRAME.armR, 1));
     u.handR.add(staff);
     u.pole = true;
+  }
+  return rig;
+}
+
+/** A docker: shirt sleeves, a cap, bare forearms, and one in two with a sack
+    on the shoulder. */
+export function makeDocker(kind = 0, loaded = kind % 2 === 1) {
+  const skin = [0xc68d66, 0xd3a07a, 0x9a6a48, 0xd9a47c, 0xb47a52][kind % 5], hair = HAIRS[(kind + 1) % 5];
+  const rig = enemyBody([0x8a7a62, 0x5a6670, 0x7a5a48, 0x9a9078, 0x4e5a50][kind % 5], {
+    ...FOLK_FRAME, height: 1.66, waist: 0.176, chest: 0.204, shoulderX: 0.200, armR: 0.068, skirt: 0.26,
+    skinTone: skin, sleeve: kind % 3 ? 0xcabfa4 : skin, cuff: 0x6a5a48, eyeIris: 0x3a2d22,
+    pants: [0x4a4a4c, 0x4c4436, 0x3a3f48][kind % 3], belt: 0x2f241a, boot: 0x2c211a, trim: 0x9a8a6c,
+    hair, hairStyle: 'short', beard: kind % 3 === 1 ? hair : 0,
+  });
+  const u = rig.userData;
+  if (kind % 5 !== 3) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.172, 22, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), toon([0x5a3a34, 0x3a4650, 0x4a4a3a][kind % 3], 'cloth'));
+    cap.position.y = 0.075; cap.scale.set(1, 0.78, 1.08); u.crown.add(cap);
+  }
+  if (loaded) {
+    const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.34, 6, 14), toon([0xbfa880, 0xa89878][kind % 2], 'cloth'));
+    sack.rotation.x = Math.PI / 2 - 0.12; sack.scale.set(1.1, 1, 0.82);
+    sack.position.copy(u.armR.position).add(new THREE.Vector3(-0.01, 0.17, -0.05));
+    u.chest.add(sack); u.load = true;
   }
   return rig;
 }
@@ -1510,6 +1534,7 @@ export function poseEnemy(rig, s) {
   } else {
     u.lastK = 0;
     walk(u, w, dt);
+    if (s.haul) { haul(rig, w, ...s.haul); settle(u, 'haul', 0.2, dt); return; }
     if (ready) (u.pole ? level : guard)(u, w, u.grip);
     settle(u, ready ? 'guard' : 'ground', ready ? 0.22 : 0.14, dt);
     w.armsFree = !ready && !u.pole; limber(u, w, dt, u.loose || 1);

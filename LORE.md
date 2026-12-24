@@ -33,7 +33,7 @@ the books talk about them, as near as can be told.
 | **The Half-Mast** | A bar on Tarbean's waterside, where Skarpi tells one story a day for a drink. The stories are ours. |
 | **The other taverns** | The Spare String, the Tallow Wick, the Third Bell, the Under Stair and the wayside inns are ours, names and all. So are the three plays at the playhouse. |
 | **The Great Stone Bridge** | Where the Great Stone Road crosses the canyon of the Omethi, between Imre and the University. One vast old arch. |
-| **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. |
+| **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. The book names Dockside and does not describe the docks: the quay, the ships and the trades on it are ours. |
 | **Severen** | The Maer's city, in the south of Vintas, built on a cliff in two tiers. |
 | **Trebon** | Built. Iron and wheat, a hundred low board houses in a bowl in the hills north of the road, round a stone church with an iron wheel over its doors. The Mauthen farm is on Barrow Hill to the west. The game finds it in the week after the wedding: the wheel is still up and nobody will talk. |
 | **Levinshir** | A small town that minds its own business and should not have had to. |
