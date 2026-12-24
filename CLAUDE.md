@@ -1215,14 +1215,15 @@ bell. The farm plays the town's own tune, far off, and it stops in the seventh b
 There the burnt house explains the silence; in the town it sounded like a fault.
 Haven's cannot settle between major and minor. That is meant.
 J liked it once more but found it too sweeping, so it is a village band: no brass,
-no drums but the tabor, and nothing louder than 0.6.
+no drum at all, 130 to the minute, and nothing louder than 0.6. J's words, each of them.
 
 **What J has said of the rest**: Haven is the best of them, Severen great, the
 Archives, Newarre and the farm right as they are. The Eld was too dramatic: it wants
 to be ancient, and a little magical, so it is bare fifths, low voices and chords
 that do not belong together going by calmly. No climax there. Atur is chant by
 itself, one line in unison and no instruments, not even a bell (`chant` in
-`pieces.js`). Tarbean's is a hauling song and needs the docks to make sense.
+`pieces.js`), in a church: `room: 'church'` on a piece picks one of `HALLS` in
+`orchestra.js`, and nobody sings again until the echo of the many has gone. Tarbean's is a hauling song and needs the docks to make sense.
 
 **A note is a sample worked out at runtime**, every third semitone, three
 milliseconds at a time (`Score._rehearse`), while the music before goes on: 0.1 to

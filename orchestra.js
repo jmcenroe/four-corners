@@ -167,19 +167,24 @@ export function drawSample(who, root, secs = 5) {
 }
 export const rootOf = midi => Math.round(midi / STEP) * STEP;
 
-/** The hall: a few walls first, then everything at once, the treble dying before the bass. */
-export function hallOf(rate, seconds = 2.9) {
+/* The rooms there are to play in: how long the sound lasts, how far off the
+   walls are, and how much of what is heard comes straight from the players. */
+const HALLS = { hall: { seconds: 2.9, far: 1, dry: 1, wet: 1 }, church: { seconds: 6.5, far: 3.4, dry: 0.6, wet: 4.4 } };
+/** A room: a few walls first, then everything at once, the treble dying before
+    the bass. Worked out a little at a time, like a note. */
+export function* hallOf(rate, { seconds, far }) {
   const rnd = dice(77), len = Math.floor(rate * seconds), out = [new Float32Array(len), new Float32Array(len)];
-  out.forEach((d, c) => {
+  for (const [c, d] of out.entries()) {
     let lp = 0, dc = 0;
     const from = Math.floor(rate * 0.024);
     for (let i = from; i < len; i++) {
-      const t = i / rate, cut = 0.10 + 0.62 * Math.exp(-t * 2.1);
+      const t = i / rate, cut = 0.10 + 0.62 * Math.exp(-t * 6.1 / seconds);
       lp += ((rnd() * 2 - 1) - lp) * cut; dc += (lp - dc) * 0.004;
-      d[i] = (lp - dc) * Math.exp(-t * 6.9 / seconds) * Math.min(1, (t - 0.02) / 0.05) / Math.sqrt(cut);
+      d[i] = (lp - dc) * Math.exp(-t * 6.9 / seconds) * Math.min(1, (t - 0.02) / (0.05 * far)) / Math.sqrt(cut);
+      if (i % 8000 === 0) yield;
     }
-    for (const [t, g] of [[0.017, 0.9], [0.026, 0.7], [0.034, 0.75], [0.047, 0.55], [0.061, 0.5], [0.078, 0.35]]) d[Math.floor(rate * (t + c * 0.0031 + rnd() * 0.002))] += g * (rnd() < 0.5 ? -1 : 1) * 1.6;
-  });
+    for (const [t, g] of [[0.017, 0.9], [0.026, 0.7], [0.034, 0.75], [0.047, 0.55], [0.061, 0.5], [0.078, 0.35]]) d[Math.floor(rate * (t * far + c * 0.0031 + rnd() * 0.002))] += g * (rnd() < 0.5 ? -1 : 1) * 1.6;
+  }
   return out;
 }
 
@@ -190,20 +195,37 @@ export class Orchestra {
   constructor(ctx, out) {
     this.ctx = ctx;
     this.bus = ctx.createGain(); this.bus.connect(out);
-    this.hall = ctx.createConvolver();
-    const h = hallOf(ctx.sampleRate), buf = ctx.createBuffer(2, h[0].length, ctx.sampleRate);
-    h.forEach((d, c) => buf.getChannelData(c).set(d));
-    this.hall.buffer = buf; this.hall.connect(this.bus);
+    this.dry = ctx.createGain(); this.dry.connect(this.bus);
+    this.wet = ctx.createGain(); this.rooms = {}; this.at = 'hall';
+    const job = this.build('hall'); while (!job.next().done);
     this.desks = {}; this.kept = new Map(); this.queue = []; this.wanted = new Set();
+  }
+
+  /** Put up a room. */
+  * build(name) {
+    const h = yield* hallOf(this.ctx.sampleRate, HALLS[name]), buf = this.ctx.createBuffer(2, h[0].length, this.ctx.sampleRate);
+    h.forEach((d, c) => buf.getChannelData(c).set(d));
+    const send = this.ctx.createGain(), room = this.ctx.createConvolver();
+    room.buffer = buf; send.gain.value = name === this.at ? 1 : 0;
+    this.wet.connect(send); send.connect(room); room.connect(this.bus);
+    this.rooms[name] = send;
+  }
+  /** Go and play in that one. What was sounding in the last dies away there. */
+  playIn(name = 'hall') {
+    if (name === this.at || !this.rooms[name]) return;
+    this.at = name;
+    for (const k in this.rooms) this.rooms[k].gain.value = k === name ? HALLS[k].wet : 0;
+    this.dry.gain.value = HALLS[name].dry;
   }
 
   /** Get these notes ready: [who, midi, start, length]. Each is drawn only as
       long as the piece ever holds it. */
-  want(notes) {
+  want(notes, room = 'hall') {
     const long = new Map();
     for (const [who, m, , len] of notes) { const k = who + ':' + rootOf(m); long.set(k, Math.max(long.get(k) || 0, len)); }
     this.wanted = new Set(long.keys());
     this.queue = [...long].filter(([k, len]) => !(this.kept.get(k)?.holds >= len)).map(([k, len]) => { const [who, r] = k.split(':'); return { k, len, job: drawSample(who, +r, Math.min(9, len * 1.07 + 0.5)) }; });
+    if (!this.rooms[room]) this.queue.unshift({ job: this.build(room) });
   }
   /** Let go of whatever the piece that is on now has no use for. */
   trim() { for (const k of this.kept.keys()) if (!this.wanted.has(k)) this.kept.delete(k); }
@@ -215,6 +237,7 @@ export class Orchestra {
     while (this.queue.length && performance.now() < until) {
       const { k, len, job } = this.queue[0], r = job.next();
       if (!r.done) continue;
+      if (!k) { this.queue.shift(); continue; }
       const b = this.ctx.createBuffer(r.value.length, r.value[0].length, RATE);
       r.value.forEach((d, c) => b.getChannelData(c).set(d));
       b.holds = len; this.kept.set(k, b); this.queue.shift();
@@ -228,7 +251,7 @@ export class Orchestra {
     g.gain.value = p.vol; wet.gain.value = p.wet * 0.10;
     let end = g;
     if (this.ctx.createStereoPanner) { end = this.ctx.createStereoPanner(); end.pan.value = p.pan; g.connect(end); }
-    end.connect(this.bus); end.connect(wet); wet.connect(this.hall);
+    end.connect(this.dry); end.connect(wet); wet.connect(this.wet);
     return this.desks[who] = g;
   }
 

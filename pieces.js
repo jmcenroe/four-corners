@@ -11,7 +11,7 @@ const again = (n, bar) => Array(n).fill(bar).join(' | ');
 
 /* ---- Trebon ----
    A mining town at harvest, and whoever has brought something to play: a
-   fiddle, a flute, a clarinet, a lute, a drum and a few strings. Nobody
+   fiddle, a flute, a clarinet, a lute and a few strings, and no drum. Nobody
    conducts. Under the middle of it the basses stay on a low E while the oboe
    plays, the bell goes once, and nobody remarks on it. */
 const T_TUNE = 'G4:1.5 A4:.5 B4 D5 | C5 B4 A4:2 | B4:1.5 C5:.5 D5 E5 | D5:3 B4 | E5:1.5 D5:.5 C5 E5 | D5 B4 G4:2 | A4 B4:.5 A4:.5 F#4 D4 | G4:3 r';
@@ -20,17 +20,17 @@ const T_UNDER = 'D4:2 G4:2 | E4:2 F#4:2 | G4:2 F#4 E4 | D4:3 G4 | G4:2 E4 G4 | G
 const T_TURN = 'E5:1.5 D5:.5 B4 G4 | A4 B4 E4:2 | G4:1.5 A4:.5 B4 D5 | A4:3 B4 | C5:1.5 D5:.5 E5 C5 | B4 G4 D5:2 | C5 B4:.5 A4:.5 G4 F#4 | A4:4';
 const T_SHADE = 'Em | Em | G | D | C | G/B | Am:2 D:2 | D7';
 const T_SONG = 'G3:3 A3 | B3:2 D4:2 | C4:3 B3 | A3:4 | B3:3 C4 | D4:2 G4:2 | E4:2 D4 C4 | D4:4';
-const TABOR = 'D3 D3:.5 D3:.5 D3 D3', tabor = (n, v) => ({ who: 'tabor', line: again(n, TABOR), v });
+const TABOR = 'D3 D3:.5 D3:.5 D3 D3';
 const T_STRUM = 'G2 D3:.5 G3:.5 B3 D3 | C3 G3:.5 C4:.5 D3 A3 | G2 D3:.5 G3:.5 B3 D3 | G2 D3:.5 B3:.5 E3 G3 | C3 G3:.5 C4:.5 E4 G3 | B2 D3:.5 G3:.5 B3 D3 | A2 E3:.5 C4:.5 D3 A3 | G2 D3:.5 G3:.5 B3 D3';
 export const trebon = {
-  bpm: 104, beats: 4,
+  bpm: 130, beats: 4,
   form: [
     { chords: 'G5 | G5 | C/G | D/G', dyn: [0.42, 0.48], parts: [
-      { who: 'lute', line: 'G2 D3:.5 G3:.5 B3 D3 | G2 D3:.5 G3:.5 B3 D3 | G2 E3:.5 G3:.5 C4 E3 | G2 D3:.5 A3:.5 C4 A3', v: 1.1 }, tabor(4, 0.7), { who: 'clarinet', line: 'r:4 | r:4 | r:2 G4 E4 | F#4:2 A4:2', v: 1 }] },
+      { who: 'lute', line: 'G2 D3:.5 G3:.5 B3 D3 | G2 D3:.5 G3:.5 B3 D3 | G2 E3:.5 G3:.5 C4 E3 | G2 D3:.5 A3:.5 C4 A3', v: 1.1 }, { who: 'clarinet', line: 'r:4 | r:4 | r:2 G4 E4 | F#4:2 A4:2', v: 1 }] },
     { chords: T_HARM, dyn: [0.46, 0.5], parts: [
-      { who: 'fiddle', line: T_TUNE, up: 12, v: 1.2 }, { who: 'lute', line: T_STRUM, v: 0.9 }, { who: 'pizz', play: 'bass', lo: 40, v: 0.9 }, tabor(8, 0.6), { who: 'clarinet', line: T_UNDER, v: 0.75, in: 4 }] },
+      { who: 'fiddle', line: T_TUNE, up: 12, v: 1.2 }, { who: 'lute', line: T_STRUM, v: 0.9 }, { who: 'pizz', play: 'bass', lo: 40, v: 0.9 }, { who: 'clarinet', line: T_UNDER, v: 0.75, in: 4 }] },
     { chords: T_HARM, dyn: [0.5, 0.54], parts: [
-      { who: 'flute', line: T_TUNE, up: 12, v: 1.5 }, { who: 'fiddle', line: T_UNDER, up: 12, v: 0.5 }, { who: 'clarinet', line: T_UNDER, v: 0.55 }, { who: 'lute', line: T_STRUM, v: 0.8 }, { who: 'pizz', play: 'step', lo: 43, v: 0.75 }, { who: 'celli', play: 'bass', lo: 40, v: 0.6 }, tabor(8, 0.7)] },
+      { who: 'flute', line: T_TUNE, up: 12, v: 1.5 }, { who: 'fiddle', line: T_UNDER, up: 12, v: 0.5 }, { who: 'clarinet', line: T_UNDER, v: 0.55 }, { who: 'lute', line: T_STRUM, v: 0.8 }, { who: 'pizz', play: 'step', lo: 43, v: 0.75 }, { who: 'celli', play: 'bass', lo: 40, v: 0.6 }] },
     { chords: T_SHADE, dyn: [0.42, 0.46], parts: [
       { who: 'oboe', line: T_TURN, v: 1.3 }, { who: 'violas', play: 'hold', n: 2, lo: 50, hi: 65, v: 0.65 },
       { who: 'basses', line: 'E2:4 | E2:4 | E2:4 | D2:4 | C2:4 | B1:4 | A1:2 D2:2 | D2:4', v: 0.9 }, { who: 'bell', line: 'E4:4', v: 0.9 },
@@ -38,15 +38,15 @@ export const trebon = {
       { who: 'clarinet', line: after(4, 'G4:4 | G4:2 B4:2 | E4:2 D4:2 | F#4:4'), v: 0.7 }] },
     { chords: 'G | G/B | C | D | G/B | Em | C:2 Am:2 | D7', dyn: [0.46, 0.52], parts: [
       { who: 'cello', line: T_SONG, v: 1.65 }, { who: 'fiddle', line: 'r:4 | r:2 G5 B5 | E5:2 G5:2 | F#5:4 | r:4 | r:2 B5 G5 | E5:2 A5 G5 | F#5:4', v: 0.7 }, { who: 'violas', play: 'hold', n: 2, lo: 54, hi: 69, v: 0.6 },
-      { who: 'lute', line: 'G2 D3 G3 B3 | B2 D3 G3 D3 | C3 E3 G3 C4 | D3 A3 D4 A3 | B2 D3 G3 B3 | E3 G3 B3 G3 | C3 E3 A2 E3 | D3 A3 C4 F#4', v: 0.95 }, tabor(8, 0.4)] },
+      { who: 'lute', line: 'G2 D3 G3 B3 | B2 D3 G3 D3 | C3 E3 G3 C4 | D3 A3 D4 A3 | B2 D3 G3 B3 | E3 G3 B3 G3 | C3 E3 A2 E3 | D3 A3 C4 F#4', v: 0.95 }] },
     { chords: T_HARM, dyn: [0.56, 0.6], parts: [
       { who: ['fiddle', 'flute'], line: T_TUNE, up: 12, v: 1.05 }, { who: 'clarinet', line: T_TUNE, v: 0.8 }, { who: 'seconds', line: T_UNDER, up: 12, v: 0.55 }, { who: 'violas', line: T_UNDER, v: 0.7 },
-      { who: 'lute', line: T_STRUM, v: 1 }, { who: 'pizz', play: 'step', lo: 43 }, { who: 'bassoon', play: 'bass', lo: 41, v: 0.75 }, { who: 'celli', play: 'bass', lo: 40, v: 0.6 }, tabor(8, 0.85), { who: 'triangle', line: again(8, 'r C7 r C7'), v: 0.8 }] },
+      { who: 'lute', line: T_STRUM, v: 1 }, { who: 'pizz', play: 'step', lo: 43 }, { who: 'bassoon', play: 'bass', lo: 41, v: 0.75 }, { who: 'celli', play: 'bass', lo: 40, v: 0.6 }, { who: 'triangle', line: again(8, 'r C7 r C7'), v: 0.8 }] },
     { chords: T_SHADE.replace('D7', 'D'), dyn: [0.54, 0.46], parts: [
       { who: 'fiddle', line: T_TURN, up: 12, v: 1.4 }, { who: 'clarinet', line: 'G4:4 | E4:4 | D4:2 B3:2 | F#4:4 | E4:2 G4:2 | D4:4 | E4:2 D4:2 | F#4:4', v: 0.75 }, { who: 'lute', line: 'E3 G3:.5 B3:.5 E4 B3 | E3 G3:.5 B3:.5 E4 B3 | G2 D3:.5 G3:.5 B3 D3 | D3 A3:.5 D4:.5 F#4 A3 | C3 G3:.5 C4:.5 E4 G3 | B2 D3:.5 G3:.5 B3 D3 | A2 E3:.5 C4:.5 D3 A3 | D3 A3:.5 D4:.5 F#4 A3', v: 0.9 },
-      { who: 'pizz', play: 'bass', lo: 40, v: 0.9 }, tabor(8, 0.65)] },
+      { who: 'pizz', play: 'bass', lo: 40, v: 0.9 }] },
     { chords: T_HARM, dyn: [0.48, 0.4], parts: [
-      { who: 'clarinet', line: T_TUNE, v: 1.2 }, { who: 'fiddle', line: after(4, 'G5:2 E5 G5 | G5:2 D5:2 | E5:2 C5:2 | B4:4'), v: 0.75 }, { who: 'lute', line: T_STRUM, v: 0.85 }, { who: 'pizz', play: 'bass', lo: 40, v: 0.8 }, tabor(8, 0.5)] },
+      { who: 'clarinet', line: T_TUNE, v: 1.2 }, { who: 'fiddle', line: after(4, 'G5:2 E5 G5 | G5:2 D5:2 | E5:2 C5:2 | B4:4'), v: 0.75 }, { who: 'lute', line: T_STRUM, v: 0.85 }, { who: 'pizz', play: 'bass', lo: 40, v: 0.8 }] },
   ],
 };
 
@@ -143,7 +143,7 @@ const E_HARM = 'A5 | A5 | A5 | F/A | A5 | A5 | Dm/A | Bb | A5 | A5';
 const E_OLD = 'A3:3 G3 | A3:4 | C4:2 D4:2 | A3:4 | D4:2 C4 A3 | G3:4 | A3:4 | r:4', E_OLDER = 'D3:3 C3 | D3:4 | F3:2 G3:2 | D3:4 | G3:2 F3 D3 | C3:4 | D3:4 | r:4';
 const E_LIGHT = 'E5:3 C#5 | D#5:4 | B4:3 D#5 | E5:4 | G5:3 E5 | F#5:4 | D5:2 F#5:2 | E5:4', E_TURN = 'A | B/A | G#m | E | C | D/C | Bm | E5';
 export const eld = {
-  bpm: 50, beats: 4,
+  bpm: 62.5, beats: 4,
   form: [
     { chords: 'A5 | A5 | A5 | A5', dyn: [0.40, 0.47], parts: [
       { who: 'basses', play: 'bass', lo: 28 }, { who: 'celli', play: 'hold', n: 2, lo: 45, hi: 58, v: 0.7 }, { who: 'choir', line: 'r:4 | r:4 | A2:4 | A2:4', v: 0.58 }, { who: 'celesta', line: 'r:4 | r:2.5 E6:.5 B5 | r:4 | r:1.5 D6:.5 A5:2', v: 0.8 }] },
@@ -244,16 +244,17 @@ const C_HIGH = 'A3 A3* A3 A3 A3* B3 C4:2 | C4* B3 A3 B3* G3 A3:3 | r A3* C4 D4:2
 const C_LONG = 'A3 C4 B3* A3 G3 A3 F3* G3 | A3:2 G3* F3 E3 D3* E3 F3 | G3:3 r F3* E3 D3 C3 | D3 F3* E3 D3 D3:3* r';
 const C_LOW = 'F3 F3* F3 G3 A3:2 G3* F3 | G3:3 r E3* F3 G3 E3 | D3:2 F3* E3 C3 D3* F3 G3 | A3 G3* A3:4 r:2';
 const C_END = 'r:4 D3:2 F3* G3 | A3:2* G3 F3 G3:2 E3* D3 | C3 D3* E3 D3:5 | r:8';
-const four = 'D5 | D5 | D5 | D5';
+// after the many have sung, nobody does until the building has finished with it
+const four = 'D5 | D5 | D5 | D5', REST = ' | r:8';
 export const atur = {
-  bpm: 126, beats: 8,
+  bpm: 126, beats: 8, room: 'church',
   form: [
     { chords: four, dyn: [0.5, 0.54], slow: 0.86, parts: chant(true, C_ASK) },
-    { chords: four, dyn: [0.6, 0.54], slow: 0.86, parts: chant(false, C_ANSWER) },
+    { chords: four + ' | D5', dyn: [0.6, 0.54], slow: 0.86, parts: chant(false, C_ANSWER + REST) },
     { chords: four, dyn: [0.52, 0.6], slow: 0.86, parts: chant(true, C_HIGH) },
-    { chords: four, dyn: [0.66, 0.56], slow: 0.84, parts: chant(false, C_LONG) },
+    { chords: four + ' | D5', dyn: [0.66, 0.56], slow: 0.84, parts: chant(false, C_LONG + REST) },
     { chords: four, dyn: [0.48, 0.52], tempo: 0.95, slow: 0.86, parts: chant(true, C_LOW) },
-    { chords: four, dyn: [0.6, 0.54], slow: 0.86, parts: chant(false, C_ANSWER) },
+    { chords: four + ' | D5', dyn: [0.6, 0.54], slow: 0.86, parts: chant(false, C_ANSWER + REST) },
     { chords: four, dyn: [0.54, 0.42], tempo: 0.92, slow: 0.8, parts: chant(false, C_END) },
   ],
 };

@@ -20,7 +20,7 @@ function listening() {
     createBufferSource: () => node({ start: ok, stop: ok }),
     createOscillator() { const o = node({ start(t) { ok(t); if (o.frequency.first) heard.push({ t, f: o.frequency.first }); }, stop: ok }); return o; } };
   s.musicBus = s.sfxBus = node(); s.nextBar = 0;
-  s.orch = { ready: true, want() {}, work: () => true, trim() {}, play(who, midi, t, dur, loud, to) { [midi, t, dur, loud, to].forEach(ok); heard.push({ t, f: 440 * 2 ** ((midi - 69) / 12) }); } };
+  s.orch = { ready: true, want() {}, playIn() {}, work: () => true, trim() {}, play(who, midi, t, dur, loud, to) { [midi, t, dur, loud, to].forEach(ok); heard.push({ t, f: 440 * 2 ** ((midi - 69) / 12) }); } };
   return { s, heard };
 }
 

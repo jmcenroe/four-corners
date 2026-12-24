@@ -613,7 +613,7 @@ export class Score {
   _rehearse(name) {
     const m = MOODS[name];
     if (!m.score || !this.orch) return;
-    this.orch.want(barsOf(m).flatMap(b => b.notes));
+    this.orch.want(barsOf(m).flatMap(b => b.notes), m.score.room);
     if (this._drawing) return;
     this._drawing = true;
     const go = () => { if (this.orch.work(3)) this._drawing = false; else setTimeout(go, 14); };
@@ -715,6 +715,7 @@ export class Score {
     const m = MOODS[this.mood];
     if (m.score) {
       const b = barsOf(m)[this.bar++ % barsOf(m).length];
+      if (this.orch) this.orch.playIn(m.score.room);
       if (this.orch) for (const [who, midi, at, len, loud, to] of b.notes) this.orch.play(who, midi, t + at + 0.02 + Math.random() * 0.016, len, loud * (0.94 + Math.random() * 0.1), to);
       return;
     }
