@@ -610,13 +610,13 @@ export function waterside(K) {
     the ways the carts take, and mud everywhere else. */
 export function watersideFloor(x, z, ramp) {
   const gap = laneGap(x, z), P = DOCKS.plan, dx = x - P.x, dz = z - P.z, u = dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw), v = dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw);
-  if (gap > 10 || (v > BACKS + 3 && Math.abs(u) < HALF + 6) || v > -8) return null;
+  if (gap > 10 || (v > BACKS + 3 && Math.abs(u) < HALF - 2) || v > -8) return null;
   let wide = 99;
   for (const [half, pts] of LANES.slice(0, 4)) for (let i = 0; i + 1 < pts.length; i++) {
     const [ax, az] = pts[i], ex = pts[i + 1][0] - ax, ez = pts[i + 1][1] - az, k = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
     wide = Math.min(wide, Math.hypot(x - ax - ex * k, z - az - ez * k) - half);
   }
-  return { edge: 1 - ramp(6.5, 9.8, gap), stone: Math.max(ramp(1.6, -0.6, wide) * 1.05, ramp(0.8, -0.8, gap) * 0.55) };
+  return { edge: (1 - ramp(6.5, 9.8, gap)) * ramp(-9, -19, v), stone: Math.max(ramp(1.6, -0.6, wide) * 1.05, ramp(0.8, -0.8, gap) * 0.55) };
 }
 
 /** Move the derrick to where it is at `t`. */
