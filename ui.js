@@ -34,8 +34,8 @@ const MARK = {
   road: `<path d="M-11 0H11" stroke="#e8dcc2" stroke-width="4.2"/><path d="M-11 0H11" stroke="#3e2e20" stroke-width="1.5"/>
     <path d="M-10 0H11" stroke="#3e2e20" stroke-opacity=".5" stroke-width="4" stroke-dasharray="1 4"/>`,
   route: `<path d="M-11 5 Q-5 -7 2 -1 T11 -5" stroke="#8a4a22" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
-  // the grate seen from above, bars and all
-  grate: `<circle r="7.5" fill="#cfe0de" stroke="#1f5a66" stroke-width="2"/><path d="M-3.4 -6.4V6.4M0 -7.2V7.2M3.4 -6.4V6.4" stroke="#1f5a66" stroke-width="1.5"/>`,
+  // the ladder up to it, the same on the dial
+  grate: `<path d="M-4 -9V9M4 -9V9M-4 -5.5H4M-4 0H4M-4 5.5H4" stroke="#e4d6b8" stroke-width="6" stroke-linecap="round"/><path d="M-4 -9V9M4 -9V9M-4 -5.5H4M-4 0H4M-4 5.5H4" stroke="#1f5a66" stroke-width="2.4" stroke-linecap="round"/>`,
   doorShut: `<path d="M-5 8V-3A5 5 0 0 1 5 -3V8Z" fill="#8a5a34" stroke="#3a2b1e" stroke-width="1.5"/><circle cx="2.2" cy="2" r="1.2" fill="#3a2b1e"/>`,
   doorOpen: `<path d="M-5 8V-3A5 5 0 0 1 5 -3V8Z" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.5"/><path d="M-5 8V-4L0 -1.5V10Z" fill="#8a5a34" stroke="#3a2b1e" stroke-width="1.2"/>`,
   auri: `<circle r="6.5" fill="#f4e6b4" stroke="#8a6a2a" stroke-width="1.4"/><path d="M0 -4.4L1.2 -1.2L4.4 0L1.2 1.2L0 4.4L-1.2 1.2L-4.4 0L-1.2 -1.2Z" fill="#c8852a"/>`,
@@ -66,7 +66,7 @@ const MAP_KEY = [
 ];
 const UNDER_KEY = [
   ['you', 'You'],
-  ['grate', 'The way out'],
+  ['grate', 'The way out, a ladder'],
   ['untried', 'Way not taken'],
   ['stopped', 'Way that is blocked'],
   ['stair', 'Iron stair'],
@@ -1106,7 +1106,8 @@ export class UI {
       const { x, z } = game.p;
       c.translate(S / 2, S / 2);
       c.rotate(game.cam.yaw);
-      dialUnder(c, { x, z, scale: S / 64, reach: S / 2 - 24, seen: recallUnder(game.f.under) });
+      dialUnder(c, { x, z, scale: S / 64, reach: S / 2 - 48, turn: game.cam.yaw, seen: recallUnder(game.f.under),
+        auri: game.f.under.met && game.delveRoom ? { x: game.delveRoom.userData.auri.wx, z: game.delveRoom.userData.auri.wz } : null });
       c.restore();
       return;
     }
