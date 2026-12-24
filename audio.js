@@ -6,6 +6,8 @@
    ============================================================ */
 
 import { TUNES, CHORDS } from './tunes.js';
+import { SCORES, compile } from './scores.js';
+import { Orchestra } from './orchestra.js';
 
 const NOTE = {};
 (() => {
@@ -236,6 +238,9 @@ const MOODS = {
 };
 // and the tune of each place, from `tunes.js`
 Object.assign(MOODS, TUNES);
+// and where a place has a whole score, that instead
+for (const k in SCORES) MOODS[k] = { bpm: SCORES[k].bpm, score: SCORES[k] };
+const barsOf = m => m.bars || (m.bars = compile(m.score));
 /** How long a piece takes to play through, in seconds. */
 export const lengthOf = mood => THEMES[mood].length * 4 * 60 / MOODS[mood].bpm;
 /** What there is to play, for `checks/audio.test.mjs`. */
@@ -264,6 +269,8 @@ function silentWav(seconds) {
   for (let i = 0; i < len; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return 'data:audio/wav;base64,' + btoa(s);
 }
+
+const ORCH = 0.6;                            // the orchestra beside everything else
 
 export class Score {
   constructor() {
@@ -325,6 +332,13 @@ export class Score {
     sfxVerb.gain.value = 0.22;
     this.sfxBus.connect(sfxVerb);
     sfxVerb.connect(this.verb);
+
+    /* The orchestra has a hall of its own, and none of the filters: those are
+       there for the glare of plucked strings, and would take its air away. */
+    this.orchBus = ctx.createGain();
+    this.orchBus.gain.value = this.musicVol * ORCH;
+    this.orchBus.connect(this.master);
+    this.orch = new Orchestra(ctx, this.orchBus);
 
     this.noiseBuf = this._noise(2.0);
     this._startWindBed();
@@ -395,7 +409,7 @@ export class Score {
     });
   }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.9; }
-  setMusicVolume(v) { this.musicVol = v; if (this.musicBus) this.musicBus.gain.value = v; }
+  setMusicVolume(v) { this.musicVol = v; if (this.musicBus) { this.musicBus.gain.value = v; this.orchBus.gain.value = v * ORCH; } }
 
   _impulse(seconds, decay) {
     const rate = this.ctx.sampleRate, len = Math.floor(rate * seconds);
@@ -588,11 +602,24 @@ export class Score {
   /* ---------------- the score ---------------- */
   setMood(name, now = false) {
     if (!MOODS[name]) return;
+    if (name !== this.pendingMood || !this._asked) { this._asked = true; this._rehearse(name); }
     this.pendingMood = name;
     if (!this.mood) this.mood = name;
     /* Somebody has started playing, or stopped: from the first bar, and not
        when the tune before it is ready to give way. */
     if (now && this.ctx) { this.mood = name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
+  }
+
+  /* A score needs its players first. They are drawn a few milliseconds at a
+     time while the music before goes on, and it gives way when they are ready. */
+  _rehearse(name) {
+    const m = MOODS[name];
+    if (!m.score || !this.orch) return;
+    this.orch.want(barsOf(m).flatMap(b => b.notes));
+    if (this._drawing) return;
+    this._drawing = true;
+    const go = () => { if (this.orch.work(3)) this._drawing = false; else setTimeout(go, 14); };
+    go();
   }
 
   /** Where he is in the Underthing: the tune goes on, and is played as that
@@ -674,16 +701,26 @@ export class Score {
   _nextBar() {
     this._scheduleBar(this.nextBar);
     const m = MOODS[this.mood];
-    this.nextBar += (60 / m.bpm) * (m.three ? 3 : 4);
+    this.nextBar += m.score ? barsOf(m)[(this.bar - 1) % barsOf(m).length].secs : (60 / m.bpm) * (m.three ? 3 : 4);
   }
 
   _scheduleBar(t) {
     // a mood change lands on a bar line, never mid-phrase
-    if (this.pendingMood !== this.mood && this.bar % 2 === 0) {
+    const next = MOODS[this.pendingMood];
+    if (this.pendingMood !== this.mood && this.bar % 2 === 0 && !(next.score && this.orch && !this.orch.ready)) {
+      if (MOODS[this.mood].score) this._left = { mood: this.mood, bar: this.bar, t };
       this.mood = this.pendingMood;
-      if (MOODS[this.mood].tune) this.bar = 0;         // a place begins at the beginning
+      // a place begins at the beginning, unless he was only gone for a fight
+      const back = this._left && this._left.mood === this.mood && t - this._left.t < 90;
+      if (next.tune) this.bar = 0;
+      if (next.score) { const bars = barsOf(next); this.bar = back ? bars[this._left.bar % bars.length].from : 0; if (this.orch) this.orch.trim(); }
     }
     const m = MOODS[this.mood];
+    if (m.score) {
+      const b = barsOf(m)[this.bar++ % barsOf(m).length];
+      if (this.orch) for (const [who, midi, at, len, loud, to] of b.notes) this.orch.play(who, midi, t + at + 0.02 + Math.random() * 0.016, len, loud * (0.94 + Math.random() * 0.1), to);
+      return;
+    }
     const beat = 60 / m.bpm;
     const barLen = beat * 4;
     const chord = m.chords[this.bar % m.chords.length];

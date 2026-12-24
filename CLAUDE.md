@@ -88,6 +88,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `weather.js` | the systems that cross the map, and the snow they leave lying |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `tunes.js` | the tune each town, the Archives and the Eld play, as numbers |
+| `scores.js` | whole pieces for the orchestra: Trebon and Imre |
+| `orchestra.js` | the orchestra: strings, winds, harp and drums worked out as samples, and the hall |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |
@@ -1205,6 +1207,16 @@ beats], and who plays it and what goes under it are fields beside it.
 place's tune starts at its first bar. Trebon's is a dance gone slow that breaks off;
 Haven's cannot settle between major and minor. Those are meant. `streamWorld`
 picks the mood: a fight, then the nearest town, the University, an inn, the Eld.
+
+**Imre and Trebon are scored for an orchestra**, because J asked for it; the
+Underthing stays sparse, his word. `scores.js` is the music, section by section;
+`orchestra.js` is the players. A note is a sample worked out at runtime every
+third semitone, three milliseconds at a time (`Score._rehearse`), while the music
+before goes on: 0.6 to 1.6 s of work and 27 to 55 MB, let go when another score
+takes over. A score in `SCORES` replaces the tune of that name. After a fight it
+goes back to the start of the section it was in. When parts change, render the
+tune and its accompaniment apart (stub `orch.play`) and compare them: solo winds
+were once 12 dB under their strings and nothing else showed it.
 
 To audition a change without hunting in-game, render offline with an
 `OfflineAudioContext` in the preview, mirror the bus filters, and hand the
