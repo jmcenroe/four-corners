@@ -7,7 +7,7 @@
 
 import {
   WORLD, TREBON, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
-  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, bridgeRise, bridgeSlope, townEdge,
+  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, roadProject, roadPointAt, ROAD_LENGTH, TOWNS, ROADS, BRIDGE, bridgeGrade, bridgeRise, bridgeSlope, townEdge, docksDist,
   eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
 
@@ -39,7 +39,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeDocker, makeHouseholder, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -48,6 +48,7 @@ import {
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
+import { tickDocks, deckAt, DERRICK } from './docks.js';
 import { TOWN_MUSIC } from './scores.js';
 import { DOOR as HAVEN_DOOR } from './haven.js';
 import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
@@ -97,7 +98,13 @@ const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
 const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musician', 'musician', 'musician', 'student', 'changer'],
   // nobody comes to Trebon who does not live there, bar a tinker
   'THE UNIVERSITY': ['student', 'student', 'student', 'student', 'student', 'collegefolk', 'collegefolk', 'collegefolk', 'musician', 'tinker'],
+  // down on the quay, and a few of them up in the town
+  DOCKS: ['docker', 'docker', 'docker', 'docker', 'docker', 'docker', 'townsfolk', 'changer', 'tinker'],
+  TARBEAN: ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk', 'townsfolk', 'docker', 'docker', 'student', 'trouper', 'tinker', 'changer'],
   TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'] };
+/* Who stands where on the quay, and what the gang on the rope call out. */
+const PORT_POSTS = { haul: 'docker', bosun: 'foreman', tally: 'tally', fishwife: 'fishwife', skipper: 'shipmaster' };
+const HEAVES = ['And up!', 'Heave, and hold her!', 'All together, now!', 'Up she comes!', 'Lean on it!'];
 const roleFrom = t => t[(Math.random() * t.length) | 0];
 
 /* Each person keeps their own shuffled hand of these, so two travellers
@@ -541,6 +548,43 @@ const FOLK_LINES = {
     'In Haert we would not have this conversation. We would both be working.',
     'A sword with a name has a history. Yours does not have either.',
   ],
+  docker: [
+    'Grain up from the valley, wine down from Junpui. I have carried both and been given neither.',
+    'You feel it in the knees first. Then one day you feel it in the purse, and that is the end of you.',
+    'Pull together or do not pull. One man out of time and the whole load knows it.',
+    'Tide does not wait, the master does not wait, and the pay always does.',
+    'We sing because it hurts less. Nobody ever told us why, and nobody has asked.',
+    'Keep off the edge when it is wet. We fish out two a month, and one of them can swim.',
+    'That big crane needs six men walking in the wheels. This one needs four and a rope.',
+    'If a crate is marked for the Church, we set it down gently. If it is marked for a baron, we do not.',
+    'There are boys asleep in half the empty boxes on this quay. You learn to knock.',
+    'Up the hill they say they can smell us. Good. They can smell their dinner coming.',
+    'There is an old man in the Half-Mast, up behind the harbour office, who tells stories. Sixth bell, more or less. Go in behind the children.',
+  ],
+  tally: [
+    'Forty in, thirty-nine out. It is always thirty-nine. I would like to meet the fortieth.',
+    'If it is not in the book it did not land, and if it did not land nobody can steal it.',
+    'I write small because paper costs. I charge large for the same reason.',
+    'Sacks are counted twice. Men are counted at the end of the day.',
+  ],
+  foreman: [
+    'Together! No, together. That was four men doing four things.',
+    'I had a good singing voice once. This is where it went.',
+    'Stand under a load if you like, but tell me your name first, so I can tell your mother.',
+    'She lifts what I say she lifts. The rope has never argued yet.',
+  ],
+  fishwife: [
+    'Caught this morning. Do not ask it, ask me.',
+    'You want the eyes clear and the gills red. Goes for husbands too.',
+    'By noon it is cheap. By night it is for the cats. Pick your hour.',
+    'My mother stood at this table, and hers, and the smell is older than all of us.',
+  ],
+  shipmaster: [
+    'Out on the turn of the tide, if they ever finish filling her.',
+    'She is not pretty and she is not quick, but she has always come home. I say the same of myself.',
+    'Junpui, then Anilin if the wind is kind. It is not a kind wind.',
+    'Come aboard and look, by all means. Mind the hatch. Everybody says they will mind the hatch.',
+  ],
   trebonfolk: [
     'We do not get many through. The road stops short of us, and so does everybody on it.',
     'If it is about the wedding, I was not there. Nobody was there. Ask anybody.',
@@ -651,6 +695,17 @@ const BUMP_LINES = {
     'I have a performance tonight and only the two elbows.',
     'If that is out of tune now, I will find you.',
   ],
+  docker: [
+    'Load coming through!',
+    'Mind your back. Mind mine, too.',
+    'Do that at the edge and you will be swimming.',
+    'I have been leaned on by barrels. You are nothing.',
+  ],
+  tally: ['Thirty-seven, thirty- now look.', 'You have made me lose my place.'],
+  foreman: ['Off the rope side, you!', 'Not there. Nobody stands there twice.'],
+  fishwife: ['Mind the table! That is a day\'s catch.', 'Push the fish about, not me.'],
+  child: ['Ow! That is my hand.', 'There is no room. Look. No room.', 'Sit down, then!'],
+  shipmaster: ['Steady, now. You are not at sea yet.', 'My deck, my elbows.'],
   trebonfolk: [
     'Watch it. We are none of us at our best.',
     'You will wake the neighbours, and they only just got off.',
@@ -1639,8 +1694,10 @@ export class Game {
     const pp = this._pp || (this._pp = [0, 0]);
     /* A town this wide keeps people only where somebody is there to meet them,
        and they go between the places the plan says people go: its middle is
-       the Archives, and nobody takes a stroll through those. */
-    const wide = town.r > 100, home = this.townNode(town), haunts = wide && home ? home.obj.userData.haunts : null;
+       the Archives, and nobody takes a stroll through those. Tarbean goes on
+       down to the water. */
+    const city = town.r > 100, wide = city || town.docks, home = this.townNode(town), port = town.docks ? this.docksNode() : null;
+    const haunts = wide && home ? this.hauntsOf(home, port) : null;
     if (wide) for (let i = live.length - 1; i >= 0; i--) {
       if (live[i].thief || Math.hypot(live[i].x - p.x, live[i].z - p.z) < 78) continue;
       this.clearAway(live[i].obj); live.splice(i, 1);
@@ -1648,15 +1705,15 @@ export class Game {
     const haunt = from => {
       let last = null;
       for (let k = 0; k < 10; k++) {
-        const q = haunts[(Math.random() * haunts.length) | 0], x = home.obj.position.x + q[0] + rnd(-1.5, 1.5), z = home.obj.position.z + q[1] + rnd(-1.5, 1.5);
+        const q = haunts[(Math.random() * haunts.length) | 0], x = q[0] + rnd(-1.5, 1.5), z = q[1] + rnd(-1.5, 1.5);
         const d = from ? Math.hypot(x - from.x, z - from.z) : Math.hypot(x - p.x, z - p.z);
-        if (d < (from ? 4 : 14) || d > (from ? 48 : 60) || !this.pushOutOfSolids(x, z, 0.46, pp) || Math.hypot(pp[0] - x, pp[1] - z) > 0.02) continue;
+        if (d < (from ? 4 : 14) || d > (from ? 48 : 60) || !this.pushOutOfSolids(x, z, 0.46, pp) || Math.hypot(pp[0] - x, pp[1] - z) > 0.02 || !this.dryAt(x, z)) continue;
         last = { x, z };
         if (!from) return last;
         let open = true;           // a way there that does not go through a house
         for (let t = 1.2; t < d && open; t += 1.2) {
           const ax = lerp(from.x, x, t / d), az = lerp(from.z, z, t / d);
-          open = this.pushOutOfSolids(ax, az, 0.4, pp) && Math.hypot(pp[0] - ax, pp[1] - az) < 0.3;
+          open = this.pushOutOfSolids(ax, az, 0.4, pp) && Math.hypot(pp[0] - ax, pp[1] - az) < 0.3 && this.dryAt(ax, az);
         }
         if (open) return last;
       }
@@ -1720,6 +1777,15 @@ export class Game {
       }
     }
 
+    if (port) {
+      this.workDocks(port, dt);
+      port.obj.userData.posts.forEach((q, i) => {
+        const at = { spot: 'docks:' + i };
+        if (q.name === 'haul') Object.assign(at, { gang: true, side: i & 1 ? 1 : -1 });
+        planted(PORT_POSTS[q.name] || 'docker', q.x + port.poi.x, q.z + port.poi.z, q.yaw, () => q.name === 'haul' ? makeDocker(i, false) : q.name === 'fishwife' ? makeHouseholder(1) : makeTraveller([4, 0, 2][i % 3], false, true), at);
+      });
+    }
+
     /* Named people, where the books put them. A named figure is a role
        with a fixed script, not a new system. */
     for (const n of NAMED) {
@@ -1772,9 +1838,10 @@ export class Game {
     const at = !arrived && !town.still && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
     if (at) {
       const kind = (Math.random() * 5) | 0;
-      const noble = town.name !== 'TREBON' && Math.random() < (wide ? 0.08 : 0.25);       // nobody dresses up to dig iron
-      const role = roleFrom(CROWDS[town.name] || TOWN_ROLES);
-      const obj = role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble ? makeNoble(kind) : makeTraveller(kind);
+      const quay = port && docksDist(at.x, at.z) < 0;
+      const noble = town.name !== 'TREBON' && !quay && Math.random() < (city ? 0.08 : 0.25);       // nobody dresses up to dig iron
+      const role = roleFrom(CROWDS[quay ? 'DOCKS' : town.name] || TOWN_ROLES);
+      const obj = role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
@@ -1818,7 +1885,7 @@ export class Game {
       } else {
         // the hill slows them the way it slows you
         const ax = dx / d, az = dz / d;
-        const step = pace * gradeMul(slopeAt(f.x, f.z, 1.2), ax, az) * dt;
+        const step = pace * gradeMul(this.slopeUnder(f.x, f.z, Infinity), ax, az) * dt;
         let tx = f.x + ax * step, tz = f.z + az * step;
 
         // walls and houses stop them the way they stop you, and so does
@@ -1826,6 +1893,7 @@ export class Game {
         pp[0] = tx; pp[1] = tz;
         this.settleStep(f, f.x, f.z, 0.46, pp);
         tx = pp[0]; tz = pp[1];
+        if (!this.dryAt(tx, tz)) { tx = f.x; tz = f.z; }        // nobody walks off a quay
 
         /* If all that left them barely moving they are wedged, so give
            them somewhere else to be rather than grinding on a corner. */
@@ -1841,19 +1909,47 @@ export class Game {
       }
       let sx = f.x + (f.shoveX || 0), sz = f.z + (f.shoveZ || 0);
       if (f.shoveX || f.shoveZ) {            // shoved, but not into the wall behind them
-        if (this.pushOutOfSolids(sx, sz, 0.42, pp)) { sx = pp[0]; sz = pp[1]; } else { sx = f.x; sz = f.z; }
+        if (this.pushOutOfSolids(sx, sz, 0.42, pp) && this.dryAt(pp[0], pp[1])) { sx = pp[0]; sz = pp[1]; } else { sx = f.x; sz = f.z; }
       }
       const y = this.standAt(sx, sz);
       f.obj.position.set(sx, y, sz);
-      const face = f.look > 0 ? Math.atan2(p.x - sx, p.z - sz) : f.yaw;
+      const face = f.look > 0 && !f.gang ? Math.atan2(p.x - sx, p.z - sz) : f.yaw;
       f.face = f.face === undefined ? face : f.face + angDiff(f.face, face) * (1 - Math.exp(-7 * dt));
       f.obj.rotation.y = f.face;
       f.wx = sx; f.wz = sz;
       poseEnemy(f.obj, {
         t: this.time, dt, speed: moving, phase: f.phase,
-        yaw: 0, attack: 0, alert: false, squash: 0,
+        yaw: 0, attack: 0, alert: false, squash: 0, haul: f.gang && port ? [this.heave, f.side, DERRICK.foot] : null,
       });
     }
+  }
+
+  /** The docks of Tarbean, when they are near enough to be standing. */
+  docksNode() {
+    for (const node of this.propNodes.values()) if (node.poi.kind === POI.DOCKS) return node;
+    return null;
+  }
+  /** Where people go in a town, in the world: its own places, and its port's. */
+  hauntsOf(home, port) {
+    if (home.haunts && home.hauntsWith === port) return home.haunts;
+    home.hauntsWith = port;
+    return (home.haunts = [home, port].flatMap(n => n ? n.obj.userData.haunts.map(q => [n.poi.x + q[0], n.poi.z + q[1]]) : []));
+  }
+  /** Is there something here to stand on, or only water? */
+  dryAt(x, z) { return this.standAt(x, z) > WORLD.seaLevel - 0.3; }
+
+  /* The derrick goes round for as long as there is a gang to pull it, and
+     they pull in time with it. Somebody calls the heave now and then. */
+  workDocks(port, dt) {
+    const rig = port.obj.userData.rig, gang = this.townsfolk.filter(f => f.gang && !f.gone);
+    if (rig.t === undefined) rig.t = 0;
+    if (gang.length) rig.t += dt * Math.min(1, gang.length / 2);
+    const q = tickDocks(rig, rig.t);
+    if (q.pull !== null && this.heave !== null && q.pull < this.heave && Math.random() < 0.3) {
+      const f = gang[(Math.random() * gang.length) | 0];
+      if (f && Math.hypot(f.x - this.p.x, f.z - this.p.z) < 26) this.ui.bark(f, HEAVES[(Math.random() * HEAVES.length) | 0], 1.6);
+    }
+    this.heave = q.pull;
   }
 
   /** Sit a figure down: thighs forward, knees under, hands on the reins. */
@@ -2037,7 +2133,7 @@ export class Game {
         node.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
       }
       this.towns = new Map();
-      for (const poi of this.pois) if (poi.kind === POI.TOWN || poi.kind === POI.FARM) this.towns.set(poi.id, this.buildProp(poi));
+      for (const poi of this.pois) if (poi.kind === POI.TOWN || poi.kind === POI.FARM || poi.kind === POI.DOCKS) this.towns.set(poi.id, this.buildProp(poi));
     });
 
     await stage('sowing the fields', () => {
@@ -2211,7 +2307,7 @@ export class Game {
     const wanted = new Set();
     for (const poi of this.pois) {
       const d = Math.hypot(poi.x - px, poi.z - pz);
-      const range = poi.kind === POI.UNIVERSITY ? FAR : poi.kind === POI.TOWN || poi.kind === POI.FARM ? 900
+      const range = poi.kind === POI.UNIVERSITY ? FAR : poi.kind === POI.TOWN || poi.kind === POI.FARM || poi.kind === POI.DOCKS ? 900
         : poi.kind === POI.WAYSTONE ? 1500 : poi.kind === POI.BRIDGE ? 1200 : RANGE;
       if (d > range) continue;
       wanted.add(poi.id);
@@ -2319,6 +2415,11 @@ export class Game {
         const c = Math.cos(this.yawOf(poi)), si = Math.sin(this.yawOf(poi));
         obj = modelFor('inn') || makeWayside(Math.round(Math.abs(poi.x * 3 + poi.z)),
           (dx, dz) => heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y);
+        break;
+      }
+      case POI.DOCKS: {
+        const c = Math.cos(poi.yaw), si = Math.sin(poi.yaw);
+        obj = makeTown(31, 42, 'docks', (dx, dz) => deckAt(dx, dz) ?? heightAt(poi.x + dx * c + dz * si, poi.z - dx * si + dz * c) - poi.y, null, { x: poi.x, y: poi.y, z: poi.z, yaw: poi.yaw, keep: [] });
         break;
       }
       case POI.FARM: obj = makeTown(77, 20, 'farm', (dx, dz) => heightAt(poi.x + dx, poi.z + dz) - poi.y, null, { x: poi.x, y: poi.y, z: poi.z, yaw: 0, keep: [] }); break;
@@ -2891,7 +2992,7 @@ export class Game {
     const [town, off] = TOWNS.map(t => [t, townEdge(t, px, pz)]).sort((a, b) => a[1] - b[1])[0];
     // as far as the town's own music comes, so nothing else gets in between
     const atMauthens = Math.hypot(px - TREBON.farm.x, pz - TREBON.farm.z) < 130;
-    const mood = fighting ? 'combat' : atMauthens ? 'mauthen' : off < 40 ? TOWN_MUSIC[town.name] : nearUniversity ? 'university'
+    const mood = fighting ? 'combat' : atMauthens ? 'mauthen' : docksDist(px, pz) < 40 ? TOWN_MUSIC.TARBEAN : off < 40 ? TOWN_MUSIC[town.name] : nearUniversity ? 'university'
       : nearInn ? 'inn' : eldDepth(px, pz) > 0.35 ? 'eld' : this.sky.isNight ? 'night' : 'field';
     this.audio.setMood(mood);
   }
@@ -4936,6 +5037,7 @@ export class Game {
   folkName(rec) {
     if (rec.named) return NAMED_BY_KEY[rec.named].name;
     if (rec.trade) return SHOPS[rec.trade].who;
+    if (rec.person === 'child') return 'A CHILD';
     if (rec.room) return rec.sit ? 'SOMEBODY AT A TABLE' : 'SOMEBODY AT THE RAIL';
     return ({
       bast: 'BAST',
@@ -4944,6 +5046,11 @@ export class Game {
       trebonfolk: 'A TOWNSFOLK',
       collegefolk: 'A TOWNSFOLK',
       miner: 'A MINER',
+      docker: 'A DOCKER',
+      tally: 'A TALLY CLERK',
+      foreman: 'A FOREMAN',
+      fishwife: 'A FISH SELLER',
+      shipmaster: 'A SHIP\'S MASTER',
       musician: 'A MUSICIAN',
       noble: 'A RIDER IN GOOD CLOTH',
       farmer: 'A CARTER',
@@ -5155,7 +5262,7 @@ export class Game {
     // the watch, or the weather, or a bell
     if (who) {
       this.ui.bark(who, this.sky.isNight
-        ? 'Gate shuts at the bell. After that you are outside it.'
+        ? 'Bell goes soon. Be off the street when it does.'
         : 'Make way, make way.');
     }
   }

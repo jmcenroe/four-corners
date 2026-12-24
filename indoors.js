@@ -18,7 +18,7 @@ import { settle } from './motion.js';
 import { HELD, hold, reachOut, makePin, makeLute, makeFiddle, makePipe } from './instruments.js';
 import { tickFire, flicker } from './fire.js';
 import {
-  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeMug,
+  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeBarkeep, makeChild, makeCup, makeMug,
 } from './actors.js';
 import * as Money from './money.js';
 
@@ -67,6 +67,16 @@ export const ROOM_LINES = {
     'The boy with the bad boots is the best fiddler in the city. Do not tell him.',
     'A string went on her in the middle of the hard part, and she never looked down.',
   ],
+  child: [
+    'You cannot talk while he talks. That is the rule. The other one is about the drab.',
+    'I gave him a whole drab. I found it, so it was mine.',
+    'You are too big for the floor. You can stand at the back.',
+    'I want the one with the gate. I have had it four times.',
+    'My mother thinks I am at the rope-walk.',
+    'If you have no money he does not mind. He looks at the ceiling so you do not have to say.',
+    'He does all the voices. The dead ones as well.',
+    'There is a warm chimney behind the salt house. Do not tell.',
+  ],
   playgoer: [
     'It is the one with the duke. It is always the one with the duke.',
     'If you stand at the rail you can see them waiting behind the curtain.',
@@ -78,7 +88,7 @@ export const ROOM_LINES = {
 };
 const HOSTS = {
   wayside: { who: 'THE INNKEEPER', hi: 'Come in, shut the wind out. What will it be?' },
-  dock: { who: 'THE KEEPER OF THE HALF-MAST', hi: 'Wipe the salt off and mind the nets. What are you having?' },
+  dock: { who: 'THE KEEPER OF THE HALF-MAST', hi: 'Wipe the salt off, and mind the children if it is their hour. What are you having?' },
   hill: { who: 'THE KEEPER OF THE TALLOW WICK', hi: 'We burn more candles than we sell beer. Sit where it is bright. What can I get you?' },
   atur: { who: 'THE KEEPER OF THE THIRD BELL', hi: 'You have until the third bell. Then the Church would like us to be quiet. What will you have?' },
   severen: { who: 'THE KEEPER OF THE UNDER STAIR', hi: 'Up the stair they drink wine and say nothing. Down here it is the other way about. What will you have?' },
@@ -107,7 +117,7 @@ const hostOf = v => HOSTS[v.kind];
 export const INSIDE = {
   stanchion: { key: 'stanchion', name: 'STANCHION', note: '<b>HAS THE MUSIC OF THE EOLIAN</b>', lines: ['Find a seat before the next one starts. I stop the drinks for nobody, but I do stop the talk.'] },
   skarpi: {
-    key: 'skarpi', name: 'SKARPI', note: '<b>TELLS STORIES</b> · <b>ONE A DAY, FOR A DRINK</b>',
+    key: 'skarpi', name: 'SKARPI', note: '<b>ONE STORY A DAY</b> · <b>SIXTH BELL, MORE OR LESS</b>',
     lines: [
       'You want one with a king in it? They all have a king in them, if you go back far enough.',
       'There was a city once that kept its gates open for three hundred years. Ask me who shut them.',
@@ -184,6 +194,23 @@ function poseGuest(rig, s) {
     u.armR.rotation.x = lerp(u.armR.rotation.x, -1.02, e); u.armR.rotation.y = lerp(u.armR.rotation.y, -0.50, e); u.elbowR.rotation.x = lerp(u.elbowR.rotation.x, -2.02, e); u.handR.rotation.x = -0.5 * e; u.neck.rotation.x -= 0.14 * e;
   }
   settle(u, s.sit ? 'sat' : 'leaning', 0.3, s.dt);
+}
+
+/** On the floor: legs crossed, or knees up and held. `g` is how far down. */
+function poseOnFloor(rig, s) {
+  const u = rig.userData, { t, own } = s, slow = Math.sin(t * 0.8 + own * 9), sway = Math.sin(t * 0.37 + own * 13), look = clamp(s.look, -1.2, 1.2);
+  rest(u); u.spine.rotation.set(0, 0, 0);
+  const cross = own < 0.55;
+  for (const [leg, knee, foot, q] of [[u.legL, u.kneeL, u.footL, -1], [u.legR, u.kneeR, u.footR, 1]]) {
+    if (cross) { leg.quaternion.setFromEuler(_e.set(-1.42, 0, 0)).multiply(_q.setFromEuler(_e.set(0, 0, q * 0.80))).multiply(_q.setFromEuler(_e.set(0, q * 1.25, 0))); knee.rotation.x = 2.05 + q * 0.12; foot.rotation.x = 0.5; }
+    else { leg.rotation.set(-2.22 + q * 0.04, 0, q * 0.10); knee.rotation.x = 2.24; foot.rotation.x = 0; }
+    const a = q < 0 ? u.armL : u.armR, e = q < 0 ? u.elbowL : u.elbowR;
+    if (cross) { a.rotation.set(-0.62 + 0.03 * slow, 0, q * 0.20); e.rotation.x = -0.72; } else { a.rotation.set(-1.02, 0, q * 0.06); e.rotation.set(-0.72, 0, -q * 0.5); }
+  }
+  u.hips.rotation.set(cross ? 0.05 : -0.12, 0, 0);
+  u.chest.rotation.set((cross ? 0.16 : 0.24) + slow * 0.02, look * 0.3, sway * 0.05);
+  u.neck.rotation.set(-0.46 - own * 0.08, look * 0.5, sway * 0.10);       // looking up at him
+  settle(u, 'floor', 0.45, s.dt);
 }
 
 function arm(obj, what) {
@@ -314,6 +341,7 @@ export const Indoors = {
     tickFire(t);
     if (u.fires.length && Math.random() < dt * 2.2) this.audio.crackle(clamp(1.3 - Math.hypot(this.p.x - u.fires[0].position.x, this.p.z - u.fires[0].position.z) / 12, 0.15, 1));
     this.seatGuests();
+    if (u.tale) this.runTale(dt, u.tale);
     this.runShow(dt);
     this.moveGuests(dt);
     this.shadeFeet();
@@ -326,7 +354,7 @@ export const Indoors = {
     const on = s.act === 'play' ? 1 : 0;
     const mood = this.recital ? 'quiet' : kind === 'eolian' ? (on ? s.what : 'quiet') : kind === 'playhouse' ? (on ? 'play' : 'quiet') : kind === 'newarre' || kind === 'dock' ? 'quiet' : 'inn';
     if (mood !== this._roomMood || now) { this.audio.setMood(mood, true); this._roomMood = mood; }
-    const talk = kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : s.act === 'intro' || s.act === 'verdict' ? 0.2 : kind === 'wayside' ? 0.45 : 0.85;
+    const talk = kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : s.act === 'intro' || s.act === 'verdict' ? 0.2 : kind === 'wayside' ? 0.45 : u.tale && this.taleHour() ? 0.35 : 0.85;
     this.audio.setRoom(this.recital ? 0.04 : talk, u.fires.length ? 1 : 0);
   },
 
@@ -334,7 +362,7 @@ export const Indoors = {
   shadeFeet() {
     const p = this.p, put = this.feet.userData.put;
     let n = 0;
-    for (const g of this.guests) if (!g.away && n < MOST) put(n++, g.x, g.y, g.z, g.sit ? 0.52 : 0.42, g.sit ? 0.62 : 0.42, g.face);
+    for (const g of this.guests) if (!g.away && n < MOST) put(n++, g.x, g.y, g.z, g.child ? 0.34 : g.sit ? 0.52 : 0.42, g.child ? 0.38 : g.sit ? 0.62 : 0.42, g.face);
     const y = this.standAt(p.x, p.z, p.y), r = 0.44 / (1 + Math.max(0, p.y - y));
     put(n++, p.x, y, p.z, r, r);
     this.feet.count = n;
@@ -349,7 +377,7 @@ export const Indoors = {
       const eve = this.sky.time > 0.62 || this.sky.time < 0.12 ? 1 : 0.7;
       const most = Math.round([10, 15, 22, 30, 38][this.perfTier] * (kind === 'eolian' || kind === 'playhouse' ? 1 : 0.55) * eve * (u.few ? 0.35 : 1));
       const all = u.spots.map(s => ({ s, k: Math.random() + (s.y > 5 ? 0.25 : 0) + (s.bar ? -0.2 : 0) })).sort((a, b) => a.k - b.k).slice(0, most).map(q => q.s);
-      this.spots = [...this.company(u, kind), ...all.map(s => ({ ...s, build: null }))];
+      this.spots = [...this.company(u, kind), ...(u.tale && this.taleHour() ? this.children(u.tale) : []), ...all.map(s => ({ ...s, build: null }))];
     }
     const s = this.spots.shift();
     if (!s) return;
@@ -370,7 +398,7 @@ export const Indoors = {
   /** The people a room always has: whoever minds the bar, and whoever is up. */
   company(u, kind) {
     const out = [], still = { fixed: true };
-    if (kind !== 'newarre') { const [x, z, yaw] = u.bar; out.push({ x, z, yaw, build: () => makeTraveller(kind.length % 5, false, true), person: 'patron', more: { ...still, tends: true } }); }
+    if (kind !== 'newarre') { const [x, z, yaw] = u.bar; out.push({ x, z, yaw, build: kind === 'dock' ? makeBarkeep : () => makeTraveller(kind.length % 5, false, true), person: 'patron', more: { ...still, tends: true } }); }
     const S = u.stage;
     if (kind === 'eolian') {
       const [x, z, yaw] = u.host;
@@ -382,6 +410,41 @@ export const Indoors = {
     } else if (S && S.players === 'teller') out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: makeSkarpi, more: { ...still, named: 'skarpi', table: false } });
     else if (S) out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: () => makeTraveller(kind === 'atur' ? 0 : 1, false, true), plays: u.plays || (kind === 'severen' ? 'flute' : kind === 'hill' ? 'fiddle' : 'lute'), more: { ...still, named: 'houseplayer', band: true } });
     return out;
+  },
+
+  /* ---------------- the children, and who they come for ----------------
+     They sit at his feet at sixth bell, more or less, until he has told the
+     day's story, and then they go home by the door, those that have one. */
+  taleHour() { const t = this.sky.time; return t > 0.68 && t < 0.90 && this.f.storyDay !== this.sky.day + 1; },
+
+  children({ circle }, from = null) {
+    const n = [8, 11, 14, 17, 20][this.perfTier], off = this.sky.day * 5;
+    return circle.slice(0, n).map(([x, z, yaw], i) => ({
+      x: from ? from[0] : x, z: from ? from[1] : z, yaw, build: () => makeChild(i + off), person: 'child',
+      more: { child: true, floor: true, bulk: 0.2, low: from ? 0 : 1, seat: [x, z, yaw], wait: from ? 0.4 + i * 0.7 : 0, away: !!from },
+    }));
+  },
+
+  runTale(dt, T) {
+    const due = this.taleHour(), kids = this.guests.filter(g => g.child), old = this.guests.find(g => g.named === 'skarpi');
+    if (!this.guests.length || this.spots.length) return;
+    // the bell goes while he is in there
+    if (due && !kids.length) { this.spots.push(...this.children(T, T.door[0])); return; }
+    const mood = due ? 1 : 0;
+    if (mood !== T.due) { T.due = mood; this.moodIndoors(); }
+    for (const g of kids) {
+      if (g.wait > 0) { if ((g.wait -= dt) <= 0) { if (g.away) { g.away = false; this.sendOff(g, [T.door[1], g.seat], g.seat[2]); } else { g.leaving = true; this.sendOff(g, [T.door[1], T.door[0]], 0); } } continue; }
+      if (!due && !g.leaving && !g.route) { g.wait = 0.6 + Math.random() * 9; continue; }
+      if (g.leaving && !g.route) { this.clearAway(g.obj, this.delveScene); g.gone = true; continue; }
+      if (!g.route || g.low < 0.05) this.walkOn(g, dt);
+    }
+    if (kids.some(g => g.gone)) this.guests = this.guests.filter(g => !g.gone);
+    /* His cup stands on its rim when it is empty. When the story is told he
+       turns it over and is brought a beer. */
+    if (!T.clay) { T.clay = makeCup(); T.clay.position.set(...T.cup); this.delveRoom.add(T.clay); }
+    if (T.full && this.state === 'play') T.full = false;
+    T.clay.rotation.x = T.full ? PI : 0; T.clay.position.y = T.cup[1] + (T.full ? 0.088 : 0);
+    if (old && !old.mug && !T.full && this.f.storyDay === this.sky.day + 1) { const g = makeMug(), q = old.obj.userData; g.position.copy(q.palm); g.position.z += 0.06; q.handR.add(g); old.mug = true; old.own = 0.4; }
   },
 
   /* ---------------- what is on ----------------
@@ -543,18 +606,29 @@ export const Indoors = {
 
   moveGuests(dt) {
     const s = this.show, u = this.delveRoom.userData, S = u.stage, p = this.p, t = this.time;
-    const front = this.recital ? { x: S.x, z: S.z, y: S.y } : s && s.act !== 'quiet' && s.act !== 'away' && S ? S : null;
+    const front = this.recital ? { x: S.x, z: S.z, y: S.y } : s && s.act !== 'quiet' && s.act !== 'away' && S ? S : u.tale && this.taleHour() ? S : null;
     for (const g of this.guests) {
       if (g.away) continue;
       g.clapT = Math.max(0, (g.clapT || 0) - dt);
       const near = g.look > 0, tx = near ? p.x : front ? front.x : g.x + Math.sin(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8), tz = near ? p.z : front ? front.z : g.z + Math.cos(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8);
       const want = Math.hypot(tx - g.x, tz - g.z) > 0.2 ? wrap(Math.atan2(tx - g.x, tz - g.z) - g.face) : 0;
+      if (g.floor) {
+        g.low = clamp(g.low + (g.route ? -dt : dt) / 0.6, 0, 1);
+        const down = g.low > 0.02 && !g.pace, want2 = wrap(Math.atan2((front || S).x - g.x, (front || S).z - g.z) - g.face), k = smooth(g.low), scale = g.obj.scale.y;
+        g.face += clamp(wrap(g.yaw - g.face) * (1 - Math.exp(-7 * dt)), -6 * dt, 6 * dt);
+        g.phase += dt * (g.pace ? g.pace * 3.6 : 0.6);
+        g.wx = g.x; g.wz = g.z;
+        g.obj.position.set(g.x, g.y + (0.085 - g.obj.userData.hips.position.y) * scale * k, g.z); g.obj.rotation.y = g.face;
+        if (down) poseOnFloor(g.obj, { t, dt, own: g.own, look: near ? clamp(want, -1.2, 1.2) : want2 });
+        else poseEnemy(g.obj, { t: t + g.own * 9, dt, speed: g.pace || 0, phase: g.phase, yaw: 0, attack: 0, alert: false, squash: 0 });
+        continue;
+      }
       if (g.sit || g.lean) {
         /* A man on a stool turns on it; one on a bench turns his head. */
         const turn = g.sit && g.table && front && !near ? clamp(want, -0.9, 0.9) : 0;
         g.face += wrap(g.yaw + turn - g.face) * (1 - Math.exp(-1.6 * dt));
         g.eye = (g.eye || 0) + (clamp(want, -1.5, 1.5) - (g.eye || 0)) * (1 - Math.exp(-3 * dt));
-        const cup = (t * 0.09 + g.own * 5) % 1, drink = g.table && !g.clapT && g.own < 0.75 && cup < 0.16 ? cup / 0.16 : 0;
+        const cup = (t * 0.09 + g.own * 5) % 1, drink = (g.table || g.mug) && !g.clapT && g.own < 0.75 && cup < 0.16 ? cup / 0.16 : 0;
         const up = front && g.y < 1 ? clamp(Math.atan2(front.y + 1.4 - 1.2, 6), 0, 0.2) : 0;
         g.obj.position.set(g.x, g.y + (g.sit ? g.drop : 0), g.z); g.obj.rotation.y = g.face;
         poseGuest(g.obj, { t, dt, own: g.own, sit: g.sit, table: g.table, look: g.eye, up: g.lean && front ? -clamp((g.y - front.y) / 14, 0, 0.35) : up, clap: g.plays ? 0 : clamp(g.clapT * 2, 0, 1), drink });
@@ -597,6 +671,8 @@ export const Indoors = {
     if (this.recital) return;
     const use = (label, fn) => { this.ui.setPrompt(label, 'KeyE'); if (inp.hit('KeyE', 'Pad_a')) fn(); };
     if (p.y < 0.5 && Math.hypot(p.x - u.out[0], p.z - u.out[1]) < (this.indoors.kind === 'eolian' || this.indoors.kind === 'playhouse' ? 2.3 : 1.5)) { use('STEP OUTSIDE', () => this.exitDelve()); return; }
+    const T = u.tale, old = T && this.guests.find(g => g.named === 'skarpi'), to = old ? Math.hypot(p.x - old.x, p.z - old.z) : 9;
+    if (old && to < 2.3 && to < Math.hypot(p.x - u.bar[0], p.z - u.bar[1])) { use(this.f.storyDay === this.sky.day + 1 ? 'SPEAK TO SKARPI' : 'ASK FOR A STORY', () => this.askSkarpi(old)); return; }
     // the bar is wider than a man's reach, and so is whoever stands behind it
     const [bx, bz] = u.bar, at = this.guests.find(g => g.tends), d = Math.hypot(p.x - bx, p.z - bz);
     const who = this.nearestPerson(1.6);
@@ -766,16 +842,21 @@ export const Indoors = {
   askSkarpi(rec) {
     const f = this.f, day = this.sky.day + 1, coin = this.coinage;
     if (f.storyDay === day) { this.ui.speech(rec, 'SKARPI', pick(INSIDE.skarpi.lines), INSIDE.skarpi.note); return; }
-    this.ui.choice('SKARPI', 'An old man with a stool, an empty cup, and eyes a good deal younger than the rest of him.\n\nOne story a day. It costs what is not in the cup.', [
-      { label: 'FILL IT  ·  ' + Money.short(4, coin), run: () => {
-        if (!this.paysFor(4, coin)) { this.audio.sfx('error'); this.ui.toast('NOT WITH WHAT YOU ARE CARRYING'); return; }
-        f.storyDay = day;
-        const [title, text] = STORIES[(f.stories = (f.stories || 0) + 1) % STORIES.length], w = this.nearestWaystone();
-        this.ui.dialog(title, text);
-        if (w) { this.revealAround(w.x, w.z, 4); this.ui.mapDirty = true; this.ui.toast('HE DREW IT IN SPILLED BEER  ·  A GREYSTONE ON YOUR MAP'); }
-        this.save();
-      } },
-      { label: 'ANOTHER TIME', run: () => {} }]);
+    const T = this.delveRoom.userData.tale, kids = this.guests.some(g => g.child && !g.away);
+    const tell = ([title, text], coined) => {
+      f.storyDay = day; f.stories = (f.stories || 0) + 1; T.full = true; T.clay.rotation.x = PI; T.clay.position.y = T.cup[1] + 0.088;
+      this.ui.dialog(title, text);
+      const w = coined && this.nearestWaystone();
+      if (w) { this.revealAround(w.x, w.z, 4); this.ui.mapDirty = true; this.ui.toast('HE DREW IT IN SPILLED WINE  ·  A GREYSTONE ON YOUR MAP'); }
+      this.save();
+    };
+    const asked = story => this.ui.choice('SKARPI', 'He looks at the cup, and then at the ceiling, for as long as it takes. A small coin goes on the bar, if you have one to spare. If you have not, he will tell it anyway.', [
+      { label: 'PUT ONE DOWN  ·  ' + Money.short(1, coin), run: () => { const paid = this.paysFor(1, coin); if (paid) this.audio.sfx('talent'); else this.ui.toast('NOTHING TO SPARE'); tell(story, paid); } },
+      { label: 'I HAVE NONE TO SPARE', run: () => tell(story, false) }]);
+    this.ui.choice('SKARPI', kids
+      ? 'Every child on the floor is shouting for a different one. He lets them, until they have worn themselves out, and then he looks over their heads at you.\n\nWell? What would you like to hear?'
+      : 'He is as thin and brown as a strip of old leather, up on the tall stool with his back to the bar. By his elbow there is a wide clay cup, standing upside down.\n\nThe children come at sixth bell, more or less. But one of you is enough. What would you like to hear?',
+      [...STORIES.map(q => ({ label: q[0], run: () => asked(q) })), { label: 'ANOTHER TIME', run: () => {} }]);
   },
 };
 
@@ -792,6 +873,7 @@ const TUNE = [
 const SNAP_BAR = 8, WINS = 0.75;
 
 const STORIES = [
+  ['LANRE', 'Everybody asks for that one, and nobody likes how it goes.\n\nLanre was the best man they had with a sword, and the last day of the war killed him. Lyra knelt down on the field and told him his own name, over and over, until he gave in and came back to it. You would think that was the end. People had already started on the songs.\n\nThen it was her turn to die, and he had not her gift. He tried everything a grieving man can try, and some things he had to go a long way to be taught. When he saw he could not fetch her, he tried to follow her, and found that every way out was shut to him. A man who has been called back that hard does not get to leave.\n\nSo he thought it over, and decided that the kind thing would be to stop everything for everyone. He was very gentle about it. He opened the cities one at a time. The friend who caught him could not kill him either, and hung a darkness on him in place of it, where a face should be. If he ever put it down, nobody has come in here and told me.'],
   ['THE GATEKEEPER WHO COUNTED', 'There was a city with one gate, and a man who counted everybody in and everybody out. Forty years, and the numbers always met at dusk.\n\nThen came an evening with one too many. He counted the beds. He counted the graves. In the end he counted the shadows, and found a man who had brought none.\n\nHe asked him, politely, to step outside. And the man did, and thanked him, and that is the only city of the seven that anybody ever thanked.'],
   ['WHY THE STONES STAND', 'People will tell you the stones mark the road. Well, look at them. The road goes round.\n\nThey were standing before there was anywhere to go. Someone put a stone wherever the world was thin, the way you would put your hand flat on a door in a wind.\n\nSo when you lean on one and feel a little better, think about which of you is doing the holding.'],
   ['THE KING WHO WOULD NOT SLEEP', 'A king lost his wife, and swore he would not shut his eyes until he had found the door she went through.\n\nSleep came to him as a beggar, and he turned it away. It came as his mother, and he turned it away. It came as his wife, and that one he followed a good long road before he saw she cast no shadow.\n\nHe is walking yet. If you meet a man at night who asks you the way and does not say to where, tell him you are a stranger here yourself.'],

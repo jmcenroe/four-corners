@@ -27,7 +27,8 @@ const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
 const OAK = 0x7d6046, DARK = 0x54402f, IRON = 0x4a4c50, BRASS = 0xb99a55, MAHOGANY = 0x8a4030;
 const SEEN = { visible: true };            // what a solid thing says of itself; none of these is ever hidden
 const STRIDE = 0.62;                       // how far up a floor can be and still be the one you are on
-const SEAT = 0.46;
+const SEAT = 0.46, TALL = 0.74;
+const lerp = (a, b, t) => a + (b - a) * t;
 
 const at = (r, a, y = 0) => [Math.sin(a) * r, y, Math.cos(a) * r];
 const between = (a, lo, hi) => { a = ((a - lo) % TAU + TAU) % TAU; return a <= hi - lo; };
@@ -695,7 +696,7 @@ export function makeTaproom(kind, seed = 1) {
     k.candle(-BL * 0.8, 1.12, 0, 0.14); k.candle(BL * 0.75, 1.12, 0.05, 0.14); for (let i = 0; i < 5; i++) k.mug((k.rnd() - 0.5) * BL * 1.4, 1.12, 0.05 + k.rnd() * 0.15);
   });
   k.solid(X(bx), 0, 0.36, BL + 0.05, 0, -1, 1.15);
-  for (const z of [-0.62, 0.1, 0.72]) { const e = [X(bx - 0.78), z * BL]; k.stool(...e, 0, S.bar); k.spot(...e, X(1) * PI / 2, { sit: SEAT + 0.02, bar: true }); }
+  for (const z of S.teller ? [-0.87, 0.87] : [-0.62, 0.1, 0.72]) { const e = [X(bx - 0.78), z * BL]; k.stool(...e, 0, S.bar); k.spot(...e, X(1) * PI / 2, { sit: SEAT + 0.02, bar: true }); }
 
   // the stair to the beds, boxed in, across the far corner on the bar side
   const n = 10, rise = 2.3 / n, zs = -D + 0.55;
@@ -708,10 +709,10 @@ export function makeTaproom(kind, seed = 1) {
   // where the tables go: a grid of places clear of the door, the hearth and the bar
   const free = [];
   for (const x of [-W + 2.3, -W + 4.6, -W + 6.7]) for (const z of [-D + 1.5, -D + 3.9, D - 3.4, D - 1.5]) {
-    if (x > bx - 1.7 || (Math.abs(z) < 1.3 && x < -W + 3) || (z > D - 3.0 && Math.abs(x) < 1.7) || (z < -D + 2 && x > W - 5.6)) continue;
+    if (x > bx - 1.7 || (S.teller && Math.hypot(x - bx + 0.8, z) < 4.6) || (Math.abs(z) < 1.3 && x < -W + 3) || (z > D - 3.0 && Math.abs(x) < 1.7) || (z < -D + 2 && x > W - 5.6)) continue;
     free.push([x, z]);
   }
-  const stage = S.spot || (S.music || S.teller ? [-W + 1.35, D - 1.35] : null);
+  const stage = S.spot || (S.music ? [-W + 1.35, D - 1.35] : null);
   let boards = S.boards, tables = S.tables;
   const boardsAt = (x, z, r) => { m.as('trim', () => m.turned(X(x), 0, z, [[r, 0], [r, 0.16]], 18, L.PLANK, S.bar, { lid: L.PLANK, lidTint: 0xa88460 })); k.discs.push({ x: X(x), z, r, y: 0.16 }); };
   if (S.fit) {
@@ -728,6 +729,20 @@ export function makeTaproom(kind, seed = 1) {
     if (boards > 0 && Math.abs(z) > 1) { boards--; k.board(jx, jz, (k.rnd() - 0.5) * 0.12, 1.9); } else if (tables-- > 0) k.table(jx, jz, 0, 0.48, 2 + ((k.rnd() * 3) | 0));
   }
   if (stage) { boardsAt(...stage, 1.05); k.stool(X(stage[0]), stage[1], 0.16); }
+  /* Whoever tells stories has the tall stool in the middle of the bar, his back
+     to it and his cup at his elbow, and the floor in front of him is kept clear
+     for the children. They leave a way in to him along the front of the bar. */
+  let tale = null;
+  if (S.teller) {
+    const x = bx - 0.72, z = 0.1, circle = [];
+    k.stool(X(x), z, TALL - SEAT, S.bar);
+    m.as('fine', () => { for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2; m.box(X(x + Math.cos(a) * 0.13), (TALL - SEAT) / 2, z + Math.sin(a) * 0.13, 0.05, TALL - SEAT, 0.05, L.BEAM, DARK, { skip: 'd' }); m.box(X(x + Math.cos(a - PI / 4) * 0.13), 0.24, z + Math.sin(a - PI / 4) * 0.13, i & 1 ? 0.22 : 0.04, 0.04, i & 1 ? 0.04 : 0.22, L.BEAM, DARK); } });
+    for (const [r, n] of [[1.2, 5], [1.75, 7], [2.3, 8]]) for (let i = 0; i < n; i++) {
+      const a = lerp(-1.42, 0.85, (i + 0.5) / n) + (k.rnd() - 0.5) * 0.08, q = r + (k.rnd() - 0.5) * 0.14, cx = X(x - Math.cos(a) * q), cz = z + Math.sin(a) * q;
+      circle.push([cx, cz, Math.atan2(X(x) - cx, z - cz)]);
+    }
+    tale = { x: X(x), z, circle, cup: [X(bx - 0.12), 1.12, z + 0.5], door: [[0, D - 0.7], [X(0.6), D - 2.3]] };
+  }
   if (S.hang) for (const [what, x, ...rest] of S.hang) hangs(k, [what, X(x), ...rest], H);
   else if (S.candles) for (const [x, z] of [[-1.5, 0], [2, 1.5]]) k.wheel(X(x), 2.55, z, 0.55, 8, H);
   else k.wheel(X(-0.4), 2.6, 0.2, 0.6, 6, H);
@@ -748,8 +763,8 @@ export function makeTaproom(kind, seed = 1) {
   k.light(atBack ? X(fx) : X(-W + 1.3), 1.0, atBack ? -D + 1.3 : 0, 1.6, 9, 0xff8a3c); k.light(X(-0.4), 2.4, 0.2, 0.85, 11, 0xffb878);
   k.light(X(bx + 0.9), 2.5, 0, 0.8, 9, 0xffb878); k.light(X(-W * 0.4), 2.4, D - 1.4, 0.45, 8, 0xffb878); k.light(X(W * 0.3), 2.4, -D + 1.6, 0.45, 8, 0xffb878);
   return finish(k, {
-    kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - 1.7, PI], out: [0, D - 0.5], see: null, few: !!S.few, rich: !!S.rich, plays: S.plays,
-    stage: stage && { x: X(stage[0]), y: 0.16, z: stage[1], yaw: X(1) * 2.4, sit: SEAT, players: S.teller ? 'teller' : 'house' }, bar: [X(bx + 0.72), 0, X(-1) * PI / 2],
+    kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - 1.7, tale ? Math.atan2(tale.x, tale.z - D + 1.7) : PI], out: [0, D - 0.5], see: null, tale, few: !!S.few, rich: !!S.rich, plays: S.plays,
+    stage: stage ? { x: X(stage[0]), y: 0.16, z: stage[1], yaw: X(1) * 2.4, sit: SEAT, players: 'house' } : tale ? { x: tale.x, y: 0, z: tale.z, yaw: X(-1) * PI / 2, sit: TALL + 0.02, players: 'teller' } : null, bar: [X(bx + 0.72), tale ? 1.7 : 0, X(-1) * PI / 2],
     amb: [0xd8b8a0, 0.30], key: [0xffdcb0, 0.10, [3, 12, 5]], fog: [0x160e08, 14, 44],
   });
 }

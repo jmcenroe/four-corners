@@ -61,6 +61,7 @@ export function measureProp(node, yaw) {
   node.treads = steps.length ? new Hull(steps) : null;
   node.town = !!u.town;
   node.span = !!u.span;          // stands over somewhere else a body can be
+  node.level = !!u.level;        // and what is built of it is flat
   node.boxes = (u.blockers || []).map(b => {
     /* A thing pitched to the hill leans over its own footprint. So the box
        is fitted again round where its corners are up to head height. */
@@ -199,7 +200,9 @@ export const Bounds = {
       of the river bank under it. */
   slopeUnder(x, z, from) {
     for (const node of this.paved) {
-      if (node.span && node.treads.top(x, z, -1e9, from + STEP_UP) > -1e9) return bridgeSlope(roadProject(x, z).s);
+      if (!node.span) continue;
+      const y = node.treads.top(x, z, -1e9, from + STEP_UP);
+      if (y > -1e9 && !(node.level && y < heightAt(x, z) + 0.3)) return node.level ? { steep: 0, nx: 0, ny: 1, nz: 0 } : bridgeSlope(roadProject(x, z).s);
     }
     return slopeAt(x, z, 1.2);
   },

@@ -71,6 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
+| `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, and the lanes of Waterside behind them, laid with the kit in `town.js`; the derrick's round |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
@@ -249,12 +250,43 @@ it playable on a phone.
 - **Cleared ground stays clear.** Killing a wanderer records its cell in
   `f.cleared`; the spawner skips cells cleared within an in-game day.
 - **Settlements are authored, not generated.** `makeTown` takes a plan
-  name — `grid` (Tarbean, a port in blocks behind a rectangular wall),
+  name — `grid` (Tarbean, a port in blocks, and Atur, in blocks behind a wall),
   `terrace` (Severen, two tiers split by a retaining wall and a stair)
   `ribbon` (Newarre, one road and an inn)
   or `court` (Imre, a street up from the road into a cobbled court). Nothing
   is a ring of houses on a disc, and the levelling pad under a town is a rounded
   rectangle (`townEdge`) rather than a circle.
+- **Tarbean has no city wall and no gates.** J: it looked like a castle, and
+  Waterside is part of the poorer end of town, not walled off from it. Hillside
+  has a garden wall, 2.1 m (J asked for it a bit higher), with gaps for the lanes; Waterside has nothing.
+  Atur keeps its walls. `waterside` in `docks.js` walks houses down both sides of
+  `LANES`, in the town's plan, after everything else in the town is laid; move a lane and they follow.
+  `watersideFloor` paves it as far as the backs of the warehouses, where the docks' own floor begins.
+- **Tarbean's docks are a prop of their own at the foot of Waterside**, J's word: the
+  hauling song needed somewhere to be sung. The book gives docks and the name
+  Dockside and no plan of either, so the plan is ours. `DOCKS` in `world.js` is
+  the middle of the quay's edge; `onDocks` turns a place into metres along the
+  quay and out to sea, `docksDist` is how far off they are, `fromQuay` puts a
+  place on the docks into the town's plan.
+- **The quay is laid after the rain** (`layQuay`). One more metre of dry land
+  before it and every drop in the world falls somewhere else. The made ground stops
+  short of the edge, because the field is too coarse to stand up straight: the last
+  11.6 m of the quay and the jetties are built, and `deckAt` says where.
+- **The docks are a `span` prop like the bridge**, so a swimmer goes under the
+  jetties and a box only stops whoever is level with it. `level` says the
+  built part is flat. Ground asked for with no height is the top of what is there.
+- **The derrick and its gang keep one clock.** `derrickAt(t)` says where the load is
+  and how far through the heave the men are; `workDocks` runs it only while there
+  is a gang to pull. `haul` in `motion.js` puts their hands on the rope.
+- **Skarpi sits in the Half-Mast as the book has him**, J's word: chapters 26 to 28.
+  The tavern takes the house behind the harbour office. No stage: a tall stool at the
+  bar, and the floor before him kept clear for twenty children (`tale` in `rooms.js`).
+  They come at sixth bell, more or less (`taleHour`), and go home when the day's story
+  is told (`runTale`). His cup stands upside down when it is empty. He tells it
+  whether or not there is a coin; a coin gets a greystone on the map as well.
+- **`docks: true` in `TOWNS` keeps people only near you**, as in a wide town, going
+  between the haunts of the town and of its docks. `dryAt` keeps everybody out of
+  the water.
 - **Imre has no wall and stands off the road.** Its court is 67 m north of
   the Great Stone Road, just over the bridge, so the road stays straight and
   the Archives still first show from the crest. `front` is how much of the
@@ -1224,7 +1256,7 @@ to be ancient, and a little magical, so it is bare fifths, low voices and chords
 that do not belong together going by calmly. No climax there. Atur is chant by
 itself, one line in unison and no instruments, not even a bell (`chant` in
 `pieces.js`), in a church: `room: 'church'` on a piece picks one of `HALLS` in
-`orchestra.js`, and nobody sings again until the echo of the many has gone. Tarbean's is a hauling song and needs the docks to make sense.
+`orchestra.js`, and nobody sings again until the echo of the many has gone. Tarbean's is a hauling song, sung on the docks as well: `streamWorld` asks `docksDist`.
 
 **The University's streets are a round**, bright and busy, a town full of students:
 Claude's idea, and J liked it. It took the place of a tense piece with drums. The
