@@ -5,7 +5,6 @@
    long rides across the field never wear a groove.
    ============================================================ */
 
-import { TUNES, CHORDS } from './tunes.js';
 import { SCORES, compile } from './scores.js';
 import { Orchestra } from './orchestra.js';
 
@@ -236,9 +235,7 @@ const MOODS = {
   },
   quiet: { bpm: 80, chords: [['C3']], scale: ['C4'], quiet: true, harp: 0, strings: 0, bright: 0 },
 };
-// and the tune of each place, from `tunes.js`
-Object.assign(MOODS, TUNES);
-// and where a place has a whole score, that instead
+// and the score of each place, from `pieces.js`
 for (const k in SCORES) MOODS[k] = { bpm: SCORES[k].bpm, score: SCORES[k] };
 const barsOf = m => m.bars || (m.bars = compile(m.score));
 /** How long a piece takes to play through, in seconds. */
@@ -607,7 +604,8 @@ export class Score {
     if (!this.mood) this.mood = name;
     /* Somebody has started playing, or stopped: from the first bar, and not
        when the tune before it is ready to give way. */
-    if (now && this.ctx) { this.mood = name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
+    // (players not ready yet are waited for in silence, or the first bars are lost)
+    if (now && this.ctx) { this.mood = MOODS[name].score && this.orch && !this.orch.ready ? 'quiet' : name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
   }
 
   /* A score needs its players first. They are drawn a few milliseconds at a
@@ -712,7 +710,6 @@ export class Score {
       this.mood = this.pendingMood;
       // a place begins at the beginning, unless he was only gone for a fight
       const back = this._left && this._left.mood === this.mood && t - this._left.t < 90;
-      if (next.tune) this.bar = 0;
       if (next.score) { const bars = barsOf(next); this.bar = back ? bars[this._left.bar % bars.length].from : 0; if (this.orch) this.orch.trim(); }
     }
     const m = MOODS[this.mood];
@@ -726,7 +723,6 @@ export class Score {
     const chord = m.chords[this.bar % m.chords.length];
     const nextChord = m.chords[(this.bar + 1) % m.chords.length];
     if (m.quiet) { this.bar++; return; }
-    if (m.tune) { this._placeBar(t, beat, m); this.bar++; return; }
     if (m.three) { this._underBar(t, beat, m); this.bar++; return; }
     // a piece is played once: the bars after it would be heard under the clapping
     if (m.solo) { if (m.tabor || this.bar < THEMES[this.mood].length) this._soloBar(t, beat, m, chord); this.bar++; return; }
@@ -835,9 +831,7 @@ export class Score {
   /** One note of a tune, by whoever has it. */
   _say(lead, f, t, dur, vol) {
     if (lead === 'fiddle' || lead === 'flute') this.sound(lead, f, t, dur, vol);
-    else if (lead === 'reed') {          // pinched, and not quite in tune with itself
-      for (const cents of [-9, 8]) this._voice(f, t, dur * 0.98, { type: 'square', vol: 0.022 * vol, attack: 0.035, release: Math.min(0.12, dur * 0.35), filter: 1500, q: 1.6, detune: cents });
-    } else if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
+    else if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
     else if (lead === 'lute') this._pluck(f, t, Math.min(dur * 1.5, 2.6), 0.115 * vol, 0.6);
     else if (lead === 'horn') {          // big, and a long way off
       for (const cents of [-6, 6]) this._voice(f, t, dur * 1.08, { type: 'sawtooth', vol: 0.048 * vol, attack: 0.35, release: dur * 0.5, filter: 520, q: 0.6, detune: cents });
@@ -849,11 +843,6 @@ export class Score {
     }
   }
 
-  /** An iron bell: its partials do not agree. */
-  _bell(f, t, vol) {
-    for (const [n, a, d] of [[1, 1, 5], [2, 0.5, 3.6], [2.4, 0.4, 2.8], [3.0, 0.2, 2.0], [5.4, 0.08, 0.7]]) this._voice(f * n, t, d, { type: 'sine', vol: 0.05 * vol * a, attack: 0.006, release: d * 0.97 });
-  }
-
   /** Two notes that are always there, leaning on each other. */
   _drone(pair, t, long, vol) {
     pair.forEach((n, i) => { for (const cents of [-5, 6]) this._voice(N(n), t, long * 1.5, { type: 'triangle', vol: 0.028 * (i ? 0.45 : 1) * vol, attack: long * 0.45, release: long * 0.6, filter: 520, detune: cents + Math.random() * 4 - 2 }); });
@@ -862,30 +851,6 @@ export class Score {
   /** Bowed notes, one bar long. */
   _pad(notes, t, long, vol) {
     notes.forEach((f, i) => this._voice(f, t, long * 1.15, { type: 'sawtooth', vol: 0.020 * vol, attack: long * 0.4, release: long * 0.5, filter: 620, q: 0.6, detune: i * 5 - 5 }));
-  }
-
-  /* ---------------- a place ----------------
-     A bar of the tune in `tunes.js` that belongs to wherever he is. */
-  _placeBar(t, beat, m) {
-    const at = this.bar % m.tune.length, pass = Math.floor(this.bar / m.tune.length), long = beat * (m.three ? 3 : 4);
-    const notes = CHORDS[m.chords[at]].map(N), lead = pass % 2 && m.then || m.lead, late = () => Math.random() * 0.02;
-    if (m.drone) this._drone(m.drone, t, long, 0.8);
-    if (m.pad) this._pad(notes, t, long, m.pad);
-    for (const [b, c, v] of m.comp || []) this._pluck(notes[c], t + b * beat + late(), beat * 1.3, 0.055 * v, 0.7);
-    for (const b of m.drum || []) {
-      this._noiseHit(t + b * beat, 0.09, { vol: b ? 0.03 : 0.045, hp: 90, lp: 700, bus: this.musicBus });
-      this._voice(92, t + b * beat, 0.2, { type: 'sine', vol: b ? 0.05 : 0.08, attack: 0.002, release: 0.19, slide: 0.7 });
-    }
-    if (m.bell && at % m.bell[0] === m.bell[0] - 1) this._bell(N(m.bell[1]), t, m.bell[2]);
-    let when = t;
-    for (const [deg, beats] of m.tune[at]) {
-      const dur = beats * beat, f = N(m.scale[deg]) * m.up, v = m.vol * (0.9 + Math.random() * 0.2);
-      if (deg >= 0) {
-        this._say(lead, f, when + late(), dur, v);
-        if (m.fifth) this._say(lead, f / 1.5, when + late(), dur, v * 0.6);
-      }
-      when += dur;
-    }
   }
 
   _underBar(t, beat, m) {

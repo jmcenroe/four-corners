@@ -4,8 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOMS } from '../warren.js';
 import { TOWNS } from '../world.js';
-import { TUNES, CHORDS, TOWN_MUSIC } from '../tunes.js';
-import { SCORES, compile, readLine, readChords } from '../scores.js';
+import { SCORES, TOWN_MUSIC, compile, readLine, readChords } from '../scores.js';
 import { PLAYERS, drawSample, rootOf } from '../orchestra.js';
 import { Score, MOOD_NAMES, UNDER_KINDS } from '../audio.js';
 
@@ -56,20 +55,6 @@ test('the tune comes home in Mantle and nowhere else', () => {
   }
 });
 
-test('the tune of each place is written out in full', () => {
-  for (const [k, m] of Object.entries(TUNES)) {
-    const long = m.three ? 3 : 4;
-    assert.equal(m.chords.length, m.tune.length, k);
-    for (const c of m.chords) assert.ok(CHORDS[c], `${k}: no chord called ${c}`);
-    m.tune.forEach((bar, i) => {
-      assert.equal(bar.reduce((a, q) => a + q[1], 0), long, `${k}, bar ${i + 1}`);
-      for (const [deg] of bar) assert.ok(deg === -1 || m.scale[deg], `${k}, bar ${i + 1}: ${deg}`);
-    });
-    for (const [b] of m.comp || []) assert.ok(b < long);
-    for (const b of m.drum || []) assert.ok(b < long);
-  }
-});
-
 test('every town has music, and starts it from the first bar', () => {
   for (const t of TOWNS) assert.ok(MOOD_NAMES.includes(TOWN_MUSIC[t.name]), t.name);
   const { s } = listening();
@@ -78,8 +63,17 @@ test('every town has music, and starts it from the first bar', () => {
   assert.equal(s.mood, 'imre'); assert.equal(s.bar, 1);
 });
 
+test('a score wanted at once waits for its players, and loses none of its beginning', () => {
+  const { s, heard } = listening();
+  s.setMood('field'); s._nextBar(); s.orch.ready = false; s.orch.work = () => false; s._drawing = true;
+  s.setMood('archives', true); heard.length = 0; s._nextBar(); s._nextBar(); s._nextBar();
+  assert.equal(heard.length, 0);
+  s.orch.ready = true; s._nextBar(); s._nextBar();
+  assert.equal(s.mood, 'archives'); assert.equal(s.bar, 1); assert.ok(heard.length > 0);
+});
+
 test('every part of every score adds up, and is in reach of whoever plays it', () => {
-  const REACH = { violins: [55, 100], seconds: [55, 91], violas: [48, 84], celli: [36, 76], cello: [36, 76], basses: [28, 55], flute: [60, 96], oboe: [58, 91], clarinet: [50, 91], bassoon: [34, 70], horns: [41, 77], trumpets: [54, 82], timpani: [38, 57] };
+  const REACH = { violins: [55, 100], seconds: [55, 91], violas: [48, 84], celli: [36, 76], cello: [36, 76], basses: [28, 55], flute: [60, 96], oboe: [58, 91], clarinet: [50, 91], bassoon: [34, 70], horns: [41, 77], trumpets: [54, 82], fiddle: [55, 100], choir: [43, 69], lute: [38, 84], timpani: [38, 57] };
   for (const [k, piece] of Object.entries(SCORES)) {
     piece.form.forEach((s, i) => {
       const chords = readChords(s.chords, piece.beats);
@@ -101,7 +95,7 @@ test('every part of every score adds up, and is in reach of whoever plays it', (
 
 test('every player makes a sound, and it is in tune', () => {
   for (const [who, p] of Object.entries(PLAYERS)) {
-    const root = rootOf({ violins: 72, seconds: 69, flute: 78, oboe: 75, celesta: 84, triangle: 96, bell: 64 }[who] || 51), job = drawSample(who, root, 1.2);
+    const root = rootOf({ violins: 72, seconds: 69, flute: 78, oboe: 75, celesta: 84, fiddle: 72, triangle: 96, bell: 64 }[who] || 51), job = drawSample(who, root, 1.2);
     let r; do r = job.next(); while (!r.done);
     const x = r.value[0]; let sum = 0;
     for (const v of x) { assert.ok(Number.isFinite(v)); sum += v * v; }

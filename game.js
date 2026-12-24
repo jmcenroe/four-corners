@@ -48,7 +48,7 @@ import {
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
-import { TOWN_MUSIC } from './tunes.js';
+import { TOWN_MUSIC } from './scores.js';
 import { DOOR as HAVEN_DOOR } from './haven.js';
 import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
 import { pushFromRound, nearestOn } from './solids.js';
@@ -2889,7 +2889,9 @@ export class Game {
     const nearUniversity = Math.hypot(px - UNIVERSITY.x, pz - UNIVERSITY.z) < 300;
     // of two towns side by side, the one he is nearer to
     const [town, off] = TOWNS.map(t => [t, townEdge(t, px, pz)]).sort((a, b) => a[1] - b[1])[0];
-    const mood = fighting ? 'combat' : off < 40 ? TOWN_MUSIC[town.name] : nearUniversity ? 'university'
+    // as far as the town's own music comes, so nothing else gets in between
+    const atMauthens = Math.hypot(px - TREBON.farm.x, pz - TREBON.farm.z) < 130;
+    const mood = fighting ? 'combat' : atMauthens ? 'mauthen' : off < 40 ? TOWN_MUSIC[town.name] : nearUniversity ? 'university'
       : nearInn ? 'inn' : eldDepth(px, pz) > 0.35 ? 'eld' : this.sky.isNight ? 'night' : 'field';
     this.audio.setMood(mood);
   }
