@@ -368,11 +368,15 @@ it playable on a phone.
 - **The Archives are a building, in `archives.js`.** J's picture, from the
   book: stone doors under a carved motto, a small porch room, ordinary wooden
   doors, a front room with a desk and a scriv, then STACKS and TOMES. Beyond
-  the Stacks (Claude's own) a stair goes down 7.2 m to older rooms and the
-  Four-Plate Door, whose plates have keyholes: the book. `ROOMS` is the plan;
+  the Stacks (Claude's own) a stair goes down 7.2 m to the old rooms. `ROOMS` is the plan;
   no room lies over another, so `archiveFloor` needs only x and z. The way in
   is the porch on the front of the block, turned to face the bridge;
   `outsideDoors` keeps trees and shrubs off the ride up to it.
+- **The Four-Plate Door is in a wall, not in a room of its own.** J, from the
+  book: come on by chance among the shelves, in the one stretch of wall with no
+  books on it. The wall's own grey, no step or frame standing out, a round hole
+  in each plate, the word between them. So the old rooms are a maze of cases:
+  the middle aisle runs into one, and the door is not seen from the stair.
 - **A room with `userData.own` has its own walls.** `ROOM.half` does not apply;
   the hull and `bars` stop everything. A bar with no `mesh` never moves.
 - **`Doors` is a pair of leaves and the boxes that stop you**, turned
