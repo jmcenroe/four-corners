@@ -74,6 +74,50 @@ export const mauthen = {
   ],
 };
 
+/* ---- The University ----
+   A town full of students, all late for something. The tune is a round, because
+   everybody here is repeating what somebody else has just said: the clarinet has
+   it, and the flute, the oboe and the bassoon come in on top of one another. A
+   dispute in the minor, the lawns in the sun, and then everyone at once. No
+   drums: what drives it is plucked strings and people talking. */
+const U_ONE = 'A4 C#5:.5 E5:.5 A5 E5 | F#5:.5 E5:.5 D5 B4:.5 C#5:.5 D5', U_TWO = 'C#5 E5 C#5:.5 B4:.5 A4 | A4:.5 B4:.5 A4 G#4. E4.';
+const U_THREE = 'E5:3 C#5 | D5:2 B4:2', U_FOUR = 'A4:.5 B4:.5 C#5:.5 D5:.5 E5 C#5 | F#5 D5 E5:.5 D5:.5 B4';
+const U_TUNE = [U_ONE, U_TWO, U_THREE, U_FOUR].join(' | ');
+const U_ROUND = again(4, 'A | D:2 E:2'), U_HARM = 'A | D:2 E:2 | F#m:2 A:2 | D:2 E:2 | A:2 C#m:2 | Bm:2 E:2 | A | D:2 E:2';
+const U_UNDER = 'C#4:2 E4:2 | F#4:2 E4:2 | A4:2 E4:2 | F#4:2 E4:2 | C#4:2 E4:2 | D4:2 E4:2 | E4:2 C#4:2 | D4:2 G#4:2';
+const U_CASE = 'C#5:1.5 B4:.5 A4 F#4 | G#4:1.5 A4:.5 G#4 E4 | F#4:1.5 A4:.5 D5 C#5 | C#5:3 E5 | D5:1.5 C#5:.5 B4 D5 | C#5:1.5 B4:.5 A4 C#5 | B4 D#5 F#5 D#5 | E5:4';
+const U_LAWN = 'A4:3 B4 | C#5:2 A4 E5 | D5:3 B4 | C#5:2 A4:2 | B4:3 C#5 | A4:2 D5 F#5 | E5:3 D5 | B4:2 G#4:2';
+export const university = {
+  bpm: 132, beats: 4,
+  form: [
+    { chords: 'A | D/A | A | E', dyn: [0.44, 0.5], parts: [
+      { who: 'pizz', line: 'A2 E3:.5 A3:.5 C#4 E3 | A2 F#3:.5 A3:.5 D4 F#3 | A2 E3:.5 A3:.5 C#4 E3 | E3 G#3:.5 B3:.5 E4 B3', v: 1.1 },
+      { who: 'clarinet', line: 'r:4 | r:2 F#4:.5 E4:.5 D4 | r:4 | r:2 G#4:.5 A4:.5 B4', v: 0.9 }, { who: 'flute', line: 'r:2 E5:.5 C#5:.5 A5 | r:4 | r:2 E5:.5 C#5:.5 A5 | r:4', v: 0.9 }] },
+    { chords: U_HARM, dyn: [0.48, 0.54], parts: [
+      { who: 'clarinet', line: U_TUNE, v: 1.35 }, { who: 'pizz', play: 'step', lo: 40, v: 0.9 }, { who: 'violas', line: U_UNDER, v: 0.55, in: 4 }, { who: 'celesta', line: 'r:4 | r:4 | r:4 | r:2 B5:.5 G#5:.5 E5 | r:4 | r:4 | r:4 | r:2 B5:.5 G#5:.5 E5', v: 0.8 }] },
+    // the round: each of them two bars behind the last
+    { chords: U_ROUND + ' | ' + again(1, 'A | D:2 E:2'), dyn: [0.5, 0.6], parts: [
+      { who: 'flute', line: U_TUNE + ' | ' + U_ONE, up: 12, v: 1.35 }, { who: 'oboe', line: after(2, U_TUNE), v: 0.95 }, { who: 'bassoon', line: after(4, [U_ONE, U_TWO, U_THREE].join(' | ')), up: -12, v: 1 },
+      { who: 'pizz', play: 'step', lo: 40, v: 0.85 }, { who: 'celli', play: 'bass', lo: 40, v: 0.55, in: 4 }] },
+    { chords: 'F#m | C#m | D | A/C# | Bm | F#m/A | B7 | E', dyn: [0.5, 0.62], parts: [
+      { who: 'violins', line: U_CASE, v: 1.1 }, { who: 'oboe', line: U_CASE, v: 0.6 }, { who: 'violas', play: 'pulse', n: 2, lo: 50, hi: 64, v: 0.65 }, { who: 'celli', play: 'bass', lo: 38, v: 0.8 }, { who: 'pizz', play: 'bass', lo: 38 },
+      { who: 'clarinet', line: 'r:4 | r:2 E5:.5 D#5:.5 E5 | r:4 | r A4:.5 B4:.5 C#5 A4 | r:4 | r:2 F#4:.5 G#4:.5 A4 | r:4 | r:2 G#4:.5 A4:.5 B4', v: 0.9 },
+      { who: 'bassoon', line: 'r:2 F#3:.5 G#3:.5 A3 | r:4 | r:2 D3:.5 E3:.5 F#3 | r:4 | r:2 B2:.5 C#3:.5 D3 | r:4 | r:2 B2:.5 C#3:.5 D#3 | E3:4', v: 0.9 }] },
+    { chords: 'D | A/C# | Bm | F#m/A | G | D/F# | E7 | E7', dyn: [0.54, 0.66], parts: [
+      { who: 'violins', line: U_LAWN, up: 12, v: 1.05 }, { who: 'cello', line: U_LAWN, up: -12, v: 0.9 }, { who: 'clarinet', line: U_LAWN, v: 0.6 }, { who: 'seconds', play: 'hold', n: 2, lo: 59, hi: 74, v: 0.5 }, { who: 'violas', play: 'hold', n: 2, lo: 52, hi: 66, v: 0.6 },
+      { who: 'harp', play: 'ripple', lo: 50, hi: 81, v: 0.8 }, { who: ['celli', 'pizz'], play: 'bass', lo: 38, v: 0.75 }, { who: 'horns', play: 'hold', n: 2, lo: 50, hi: 64, v: 0.45, in: 4 },
+      { who: 'flute', line: 'r:4 | r:4 | r:4 | r:2 F#5:.5 G#5:.5 A5 | r:4 | r:4 | r:4 | r:2 G#5:.5 A5:.5 B5', v: 0.9 }] },
+    { chords: U_HARM, dyn: [0.68, 0.76], parts: [
+      { who: 'violins', line: U_TUNE, up: 12, v: 1.1 }, { who: 'seconds', line: U_TUNE, v: 0.85 }, { who: 'flute', line: U_TUNE, up: 12, v: 0.7 }, { who: ['horns', 'violas'], line: U_UNDER, v: 0.75 },
+      { who: 'trumpets', line: 'r:4 | r:2 G#4. B4. | r:4 | r:2 G#4. B4. | r:4 | r:2 G#4. B4. | r:4 | r:2 E5. E5.', v: 0.65 },
+      { who: 'pizz', play: 'step', lo: 40 }, { who: 'celli', play: 'bass', lo: 38, v: 0.8 }, { who: 'basses', play: 'bass', lo: 28, v: 0.8 }, { who: 'bassoon', play: 'step', lo: 40, v: 0.6 }, { who: 'triangle', line: again(8, 'r A6 r A6'), v: 0.8 }] },
+    // off they go, one after another
+    { chords: 'A | D:2 E:2 | A | D:2 E:2 | A | E7', dyn: [0.56, 0.4], parts: [
+      { who: 'clarinet', line: U_ONE + ' | ' + U_TWO + ' | A4:4 | r:4', v: 1.3 }, { who: 'bassoon', line: after(2, U_ONE + ' | C#5 E5 C#5:.5 B4:.5 A4 | B4. G#4. E4:2'), up: -12, v: 1.1 },
+      { who: 'pizz', play: 'step', lo: 40, v: 0.9 }, { who: 'violas', play: 'hold', n: 2, lo: 52, hi: 66, v: 0.5, out: 4 }, { who: 'flute', line: after(4, 'r:2 E5:.5 C#5:.5 A5 | r:4'), v: 0.9 }] },
+  ],
+};
+
 /* ---- The Archives ----
    A question asked quietly in a very large room, and more shelves behind it. It
    opens out once, in the middle, as the place does, and closes again. */

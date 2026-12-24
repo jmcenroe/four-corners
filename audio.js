@@ -94,16 +94,6 @@ const THEMES = {
     [[1, 2], [0, 2]],
     [[0, 4]],
   ],
-  university: [
-    [[0, 0.5], [1, 0.5], [2, 1], [1, 1], [2, 1]],
-    [[3, 1], [2, 0.5], [1, 0.5], [2, 2]],
-    [[4, 0.5], [3, 0.5], [2, 1], [3, 1], [1, 1]],
-    [[2, 1], [1, 0.5], [0, 0.5], [0, 2]],
-    [[2, 0.5], [3, 0.5], [4, 1], [3, 1], [2, 1]],
-    [[1, 1], [2, 0.5], [3, 0.5], [2, 2]],
-    [[0, 0.5], [1, 0.5], [2, 1], [1, 1], [0, 1]],
-    [[0, 2], [-1, 2]],
-  ],
   /* What is played on the stage of the Eolian, one instrument at a time. The
      lute's opens in single notes and fills out; the fiddle's is all long
      bows and turns; the pipe's is a thing somebody might whistle. */
@@ -202,11 +192,6 @@ const MOODS = {
     bpm: 104, chords: [['G2', 'D3', 'B3'], ['C3', 'G3', 'E4'], ['D3', 'A3', 'F#4'], ['G2', 'D3', 'B3']],
     scale: ['G4', 'A4', 'B4', 'D5', 'E5', 'G5'],
     harp: 1.05, flute: 0.42, strings: 0.5, bright: 1.15,
-  },
-  university: {
-    bpm: 108, chords: [['C2', 'G2', 'D#3'], ['A#1', 'F2', 'C#3'], ['G#1', 'D#2', 'B2'], ['G1', 'D2', 'A#2']],
-    scale: ['C4', 'D#4', 'F4', 'G4', 'G#4', 'C5', 'D#5'],
-    harp: 0.34, flute: 0.12, strings: 0.95, bright: 0.42, drums: true,
   },
   /* `solo` is one player in a room and nothing else: no strings, no bass,
      only their own instrument. `quiet` is nobody playing. */
