@@ -71,7 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
-| `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, laid with the kit in `town.js`; the derrick's round |
+| `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, and the lanes of Waterside behind them, laid with the kit in `town.js`; the derrick's round |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
@@ -88,6 +88,9 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |
 | `audio.js` | generative score, the lute voice, sound effects |
+| `scores.js` | how written music is read: chords, lines, ways of playing them; which town plays what |
+| `pieces.js` | the music: a piece for the orchestra for every place but the Underthing |
+| `orchestra.js` | the orchestra: strings, winds, harp and drums worked out as samples, and the hall |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |
@@ -247,18 +250,24 @@ it playable on a phone.
 - **Cleared ground stays clear.** Killing a wanderer records its cell in
   `f.cleared`; the spawner skips cells cleared within an in-game day.
 - **Settlements are authored, not generated.** `makeTown` takes a plan
-  name — `grid` (Tarbean, a port in blocks behind a rectangular wall),
+  name — `grid` (Tarbean, a port in blocks, and Atur, in blocks behind a wall),
   `terrace` (Severen, two tiers split by a retaining wall and a stair)
   `ribbon` (Newarre, one road and an inn)
   or `court` (Imre, a street up from the road into a cobbled court). Nothing
   is a ring of houses on a disc, and the levelling pad under a town is a rounded
   rectangle (`townEdge`) rather than a circle.
-- **Tarbean's docks are a place of their own outside its wall**, J's word: the
+- **Tarbean has no city wall and no gates.** J: it looked like a castle, and
+  Waterside is part of the poorer end of town, not walled off from it. Hillside
+  has a low garden wall with gaps for the lanes; Waterside has nothing.
+  Atur keeps its walls. `waterside` in `docks.js` walks houses down both sides of
+  `LANES`, in the town's plan, after everything else in the town is laid; move a lane and they follow.
+  `watersideFloor` paves it as far as the backs of the warehouses, where the docks' own floor begins.
+- **Tarbean's docks are a prop of their own at the foot of Waterside**, J's word: the
   hauling song needed somewhere to be sung. The book gives docks and the name
   Dockside and no plan of either, so the plan is ours. `DOCKS` in `world.js` is
   the middle of the quay's edge; `onDocks` turns a place into metres along the
-  quay and out to sea, `docksDist` is how far off they are. The water gate is at
-  the end of the lane at z = -28.5 in the town's plan.
+  quay and out to sea, `docksDist` is how far off they are, `fromQuay` puts a
+  place on the docks into the town's plan.
 - **The quay is laid after the rain** (`layQuay`). One more metre of dry land
   before it and every drop in the world falls somewhere else. The made ground stops
   short of the edge, because the field is too coarse to stand up straight: the last
@@ -1217,6 +1226,40 @@ the place in the tune. A new kind of room needs a row there. It stops one note
 short of home everywhere but Mantle (`HOMED`), and Auri hums it when he is by
 her. Keep it 2 or 3 dB under the other moods: it is a quiet place.
 `checks/audio.test.mjs` plays every mood to a stand-in for Web Audio.
+
+**Every place has a piece for the orchestra, in `pieces.js`**, because J asked for
+it; the Underthing stays sparse, J's word. `scores.js` reads the notation;
+`orchestra.js` is the players. `TOWN_MUSIC` says which town plays which, and a new
+town needs a line there. `streamWorld` picks the mood: a fight, the Mauthen farm,
+the nearest town, the University, an inn, the Eld. A piece starts at its first bar,
+and after a fight goes back to the start of the section it was in.
+
+**Trebon is a harvest dance, and the grief is at the farm.** The first Trebon was a
+slow piece in E minor with a tolling bell, and J heard a funeral dirge. The town is
+at work, so it is quick and in G, and the unease is a low E under the oboe and one
+bell. The farm plays the town's own tune, far off, and it stops in the seventh bar.
+There the burnt house explains the silence; in the town it sounded like a fault.
+Haven's cannot settle between major and minor. That is meant.
+J liked it once more but found it too sweeping, so it is a village band: no brass
+and nothing louder than 0.6, which was Claude's answer. No drum, and a quarter faster
+(130 to the minute), are J's own words; the Eld went a quarter faster with it.
+
+**What J has said of the rest**: Haven is the best of them, Severen great, the
+Archives, Newarre and the farm right as they are. The Eld was too dramatic: it wants
+to be ancient, and a little magical, so it is bare fifths, low voices and chords
+that do not belong together going by calmly. No climax there. Atur is chant by
+itself, one line in unison and no instruments, not even a bell (`chant` in
+`pieces.js`), in a church: `room: 'church'` on a piece picks one of `HALLS` in
+`orchestra.js`, and nobody sings again until the echo of the many has gone. Tarbean's is a hauling song, sung on the docks as well: `streamWorld` asks `docksDist`.
+
+**A note is a sample worked out at runtime**, every third semitone, three
+milliseconds at a time (`Score._rehearse`), while the music before goes on: 0.1 to
+1.5 s of work and 5 to 47 MB, let go when another score takes over. When parts
+change, render the tune and its accompaniment apart (keep only some of a section's
+`parts`) and compare them, bass rolled off: the tune wants 2 dB or more over the
+rest. Solo winds were once 12 dB under their strings and nothing else showed it.
+Look for semitones held together for a beat or more as well; a passing one is
+music, and two bars of one is a mistake.
 
 To audition a change without hunting in-game, render offline with an
 `OfflineAudioContext` in the preview, mirror the bus filters, and hand the
