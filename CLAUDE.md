@@ -1179,6 +1179,14 @@ variation and three body resonances. A −7 dB shelf and a 3.4 kHz lowpass sit
 on the music bus. Melody notes are cut at the next note's attack: two notes
 of a tune sounding together read as a wrong note, not harmony.
 
+**The Underthing is one tune, arranged by the room.** The mood is `under`,
+three in a bar (`three`); `UNDER` in `audio.js` says how each `kind` of room in
+`warren.js` plays it, and `setPlace` changes it at the next bar without losing
+the place in the tune. A new kind of room needs a row there. It stops one note
+short of home everywhere but Mantle (`HOMED`), and Auri hums it when he is by
+her. Keep it 2 or 3 dB under the other moods: it is a quiet place.
+`checks/audio.test.mjs` plays every mood to a stand-in for Web Audio.
+
 To audition a change without hunting in-game, render offline with an
 `OfflineAudioContext` in the preview, mirror the bus filters, and hand the
 WAV over — I cannot hear it, so a rendered file is the only honest check.

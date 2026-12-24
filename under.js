@@ -626,7 +626,8 @@ export const Under = {
     this.inArchive = false; this.inUnder = true; this._leaving = false;
     this.ui.clearSpeech();
     this.audio.sfx(back ? 'door_oak' : 'iron');
-    this.audio.setMood('delve', true);
+    this.audio.setPlace(back ? 'wind' : 'pipes');
+    this.audio.setMood('under', true);
     this.ui.flash('#05080a', 0.9);
     const room = makeUnder(u, this.sky.uniforms.uNight.value), at = back ? BACK_IN : START_IN;
     this.stepInto(room, at.x, at.z, back ? -PI / 2 : PI, this.placeAt(node, node.obj.userData.grate));
@@ -675,6 +676,8 @@ export const Under = {
     }
 
     this.stirAuri(u, dt);
+    // in a passage the tune stays as the last room had it
+    this.audio.setPlace(room && room.kind, clamp(1.25 - Math.hypot(p.x - u.auri.wx, p.y - TWELVE, p.z - u.auri.wz) / 10, 0, 1));
     const o = u.owl, toward = Math.atan2(p.x + 25.6, p.z + 86.2);
     if (Math.hypot(p.x + 25.6, p.z + 86.2) < 22) o.rotation.y += clamp(turnBy(o.rotation.y, clamp(turnBy(0, toward), -2.4, 2.4)), -3 * dt, 3 * dt);
 
@@ -703,8 +706,8 @@ export const Under = {
     this.audio.setWeather(0, this._gust * (2.2 + Math.sin(t * 0.6) * 0.5));
     u.flow.offset.y = (t * 0.55) % 1;
     const wet = Math.hypot(p.x - ROOMS.cricklet.x, p.z - ROOMS.cricklet.z);
-    if (wet < 20 && Math.random() < dt * 2.4) this.audio.sfx('cricket', clamp(1.2 - wet / 18, 0.05, 1));
-    if (Math.random() < dt * (wet < 9 ? 1.6 : 0.12)) this.audio.sfx('drip', wet < 9 ? 0.7 : 0.3);
+    if (wet < 20 && Math.random() < dt * 2.4) this.audio.sfx('cricket', { vol: clamp(1.2 - wet / 18, 0.05, 1) });
+    if (Math.random() < dt * (wet < 9 ? 1.6 : 0.12)) this.audio.sfx('drip', { vol: wet < 9 ? 0.7 : 0.3 });
     u.feet.userData.put(u.shades, p.x, underFloor(p.x, p.z, p.y), p.z, 0.42, 0.42);
   },
 
