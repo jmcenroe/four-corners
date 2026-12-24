@@ -137,8 +137,16 @@ export function checkLand(seed) {
       }
     });
 
+    await t.test('the town at the University is level to its last house', () => {
+      const U = W.UNIVERSITY;
+      for (let r = 0; r <= 100; r += 10) for (let a = 0; a < 24; a++) {
+        const x = U.mid.x + Math.sin(a * Math.PI / 12) * r, z = U.mid.z + Math.cos(a * Math.PI / 12) * r, y = W.heightAt(x, z);
+        assert.ok(Math.abs(y - U.top) < 0.6, `${y.toFixed(1)}, ${r} m out at ${a * 15} degrees`);
+      }
+    });
+
     await t.test('nothing is built on the road, or in a town that did not ask for it', () => {
-      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE];
+      const free = [W.POI.TOWN, W.POI.WAYSTONE, W.POI.RUNE, W.POI.BRIDGE, W.POI.UNIVERSITY];      // the Archives are the middle of their town
       for (const p of pois) if (!free.includes(p.kind)) {
         assert.ok(W.roadDist(p.x, p.z) >= 24, `${p.id} is on the road`);
         assert.ok(W.townDist(p.x, p.z) >= 12, `${p.id} is in a town`);

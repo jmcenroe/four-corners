@@ -620,6 +620,11 @@ const INNS = {
   atur: { w: 13, d: 10.5, wall: [L.PLASTER, 0xecdfc0], low: [L.ASHLAR, 0xd0bf98], floor: [L.FLAG, 0xb8a684], hearth: [L.ASHLAR, 0xd6c8a8], bar: 0x7a5a3a, boards: 2, tables: 3, arches: true, music: true },
   severen: { w: 13, d: 10.5, wall: [L.PLASTER, 0xeee8da], low: [L.PLANK, 0x54688a], floor: [L.FLAG, 0x9a9a96], hearth: [L.ASHLAR, 0xd8d4c8], bar: 0x6a4a3a, boards: 1, tables: 5, banners: [0x3a5cae, 0xf0e6cc], music: true },
   imre: { w: 13, d: 10.5, wall: [L.PLASTER, 0xc6d2ba], low: [L.PLANK, 0x7a4a34], floor: [L.PLANK, 0xa07c56], hearth: [L.BRICK, 0xa86c54], bar: MAHOGANY, boards: 1, tables: 5, lutes: true, music: true },
+  // round the University: Anker's, the dear ones, the cheap ones, and the one with the sign over the door
+  anker: { w: 12.5, d: 10, wall: [L.PLANK, 0xa8764e], low: [L.PLANK, 0x6e4a32], floor: [L.PLANK, 0x8a6a4a], hearth: [L.RUBBLE, 0x948a7c], bar: MAHOGANY, boards: 2, tables: 3, music: true },
+  fine: { w: 15, d: 11, wall: [L.PLASTER, 0xe8dcc4], low: [L.PLANK, 0x5e3426], floor: [L.PLANK, 0x7a4e36], hearth: [L.ASHLAR, 0xd2ccc0], bar: MAHOGANY, boards: 0, tables: 5, wide: 2.4 },
+  plain: { w: 11.5, d: 9.5, wall: [L.PLASTER, 0xd8caa6], low: [L.PLANK, 0x6e5844], floor: [L.PLANK, 0x84684a], hearth: [L.BRICK, 0xa06a54], bar: 0x6e5038, boards: 3, tables: 2 },
+  nosympathy: { w: 11.5, d: 9.5, wall: [L.PLASTER, 0xccc4b0], low: [L.PLANK, 0x4e4a46], floor: [L.FLAG, 0x948e84], hearth: [L.ASHLAR, 0x7a7672], bar: 0x5a4636, boards: 2, tables: 3, candles: true },
   trebon: { w: 13, d: 10.5, wall: [L.PLASTER, 0xe2d6bc], low: [L.PLANK, 0x6a523c], floor: [L.PLANK, 0x86694c], hearth: [L.RUBBLE, 0x7c7872], bar: 0x6a4e36, boards: 2, tables: 4 },
 };
 export const INN_KINDS = Object.keys(INNS);

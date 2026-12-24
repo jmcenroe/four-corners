@@ -11,7 +11,7 @@ import {
   eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
 
-const SAFE_TOWNS = TOWNS.filter(t => t.safe);
+const SAFE_TOWNS = TOWNS.filter(t => t.safe), QUIET_TOWNS = TOWNS.filter(t => t.quiet);
 
 /* Which prop kinds lie on the pitch of the ground instead of standing
    level. Read off the builders once and cached, so a new prop only has
@@ -39,7 +39,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -94,6 +94,7 @@ const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
    something to play. */
 const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musician', 'musician', 'musician', 'student', 'changer'],
   // nobody comes to Trebon who does not live there, bar a tinker
+  'THE UNIVERSITY': ['student', 'student', 'student', 'student', 'student', 'collegefolk', 'collegefolk', 'collegefolk', 'musician', 'tinker'],
   TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'] };
 const roleFrom = t => t[(Math.random() * t.length) | 0];
 
@@ -197,6 +198,96 @@ const NAMED = [
       'Folk build on a barrow and then folk wonder. My gran would have told them for nothing.',
     ],
   },
+  /* The University. Everybody here has a place the book gives them: the pole
+     in the square, the Fishery, the Medica, the grass, a dear inn. */
+  {
+    key: 'simmon', town: 'THE UNIVERSITY', plan: [-11.4, 37.2], turn: 2.3, build: () => makeScholar('simmon'),
+    name: 'SIMMON',
+    note: '<b>A FRIEND</b> · <b>STUDIES ALCHEMY</b>',
+    lines: [
+      'There you are. Wil has owed me a drink since noon and he is pretending not to know it.',
+      'I have a new verse. No, I will not say it out here. People would hear.',
+      'You are not eating. I can tell. Come to the Mess and sit near the bread and look sad.',
+      'The Crucible smelled of violets this morning. Violets are bad. Everybody out, that is what violets means.',
+      'If you are going to do something foolish, do it before supper, so that I can enjoy my supper.',
+    ],
+  },
+  {
+    key: 'wilem', town: 'THE UNIVERSITY', plan: [-9.6, 38.6], turn: -2.1, build: () => makeScholar('wilem'),
+    name: 'WILEM',
+    note: '<b>A FRIEND</b> · <b>WORKS IN THE ARCHIVES</b>',
+    lines: [
+      'I owe him nothing. He was drunk, and I was counting.',
+      'You have the face again. The one that comes before trouble.',
+      'In the Archives there are four ways of shelving and a war about it. I shelve. I do not take sides.',
+      'My grandfather had a saying about borrowed money. It is long, and at the end the man drowns.',
+    ],
+  },
+  {
+    key: 'kilvin', town: 'THE UNIVERSITY', plan: [-33, -19.4], turn: 0.2, build: () => makeScholar('kilvin'),
+    name: 'MASTER KILVIN',
+    note: '<b>MASTER ARTIFICER</b> · <b>KEEPS THE FISHERY</b>',
+    lines: [
+      'You have both your eyebrows. Good. That is the beginning of the craft.',
+      'I am eleven years at a lamp that will not go out. The first ten were for learning what does not work.',
+      'Do not bring me clever. Bring me a thing that is sound, and then we will see if it is clever.',
+      'There is one drench in the yard and one by my office. Know where they are before you know anything else.',
+    ],
+  },
+  {
+    key: 'elodin', town: 'THE UNIVERSITY', plan: [22.6, 3.2], turn: -0.8, build: () => makeScholar('elodin'),
+    name: 'MASTER ELODIN',
+    note: '<b>MASTER NAMER</b> · <b>HAS NO SHOES ON</b>',
+    lines: [
+      'Quick. What is the opposite of a goose? Too slow. It has flown.',
+      'I had shoes. They kept telling me where the ground was, and I already knew.',
+      'You want to be taught. The grass does not want to be taught, and look how well it is doing.',
+      'Do you hear that? Neither do I. Isn\'t it good?',
+      'I would jump off something for you, but you would only try to learn from it.',
+    ],
+  },
+  {
+    key: 'mola', town: 'THE UNIVERSITY', plan: [-4, -36.8], turn: 0.1, build: () => makeScholar('mola'),
+    name: 'MOLA',
+    note: '<b>WORKS IN THE MEDICA</b>',
+    lines: [
+      'If it is bleeding, sit down. If it is not bleeding, why are you limping?',
+      'Boil it, then boil it again, and then wash your hands anyway. That is most of medicine.',
+      'I have stitched you before and I will be asked to stitch you again. Try to space it out.',
+      'Master Arwyl will want to know how it happened. I would think of something now.',
+    ],
+  },
+  {
+    key: 'manet', town: 'THE UNIVERSITY', plan: [-19.4, 7.4], turn: 0.4, build: () => makeScholar('manet'),
+    name: 'MANET',
+    note: '<b>THE OLDEST STUDENT HERE</b>',
+    lines: [
+      'Thirty years a student. There is no hurry. The place is not going anywhere, and I like the soup.',
+      'Never be promoted by accident. It takes real care to stay where you are.',
+      'You will hear that the drains under Mains go on for miles. I have heard it from better liars than me.',
+      'Corners, later? Bring small coin. I am old, not kind.',
+    ],
+  },
+  {
+    key: 'fela', town: 'THE UNIVERSITY', plan: [7.6, 27.2], turn: 0.5, build: () => makeScholar('fela'),
+    name: 'FELA',
+    note: '<b>WORKS IN THE ARCHIVES</b>',
+    lines: [
+      'I have been on the desk since morning. A man asked me where the books were.',
+      'If you want something out of the Stacks, ask kindly and write clearly. It is astonishing how few manage both.',
+      'I have stopped listening for bells. The Fishery has one, and once was enough.',
+    ],
+  },
+  {
+    key: 'ambrose', town: 'THE UNIVERSITY', by: 'THE GOLDEN PONY', build: () => makeNoble(2),
+    name: 'AMBROSE JAKIS',
+    note: '<b>LODGES AT THE GOLDEN PONY</b> · <b>NO FRIEND OF YOURS</b>',
+    lines: [
+      'The deliveries are round at the back.',
+      'I would offer you a drink, but they would have to burn the cup.',
+      'My father owns more road than you have walked on. Do stand somewhere else on it.',
+    ],
+  },
 ];
 const NAMED_BY_KEY = { ...Object.fromEntries(NAMED.map(n => [n.key, n])), ...INSIDE };
 
@@ -227,7 +318,54 @@ const SHOPS = {
     broke: 'There is nothing in your purse for me to work with.',
     again: 'Twice in a day is a lot of coin through one pair of hands.',
   },
+  bookseller: {
+    who: 'A BOOKSELLER',
+    greet: 'Wash your hands, then touch what you like. I buy from students in the spring and sell to them in the autumn.',
+    broke: 'Then read the spines. Those are free.',
+    again: 'Another one today? Finish the first and I will believe you.',
+  },
+  tailor: {
+    who: 'A TAILOR',
+    greet: 'Stand up straight. No, straighter. Who did this hem to you? What colour would you have it?',
+    broke: 'Cloth I can cut to fit. Prices I cannot.',
+    again: 'You wore that one for an hour. I will dye it, but I will sigh.',
+  },
+  glassblower: {
+    who: 'A GLASSBLOWER',
+    greet: 'Retorts, lenses, flasks with thin walls. What the students do with the thin ones is between them and their eyebrows.',
+    broke: 'You break it, you pay. You do not break it, you still pay.',
+    again: 'I have only the two lungs. The next batch is dearer.',
+  },
+  baker: {
+    who: 'A BAKER',
+    greet: 'It is hot, so mind. The whole street wakes up by my oven.',
+    broke: 'Come at closing. What is hard by then I give away.',
+    again: 'You will spoil your supper. That is not a complaint.',
+  },
+  bottles: {
+    who: 'A WINE SELLER',
+    greet: 'Something for a sore heart, something for a cold night, or something for a friend you have not made yet?',
+    broke: 'I gave credit to a student once. I tell that one at weddings.',
+    again: 'Again? Well. The night is long.',
+  },
+  pawnbroker: {
+    who: 'THE BENT PENNY',
+    greet: 'I do not ask where it came from and you do not ask where it goes. I am buying today. What have you got?',
+    broke: 'You cannot sell me what you have not got.',
+    again: 'I have a shelf of those now. I cannot give what I gave this morning.',
+  },
 };
+
+/* What a drab or two buys at a bookseller's. Written for the game: none of
+   it is out of the books this world comes from. */
+const BOOKS = [
+  ['A CHAPBOOK, SPLIT DOWN THE SPINE', 'On the grey stones.\n\nThe author walked to nineteen of them and slept against eleven. He reports no dreams, and then, in another hand, one.'],
+  ['A STUDENT\'S COPYBOOK', 'Heat goes from the warm to the cold and asks for nothing. Bind it, and it asks.\n\nUnder this somebody has drawn a very good goose.'],
+  ['HOUSEHOLD REMEDIES', 'For a burn, honey. For a cough, honey. For a broken heart, work.\n\nThe page on iron over the door has been torn out and used for something.'],
+  ['A HISTORY OF THE STONE ROAD', 'It is older than every city it goes to. The writer finds this strange for forty pages and then changes the subject.'],
+  ['NURSERY RHYMES, COLLECTED', 'Seven of them, and every one has a door in it.\n\nIn the margin: ask why the children in Trebon know a verse that the children in Imre leave out.'],
+  ['A TREATISE ON SHADOWS', 'A shadow leans away from the light. Where it does not, says the author, look again for the light, and do not stay to look a third time.'],
+];
 
 const FOLK_LINES = {
   ...ROOM_LINES,
@@ -276,6 +414,18 @@ const FOLK_LINES = {
     'Would not take this road at night. Not for a Vintish noble, not for two.',
     'Whatever you are selling, the people inside have already bought one.',
   ],
+  collegefolk: [
+    'Two of everything in this town, and four of anything with pages in it.',
+    'You can tell the hour by who is running. Morning lecture is the slow ones.',
+    'My windows have gone twice this year. I do not ask. I put in smaller panes.',
+    'They come here to learn the names of things and cannot remember mine.',
+    'Rent goes up at admissions. So does the crying.',
+    'If you are hungry, the baker by Anker\'s sets out yesterday\'s loaves before it is light.',
+    'The Horse and Four has clean sheets and a man who counts them. I would sooner have Anker\'s.',
+    'Somebody nailed a sign up over the Candle. He is a patient man. It must have been a bad night.',
+    'I do the washing for forty scholars. It is mostly ink. I hope it is mostly ink.',
+    'The Bent Penny will give you a fair price, if you have never heard of any other price.',
+  ],
   student: [
     'Three terms in and my tuition went up again. They set it to what hurts.',
     'I am on the Archives list. Reading, not shelving. There is a difference.',
@@ -291,6 +441,10 @@ const FOLK_LINES = {
     'Sympathy is just believing two things at once. The trick is the believing.',
     'If you have Alar you have everything. I have about half of one.',
     'Ask me again when I have slept.',
+    'Mews has a wing where nobody can keep a candle lit. The rent is lower.',
+    'Sit under the pole when there is a wind and watch the leaves. They never go the same way twice, and I have been keeping notes.',
+    'You can walk from Mains to Mains and still be lost in Mains.',
+    'Every wall of Crucible has been a different colour, and none of it was paint.',
   ],
   trouper: [
     'Edema Ruh. We were somewhere last night and we will be somewhere tomorrow.',
@@ -415,6 +569,11 @@ const BUMP_LINES = {
     'You will lose a foot doing that.',
     'Mind the team, they spook.',
     'I cannot stop this for you.',
+  ],
+  collegefolk: [
+    'Eyes up out of the book!',
+    'Look where you are going. They cannot be teaching you that.',
+    'Mind. This is a street, not a corridor.',
   ],
   student: [
     'Mind the notes! Those are a term of notes.',
@@ -1419,7 +1578,33 @@ export class Game {
     if (!here) return;
 
     const pp = this._pp || (this._pp = [0, 0]);
-    const pick = () => {
+    /* A town this wide keeps people only where somebody is there to meet them,
+       and they go between the places the plan says people go: its middle is
+       the Archives, and nobody takes a stroll through those. */
+    const wide = town.r > 100, home = this.townNode(town), haunts = wide && home ? home.obj.userData.haunts : null;
+    if (wide) for (let i = live.length - 1; i >= 0; i--) {
+      if (live[i].thief || Math.hypot(live[i].x - p.x, live[i].z - p.z) < 78) continue;
+      this.clearAway(live[i].obj); live.splice(i, 1);
+    }
+    const haunt = from => {
+      let last = null;
+      for (let k = 0; k < 10; k++) {
+        const q = haunts[(Math.random() * haunts.length) | 0], x = home.obj.position.x + q[0] + rnd(-1.5, 1.5), z = home.obj.position.z + q[1] + rnd(-1.5, 1.5);
+        const d = from ? Math.hypot(x - from.x, z - from.z) : Math.hypot(x - p.x, z - p.z);
+        if (d < (from ? 4 : 14) || d > (from ? 48 : 60) || !this.pushOutOfSolids(x, z, 0.46, pp) || Math.hypot(pp[0] - x, pp[1] - z) > 0.02) continue;
+        last = { x, z };
+        if (!from) return last;
+        let open = true;           // a way there that does not go through a house
+        for (let t = 1.2; t < d && open; t += 1.2) {
+          const ax = lerp(from.x, x, t / d), az = lerp(from.z, z, t / d);
+          open = this.pushOutOfSolids(ax, az, 0.4, pp) && Math.hypot(pp[0] - ax, pp[1] - az) < 0.3;
+        }
+        if (open) return last;
+      }
+      return last || from;
+    };
+    const pick = from => {
+      if (wide) return haunts ? haunt(from) : from;
       // most errands are in the square; the rest are out among the houses.
       // Try a few times for somewhere that is not inside a wall, or they
       // spend the day walking into the back of a house.
@@ -1441,7 +1626,7 @@ export class Game {
        the common deck. */
     let arrived = false;      // one a frame: a whole town at once is a stumble
     const planted = (person, x, z, yaw, build, extra = {}) => {
-      if (arrived || live.some(f => f.person === person && f.spot === extra.spot)) return;
+      if (arrived || (wide && Math.hypot(x - p.x, z - p.z) > 62) || live.some(f => f.person === person && f.spot === extra.spot)) return;
       arrived = true;
       /* Nudge them out of whatever they would otherwise be standing in.
          The plan knows where a counter is; it does not know that a
@@ -1481,12 +1666,19 @@ export class Game {
     for (const n of NAMED) {
       if (n.town !== town.name) continue;
       if (!node) continue;      // no walls yet, so nobody would know he was inside one
-      let nx = town.x + (n.dx || 0), nz = town.z + (n.dz || 0);
+      let nx = town.x + (n.dx || 0), nz = town.z + (n.dz || 0), yaw = n.yaw || 0;
+      const a = node.poi.gateYaw || 0;
+      if (n.turn !== undefined) yaw = n.turn + a;
+      if (n.by) {               // outside a door the plan found a place for
+        const v = (node.obj.userData.venues || []).find(q => q.name === n.by);
+        if (!v) continue;
+        yaw = v.yaw; nx = town.x + v.x + Math.sin(yaw) * 1.6 + Math.cos(yaw) * 1.9; nz = town.z + v.z + Math.cos(yaw) * 1.6 - Math.sin(yaw) * 1.9;
+      }
       if (n.plan) {
-        const a = node.poi.gateYaw || 0, s = Math.sin(a), c = Math.cos(a), [px, pz] = n.plan;
+        const s = Math.sin(a), c = Math.cos(a), [px, pz] = n.plan;
         nx = town.x + px * c + pz * s; nz = town.z - px * s + pz * c;
       }
-      planted(n.key, nx, nz, n.yaw || 0,
+      planted(n.key, nx, nz, yaw,
         n.build,
         { spot: n.key, named: n.key });
     }
@@ -1512,17 +1704,18 @@ export class Game {
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    if (!arrived && live.length < Math.max(2, (town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0))) {
+    const crowd = wide ? live.reduce((n, f) => n + (f.fixed ? 0 : 1), 0) : live.length;
+    const at = !arrived && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
+    if (at) {
       const kind = (Math.random() * 5) | 0;
-      const noble = town.name !== 'TREBON' && Math.random() < 0.25;       // nobody dresses up to dig iron
+      const noble = town.name !== 'TREBON' && Math.random() < (wide ? 0.08 : 0.25);       // nobody dresses up to dig iron
       const role = roleFrom(CROWDS[town.name] || TOWN_ROLES);
-      const obj = role === 'musician' ? makeTraveller(kind, true) : noble ? makeNoble(kind) : makeTraveller(kind);
+      const obj = role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
-      const at = pick();
       live.push({
-        obj, x: at.x, z: at.z, target: pick(),
+        obj, x: at.x, z: at.z, target: pick(at),
         speed: 1.1 + Math.random() * 0.8,
         phase: Math.random() * 6.28, wait: Math.random() * 3,
         yaw: Math.random() * 6.28,
@@ -1556,7 +1749,7 @@ export class Game {
       } else if (f.wait > 0 && f.spook <= 0) {
         f.wait -= dt;                       // standing and talking
       } else if (d < 1.2) {
-        f.target = pick();
+        f.target = pick(f);
         f.wait = f.spook > 0 ? 0 : 1.5 + Math.random() * 5;   // a reason to stop
       } else {
         // the hill slows them the way it slows you
@@ -1574,7 +1767,7 @@ export class Game {
            them somewhere else to be rather than grinding on a corner. */
         const went = Math.hypot(tx - f.x, tz - f.z);
         f.stuck = went < step * 0.3 ? (f.stuck || 0) + dt : 0;
-        if (f.stuck > 0.8) { f.target = pick(); f.stuck = 0; }
+        if (f.stuck > 0.8) { f.target = pick(f); f.stuck = 0; }
 
         f.x = tx; f.z = tz;
         f.yaw = Math.atan2(dx, dz);
@@ -1859,6 +2052,7 @@ export class Game {
       });
       this.ui.hideLoading();
     }
+    this.dressPlayer();
     if (!this.f.used) this.f.land = LAND;
     const moved = resettle(this.f, this.pois);
     if (moved) for (const q of this.pois) if (this.f.waystones[q.id]) this.revealAround(q.x, q.z, SURVEYED);
@@ -2156,6 +2350,7 @@ export class Game {
       sh.x = x; sh.z = z; sh.yaw += yaw;
     }
     // and so are the doors that open
+    for (const q of obj.userData.haunts || []) [q[0], q[1]] = [q[0] * c + q[1] * si, -q[0] * si + q[1] * c];
     for (const v of obj.userData.venues || []) {
       [v.x, v.z] = [v.x * c + v.z * si, -v.x * si + v.z * c];
       v.yaw += yaw;
@@ -3843,6 +4038,8 @@ export class Game {
         if (h < 1.5) continue;
         // nothing hunts in Newarre, which is the entire point of Newarre
         if (SAFE_TOWNS.some(t => townEdge(t, x, z) < 90)) continue;
+        // and nobody robs a street full of sympathists
+        if (QUIET_TOWNS.some(t => townEdge(t, x, z) < 14)) continue;
         const b = biomeAt(x, z, h, 0);
         let type;
         if (night) type = roll < 0.22 ? 'husk' : roll < 0.4 ? 'nightwing' : roll < 0.5 ? 'sympathist' : 'bandit';
@@ -4533,12 +4730,10 @@ export class Game {
 
       if (poi.kind === POI.UNIVERSITY) {
         const u = node.obj.userData;
-        u.malice.forEach((m, i) => { m.rotation.z += dt * (0.1 + i * 0.03); });
-        u.beam.intensity = 3.5 + Math.sin(this.time * 1.6) * 1.2;
         u.night.intensity = 1.6 * this.sky.uniforms.uNight.value;
-        // the doors are at the foot of the terrace, on the side the road comes from
+        // the doors are on the side the road comes from
         const [doorX, doorZ] = this.archiveDoors(node), away = Math.hypot(doorX - p.x, doorZ - p.z);
-        /* Three sides of the terrace are blank wall, so whoever comes up to one
+        /* Three sides of it are blank wall, so whoever comes up to one
            of those is told which way round to go, once a visit. */
         if (d > 130) this._toldDoors = false;
         else if (d < 85 && away > 30 && !this._toldDoors) {
@@ -4668,6 +4863,7 @@ export class Game {
       townsfolk: 'A TOWNSFOLK',
       imrefolk: 'A TOWNSFOLK',
       trebonfolk: 'A TOWNSFOLK',
+      collegefolk: 'A TOWNSFOLK',
       miner: 'A MINER',
       musician: 'A MUSICIAN',
       noble: 'A RIDER IN GOOD CLOTH',
@@ -5002,9 +5198,78 @@ export class Game {
           { id: 'food', label: 'A NIGHT\'S FOOD', cost: p('food', 12),
             run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); } },
         ];
+      case 'bookseller': {
+        const out = [{ id: 'book', label: 'A SECOND-HAND BOOK', cost: p('book', 15), run: () => this.readBook() }];
+        const w = this.unseenStone();
+        if (w) out.push({ id: 'map', label: 'A MAP WITH A GREYSTONE ON IT', cost: p('map', 60),
+          run: () => { this.revealAround(w.x, w.z, 5); this.ui.mapDirty = true; this.ui.bigTitle(w.name, 'MARKED ON YOUR MAP'); } });
+        return out;
+      }
+      case 'tailor':
+        return CLOAKS.map((c, i) => ({ id: 'cloak', label: c.name, cost: p('cloak', c.cost), i,
+          run: () => { f.cloak = i; this.dressPlayer(); } })).filter(c => c.i !== (f.cloak || 0));
+      case 'glassblower':
+        return [
+          { id: 'bomb', label: 'FLASKS, FILLED  ×5', cost: p('bomb', 38), run: () => { f.bombs += 5; } },
+          { id: 'bomb12', label: 'A STRAW BOX OF THEM  ×12', cost: p('bomb12', 84), run: () => { f.bombs += 12; } },
+        ];
+      case 'baker':
+        return [
+          { id: 'loaf', label: 'A HOT LOAF', cost: p('loaf', 8), run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); } },
+          { id: 'pie', label: 'A MEAT PIE', cost: p('pie', 15), run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 2); } },
+        ];
+      case 'bottles':
+        return [
+          { id: 'cup', label: 'A CUP AT THE COUNTER', cost: p('cup', 5), run: () => { f.alar = this.alarCap; } },
+          { id: 'brandy', label: 'PLUM BRANDY', cost: p('brandy', 14),
+            run: () => { f.alar = this.alarCap; f.hearts = Math.min(f.maxHearts, f.hearts + 1); } },
+        ];
+      case 'pawnbroker': {
+        /* The one counter that pays you. Always less than the cheapest
+           anybody sells it for, and less again for each one that day. */
+        const give = (id, label, has, n, take) => ({ id: 'pawn-' + id, label, cost: Math.max(1, Math.round(n * vint / this.heatMul('pawn-' + id))), pays: true, has, run: take });
+        return [
+          give('arrow', 'ARROWS  ×20', f.arrows >= 20, 9, () => { f.arrows -= 20; }),
+          give('bomb', 'BOMBS  ×5', f.bombs >= 5, 16, () => { f.bombs -= 5; }),
+          give('tonic', 'A MEDICA TONIC', (f.tonics || 0) > 0, 8, () => { f.tonics--; }),
+          give('draught', 'A DRAUGHT OF ALAR', (f.draughts || 0) > 0, 18, () => { f.draughts--; }),
+        ].filter(it => it.has);
+      }
       default:
         return [];
     }
+  }
+
+  /** The nearest greystone that is not on his map yet. */
+  unseenStone() {
+    const [hx, hz] = this.here, seen = this.f.seen;
+    let best = null, bd = Infinity;
+    for (const q of this.pois) {
+      if (q.kind !== POI.WAYSTONE || seen[Math.round(q.x / 128) + ',' + Math.round(q.z / 128)]) continue;
+      const d = Math.hypot(q.x - hx, q.z - hz);
+      if (d < bd) { bd = d; best = q; }
+    }
+    return best;
+  }
+
+  /** What was in the box by the door. They come round again in the end. */
+  readBook() {
+    const n = this.f.booksRead || 0;
+    this.f.booksRead = n + 1;
+    this.ui.dialog(...BOOKS[n % BOOKS.length]);
+  }
+
+  /** His clothes as the file has them: the cloak he last had dyed. */
+  dressPlayer() {
+    const want = this.f.cloak || 0, was = this.player;
+    if (modelFor('player') || (was.userData.dye || 0) === want) return;
+    const now = makePlayer(want);
+    addOutline(now, 0.021);
+    now.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    now.position.copy(was.position); now.rotation.copy(was.rotation);
+    was.parent.add(now);
+    this.player = now;
+    this.clearAway(was, was.parent);
   }
 
   /* One counter, one list, one purse. The changer is its own thing and
@@ -5015,9 +5280,10 @@ export class Game {
     const coinage = this.coinage;
     const stock = this.shopStock(trade);
     const opts = stock.map(it => ({
-      label: it.label + '  ·  ' + Money.short(it.cost, coinage),
+      label: it.label + '  ·  ' + (it.pays ? 'FOR ' : '') + Money.short(it.cost, coinage),
       run: () => {
-        if (!this.paysFor(it.cost, coinage)) {
+        if (it.pays) Money.add(this.f.purse, coinage, it.cost);
+        else if (!this.paysFor(it.cost, coinage)) {
           this.audio.sfx('error');
           this.ui.speech(rec, this.folkName(rec), SHOPS[trade].broke, this.folkNote(rec));
           return;
@@ -5030,6 +5296,7 @@ export class Game {
       },
     }));
     opts.push({ label: 'NOTHING TODAY', run: () => {} });
+    if (!stock.length) { this.ui.speech(rec, this.folkName(rec), SHOPS[trade].broke, this.folkNote(rec)); return; }
     // if you have already been through this counter today, it says so
     const picked = stock.some(it => this.priceHeat(it.id) > 0);
     this.ui.choice(SHOPS[trade].who,

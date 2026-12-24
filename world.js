@@ -143,8 +143,17 @@ const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a
 /* The University and its Archives, `tall` metres to the roof. It lies in the
    country behind the canyon, low enough that the bridge hides it from the
    road until you reach the crest. For the same reason it stands exactly in
-   line with the road. */
-export const UNIVERSITY = { ...onSheet(496, along(496)), top: 12, flat: 60, foot: 200, tall: 43 };
+   line with the road.
+
+   The town grew up round it, so there is one floor for both: level to `flat`
+   from `mid`, which is a little behind the Archives, because the road comes
+   down off the rim of the canyon in front and needs the room. `yaw` is the way
+   to the bridge, and the plan of the town looks along it. */
+export const UNIVERSITY = (() => {
+  const p = onSheet(496, along(496)), q = onSheet(497, along(497)), yaw = Math.atan2(q.x - p.x, q.z - p.z);
+  const c = Math.cos(yaw), s = Math.sin(yaw), [u, v] = [12, -22];
+  return { ...p, yaw, mid: { x: p.x + u * c + v * s, z: p.z - u * s + v * c }, top: 14, flat: 108, foot: 200, tall: 41 };
+})();
 export const IMRE = onSheet(575, along(575) - 15);         // across the Omethi from it, on the north side of the road
 export const PLATEAU = { ...onSheet(652, 776), r: 100, top: 44 };   // the hill below Imre, where you start
 /** On the brow of it, looking across the canyon at the University. */
@@ -302,14 +311,14 @@ function levelled(x, z, h, d) {
     h = h * (1 - top) + (PLATEAU.top + fbm(n4, x, z, 3, 0.006) * 3) * top;
   }
   for (const t of TOWNS) {
-    if (t.base === undefined || !by(t, t.r * 1.3 + 70)) continue;
+    if (t.base === undefined || t.mid || !by(t, t.r * 1.3 + 70)) continue;       // the University's is levelled below
     const td = townEdge(t, x, z);
     if (td < 70) {
       const flat = smooth(60, -t.r * 0.35, td);
       h = h * (1 - flat) + t.base * flat;
     }
   }
-  const U = UNIVERSITY, cd = by(U, U.foot) ? Math.hypot(x - U.x, z - U.z) : Infinity;
+  const U = UNIVERSITY, cd = by(U.mid, U.foot) ? Math.hypot(x - U.mid.x, z - U.mid.z) : Infinity;
   if (cd < U.foot) {
     // asked for twice, before the rain and after it: two halves of one slope
     const hill = 1 - Math.sqrt(1 - smooth(U.foot, U.flat, cd));
@@ -361,7 +370,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
   for (const t of TOWNS) {
     let sum = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += rawHeight(t.x + a * t.r * 0.7, t.z + b * t.r * 0.7);
-    t.level = Math.max(6, Math.min(t.highest ?? Infinity, sum / 9));
+    t.level = t.mid ? UNIVERSITY.top : Math.max(6, Math.min(t.highest ?? Infinity, sum / 9));
   }
   for (const t of TOWNS) t.base = t.level;
   {
@@ -908,6 +917,7 @@ export function biomeAt(x, z, h, steep) {
      there. */
   if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
   if (universityWood(x, z) > 0.3) return BIOME.FOREST;
+  if (offCampus(x, z) < 112) return BIOME.FIELD;               // lawns, between the houses
   if (h < 112 && trebonWood(x, z) > 0.4) return wheatAt(x, z) > 0.5 ? BIOME.FIELD : BIOME.FOREST;
   if (h > 168) return BIOME.SNOW;
   if (temp > 0.42 && h > 90) return BIOME.VOLCANO;
@@ -1277,6 +1287,9 @@ export const TOWNS = [
   /* A hundred low houses in a bowl in the hills: half of it digs iron and the
      other half farms. No wall, and no road but a cart track. */
   { x: TREBON.x, z: TREBON.z, r: 66, name: 'TREBON', plan: 'bowl', hw: 0.92, hd: 0.92, highest: 24, faces: 0 },
+  /* The streets round the University, on its own floor: round, and level to
+     `r` from `mid`. Nothing hunts between the houses. */
+  { x: UNIVERSITY.x, z: UNIVERSITY.z, r: 104, name: 'THE UNIVERSITY', plan: 'college', mid: UNIVERSITY.mid, quiet: true },
 ];
 
 /** Which way a town's gate looks, and where a road through it comes in. */
@@ -1303,6 +1316,7 @@ export function townGate(t) {
    pad, a village strung along a road sits on a long thin one, and
    neither of them should flatten a disc of hillside. */
 export function townEdge(t, x, z) {
+  if (t.mid) return Math.hypot(x - t.mid.x, z - t.mid.z) - t.r;
   const dx = Math.abs(x - t.x) - t.r * (t.hw || 1);
   const dz = Math.abs(z - t.z) - t.r * (t.hd || 1);
   const ox = Math.max(dx, 0), oz = Math.max(dz, 0);
@@ -1540,11 +1554,12 @@ export function eldDepth(x, z) {
    nothing growing inside it, and the air is wrong. It is on no map. */
 export const FAE_RING = { ...onSheet(1258, 702), r: 11 };
 
-/** The woods round the University, which the Archives stand up out of: 1 in
-    them, 0 on its own ground and beyond. */
+/** The woods round the University and its town, which the Archives stand up out
+    of: 1 in them, 0 in the streets and beyond. */
+const offCampus = (x, z) => Math.hypot(x - UNIVERSITY.mid.x, z - UNIVERSITY.mid.z);
 function universityWood(x, z) {
-  const d = Math.hypot(x - UNIVERSITY.x, z - UNIVERSITY.z);
-  return d > 250 ? 0 : smooth(62, 78, d) * smooth(250, 190, d);
+  const d = offCampus(x, z);
+  return d > 260 ? 0 : smooth(106, 118, d) * smooth(260, 205, d);
 }
 
 /** The forest Trebon is cut out of: 1 in it, 0 well away. */
@@ -1579,26 +1594,22 @@ function trebonTrees(x, z) {
   return k < 19 ? 0 : k < 32 ? 1 : 0.86 * smooth(66, 84, Math.hypot(x - TREBON.x, z - TREBON.z));
 }
 
-/** The courtyard in Mains that everybody has forgotten: how far round the
-    terrace from the doors of the Archives, and how much ground it takes. */
-export const COURT = { turn: 1.95, half: 13.5, far: 60, grate: [5.4, 45.4] };
-const GRATE = (() => {
-  const a = Math.atan2(BRIDGE.x - UNIVERSITY.x, BRIDGE.z - UNIVERSITY.z) + COURT.turn, [x, z] = COURT.grate;
-  return { x: UNIVERSITY.x + x * Math.cos(a) + z * Math.sin(a), z: UNIVERSITY.z - x * Math.sin(a) + z * Math.cos(a) };
-})();
+/** The courtyard in Mains that everybody has forgotten: how far round from the
+    doors of the Archives, and where the grate is in it. `inCourt` is the
+    ground inside its walls, the only grass in the town that nobody mows. */
+export const COURT = { turn: Math.PI / 2, grate: [5.4, 45.4] };
+const court = (x, z) => {
+  const a = UNIVERSITY.yaw + COURT.turn, dx = x - UNIVERSITY.x, dz = z - UNIVERSITY.z;
+  return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+};
+export const inCourt = (x, z) => { const [u, v] = court(x, z); return Math.abs(u) < 7.6 && v > 39.4 && v < 52.6; };
 
-/** 0 on the University's terrace and down the ride cut from the doors of the
-    Archives toward the bridge, so they are seen from where you come in; 1
-    everywhere else. */
+/** 0 down the ride cut from the gate of the University's town toward the
+    bridge, so that the doors of the Archives are seen from where you come in;
+    1 everywhere else. */
 export function outsideDoors(x, z) {
-  const dx = x - UNIVERSITY.x, dz = z - UNIVERSITY.z, d = Math.hypot(dx, dz);
-  if (d > 130) return 1;
-  const bx = BRIDGE.x - UNIVERSITY.x, bz = BRIDGE.z - UNIVERSITY.z, far = Math.hypot(bx, bz);
-  const along = (dx * bx + dz * bz) / far, off = Math.abs(dx * bz - dz * bx) / far;
-  // and nothing of the wood in the forgotten courtyard, or in the way of its walls
-  const a = Math.atan2(bx, bz) + COURT.turn, out = dx * Math.sin(a) + dz * Math.cos(a), wide = Math.abs(dx * Math.cos(a) - dz * Math.sin(a));
-  if (out > 0 && out < COURT.far && wide < COURT.half) return 0;
-  return d < 47 || (along > 0 && off < 9) ? 0 : 1;
+  const U = UNIVERSITY, dx = x - U.x, dz = z - U.z, along = dx * Math.sin(U.yaw) + dz * Math.cos(U.yaw);
+  return along > 0 && along < 190 && Math.abs(dx * Math.cos(U.yaw) - dz * Math.sin(U.yaw)) < 9 ? 0 : 1;
 }
 
 export function treeDensity(x, z, h, b) {
@@ -1628,7 +1639,8 @@ export function treeDensity(x, z, h, b) {
 }
 
 export function grassDensity(x, z, h, b) {
-  if (Math.hypot(x - GRATE.x, z - GRATE.z) < 2.3) return 0;          // somebody goes in and out here
+  const [u, v] = court(x, z);
+  if (Math.hypot(u - COURT.grate[0], v - COURT.grate[1]) < 2.3) return 0;          // somebody goes in and out here
   if (h < WORLD.seaLevel + 0.15) return 0;
   switch (b) {
     case BIOME.FIELD: return 1.0;

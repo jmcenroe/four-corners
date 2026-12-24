@@ -12,6 +12,7 @@
    IMRE      the city of the arts. No wall round it: painted plaster, brown
              tile, more glass than anywhere, and one short street from the
              road into a cobbled court with the Eolian across the end.
+   THE UNIVERSITY   grey halls, and a clean town round them.
    TREBON    low board houses and dirt streets round the iron-wheel church.
              It and the Mauthen farm are laid out in `trebon.js`.
 
@@ -24,6 +25,7 @@
 import { Mason, L, townFloor } from './masonry.js';
 import { landAt, SHEER, flightEnds } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
+import { collegePlan } from './college.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -37,6 +39,12 @@ const SHOP = {
   provisioner: { cloth: 0x9a854a, ink: 0x4a3f28, mark: [[0, -0.08, 0.42, 0.36], [0, 0.17, 0.22, 0.12]] },           // a sack
   changer: { cloth: 0x5a5a86, ink: 0xb09a52, mark: [[0, 0.02, 0.05, 0.44], [0, 0.2, 0.6, 0.05],                     // a balance
     [-0.26, 0.02, 0.2, 0.05], [0.26, 0.02, 0.2, 0.05]] },
+  bookseller: { cloth: 0x6a3a38, ink: 0x33241e, mark: [[-0.14, 0, 0.24, 0.4], [0.14, 0, 0.24, 0.4], [0, -0.02, 0.03, 0.46]] },   // a book, open
+  tailor: { cloth: 0x3f6a4a, ink: 0x2c3e30, mark: [[0, -0.04, 0.05, 0.6], [0, 0.22, 0.2, 0.06], [0.14, -0.12, 0.05, 0.36]] },      // a needle and its thread
+  glassblower: { cloth: 0x4a7a94, ink: 0x2a5a74, mark: [[0, -0.12, 0.32, 0.28], [0, 0.1, 0.1, 0.2], [0.04, 0.26, 0.2, 0.06]] },   // a flask on the end of a pipe
+  baker: { cloth: 0xb8844a, ink: 0x7a4e24, mark: [[0, 0, 0.56, 0.24], [0, 0.1, 0.4, 0.16]] },                                       // a loaf
+  bottles: { cloth: 0x5a3a5c, ink: 0x3a2440, mark: [[0, -0.1, 0.2, 0.4], [0, 0.18, 0.08, 0.22]] },                                  // a bottle
+  pawnbroker: { cloth: 0x6a6048, ink: 0xb87a40, mark: [[-0.06, 0.02, 0.32, 0.36], [0.16, 0.14, 0.16, 0.12]] },                      // a coin with a bend in it
 };
 
 const OAK = 0x7d6046, DARK_OAK = 0x634c38, GREY_OAK = 0x7a6d5c, IRON = 0x4a4c50, LAMP = 0xffd9a0;
@@ -122,7 +130,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   };
   /* Doors that open. A venue is where one is, which way it looks and what is
      behind it: `indoors.js` has the rooms. */
-  const homes = [], venues = [];
+  const homes = [], venues = [], haunts = [], over = [];      // `haunts` is where people go; `over`, what a plan had no room for
   const opens = (x, z, yaw, kind, name) => venues.push({ x, z, yaw, kind, name });
   const SILL = 0.15;                      // sills, shutters and doorsteps stand proud of a wall
 
@@ -147,7 +155,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   /* Imre is near enough the University to burn sympathy lamps in its
      streets, and those are redder than a candle and never flicker. */
-  const LAMPS = plan === 'court' ? { glass: 0xffb09a, cast: 0xff9c6c } : { glass: LAMP, cast: 0xffb060 };
+  const LAMPS = plan === 'court' || plan === 'college' ? { glass: 0xffb09a, cast: 0xff9c6c } : { glass: LAMP, cast: 0xffb060 };
   const light = (x, y, z, power, reach) => {
     const l = new THREE.PointLight(LAMPS.cast, power, reach, 1.6);
     l.position.set(x, y, z);
@@ -1071,6 +1079,24 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
           for (let i = 0; i < 9; i++) m.turned(-2 + i * 0.5, T, span(-0.25, 0.25), [[0.1, 0], [0.11, 0.16], [0.04, 0.24], [0.05, 0.3]], 8, L.GLASS, pick([0x7ab0a0, 0xb08050, 0x6a88b0, 0xa8b060]), { lid: L.CLOTH, lidTint: 0xb09870 });
         } else if (kind === 'provisioner') {
           for (let i = 0; i < 4; i++) m.at(-1.8 + i * 1.2, T, 0, 0, () => { if (i & 1) sack(0, 0, 0.22); else { m.turned(0, 0, 0, [[0.2, 0], [0.28, 0.2]], 10, L.CLOTH, 0xa88850); for (let j = 0; j < 5; j++) m.turned(Math.sin(j * 1.3) * 0.13, 0.15, Math.cos(j * 1.3) * 0.13, [[0.06, 0], [0.09, 0.07], [0, 0.15]], 6, L.CLOTH, i ? 0xc8a060 : 0xb84a30); } });
+        } else if (kind === 'bookseller') {
+          for (let i = 0; i < 11; i++) { const h = span(0.24, 0.36); m.box(-1.9 + i * 0.13, T + h / 2, -0.1, span(0.06, 0.11), h, 0.24, L.CLOTH, pick([0x6a3430, 0x34506a, 0x4a5a3a, 0x7a5a34, 0x3a3038]), { lean: i > 8 ? 0.2 : 0 }); }
+          for (let i = 0; i < 7; i++) m.box(0.5 + span(-0.04, 0.04), T + 0.05 + i * 0.075, 0, 0.34, 0.07, 0.26, L.CLOTH, pick([0x6a3430, 0x34506a, 0x4a5a3a, 0x7a5a34]), { yaw: span(-0.3, 0.3) });
+          for (const q of [-1, 1]) m.box(1.6 + q * 0.16, T + 0.05, 0.08, 0.32, 0.05, 0.42, L.PLASTER, 0xe8dfc8, { lean: q * 0.12 });
+        } else if (kind === 'tailor') {
+          for (let i = 0; i < 6; i++) m.at(-1.9 + i * 0.42, T + 0.1, 0, 0, () => m.box(0, 0, 0, 0.36, 0.2, 0.8, L.CLOTH, [0x3f6a4a, 0x7a3038, 0x2c3a5c, 0xc8b88a, 0x4a4650, 0x8a6a3c][i]));
+          m.turned(1.7, T, 0, [[0.1, 0], [0.04, 0.06], [0.04, 0.2], [0.17, 0.26], [0.13, 0.44], [0.2, 0.62], [0.05, 0.7]], 10, L.CLOTH, 0x3f6a4a);
+        } else if (kind === 'glassblower') {
+          for (let i = 0; i < 8; i++) { const k = span(0.8, 1.3); m.turned(-2 + i * 0.56, T, span(-0.2, 0.2), pick([[[0.05, 0], [0.13, 0.08], [0.13, 0.16], [0.03, 0.24], [0.03, 0.4]], [[0.08, 0], [0.02, 0.03], [0.02, 0.16], [0.09, 0.2], [0.1, 0.32]], [[0.09, 0], [0.09, 0.3], [0.04, 0.34], [0.05, 0.38]]]).map(([a, b]) => [a * k, b * k]), 10, L.GLASS, pick([0x9ac4c8, 0xb8d4d8, 0x7aa8b8, 0xa8c8a0, 0xd8b878])); }
+        } else if (kind === 'baker') {
+          for (let i = 0; i < 12; i++) m.box(-1.9 + (i % 6) * 0.44, T + 0.08, i < 6 ? -0.22 : 0.18, 0.34, 0.17, 0.22, L.CLOTH, pick([0xb8803c, 0xa06a30, 0xc8944c]), { yaw: span(-0.3, 0.3), taper: 0.7 });
+          m.turned(1.5, T, 0, [[0.3, 0], [0.32, 0.05]], 14, L.PLANK, 0x9a7a54, { lid: L.CLOTH, lidTint: 0xc89048, dome: 0.12 });
+        } else if (kind === 'bottles') {
+          for (let i = 0; i < 12; i++) { const h = span(0.9, 1.15); m.turned(-2 + i * 0.36, T, span(-0.24, 0.24), [[0.075, 0], [0.08, 0.2 * h], [0.03, 0.29 * h], [0.032, 0.38 * h]], 8, L.GLASS, pick([0x3a5a3a, 0x5a3420, 0x2c4a5a, 0x6a2c30]), { lid: L.CLOTH, lidTint: 0xb09870 }); }
+        } else if (kind === 'pawnbroker') {
+          m.box(-1.6, T + 0.12, 0, 0.5, 0.24, 0.3, L.PLANK, 0x6a4a30); m.turned(-0.8, T, 0, [[0.14, 0], [0.05, 0.05], [0.04, 0.3], [0.1, 0.36]], 9, L.IRON, 0xb09a52);
+          m.turned(-0.1, T, 0.1, [[0.1, 0], [0.17, 0.06], [0.11, 0.16], [0.03, 0.2]], 10, L.IRON, 0x9a9ca0); m.box(0.7, T + 0.04, 0, 0.9, 0.06, 0.09, L.IRON, 0x8a9098, { yaw: 0.3 });
+          m.box(1.7, T + 0.05, 0.05, 0.36, 0.09, 0.28, L.CLOTH, 0x34506a, { yaw: 0.3 }); m.box(1.7, T + 0.14, 0.05, 0.3, 0.09, 0.24, L.CLOTH, 0x6a3430, { yaw: -0.2 });
         } else {
           m.turned(0, T, 0, [[0.16, 0], [0.03, 0.06], [0.03, 0.62]], 8, L.IRON, 0xb09a52); m.box(0, T + 0.6, 0, 0.8, 0.04, 0.04, L.IRON, 0xb09a52);
           for (const q of [-1, 1]) { m.turned(q * 0.38, T + 0.28, 0, [[0.06, 0], [0.15, 0.05]], 8, L.IRON, 0xb09a52, { lid: L.IRON }); m.box(q * 0.38, T + 0.46, 0, 0.015, 0.3, 0.015, L.IRON, 0xb09a52); }
@@ -1222,14 +1248,24 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       const nl = Math.hypot(nx, 2 * e, nz), a = nx / nl, b = 2 * e / nl, q = nz / nl, k = near(x, z);
       const sh = 0.62 + 0.38 * Math.min(1, Math.max(0, k) / 2.2), T = p.tint;
       id[(j + N) * side + i + N] = pos.length / 3;
-      info.push(p.lay);
+      info.push([p.lay, p.scale || 2.2]);
       pos.push(x, y + 0.05, z); nor.push(a * c - q * si, b, a * si + q * c); tan.push(1, 0, 0, p.stone - (k < 1.3 ? 0.35 * (1.3 - Math.max(0, k)) : 0));
       col.push(((T >> 16) & 255) / 255 * sh, ((T >> 8) & 255) / 255 * sh, (T & 255) / 255 * sh); tile.push(x / (p.scale || 2.2), z / (p.scale || 2.2), p.lay, p.edge);
     }
     for (let j = 0; j < side - 1; j++) for (let i = 0; i < side - 1; i++) {
       const a = id[j * side + i], b = id[j * side + i + 1], d = id[(j + 1) * side + i], e = id[(j + 1) * side + i + 1];
       if (a < 0 || b < 0 || d < 0 || e < 0) continue;
-      idx.push(a, d, b, b, d, e);
+      const [lay, scale] = info[a];
+      if (info[b][0] === lay && info[d][0] === lay && info[e][0] === lay) { idx.push(a, d, b, b, d, e); continue; }
+      /* Between two pavings the number of the layer would run through every
+         surface that lies between them. The square is all of one, with corners of its own. */
+      const [A, B, C, E] = [a, b, d, e].map(q => {
+        const n = pos.length / 3;
+        for (const list of [pos, nor, col]) list.push(list[q * 3], list[q * 3 + 1], list[q * 3 + 2]);
+        tan.push(1, 0, 0, tan[q * 4 + 3]); tile.push(pos[n * 3] / scale, pos[n * 3 + 2] / scale, lay, tile[q * 4 + 3]);
+        return n;
+      });
+      idx.push(A, C, B, B, C, E);
     }
     const G = new THREE.BufferGeometry(), F = (a, k) => new THREE.Float32BufferAttribute(a, k);
     G.setAttribute('position', F(pos, 3)); G.setAttribute('normal', F(nor, 3)); G.setAttribute('color', F(col, 3)); G.setAttribute('aTile', F(tile, 4)); G.setAttribute('aTan', F(tan, 4));
@@ -1341,6 +1377,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   } else if (plan === 'bowl' || plan === 'farm') {
     (plan === 'farm' ? farmPlan : trebonPlan)({ m, at, stand, house, block, frail, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
       shopfront, clutter, opens, wheel, archStones, floorOf, ramp, chimney });
+
+  } else if (plan === 'college') {
+    collegePlan({ m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
+      shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, over });
 
   } else if (plan === 'wayside') {
     /* AN INN ON THE ROAD, by itself, with a stable lean-to at one end: stone
@@ -1708,6 +1748,6 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   m.finish(g);
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
-  g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, frails, collide: 0, treads: new Float32Array(m.treads) };
+  g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
   return g;
 }

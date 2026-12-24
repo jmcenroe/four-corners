@@ -83,11 +83,20 @@ const HOSTS = {
   atur: { who: 'THE KEEPER OF THE THIRD BELL', hi: 'You have until the third bell. Then the Church would like us to be quiet. What will you have?' },
   severen: { who: 'THE KEEPER OF THE UNDER STAIR', hi: 'Up the stair they drink wine and say nothing. Down here it is the other way about. What will you have?' },
   imre: { who: 'THE KEEPER OF THE SPARE STRING', hi: 'If you play, there is a corner. If you do not, there is a bar. What will it be?' },
+  anker: { who: 'ANKER', hi: 'Mind the step, mind the lute, and wipe your feet if you came in by the door. What will it be?' },
+  fine: { who: 'THE INNKEEPER', hi: 'Good evening. The sheets are clean, the wine is Vintish, and the students are upstairs being quiet, for what they pay. What may I bring you?' },
+  plain: { who: 'THE KEEPER', hi: 'Beer is a drab, soup is whatever is in it. Sit by anybody who is awake. What will you have?' },
+  nosympathy: { who: 'THE KEEPER OF THE COLD CANDLE', hi: 'You read the sign. Beer goes from the jug to the cup by way of my hand, and in no other way whatever. What are you having?' },
   trebon: { who: 'THE INNKEEPER AT TREBON', hi: 'If you are buying, sit. If you are asking about the farm, there is the door. What will you have?' },
   newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out in the yard, and would tell you to help yourself.' },
   eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
   playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
 };
+/* A house that shares its kind of room with others may still have its own host. */
+const HOST_OF = {
+  'THE HORSE AND FOUR': { who: 'CAVERIN', hi: 'Welcome to the best house this side of the river. I say so because it is mine, and because it is true. What can I offer you?' },
+};
+const hostOf = v => HOST_OF[v.name] || HOSTS[v.kind];
 /* People inside with a name. The same shape as `NAMED` in game.js, which
    takes these in as well. */
 export const INSIDE = {
@@ -239,7 +248,7 @@ export const Indoors = {
     this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
     this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
     this.moodIndoors(true);
-    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
+    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', fine: 'CLEAN SHEETS, AND A PRICE FOR THEM', plain: 'FULL OF STUDENTS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
   },
 
   /** A jot at the door of the Eolian, once a day. Nobody is turned away for
@@ -597,7 +606,7 @@ export const Indoors = {
   },
 
   atBar(rec) {
-    const { kind, name } = this.indoors, H = HOSTS[kind], coin = this.coinage, f = this.f, inn = kind !== 'eolian' && kind !== 'playhouse';
+    const { kind, name } = this.indoors, H = hostOf(this.indoors), coin = this.coinage, f = this.f, inn = kind !== 'eolian' && kind !== 'playhouse';
     const k = coin === Money.VINT ? 0.75 : 1, cup = Math.max(1, Math.round(4 * k)), dish = Math.max(1, Math.round(9 * k));
     const buy = (cost, what, run) => ({ label: what + '  ·  ' + Money.short(cost, coin), run: () => {
       if (!this.paysFor(cost, coin)) { this.audio.sfx('error'); this.ui.toast('NOT WITH WHAT YOU ARE CARRYING'); return; }
@@ -615,7 +624,7 @@ export const Indoors = {
   /** One piece of news from each house a day, and it goes on the map. */
   newsAt(rec, name) {
     const f = this.f, day = this.sky.day + 1, heard = f.news || (f.news = {});
-    const say = text => this.ui.speech(rec, HOSTS[this.indoors.kind].who, text, this.folkNote(rec));
+    const say = text => this.ui.speech(rec, hostOf(this.indoors).who, text, this.folkNote(rec));
     if (heard[name] === day) { say('You have had all there is today. Ask me tomorrow, when somebody else has been through.'); return; }
     heard[name] = day;
     const [x, z] = this.here, known = q => f.seen[Math.round(q.x / 128) + ',' + Math.round(q.z / 128)];

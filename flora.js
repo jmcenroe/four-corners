@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, outsideDoors, trodden, tended, wheatAt, trebonWood } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, outsideDoors, inCourt, trodden, tended, wheatAt, trebonWood } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
 
@@ -671,7 +671,7 @@ export function makeGrass(scene, gradient) {
         const h = heightAt(x, z);
         if (h < 0.8) return;
         if (roadDist(x, z) < 6.0) return;      // the road is walked bare
-        if (townDist(x, z) < 4 || trodden(x, z)) return;        // nor does grass grow in a street
+        if ((townDist(x, z) < 4 && !inCourt(x, z)) || trodden(x, z)) return;        // nor does grass grow in a street
         if (washAt(x, z) > 0.15 + hash2(cx * 29, cz * 23 + i, 41) * 0.5) return;   // nor in a washed-out gully
         const s = slopeAt(x, z, 2.0);
         if (s.steep > 0.22 + hash2(cx * 17 + i, cz * 19, 37) * 0.10) return;   // thins out as the soil does
