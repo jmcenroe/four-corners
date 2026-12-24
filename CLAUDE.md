@@ -295,6 +295,11 @@ it playable on a phone.
 - **An actor has a mark and stays on it.** He crosses on his own line (`CROSS`).
   When the mark drifted he took a two-centimetre step every other frame and
   spun to face it. What he does with his arms is eased in and out.
+- **Stanchion runs the pipes** (`runPipes`), J's word: one act in three he goes
+  up, says who it is, leaves the stage, and goes up again after. Most he leads
+  to the bar; who wins shakes his hand and bows first. `walk`, `beside` and
+  `leave` in `rooms.js` are the ways he and they go, kept clear of the tables.
+  `hold` carries an instrument by the neck, in the left hand, so the right is free.
 - **Marble figures are one lathe each, with round arms rooted in the shoulder.** Put
   together out of parts, heads and arms came away from the body.
 - **Everything is solid, for everyone.** `pushOutOfSolids` in `bounds.js`

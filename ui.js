@@ -661,7 +661,7 @@ export class UI {
       + 'padding:5px 11px;background:rgba(13,17,24,.78);'
       + 'border:1px solid rgba(216,199,160,.32);color:#efe7d4;'
       + "font:13px/1.3 'Barlow Semi Condensed',system-ui,sans-serif;"
-      + 'letter-spacing:.04em;white-space:nowrap;pointer-events:none;'
+      + 'letter-spacing:.04em;width:max-content;max-width:min(82vw,560px);text-align:center;pointer-events:none;'
       + 'text-shadow:0 1px 4px rgba(0,0,0,.9);transition:opacity .2s';
     $('hud').appendChild(el);
     const node = { el, rec, t: 0, life };
@@ -977,7 +977,9 @@ export class UI {
         const s = game.project(BARK_AT.x, BARK_AT.y + 2.05, BARK_AT.z);
         if (s.behind) drop = true;
         else {
-          b.el.style.left = s.x + 'px';
+          // all of it on the page while he is, and off with him when he goes
+          const half = (b.half || (b.half = b.el.offsetWidth / 2)) + 8, W = innerWidth;
+          b.el.style.left = (s.x > 0 && s.x < W ? Math.max(half, Math.min(W - half, s.x)) : s.x) + 'px';
           b.el.style.top = s.y + 'px';
           b.el.style.opacity = String(Math.min(1, (b.life - b.t) / 0.5));
         }

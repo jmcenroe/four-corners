@@ -15,7 +15,7 @@ import { makeRoom, makeShade } from './rooms.js';
 import { TOWNLIGHT } from './masonry.js';
 import { lengthOf } from './audio.js';
 import { settle } from './motion.js';
-import { HELD, makeLute, makeFiddle, makePipe } from './instruments.js';
+import { HELD, hold, reachOut, makePin, makeLute, makeFiddle, makePipe } from './instruments.js';
 import { tickFire, flicker } from './fire.js';
 import {
   addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeMug,
@@ -29,6 +29,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
 const pick = a => a[(Math.random() * a.length) | 0];
+const smooth = k => k * k * (3 - 2 * k);
+const S_HAND = 1.04;        // how high two people shake hands
 const MOST = 48;            // people in a room, at the very most
 const DRABS_JOT = 10, DRABS_TALENT = 100;
 
@@ -117,6 +119,21 @@ const PLAYS = [
   { name: 'THE MOON IN THE MILLER\'S BUCKET', lines: [
     [0, 'I have her! Wife, come look! I have her in the bucket!'], [1, 'You have a bucket. She has you.'], [0, 'I shall be rich. I shall charge the tide.'],
     [1, 'And who will grind the corn, with you up all night guarding water?'], [0, 'Hush. She moved.'], [1, 'You breathed on her, you great fool.'] ] },
+];
+
+/* Who comes to the Eolian to play, by which of them it is, and what Stanchion
+   says about it. He is not told how it will go any more than the house is. */
+const PLAYERS = ['Tamsel Orrin, off the Tarbean boats', 'Corrin Ashby, up from Atur on foot', 'Ysolt Verrin, who has come from Renere'];
+const INTRO = [
+  ['Glasses down, please. This is one for the pipes.', 'Here is NAME. The talent is paid. Now listen.'],
+  ['Friends. Somebody has put a talent in my hand.', 'NAME, and going for the pipes. Be fair, and be quiet.'],
+  ['You at the back can finish that later.', 'This is NAME, playing for a set of pipes tonight.'],
+];
+const WON = ['I stopped wiping the bar. I never stop wiping the bar.', 'Nobody has lifted a glass since you began. They are yours.', 'I have nothing to say to that. Here. Wear them.'];
+const LOST = [
+  ['Not tonight. But I have heard worse win.', 'Come on. The first drink is mine.'],
+  ['You had them, and then you noticed you had them.', 'Come and sit down. It happens to the good ones.'],
+  ['Nearly. Nearly is a long way up those steps.', 'To the bar with you. Nobody pays after that.'],
 ];
 
 /* ------------------------------------------------------------
@@ -294,7 +311,7 @@ export const Indoors = {
     const on = s.act === 'play' ? 1 : 0;
     const mood = this.recital ? 'quiet' : kind === 'eolian' ? (on ? s.what : 'quiet') : kind === 'playhouse' ? (on ? 'play' : 'quiet') : kind === 'newarre' || kind === 'dock' ? 'quiet' : 'inn';
     if (mood !== this._roomMood || now) { this.audio.setMood(mood, true); this._roomMood = mood; }
-    const talk = kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : kind === 'wayside' ? 0.45 : 0.85;
+    const talk = kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : s.act === 'intro' || s.act === 'verdict' ? 0.2 : kind === 'wayside' ? 0.45 : 0.85;
     this.audio.setRoom(this.recital ? 0.04 : talk, u.fires.length ? 1 : 0);
   },
 
@@ -354,7 +371,9 @@ export const Indoors = {
 
   /* ---------------- what is on ----------------
      quiet, on, play, clap, off, and round again with somebody else. A play
-     is the same with two people and words. */
+     is the same with two people and words. One in three at the Eolian is
+     somebody trying for the pipes, and Stanchion has his part in that: call,
+     intro, on, play, clap, verdict, away. */
   runShow(dt) {
     const s = this.show, u = this.delveRoom.userData, S = u.stage;
     if (!S || !S.from || this.recital) return;
@@ -362,20 +381,29 @@ export const Indoors = {
     if (actors.length < (S.players === 'play' ? 2 : 3)) return;
     s.t += dt;
     const next = act => { s.act = act; s.t = 0; this.moodIndoors(); };
-    if (s.act === 'quiet' && s.t > s.wait) {
-      s.turn = s.n % 3; s.n++;
+    const music = S.players === 'music', free = music ? actors.filter(a => !a.route && !a.atBar) : actors;
+    if (music) this.runPipes(dt, s, u, actors, next);
+    if (s.act === 'quiet' && s.t > s.wait && free.length) {
+      // not whoever was up last, if there is anybody else
+      const fresh = free.filter(a => a.actor !== s.turn), from = fresh.length ? fresh : free, hopeful = from.filter(a => !a.pin);
+      s.trying = music && s.host && s.n % 3 === 0 && hopeful.length ? { won: Math.random() < 0.3, say: pick(INTRO), line: -1 } : null;
+      s.turn = music ? pick(s.trying ? hopeful : from).actor : s.n % 3; s.n++;
       if (S.players === 'play') { s.piece = PLAYS[s.turn]; s.up = actors; } else { s.up = [actors.find(a => a.actor === s.turn)]; s.what = ['lute', 'fiddle', 'flute'][s.turn]; }
       s.line = -1;
-      next('on');
-    } else if (s.act === 'on' && s.t > 2.6) {
+      if (s.trying) { this.sendOff(s.host, [...u.walk, [S.x + 0.3, S.z]], S.yaw); next('call'); } else next('on');
+    } else if (s.act === 'on' && s.t > (music ? 4 : 2.6) && !(s.trying && s.host.route && s.t < 14)) {
       if (s.piece) this.ui.toast(s.piece.name);
       next('play');
     } else if (s.act === 'play') {
       if (s.piece) {
         const i = Math.floor((s.t - 1) / 4.4);
         if (i >= s.piece.lines.length + 0.5) { this.clapFor(0.8); next('clap'); } else if (i > s.line && i >= 0 && s.piece.lines[i]) { s.line = i; const [who, what] = s.piece.lines[i]; s.says = who; if (i) actors[who].cross = (actors[who].cross || 0) + 1; this.ui.bark(actors[who], what, 4.2); }
-      } else if (s.t > lengthOf(s.what) + 0.4) { this.clapFor(1); next('clap'); }
-    } else if (s.act === 'clap' && s.t > 4) next('off');
+      } else if (s.t > lengthOf(s.what) + 0.4) {
+        this.clapFor(s.trying && !s.trying.won ? 0.55 : 1);
+        if (s.trying) this.sendOff(s.host, [...u.walk.slice(-2), [S.x + 0.05, S.z + 0.80]], PI);
+        next('clap');
+      }
+    } else if (s.act === 'clap' && !s.trying && s.t > 4) next('off');
     else if (s.act === 'off' && s.t > 2.6) { s.up = null; s.wait = 9 + Math.random() * 8; next('quiet'); }
     /* To the front of the stage, and back behind the cloth. A mark stays put
        until there is a line to cross on: when it drifted, every other frame
@@ -383,6 +411,13 @@ export const Indoors = {
     const pair = S.players === 'play';
     for (const a of actors) {
       const on = s.up && s.up.includes(a) && s.act !== 'quiet', out = on && s.act !== 'off', side = a.actor ? 1 : -1;
+      if (music) {
+        // up when he is there to play it, and down at his side to walk with
+        const up = !a.route && !a.atBar && (s.act === 'play' || s.act === 'clap' && s.t < 2 || s.act === 'on' && Math.abs(a.x - S.x) < 0.4);
+        a.carry = clamp((a.carry ?? 1) + (up ? -dt : dt) / 0.9, 0, 1);
+        if (a.route || a.atBar) { a.away = false; a.obj.visible = true; continue; }
+        if (s.act === 'call' || s.act === 'intro') { a.away = true; a.obj.visible = false; continue; }
+      }
       if (!on) a.cross = 0;
       const [cx, cz] = CROSS[(a.cross || 0) % CROSS.length];
       const tx = out ? S.x + (pair ? side * (1.3 + cx) : 0) : pair ? side * 0.3 : S.from[0];
@@ -392,9 +427,84 @@ export const Indoors = {
       const top = s.act === 'play' && d > 0.15 ? clamp(Math.cos(Math.atan2(dx, dz) - a.face), 0.1, 1) : 1.6, pace = Math.min(top, (a.pace || 0) + 4 * dt, Math.sqrt(5 * d) + 0.05), go = Math.min(d, dt * pace);
       a.pace = d > 1e-3 ? pace : 0;
       if (a.pace) { a.x += dx / d * go; a.z += dz / d * go; }
-      a.yaw = d > 0.15 ? Math.atan2(dx, dz) : pair && on ? -0.75 * side : S.yaw;
+      a.yaw = d > 0.15 ? Math.atan2(dx, dz) : pair && on ? -0.75 * side : s.act === 'verdict' ? (s.trying.toHouse ? S.yaw : 0) : S.yaw;
       a.obj.visible = !!on; a.away = !on;
     }
+  },
+
+  /* ---------------- somebody after the pipes ---------------- */
+  /** Set a person walking through a list of places, to stand looking `yaw`. */
+  sendOff(g, route, yaw, after = null) { g.route = route.map(q => q); g.then = yaw; g.after = after; g.stuck = 0; },
+
+  /** One step along it. He waits for whoever he follows, and for a while for
+      anybody who is stood in his way. */
+  walkOn(g, dt) {
+    if (!g.route) return;
+    const [x, z] = g.route[0], last = g.route.length === 1, dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz), p = this.p;
+    if (d < (last ? 0.02 : 0.18)) {
+      g.route.shift();
+      if (last) { g.route = null; g.pace = 0; g.yaw = g.then; g.after = null; }
+      return;
+    }
+    g.yaw = d > 0.05 ? Math.atan2(dx, dz) : g.yaw;
+    const hx = p.x - g.x, hz = p.z - g.z, h = Math.hypot(hx, hz), barred = h < 1.0 && Math.abs(p.y - g.y) < 1 && hx * dx + hz * dz > 0.3 * h * d;
+    g.stuck = barred ? g.stuck + dt : Math.max(0, g.stuck - dt * 0.3);
+    const behind = g.after && g.after.route && Math.hypot(g.after.x - g.x, g.after.z - g.z) < 1.25;
+    const top = behind || barred && g.stuck < 3 ? 0 : 1.5 * clamp(Math.cos(g.yaw - g.face), 0.1, 1);
+    g.pace = Math.min(top, (g.pace || 0) + 4 * dt, last ? Math.sqrt(5 * d) + 0.05 : 9);
+    const go = Math.min(d, g.pace * dt);
+    g.x += dx / d * go; g.z += dz / d * go; g.y = this.standAt(g.x, g.z, g.y + 0.2);
+  },
+
+  /** Back behind the cloth, where nobody saw him come from. */
+  toTheWings(a) {
+    const S = this.delveRoom.userData.stage;
+    a.x = S.from[0]; a.z = S.from[1] + (a.actor - 1) * 0.5; a.y = S.y; a.yaw = a.face = S.yaw; a.pace = 0;
+    a.route = null; a.atBar = 0; a.carry = 1; a.away = true; a.obj.visible = false;
+  },
+
+  runPipes(dt, s, u, actors, next) {
+    const S = u.stage, k = s.trying, host = s.host = this.guests.find(g => g.named === 'stanchion'), a = s.up && s.up[0];
+    if (!host) return;
+    for (const g of [host, ...actors]) this.walkOn(g, dt);
+    // a drink at the bar, and then home by the door like anybody
+    for (const g of actors) if (g.atBar && !g.route) {
+      if (g.leaving) { this.toTheWings(g); g.leaving = false; } else if ((g.atBar += dt) > 40) { g.leaving = true; this.sendOff(g, u.leave, 0); }
+    }
+    host.onStage = k && (s.act === 'intro' || s.act === 'verdict');
+    if (!k) return;
+    const say = (i, at, text) => { if (k.line < i && s.t > at) { k.line = i; this.ui.bark(host, text.replace('NAME', PLAYERS[a.actor]), 4.0); } };
+    if (s.act === 'call' && (!host.route || s.t > 40)) { k.line = -1; next('intro'); }
+    else if (s.act === 'intro') {
+      say(0, 0.5, k.say[0]); say(1, 5.0, k.say[1]);
+      if (s.t > 9.2) { this.sendOff(host, [...u.walk.slice(-2).reverse(), u.walk[u.walk.length - 3]], -2.5); next('on'); }
+    } else if (s.act === 'clap' && s.t > 2.6 && (!host.route || s.t > 20)) { k.line = -1; k.words = pick(k.won ? WON : LOST); next('verdict'); }
+    else if (s.act === 'verdict') {
+      const { t } = s;
+      if (k.won) {
+        say(0, 0.4, k.words);
+        if (t > 4.4 && !a.pin) { a.pin = makePin(a.obj.userData); this.audio.sfx('orb'); }
+        if (t > 6.2 && !k.toHouse) { k.toHouse = true; this.clapFor(1.2); }
+      } else { say(0, 0.4, k.words[0]); say(1, 4.7, k.words[1]); }
+      if (t > (k.won ? 10.4 : 7.6)) {
+        const down = [...u.walk].reverse(), [x, z, yaw] = u.beside;
+        this.sendOff(host, [...down, u.host], u.host[2]); this.sendOff(a, [...down, [x, z]], yaw, host);
+        a.atBar = 1; next('away');
+      }
+    } else if (s.act === 'away' && !host.route && !a.route) { s.up = s.trying = null; s.wait = 7 + Math.random() * 6; next('quiet'); }
+  },
+
+  /** What two people do with their hands and backs over a set of pipes. */
+  poseVerdict(g) {
+    const s = this.show, k = s && s.trying, a = s && s.up && s.up[0], host = s && s.host;
+    if (!k || s.act !== 'verdict' || g !== host && g !== a) return;
+    const t = s.t, over = (from, to, soft = 0.5) => { const q = clamp(Math.min(t - from, to - t) / soft, 0, 1); return q * q * (3 - 2 * q); };
+    if (k.won) {
+      const shake = over(2.4, 5.8);
+      if (shake) reachOut(g.obj, (host.x + a.x) / 2, S_HAND + g.y + Math.sin(clamp(t - 3.0, 0, 2.2) / 2.2 * TAU * 4) * 0.035, (host.z + a.z) / 2, shake);
+      const bow = g === a ? over(7.0, 9.6, 0.9) : 0, q = g.obj.userData;
+      if (bow) { q.chest.rotateX(0.85 * bow); q.neck.rotateX(0.25 * bow); }
+    } else if (g === host) { const pat = over(1.0, 4.4, 0.6); if (pat) { g.obj.userData.chest.rotateX(0.22 * pat); reachOut(g.obj, a.x + 0.19, a.y + 1.31, a.z + 0.10, pat, true); } }
   },
 
   /** The house shows what it thought. `k` is how much of it liked it. */
@@ -402,7 +512,7 @@ export const Indoors = {
 
   moveGuests(dt) {
     const s = this.show, u = this.delveRoom.userData, S = u.stage, p = this.p, t = this.time;
-    const front = this.recital ? { x: S.x, z: S.z, y: S.y } : s && s.act !== 'quiet' && S ? S : null;
+    const front = this.recital ? { x: S.x, z: S.z, y: S.y } : s && s.act !== 'quiet' && s.act !== 'away' && S ? S : null;
     for (const g of this.guests) {
       if (g.away) continue;
       g.clapT = Math.max(0, (g.clapT || 0) - dt);
@@ -425,8 +535,8 @@ export const Indoors = {
           if (g.pace) { g.x = Math.sin(b) * 10; g.z = Math.cos(b) * 10; }
           g.yaw = g.pace ? b + Math.sign(go) * PI / 2 : b + PI;
         }
-        const sx = g.x + (g.shoveX || 0), sz = g.z + (g.shoveZ || 0), face = near && !(g.actor !== undefined) ? Math.atan2(p.x - sx, p.z - sz) : g.yaw;
-        const most = g.actor === undefined ? 99 : 4.5 * dt;      // nobody spins on his heel in front of a house
+        const sx = g.x + (g.shoveX || 0), sz = g.z + (g.shoveZ || 0), face = near && g.actor === undefined && !g.route && !g.onStage ? Math.atan2(p.x - sx, p.z - sz) : g.yaw;
+        const most = g.actor === undefined && g.named !== 'stanchion' ? 99 : 4.5 * dt;      // nobody spins on his heel in front of a house
         g.face += clamp(wrap(face - g.face) * (1 - Math.exp(-7 * dt)), -most, most);
         g.phase += dt * (g.pace ? g.pace * 2.8 : 0.6);
         g.obj.position.set(sx, g.y, sz); g.obj.rotation.y = g.face; g.wx = sx; g.wz = sz;
@@ -445,7 +555,8 @@ export const Indoors = {
         }
       }
       const q = g.obj.userData;
-      if (q.plays) { const busy = q.busy = lerp(q.busy || 0, g.band || s.act === 'play' ? 1 : 0, 1 - Math.exp(-5 * dt)); HELD[q.plays](q, q.tool, t * { lute: 1.4, fiddle: 1.2, flute: 1.6 }[q.plays], busy); }
+      if (q.plays) { const busy = q.busy = lerp(q.busy || 0, g.band || s.act === 'play' ? 1 : 0, 1 - Math.exp(-5 * dt)); hold(q, t * { lute: 1.4, fiddle: 1.2, flute: 1.6 }[q.plays], busy, smooth(g.carry || 0)); }
+      if (s && s.trying) this.poseVerdict(g);
     }
   },
 
@@ -535,7 +646,7 @@ export const Indoors = {
     });
     this.recital = { t: 0, notes, snapAt, snapped: false, beat, bar: 0, next: 0, strays: 0, end: t + 0.6, rec };
     this.show.act = 'quiet'; this.show.t = 0; this.show.up = null;
-    for (const g of this.guests) if (g.actor !== undefined) { g.away = true; g.obj.visible = false; }
+    for (const g of this.guests) if (g.actor !== undefined) this.toTheWings(g);
     p.x = S.x; p.z = S.z; p.y = S.y; p.vx = p.vy = p.vz = 0; p.yaw = S.yaw; p.drawn = false; p.state = 'idle'; p.grounded = true;
     arm(this.player, 'lute');
     this.input.consume('KeyE', 'Pad_a', 'Mouse0', 'Space', 'Enter');
