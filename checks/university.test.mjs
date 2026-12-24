@@ -102,3 +102,12 @@ test('the game knows every trade and every taproom', () => {
     assert.ok(new RegExp(`\\n  ${kind}: \\{ who:`).test(indoors), `nobody keeps the bar at ${kind}`);
   }
 });
+
+test('the Archives have four walls', async () => {
+  const { Mason } = await import('../masonry.js'), { makeUniversity } = await import('../props.js'), { box } = Mason.prototype;
+  const laid = [];
+  Mason.prototype.box = (x, y, z, w, h, d, lay, tint, o = {}) => { laid.push(o.skip || ''); };
+  try { makeUniversity(UNIVERSITY.tall); } catch { /* the rest of the prop needs a real three */ } finally { Mason.prototype.box = box; }
+  assert.ok(laid.length >= 4, 'the block was not built');
+  assert.ok(laid.every(skip => !/[fblr]/.test(skip)), 'a wall has been left out');
+});
