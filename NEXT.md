@@ -181,7 +181,7 @@ inns included (`rooms.js`, `indoors.js`).
 ---
 
 **The University and its town are built** (`college.js`). Still open: the insides
-of the halls (J has interiors on hold), Haven out in the woods to the north,
+of the halls (J has interiors on hold), the inside of Haven (`haven.js` is the outside),
 admissions, classes, and any work to be had at the Fishery or the Medica.
 
 ## 6. Seasons

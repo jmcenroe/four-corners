@@ -676,6 +676,29 @@ export function makeScholar(who) {
   return enemyBody(coat, { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of });
 }
 
+/** Haven's men: big, clean and dressed alike, with keys. 0 has the door, the
+    other two the gate. */
+export function makePorter(which = 0) {
+  return enemyBody(0xb9bcb4, {
+    ...TALL, hipY: 0.92, torso: 0.62, neckLen: 0.19, headR: 0.148, waist: which ? 0.178 : 0.204, chest: which ? 0.222 : 0.246, neckR: 0.076, shoulderX: which ? 0.218 : 0.240, upper: 0.32, fore: 0.30, armR: 0.080, stance: 0.108,
+    thigh: 0.47, shin: 0.41, legR: 0.104, height: which ? 1.86 : 1.96, skirt: 0.34, skinTone: [0xd8a27c, 0xb47a52, 0xe2b188][which], eyeIris: [0x54606a, 0x2e2620, 0x4a5a34][which],
+    hair: [0x6a4e34, 0x1e1814, 0x9a8460][which], hairStyle: which === 1 ? 'bald' : 'short', beard: which === 2 ? 0x9a8460 : 0, browColor: [0x5a4028, 0x1e1814, 0x84704e][which],
+    sleeve: 0xd6d6cc, cuff: 0xd6d6cc, pants: 0x4c5054, belt: 0x2a2018, boot: 0x24201c, trim: 0x7c8480,
+  });
+}
+
+/** Who answers for the two houses with the red lamps: 0 the one who owns hers,
+    in a long dark dress with a high collar, 1 the man on the other's step. */
+export function makeHouseholder(which = 0) {
+  return which ? enemyBody(0x3a3040, {
+    ...FOLK_FRAME, height: 1.74, waist: 0.176, chest: 0.206, shoulderX: 0.200, skirt: 0.40, skinTone: 0x9a6a48, eyeIris: 0x3a2d22, hair: 0x2a221e, hairStyle: 'short', beard: 0x2a221e, browColor: 0x2a221e,
+    pants: 0x2c2a30, belt: 0x141214, boot: 0x1c1816, trim: 0xb09a62, cuff: 0xb09a62,
+  }) : enemyBody(0x2e4238, {
+    ...FOLK_FRAME, height: 1.62, waist: 0.150, chest: 0.172, shoulderX: 0.166, armR: 0.052, legR: 0.078, neckR: 0.050, skirt: 1.0, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x8c867c, hairStyle: 'long', browColor: 0x6e685e,
+    pants: 0x26302a, belt: 0x1c1c1a, boot: 0x201a16, trim: 0xc8b88c, sleeve: 0x2e4238, cuff: 0xc8b88c,
+  });
+}
+
 let WISPS = null;
 /** Single hairs, top to bottom, that repeat across. */
 function wisps() {

@@ -16,7 +16,7 @@ const source = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 function lay() {
   let s = (101 + TOWNS.findIndex(t => t.plan === 'college') * 37) >>> 0;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  const out = { houses: [], shops: [], venues: [], haunts: [], over: [], paint: null };
+  const out = { houses: [], shops: [], venues: [], haunts: [], posts: [], over: [], paint: null };
   const nil = () => {}, stone = [24.8, 86.8, 3.6];        // the greystone at the gate
   const gap = (x, z, hw, hd) => Math.hypot(Math.max(0, Math.abs(stone[0] - x) - hw), Math.max(0, Math.abs(stone[1] - z) - hd));
   const fits = (x, z, hw, hd) => gap(x, z, hw, hd) >= stone[2];
@@ -27,7 +27,7 @@ function lay() {
     shopfront: (x, z, yaw, kind) => { out.shops.push({ kind, x: x + Math.sin(yaw) * 5.2, z: z + Math.cos(yaw) * 5.2 }); },
     tavern: (x, z, kind, name) => { out.venues.push({ kind, name, x, z }); },
     clutter: nil, floorOf: (r, paint) => { out.paint = paint; }, ramp: (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
-    flag: nil, roof: nil, lime: nil, washing: nil, haunts: out.haunts, over: out.over,
+    flag: nil, roof: nil, lime: nil, washing: nil, haunts: out.haunts, posts: out.posts, over: out.over,
   });
   return out;
 }
@@ -45,6 +45,33 @@ test('every shop, inn and workshop has found somewhere to stand', () => {
 test('it has as many of each trade as the book gives it', () => {
   const n = kind => plan.shops.filter(s => s.kind === kind).length;
   assert.deepEqual(['apothecary', 'bookseller', 'glassblower', 'tailor', 'bottles', 'baker', 'pawnbroker', 'smith'].map(n), [3, 4, 2, 2, 2, 1, 1, 1]);
+});
+
+test('the two houses with red lamps are there, each with somebody on the step', () => {
+  const game = source('game.js');
+  assert.deepEqual(plan.posts.map(p => p.name).sort(), ['garden', 'step']);
+  for (const p of plan.posts) assert.ok(game.includes(`post: '${p.name}'`), `nobody stands at ${p.name}`);
+});
+
+test('Haven is closed in by its fence, but for the gate, and its door can be walked up to', async () => {
+  const { havenPlan, GROUNDS: G, DOOR } = await import('../haven.js');
+  const boxes = [], nil = () => {}, block = (x, z, hw, hd, yaw) => boxes.push([x, z, hw, hd, yaw]);
+  havenPlan({ m: any, at: () => 0, stand: nil, block, span: a => a, pick: a => a[0], mix: () => 0, light: nil, lantern: nil, lamp: nil, bench: nil,
+    fountain: (x, z) => block(x, z, 2.35, 2.35, 0), lime: nil, floorOf: nil, ramp: nil, house: (x, z, yaw, w, d) => block(x, z, w / 2, d / 2, yaw) });
+  const shut = (x, z) => boxes.some(([bx, bz, hw, hd, yaw]) => inside([bx, bz, hw + 0.4, hd + 0.4, yaw], x, z));
+  const seen = new Set(), todo = [[0, 48]];
+  let out = false;
+  while (todo.length) {
+    const [x, z] = todo.pop(), key = x + ',' + z;
+    if (seen.has(key) || Math.abs(x) > 60 || z > 48 || z < -50 || shut(x, z) || (z > G.gate - 0.5 && Math.abs(x) > 1.5)) continue;
+    seen.add(key);
+    if (Math.abs(x) > G.x + 1 || z < G.back - 1) out = true;
+    todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]);
+  }
+  assert.ok(!out, 'the fence can be walked through');
+  assert.ok(seen.has('0,-5'), 'nobody can get to the door');
+  assert.ok(seen.has('38.5,0') && seen.has('-38.5,-30'), 'part of the grounds is cut off');
+  assert.deepEqual(DOOR, [0, -5.4]);
 });
 
 test('nobody has to walk through a wall to be served', () => {

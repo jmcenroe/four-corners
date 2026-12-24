@@ -84,11 +84,11 @@ const STREETS = [
   // north about, from the gate round behind Mains
   [3.0, [[0, 62], [24, 64], [46, 56], [66, 42], [82, 22], [90, 0], [90, -24], [82, -46]],
     ['shop:tailor', 'inn:pony', 'h', 'shop:glassblower', 'shop:bookseller', 'work:binder', 'inn:crown', 'h', 'shop:provisioner', 'inn:staves', 'h', 'work:laundry', 'h', 'shop:bottles', 'inn:tabard'],
-    ['shop:bookseller', 'h', 'shop:bottles', 'h', 'work:printer', 'inn:oak', 'h', 'h', 'inn:holly']],
+    ['shop:bookseller', 'h', 'shop:bottles', 'h', 'work:printer', 'inn:oak', 'h', 'h', 'house:garden', 'inn:holly']],
   // and south about, which is the cheaper half
   [3.0, [[0, 62], [-24, 60], [-44, 50], [-60, 34], [-70, 14], [-74, -10], [-70, -34], [-58, -54]],
     ['shop:pawnbroker', 'h', 'inn:boar', 'shop:apothecary', 'shop:bookseller', 'h', 'inn:shepherd'],
-    ['shop:tailor', 'inn:anker', 'shop:baker', 'inn:candle', 'shop:glassblower', 'work:cooper', 'h', 'shop:smith', 'inn:dog', 'h']],
+    ['shop:tailor', 'inn:anker', 'shop:baker', 'inn:candle', 'shop:glassblower', 'work:cooper', 'h', 'shop:smith', 'inn:dog', 'house:step', 'h']],
   // close by the Archives, where anybody would want a bookshop
   [2.5, [[12, 39], [34, 40], [56, 32], [76, 30]], ['shop:bookseller', 'shop:apothecary', 'work:binder'], ['h', 'h']],
   [2.5, [[-30, 40], [-46, 39], [-57, 37]], ['work:livery'], ['h', 'h']],
@@ -101,6 +101,7 @@ const WALKS = [
   [2.6, [[-19.4, -29], [19.2, -29], [34, -37], [52, -44]]],
   [2.2, [[52, -44], [82, -46]]],
   [1.9, [[-19.4, -29], [-34, -44], [-58, -54]]],
+  [1.6, [[82, -46], [90, -60], [95, -73]]],                          // to the edge of the trees, where the track to Haven begins
   [1.7, [[18.6, -31], [19, -62], [8, -74], [-16, -72], [-30, -66], [-46, -50]]],
 ];
 /** The square with the pennant pole in it, longer than it is deep. */
@@ -128,7 +129,7 @@ const LETTERS = {
 
 export function collegePlan(K) {
   const { m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
-    shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts } = K;
+    shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts } = K;
   const lots = [];                             // what stands where, as turned boxes: [x, z, half wide, half deep, yaw]
   const lot = (x, z, hw, hd, yaw = 0) => lots.push([x, z, hw, hd, yaw]);
   const apart = (a, b, gap) => {
@@ -352,6 +353,27 @@ export function collegePlan(K) {
       homes.push([hx, hz, yaw, I.w, I.d, H, 'inn']);
       const [ox, oz] = back(-1.6); haunts.push([ox, oz]);
       return I.w + (name === 'anker' ? 2.2 : 1.6);
+    }
+    /* The two houses nobody in the town mentions and everybody can find. Good
+       stone, drawn curtains, a red lamp and no board: that is all there is to
+       see, and there is somebody on the step to say so. */
+    if (sort === 'house') {
+      const [w, d] = [8.6, 7], [hx, hz] = back(d / 2 + 2);
+      if (!roomFor(hx, hz, w, d, yaw, 0.6)) return 0;
+      lot(hx, hz, w / 2, d / 2, yaw); lot(...back(0.6), 1.6, 1.2, yaw);
+      const H = house(hx, hz, yaw, w, d, { ...S.fine, floors: [2, 2], lit: 1, dormers: false, shutter: [name === 'step' ? 0x5a2630 : 0x3a2c44] }, { floors: 2, back: 'open', doorX: 0, extra: () => m.at(0, 0, d / 2, 0, () => {
+        for (const f of [0, 1]) for (const x of f ? [-2.7, 0, 2.7] : [-2.7, 2.7]) for (const q of [-1, 1]) m.box(x + q * 0.3, 1.78 + f * 2.98, -0.1, 0.52, 1.5, 0.04, L.CLOTH, name === 'step' ? 0x8a2e38 : 0x6a4a7a, { skip: 'b' });
+        m.as('trim', () => {
+          m.box(0, 2.72, 0.5, 2.3, 0.14, 1.1, L.ASHLAR, 0xece4d2, { skip: 'b' });
+          m.box(1.15, 2.3, 0.36, 0.06, 0.06, 0.7, L.IRON, IRON);
+          m.box(1.15, 1.98, 0.62, 0.24, 0.4, 0.24, L.GLASS, 0xff2a20, { glow: 0.45, taper: 1.15 }); m.box(1.15, 2.22, 0.62, 0.32, 0.07, 0.32, L.IRON, IRON); m.box(1.15, 1.75, 0.62, 0.26, 0.05, 0.26, L.IRON, IRON);
+        });
+      }) });
+      const [lx, lz] = back(1); light(lx, H.floor + 2.1, lz, 0.9, 13);
+      garden(hx, hz, yaw, w, d, 0);
+      homes.push([hx, hz, yaw, w, d, H, sort]);
+      const [px, pz] = back(2); posts.push({ name, x: px, z: pz, yaw });
+      return w + 2.4;
     }
     const w = sort === 'work' ? 8 : span(6, 7.6), d = sort === 'work' ? 6.4 : span(5, 6), [hx, hz] = back(d / 2 + (sort === 'work' ? 1.6 : span(1.8, 2.6)));
     if (!roomFor(hx, hz, w, d, yaw, 0.6)) return 0;

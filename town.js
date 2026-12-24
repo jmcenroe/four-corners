@@ -26,6 +26,7 @@ import { Mason, L, townFloor } from './masonry.js';
 import { landAt, SHEER, flightEnds } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
+import { havenPlan } from './haven.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -130,7 +131,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   };
   /* Doors that open. A venue is where one is, which way it looks and what is
      behind it: `indoors.js` has the rooms. */
-  const homes = [], venues = [], haunts = [], over = [];      // `haunts` is where people go; `over`, what a plan had no room for
+  const homes = [], venues = [], haunts = [], over = [], posts = [];      // `haunts` is where people go; `posts`, where one stands who has no counter; `over`, what a plan had no room for
   const opens = (x, z, yaw, kind, name) => venues.push({ x, z, yaw, kind, name });
   const SILL = 0.15;                      // sills, shutters and doorsteps stand proud of a wall
 
@@ -155,7 +156,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   /* Imre is near enough the University to burn sympathy lamps in its
      streets, and those are redder than a candle and never flicker. */
-  const LAMPS = plan === 'court' || plan === 'college' ? { glass: 0xffb09a, cast: 0xff9c6c } : { glass: LAMP, cast: 0xffb060 };
+  const LAMPS = plan === 'court' || plan === 'college' || plan === 'haven' ? { glass: 0xffb09a, cast: 0xff9c6c } : { glass: LAMP, cast: 0xffb060 };
   const light = (x, y, z, power, reach) => {
     const l = new THREE.PointLight(LAMPS.cast, power, reach, 1.6);
     l.position.set(x, y, z);
@@ -1378,9 +1379,12 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     (plan === 'farm' ? farmPlan : trebonPlan)({ m, at, stand, house, block, frail, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
       shopfront, clutter, opens, wheel, archStones, floorOf, ramp, chimney });
 
+  } else if (plan === 'haven') {
+    havenPlan({ m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, floorOf, ramp });
+
   } else if (plan === 'college') {
     collegePlan({ m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
-      shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, over });
+      shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts, over });
 
   } else if (plan === 'wayside') {
     /* AN INN ON THE ROAD, by itself, with a stable lean-to at one end: stone
@@ -1748,6 +1752,6 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   m.finish(g);
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
-  g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
+  g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, posts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
   return g;
 }

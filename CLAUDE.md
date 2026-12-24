@@ -71,6 +71,7 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
+| `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `rooms.js` | the insides: the Eolian, the playhouse and twelve kinds of taproom, each one built whole |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `instruments.js` | the fiddle, lute and flute, and how a body holds each |
@@ -395,8 +396,17 @@ it playable on a phone.
 - **What the book gives the town**: three apothecaries, four booksellers, two
   binders, two glassblowers, the inns by name, the Bent Penny, the baker beside
   Anker's, the tavern with a sign against sympathy, the pole in the square. Ours:
-  the streets, that tavern's name (the Cold Candle), and every word said. Left
-  out: the two brothels, and Haven, which is a drive away through the woods.
+  the streets, that tavern's name (the Cold Candle), and every word said.
+- **Two brothels and Haven, on J's word.** The book counts the houses and gives
+  neither a name, so neither has one here: good stone, drawn curtains, a red lamp,
+  and somebody fully dressed on the step (`posts`). Kvothe is not grown, so nobody
+  lets him in and there is nothing behind the door. Keep it that way.
+- **Haven is a town with nobody in it.** An entry in `TOWNS` with `still` (no
+  crowd) and `lawn` (the grass comes down 3 m to the gate), at `HAVEN` in
+  `world.js`, 295 m north-west of the University at the end of the last of
+  `TRACKS`. `havenLawn` keeps the trees out, `universityWood` closes them round
+  it. Outside only: the door is locked, because interiors are on hold. The piece
+  of paler wall by the balcony on the east wing is the one somebody walked out of.
 - **A wide town keeps people only near you.** Over 100 m across, nobody is planted
   beyond 62 m and everybody goes at 78, and they walk between `userData.haunts`,
   because the middle of this town is a solid block of stone. `quiet` keeps

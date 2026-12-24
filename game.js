@@ -39,7 +39,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -48,6 +48,7 @@ import {
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
+import { DOOR as HAVEN_DOOR } from './haven.js';
 import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
 import { pushFromRound, nearestOn } from './solids.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
@@ -286,6 +287,63 @@ const NAMED = [
       'The deliveries are round at the back.',
       'I would offer you a drink, but they would have to burn the cup.',
       'My father owns more road than you have walked on. Do stand somewhere else on it.',
+    ],
+  },
+  /* The two houses with the red lamps. The book counts them and says no more,
+     so neither has a name, and nobody his age gets past the step. */
+  {
+    key: 'house-garden', town: 'THE UNIVERSITY', post: 'garden', build: () => makeHouseholder(0),
+    name: 'THE LADY OF THE HOUSE',
+    note: '<b>THE RED LAMP IS HERS</b> · <b>NOT OPEN TO YOU</b>',
+    lines: [
+      'There are two rules on this step. Nobody is rude to my people, and nobody comes in who is not grown. You have good manners, so that is one.',
+      'I have a physicker from the Medica in every span, and I pay for it myself. Tell me which of your masters looks after his people as well.',
+      'Who comes here is nobody\'s business. I have been offered money for a list, and I have never been able to spell.',
+      'I own the house, the garden and the lamp. Come and admire the roses, if you like. The roses are for everybody.',
+    ],
+  },
+  {
+    key: 'house-step', town: 'THE UNIVERSITY', post: 'step', build: () => makeHouseholder(1),
+    name: 'THE MAN ON THE STEP',
+    note: '<b>MINDS A RED LAMP</b> · <b>NOT OPEN TO YOU</b>',
+    lines: [
+      'No. Come back when you shave.',
+      'You are the fourth this evening to ask if this is the bookbinder\'s. The bookbinder has a sign.',
+      'Somebody shouted at one of the girls last winter. Once. He walks quite well now.',
+      'It is quiet work. I read. If you have finished with a book, I would give it a home.',
+    ],
+  },
+  /* Haven. Its door is locked, and the grounds are empty. */
+  {
+    key: 'haven-door', town: 'HAVEN', plan: [3, -3.4], turn: 0, build: () => makePorter(0),
+    name: 'JEREMY',
+    note: '<b>HAS THE DOOR OF HAVEN</b> · <b>NOBODY GOES IN TODAY</b>',
+    lines: [
+      'Not without one of the masters. It is locked for them, not against you.',
+      'We do not say cells. We say rooms, and we say guests. You would be surprised how much it helps.',
+      'They were all somebody\'s cleverest child. You think about that, at night, with the lamps down.',
+      'Quiet, is it not? The walls are as thick as I am tall. Somebody asked for them to be.',
+      'There is a wall on the east side that is newer than the rest. I was here when it needed to be. I do not tell that one.',
+    ],
+  },
+  {
+    key: 'haven-gate', town: 'HAVEN', plan: [2.0, 37], turn: 0.3, build: () => makePorter(1),
+    name: 'A GATEKEEPER',
+    note: '<b>KEEPS THE GATE OF HAVEN</b>',
+    lines: [
+      'Walk where you like on the grass. Do not call up to the windows.',
+      'Students come out here for a wager. They go home quieter.',
+      'Nobody is out today. When the moon is getting fat, we keep them in, and it is kinder.',
+    ],
+  },
+  {
+    key: 'haven-gate-too', town: 'HAVEN', plan: [-2.0, 37], turn: -0.3, build: () => makePorter(2),
+    name: 'A GATEKEEPER',
+    note: '<b>KEEPS THE GATE OF HAVEN</b>',
+    lines: [
+      'You will have come up from the University. Everybody here did.',
+      'They call it the Rookery, down there, and the Crockery. We call it Haven, and so would you, if you needed one.',
+      'The fence? It is to keep people from wandering off into the wood. Mostly it is that.',
     ],
   },
 ];
@@ -1674,6 +1732,11 @@ export class Game {
         if (!v) continue;
         yaw = v.yaw; nx = town.x + v.x + Math.sin(yaw) * 1.6 + Math.cos(yaw) * 1.9; nz = town.z + v.z + Math.cos(yaw) * 1.6 - Math.sin(yaw) * 1.9;
       }
+      if (n.post) {             // on the step of a house the plan found a place for
+        const v = (node.obj.userData.posts || []).find(q => q.name === n.post);
+        if (!v) continue;
+        yaw = v.yaw; nx = town.x + v.x - Math.cos(yaw) * 1.5; nz = town.z + v.z + Math.sin(yaw) * 1.5;
+      }
       if (n.plan) {
         const s = Math.sin(a), c = Math.cos(a), [px, pz] = n.plan;
         nx = town.x + px * c + pz * s; nz = town.z - px * s + pz * c;
@@ -1705,7 +1768,7 @@ export class Game {
 
     // a town where blood has been spilt does not refill itself
     const crowd = wide ? live.reduce((n, f) => n + (f.fixed ? 0 : 1), 0) : live.length;
-    const at = !arrived && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
+    const at = !arrived && !town.still && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
     if (at) {
       const kind = (Math.random() * 5) | 0;
       const noble = town.name !== 'TREBON' && Math.random() < (wide ? 0.08 : 0.25);       // nobody dresses up to dig iron
@@ -2350,6 +2413,10 @@ export class Game {
       sh.x = x; sh.z = z; sh.yaw += yaw;
     }
     // and so are the doors that open
+    for (const v of obj.userData.posts || []) {
+      [v.x, v.z] = [v.x * c + v.z * si, -v.x * si + v.z * c];
+      v.yaw += yaw;
+    }
     for (const q of obj.userData.haunts || []) [q[0], q[1]] = [q[0] * c + q[1] * si, -q[0] * si + q[1] * c];
     for (const v of obj.userData.venues || []) {
       [v.x, v.z] = [v.x * c + v.z * si, -v.x * si + v.z * c];
@@ -4694,6 +4761,14 @@ export class Game {
         } else if (node.cover && d < 2.6) {
           this.ui.setPrompt('LIFT THE STONE', 'KeyE');
           if (inp.hit('KeyE', 'Pad_a')) this.revealRune(node);
+        }
+      }
+
+      if (poi.plan === 'haven') {
+        const [u, v] = HAVEN_DOOR, a = poi.gateYaw;
+        if (Math.hypot(p.x - poi.x - u * Math.cos(a) - v * Math.sin(a), p.z - poi.z + u * Math.sin(a) - v * Math.cos(a)) < 1.4) {
+          this.ui.setPrompt('TRY THE DOOR', 'KeyE');
+          if (inp.hit('KeyE', 'Pad_a')) { this.audio.sfx('step'); this.ui.toast('LOCKED  ·  AND YOU CANNOT HEAR A THING BEHIND IT'); }
         }
       }
 

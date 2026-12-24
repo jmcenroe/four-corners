@@ -27,6 +27,7 @@ the books talk about them, as near as can be told.
 | Place | What it is here |
 |---|---|
 | **The University** | The centre of the map and the end of the game's long thread. Built. The Archives, a grey block with no windows, and round it Mains, Hollows, the Fishery, the Medica, the Crucible, the Mews and the Mess. Round those is a small clean town of booksellers, apothecaries, glassblowers and inns. Simmon and Wilem are by the pole in the square, Kilvin is at the door of the Fishery, and Elodin has no shoes on. |
+| **Haven** | The University's asylum, called the Rookery and the Crockery by people who are afraid of it. North-west through the woods, by a track. A great red-roofed house, a fine lawn, and a fence nobody could climb. Only the outside is built. |
 | **Imre** | Across the Omethi from the University. Music, money, and the Eolian. A cobbled court with a fountain, the players' house, a green with an open stage, and lamps from the Artificery that burn a little red. |
 | **The Eolian** | A round stage at the end of a long curved bar, two galleries up spiral stairs, Stanchion on his stool, and a talent to try for the silver pipes. |
 | **The Half-Mast** | A bar on Tarbean's waterside, where Skarpi tells one story a day for a drink. The stories are ours. |

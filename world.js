@@ -167,6 +167,12 @@ export const TREBON = (() => {
   return { x, z, stone: off(-140, -145), farm: off(-240, 25), wide: 390,
     fields: [[-128, 66, 30, 20], [52, 186, 25, 20], [-308, 84, 27, 21]] };
 })();
+/** The asylum in the woods north of the University, `yaw` looking back at it
+    and the gate `gate` metres that way from the middle of the grounds. */
+export const HAVEN = (() => {
+  const { x, z } = UNIVERSITY.mid;
+  return { x: x - 230, z: z - 185, yaw: Math.atan2(230, 185), gate: 41 };
+})();
 export const START = { x: PLATEAU.x - 88, z: PLATEAU.z - 34, yaw: -1.2 };
 
 /* ============================================================
@@ -315,7 +321,9 @@ function levelled(x, z, h, d) {
     const td = townEdge(t, x, z);
     if (td < 70) {
       const flat = smooth(60, -t.r * 0.35, td);
-      h = h * (1 - flat) + t.base * flat;
+      // a lawn goes down from its house to its gate
+      const fall = t.lawn ? t.lawn * smooth(4, 58, (x - t.x) * Math.sin(t.faces) + (z - t.z) * Math.cos(t.faces)) : 0;
+      h = h * (1 - flat) + (t.base - fall) * flat;
     }
   }
   const U = UNIVERSITY, cd = by(U.mid, U.foot) ? Math.hypot(x - U.mid.x, z - U.mid.z) : Infinity;
@@ -916,6 +924,7 @@ export function biomeAt(x, z, h, steep) {
      forest only existed on seeds whose noise happened to put forest
      there. */
   if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
+  if (havenLawn(x, z)) return BIOME.FIELD;
   if (universityWood(x, z) > 0.3) return BIOME.FOREST;
   if (offCampus(x, z) < 112) return BIOME.FIELD;               // lawns, between the houses
   if (h < 112 && trebonWood(x, z) > 0.4) return wheatAt(x, z) > 0.5 ? BIOME.FIELD : BIOME.FOREST;
@@ -1210,14 +1219,17 @@ export function bridgeSlope(s) {
 
 /* Trebon has no road, only tracks one cart wide: down to the end of the Great
    Stone Road, out to the Mauthens' and up Barrow Hill, and to the greystones.
+   The last one is not Trebon's: it goes from the University to Haven.
    They are bare earth and nothing else: not graded, not in `ROADS`, and not on
    the map. Points are metres from the middle of the town. */
 export const TRACKS = (() => {
-  const end = xz(533.6, along(533.6)), T = TREBON;
+  const end = xz(533.6, along(533.6)), T = TREBON, U = UNIVERSITY, H = HAVEN;
+  const from = (p, yaw, [u, v]) => [p.x + u * Math.cos(yaw) + v * Math.sin(yaw) - T.x, p.z - u * Math.sin(yaw) + v * Math.cos(yaw) - T.z];
   return [
     [[0, 52], [-6, 84], [-16, 116], [6, 156], [16, 200], [54, 240], [72, 290], [122, 330], [end[0] - T.x, end[1] - T.z]],
     [[-52, 4], [-86, 4], [-118, 14], [-152, 22], [-178, 44], [-206, 70], [-240, 74], [-266, 60], [-266, 44], [-250, 40]],
     [[-26, -50], [-44, -84], [-82, -96], [-120, -94], [-158, -104], [-180, -128], [-176, -152], [-154, -157]],
+    [...[[94, -72], [112, -92], [136, -98]].map(q => from(U, U.yaw, q)), ...[[14, 104], [-8, 74], [0, H.gate + 6]].map(q => from(H, H.yaw, q))],
   ].map(line => {
     // bent through its points, in pieces of about five metres
     const at = i => line[Math.max(0, Math.min(line.length - 1, i))], out = [];
@@ -1290,6 +1302,10 @@ export const TOWNS = [
   /* The streets round the University, on its own floor: round, and level to
      `r` from `mid`. Nothing hunts between the houses. */
   { x: UNIVERSITY.x, z: UNIVERSITY.z, r: 104, name: 'THE UNIVERSITY', plan: 'college', mid: UNIVERSITY.mid, quiet: true },
+  /* The asylum: one great house in its own grounds, with nobody out on them.
+     `lawn` is how far the grass comes down to the gate, `still` that there is
+     no crowd. */
+  { x: HAVEN.x, z: HAVEN.z, r: 50, name: 'HAVEN', plan: 'haven', highest: 26, faces: HAVEN.yaw, lawn: 3, quiet: true, still: true },
 ];
 
 /** Which way a town's gate looks, and where a road through it comes in. */
@@ -1327,7 +1343,7 @@ export function townEdge(t, x, z) {
    pad is set square to the compass and the plan is turned to the road, so
    at Atur the corners of the city stand on ground the pad never covers. */
 /** How far a plan is built out from its middle, across and along, in radii. */
-const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75], bowl: [0.92, 0.92] };
+const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75], bowl: [0.92, 0.92], haven: [0.94, 0.86] };
 export function townDist(x, z) {
   let best = Infinity;
   for (const t of TOWNS) {
@@ -1505,7 +1521,7 @@ export function buildPOIs() {
         if (off(kx, kz)) continue;
         if (heightAt(kx, kz) < 2) continue;
         if (roadDist(kx, kz) < 9 || trackDist(kx, kz) < 5) continue;     // nobody hides a thing in the road
-        if (Math.hypot(kx - TREBON.farm.x, kz - TREBON.farm.z) < 26) continue;
+        if (Math.hypot(kx - TREBON.farm.x, kz - TREBON.farm.z) < 26 || Math.hypot(kx - HAVEN.x, kz - HAVEN.z) < 72) continue;
         push(POI.RUNE, kx, kz, { style: Math.floor(hash2(cx + k, cz + k, 61) * 3) });
       }
     }
@@ -1558,9 +1574,15 @@ export const FAE_RING = { ...onSheet(1258, 702), r: 11 };
     of: 1 in them, 0 in the streets and beyond. */
 const offCampus = (x, z) => Math.hypot(x - UNIVERSITY.mid.x, z - UNIVERSITY.mid.z);
 function universityWood(x, z) {
-  const d = offCampus(x, z);
-  return d > 260 ? 0 : smooth(106, 118, d) * smooth(260, 205, d);
+  const d = offCampus(x, z), e = Math.hypot(x - HAVEN.x, z - HAVEN.z);
+  const wood = d > 260 ? 0 : smooth(106, 118, d) * smooth(260, 205, d);
+  return e > 190 ? wood : Math.max(wood, smooth(190, 140, e) * smooth(100, 112, d));       // and on round Haven
 }
+/** 1 on the lawns of Haven, 0 outside the fence. */
+const havenLawn = (x, z) => {
+  const dx = x - HAVEN.x, dz = z - HAVEN.z, c = Math.cos(HAVEN.yaw), s = Math.sin(HAVEN.yaw);
+  return Math.abs(dx) + Math.abs(dz) < 140 && Math.abs(dx * c - dz * s) < 46.5 && Math.abs(dx * s + dz * c - 2) < 41 ? 1 : 0;
+};
 
 /** The forest Trebon is cut out of: 1 in it, 0 well away. */
 export function trebonWood(x, z) {
@@ -1633,6 +1655,7 @@ export function treeDensity(x, z, h, b) {
   const eld = eldDepth(x, z);
   if (eld > 0) d = Math.min(1, d + eld * 1.1);
   const wood = trebonWood(x, z);
+  if (havenLawn(x, z)) return 0;
   if (wood > 0) d = d * (1 - wood) + trebonTrees(x, z) * wood;
   if (trackDist(x, z) < 4) return 0;
   return Math.max(d, universityWood(x, z)) * outsideDoors(x, z);
