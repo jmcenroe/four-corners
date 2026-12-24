@@ -401,7 +401,8 @@ it playable on a phone.
   says what ground the sheet covers. `undermap.js` draws it from `warren.js`, so a
   change to the plan needs nothing here. `f.under.seen` is the rooms and passages he
   has stood in; `recallUnder` works it out for a file from before. A way seen and
-  not taken is two broken red lines. The dial always shows the way out. His last
+  not taken is two broken red lines. The dial always shows the way out,
+  as a ladder, and Auri as a star once met: a plain dot was taken for a person. His last
   180 m of steps are drawn and not saved.
 - **`f.trail` is the surface only**, and always was: what he walks in any room is
   not on the big map.

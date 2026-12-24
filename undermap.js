@@ -248,8 +248,9 @@ export function underMarks(u) {
 }
 
 /** The dial: the same plan in lamplight, turned with the view by whoever
-    calls. The middle of it is him; `scale` is pixels to the metre. */
-export function dialUnder(c, { x, z, scale, reach, seen }) {
+    calls, by `turn`. The middle of it is him; `scale` is pixels to the metre, and
+    `auri` is where she stands, if they have met. */
+export function dialUnder(c, { x, z, scale, reach, turn, seen, auri }) {
   const { rooms, ways, mouths, stopped } = underKnown(seen);
   const trace = pts => { pts.forEach(([a, b], i) => i ? c.lineTo((a - x) * scale, (b - z) * scale) : c.moveTo((a - x) * scale, (b - z) * scale)); c.closePath(); };
   c.beginPath();
@@ -264,10 +265,24 @@ export function dialUnder(c, { x, z, scale, reach, seen }) {
   // the ways not taken
   c.fillStyle = '#ffb44a';
   for (const q of mouths) { c.beginPath(); trace(strip(q.x, q.z, q.dx, q.dz, q.w, -0.3, 1.5)); c.fill(); }
-  /* The way out is always on the dial: where it is, or on the rim toward it. */
+  /* Marks stand upright however the plan is turned. They are pictures, not
+     dots: on the surface dial a dot is a person, and the way out was a blue
+     one, and was taken for Auri. */
+  const stand = (mx, mz, draw) => { c.save(); c.translate(mx, mz); c.rotate(-turn); draw(); c.restore(); };
+  if (auri) stand((auri.x - x) * scale, (auri.z - z) * scale, () => {
+    c.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8, r = i % 2 ? 4.5 : 12; c.lineTo(Math.sin(a) * r, Math.cos(a) * r); }
+    c.closePath(); c.lineWidth = 4; c.strokeStyle = 'rgba(10,13,19,.9)'; c.stroke(); c.fillStyle = '#ffe9a0'; c.fill();
+  });
+  // the way out is always on the dial: where it is, or on the rim toward it
   let gx = (LADDER.x - x) * scale, gz = (LADDER.z - z) * scale;
   const far = Math.hypot(gx, gz);
   if (far > reach) { gx *= reach / far; gz *= reach / far; }
-  c.beginPath(); c.arc(gx, gz, 8, 0, TAU); c.fillStyle = '#6fd0e8'; c.fill();
-  c.lineWidth = 2; c.strokeStyle = 'rgba(10,13,19,.9)'; c.stroke();
+  stand(gx, gz, () => {
+    c.beginPath(); c.moveTo(-6, -13); c.lineTo(-6, 13); c.moveTo(6, -13); c.lineTo(6, 13);
+    for (const y of [-8, 0, 8]) { c.moveTo(-6, y); c.lineTo(6, y); }
+    c.lineCap = 'round';
+    c.lineWidth = 8; c.strokeStyle = 'rgba(10,13,19,.9)'; c.stroke();
+    c.lineWidth = 3; c.strokeStyle = '#8fe0f2'; c.stroke();
+  });
 }
