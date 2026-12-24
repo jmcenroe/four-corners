@@ -1214,10 +1214,19 @@ at work, so it is quick and in G, and the unease is a low E under the oboe and o
 bell. The farm plays the town's own tune, far off, and it stops in the seventh bar.
 There the burnt house explains the silence; in the town it sounded like a fault.
 Haven's cannot settle between major and minor. That is meant.
+J liked it once more but found it too sweeping, so it is a village band: no brass,
+no drums but the tabor, and nothing louder than 0.6.
+
+**What J has said of the rest**: Haven is the best of them, Severen great, the
+Archives, Newarre and the farm right as they are. The Eld was too dramatic: it wants
+to be ancient, and a little magical, so it is bare fifths, low voices and chords
+that do not belong together going by calmly. No climax there. Atur is chant by
+itself, one line in unison and no instruments, not even a bell (`chant` in
+`pieces.js`). Tarbean's is a hauling song and needs the docks to make sense.
 
 **A note is a sample worked out at runtime**, every third semitone, three
-milliseconds at a time (`Score._rehearse`), while the music before goes on: 0.4 to
-1.7 s of work and 19 to 47 MB, let go when another score takes over. When parts
+milliseconds at a time (`Score._rehearse`), while the music before goes on: 0.1 to
+1.5 s of work and 5 to 47 MB, let go when another score takes over. When parts
 change, render the tune and its accompaniment apart (keep only some of a section's
 `parts`) and compare them, bass rolled off: the tune wants 2 dB or more over the
 rest. Solo winds were once 12 dB under their strings and nothing else showed it.

@@ -73,7 +73,7 @@ test('a score wanted at once waits for its players, and loses none of its beginn
 });
 
 test('every part of every score adds up, and is in reach of whoever plays it', () => {
-  const REACH = { violins: [55, 100], seconds: [55, 91], violas: [48, 84], celli: [36, 76], cello: [36, 76], basses: [28, 55], flute: [60, 96], oboe: [58, 91], clarinet: [50, 91], bassoon: [34, 70], horns: [41, 77], trumpets: [54, 82], fiddle: [55, 100], choir: [43, 69], lute: [38, 84], timpani: [38, 57] };
+  const REACH = { violins: [55, 100], seconds: [55, 91], violas: [48, 84], celli: [36, 76], cello: [36, 76], basses: [28, 55], flute: [60, 96], oboe: [58, 91], clarinet: [50, 91], bassoon: [34, 70], horns: [41, 77], trumpets: [54, 82], fiddle: [55, 100], choir: [43, 69], choirO: [43, 69], cantor: [45, 67], cantorO: [45, 67], lute: [38, 84], timpani: [38, 57] };
   for (const [k, piece] of Object.entries(SCORES)) {
     piece.form.forEach((s, i) => {
       const chords = readChords(s.chords, piece.beats);

@@ -23,6 +23,8 @@ const hz = m => 440 * 2 ** ((m - 69) / 12);
    `soft` is how much duller it starts than it goes on. */
 const BOWED = { slope: 1.0, vib: 13, rate: 5.6, noise: 0.012, detune: 8, late: 0.03, attack: 0.09, soft: 0.6 };
 const BLOWN = { players: 1, slope: 1, vib: 5, rate: 5.1, swell: 0.05, noise: 0.01, detune: 0, late: 0, attack: 0.05, soft: 0.5 };
+const VOICE = { ...BOWED, slope: 0.9, body: [[150, 0.5, 0.8], [620, 1.6, 0.24], [1040, 1.1, 0.2], [2500, 0.3, 0.2]], hc: 3400, vib: 16, rate: 5.2, noise: 0.012, detune: 10, late: 0.05, attack: 0.11, soft: 0.5 };
+const ROUND = [[150, 0.6, 0.8], [440, 1.8, 0.26], [780, 0.8, 0.22], [2600, 0.16, 0.2]];
 export const PLAYERS = {
   violins: { ...BOWED, players: 9, body: [[290, 0.9, 0.35], [480, 1.3, 0.35], [950, 0.7, 0.4], [2500, 0.75, 0.6]], hc: 5200, pan: -0.35, vol: 0.76, wet: 0.40 },
   seconds: { ...BOWED, players: 7, body: [[280, 1, 0.35], [450, 1.3, 0.35], [900, 0.8, 0.4], [2200, 0.55, 0.6]], hc: 4300, pan: -0.1, vol: 0.52, wet: 0.45 },
@@ -37,9 +39,13 @@ export const PLAYERS = {
   bassoon: { ...BLOWN, slope: 0.8, body: [[470, 1.3, 0.5], [1150, 0.5, 0.5], [150, 0.35, 0.9]], hc: 2600, pan: 0.15, vol: 0.6, wet: 0.5 },
   horns: { ...BLOWN, players: 3, slope: 0.95, body: [[360, 1.3, 0.8], [750, 0.5, 0.6]], hc: 1500, vib: 2, detune: 5, late: 0.02, attack: 0.08, soft: 0.95, swell: 0.02, pan: -0.45, vol: 0.46, wet: 0.65 },
   trumpets: { ...BLOWN, players: 2, slope: 0.6, body: [[1200, 1.2, 0.8], [2300, 0.6, 0.6]], hc: 4200, vib: 3, detune: 5, late: 0.012, attack: 0.04, soft: 0.8, pan: 0.3, vol: 0.32, wet: 0.55 },
-  // men, on an open vowel: the throat stays where it is and the note moves under it
-  choir: { ...BOWED, players: 7, slope: 0.9, body: [[150, 0.5, 0.8], [620, 1.6, 0.24], [1040, 1.1, 0.2], [2500, 0.3, 0.2]], hc: 3400, vib: 16, rate: 5.2, noise: 0.012, detune: 10, late: 0.05, attack: 0.13, soft: 0.5, pan: 0, vol: 0.7, wet: 0.75 },
+  // men, on an open vowel and a round one: the throat stays where it is and the note moves under it
+  choir: { ...VOICE, players: 7, pan: 0, vol: 1, wet: 1.15 },
   harp: { pluck: true, ring: 3.2, dark: 0.62, at: 0.32, pan: -0.55, vol: 0.34, wet: 0.45 },
+  choirO: { ...VOICE, players: 7, body: ROUND, pan: 0, vol: 1, wet: 1.15 },
+  // and one of them by himself
+  cantor: { ...VOICE, players: 1, vib: 12, detune: 0, late: 0, pan: -0.12, vol: 1.15, wet: 1.1 },
+  cantorO: { ...VOICE, players: 1, vib: 12, detune: 0, late: 0, body: ROUND, pan: -0.12, vol: 1.15, wet: 1.1 },
   lute: { pluck: true, ring: 1.7, dark: 0.5, at: 0.17, pan: -0.15, vol: 0.55, wet: 0.35 },
   pizz: { pluck: true, ring: 0.55, dark: 0.85, at: 0.2, players: 4, pan: 0.05, vol: 0.30, wet: 0.40 },
   timpani: { modes: [[1, 1, 1.5], [1.5, 0.55, 1.1], [1.99, 0.35, 0.8], [2.44, 0.2, 0.6], [2.89, 0.1, 0.4]], thump: 0.35, pan: 0.1, vol: 0.5, wet: 0.45 },
