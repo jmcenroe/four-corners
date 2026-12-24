@@ -252,7 +252,7 @@ function silentWav(seconds) {
   return 'data:audio/wav;base64,' + btoa(s);
 }
 
-const ORCH = 0.6;                            // the orchestra beside everything else
+const ORCH = 0.5;                            // the orchestra beside everything else
 
 export class Score {
   constructor() {

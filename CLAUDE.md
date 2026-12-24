@@ -1263,6 +1263,12 @@ Claude's idea, and J liked it. It took the place of a tense piece with drums. Th
 harmony of the round goes over every two bars, so each player can come in two bars
 behind the last; a new phrase for it has to fit all the others.
 
+**It is background music, not a feature performance.** J's words, and all of it
+repeats. So `compile` in `scores.js` squeezes every `dyn` to under half its swing
+(`under`), and `ORCH` in `audio.js` keeps the orchestra level with the road's music or
+below it. Write swells as you like; that is where they are held down. Haven's
+winding down, the breaths in Atur's chant and the stop at the farm are meant.
+
 **A note is a sample worked out at runtime**, every third semitone, three
 milliseconds at a time (`Score._rehearse`), while the music before goes on: 0.1 to
 1.5 s of work and 5 to 47 MB, let go when another score takes over. When parts
