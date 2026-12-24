@@ -1692,7 +1692,7 @@ export class Game {
     /* A town this wide keeps people only where somebody is there to meet them,
        and they go between the places the plan says people go: its middle is
        the Archives, and nobody takes a stroll through those. Tarbean goes on
-       outside its wall, down to the water. */
+       down to the water. */
     const city = town.r > 100, wide = city || town.docks, home = this.townNode(town), port = town.docks ? this.docksNode() : null;
     const haunts = wide && home ? this.hauntsOf(home, port) : null;
     if (wide) for (let i = live.length - 1; i >= 0; i--) {
@@ -5255,7 +5255,7 @@ export class Game {
     // the watch, or the weather, or a bell
     if (who) {
       this.ui.bark(who, this.sky.isNight
-        ? 'Gate shuts at the bell. After that you are outside it.'
+        ? 'Bell goes soon. Be off the street when it does.'
         : 'Make way, make way.');
     }
   }

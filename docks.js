@@ -1,7 +1,7 @@
 /* ============================================================
    THE DOCKS OF TARBEAN
 
-   Below the water gate, where the Omethi meets the Reft. The books say only
+   At the foot of Waterside, where the Omethi meets the Reft. The books say only
    that the city has docks, that the quarter round them is called Dockside,
    and that the great walled Temple is near by. The quay, the jetties, the
    ships and every word said on them are this game's own.
@@ -25,10 +25,10 @@ export const TIDE = 0.9 - DOCKS.top, BED = -8;
 export const JETTIES = [{ x: -26, hw: 2, out: 29 }, { x: 32, hw: 1.8, out: 24 }];
 /** The steps down into the water: along the quay from the top one to the last. */
 export const STEPS = { from: 17.6, to: 25.2, wide: 2, foot: TIDE - 1.3 };
-/** The way up to the gate, and the derrick that is always at work. */
+/** The way up into Waterside, and the derrick that is always at work. */
 export const STREET = { x: 11.1, hw: 4 };
 export const DERRICK = { x: 6.5, z: -3.4, tall: 8.2, reach: 6.4, tip: 7.4, foot: 0.92, barge: 0, quay: 1.25 };
-const INLAND = -11.6, ENDS = -20;                     // how far back the built strip goes, and at either end of it
+const INLAND = -11.6, ENDS = -20, BACKS = -29;                     // how far back the built strip goes, and at either end of it
 
 /** The height of what is built at (x, z), or null where there is only ground. */
 export function deckAt(x, z) {
@@ -445,10 +445,7 @@ export function docksPlan(K) {
       }
     });
   }
-  // low houses up the way to the gate
-  const cott = { ...S, floors: [2, 2] };
-  house(2.6, -35, PI / 2, 8, 7, cott, { back: 'open' }); house(2.4, -44, PI / 2, 7.4, 6.6, cott, { back: 'open' }); house(20, -35.5, -PI / 2, 8.4, 7, cott, { back: 'open' });
-  for (const [x, z, y] of [[STREET.x - 3.9, -29, PI / 2], [STREET.x + 3.9, -42, -PI / 2], [STREET.x + 3.9, -14.2, -PI / 2], [-5.4, -13.6, 0], [-29.4, -13.6, 0], [28.2, -14, 0]]) lamp(x, z, y);
+  for (const [x, z, y] of [[STREET.x - 3.9, -29, PI / 2], [STREET.x + 3.9, -14.2, -PI / 2], [-5.4, -13.6, 0], [-29.4, -13.6, 0], [28.2, -14, 0]]) lamp(x, z, y);
 
   /* ---------------- what lies about ---------------- */
   const stack = (x, z, yaw) => frail('crate', () => {
@@ -484,20 +481,142 @@ export function docksPlan(K) {
   }
 
   // where people go, and who stands still
-  haunts.push([-36, -13.4], [-26, -9.4], [-22, -7.4], [-26, 5], [-26, 20], [-14.6, -9.6], [-5.6, -8.2], [1, -11.6], [11, -9], [11, -22], [11, -34], [11, -46], [20, -10.4], [21.8, -14], [30, -8.6], [32, 6], [32, 18], [33, -15.2], [33, -19.6]);
+  haunts.push([-36, -13.4], [-26, -9.4], [-22, -7.4], [-26, 5], [-26, 20], [-14.6, -9.6], [-5.6, -8.2], [1, -11.6], [11, -9], [11, -22], [20, -10.4], [21.8, -14], [30, -8.6], [32, 6], [32, 18], [33, -15.2], [33, -19.6]);
   posts.push({ name: 'tally', x: 12.8, z: -7.2, yaw: 0.7 }, { name: 'fishwife', x: 33, z: -22.2, yaw: 0 }, { name: 'skipper', x: SHIP.x - 1.2, z: SHIP.z + 4.2, yaw: -1.2 });
 
-  /* The ground, back from the built strip. Its paving is setts, worn pale up the
-     middle of the street, and it gives out into earth and shingle. */
-  floorOf(78, (x, z) => {
+  /* The ground, back from the built strip as far as the backs of the warehouses,
+     where `waterside` takes over. Its paving is setts, worn pale up the middle of
+     the street, and it gives out into earth and shingle. */
+  floorOf(66, (x, z) => {
     // it runs in a little way under the flags, being cut in squares set to the compass
-    if (z > INLAND + 4 || (Math.abs(x) > HALF - 7 && z > ENDS + 4 && Math.abs(x) < HALF - 1) || Math.abs(x) > HALF + 6 || z < -DOCKS.ramp - 1) return null;
-    const yard = Math.min(ramp(HALF + 4, HALF - 2, Math.abs(x)), ramp(-31, -27, z)), street = ramp(STREET.hw + 2.6, STREET.hw - 0.4, Math.abs(x - STREET.x));
-    const e = Math.max(yard, street);
-    if (e <= 0 && !(Math.abs(x - STREET.x) < 14 && z < -26)) return null;
-    return { edge: e, stone: Math.max(street * 1.25, yard * (z > -15 ? 0.95 : 0.55)) - 0.1, lay: L.COBBLE, tint: 0x857c6e };
-  });
+    if (z > INLAND + 4 || (Math.abs(x) > HALF - 7 && z > ENDS + 4 && Math.abs(x) < HALF - 1) || Math.abs(x) > HALF + 6 || z < BACKS) return null;
+    const yard = ramp(HALF + 5, HALF - 1, Math.abs(x)), street = ramp(STREET.hw + 2.6, STREET.hw - 0.4, Math.abs(x - STREET.x));
+    return { edge: yard, stone: Math.max(street * 1.25, yard * (z > -15 ? 0.95 : 0.55)) - 0.1, lay: L.COBBLE, tint: 0x857c6e };
+  }, 0.02);
   return rig;
+}
+
+/* ============================================================
+   WATERSIDE
+
+   The poor end of Tarbean, and all of the ground between it and the quay. No
+   wall and no gate: the streets of the town run on, get crooked, and come out
+   among the warehouses. This is in the plan of the town, not of the docks.
+   ============================================================ */
+
+/** A place on the docks, in the plan of the town. */
+export const fromQuay = (u, v) => {
+  const P = DOCKS.plan, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
+  return [P.x + u * c + v * s, P.z - u * s + v * c];
+};
+/** The lanes: half as wide as they are, and the bends in them. The first three are the
+    ways down to the water, wide enough for a cart. */
+export const LANES = [
+  [3.2, [[50, -28.5], [66, -29.5], fromQuay(STREET.x, -42), fromQuay(STREET.x, -27)]],
+  [2.8, [[50, 0], [72, 2.5], fromQuay(-20, -33), fromQuay(-5.7, -26)]],
+  [2.6, [fromQuay(-20, -33), fromQuay(-36, -31.5), fromQuay(-45.6, -30), fromQuay(-45.6, -22)]],
+  [2.0, [fromQuay(-20, -33), fromQuay(-4, -34), fromQuay(STREET.x, -32), fromQuay(30, -31), fromQuay(44, -33)]],
+  [1.7, [[61, 1], [58.5, -13], [62, -29], [59, -44], [62, -57]]],
+  [1.6, [[76, 2], [74, -13], [78, -31]]],
+  [1.6, [[62, 1], [60, 13], [66, 22]]],
+  [1.8, [[62, -57], [40, -57.5], [23, -56], [0, -58], [-23, -56], [-44, -57.5], [-60, -55]]],
+  [1.7, [[-60, -55], [-58, -42], [-61, -28.5], [-58, -13], [-60, 3]]],
+];
+/** Metres from the edge of the nearest lane, below zero in one. */
+export function laneGap(x, z) {
+  let best = 99;
+  for (const [half, pts] of LANES) for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i], dx = pts[i + 1][0] - ax, dz = pts[i + 1][1] - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * k, z - az - dz * k) - half);
+  }
+  return best;
+}
+
+/** Fill Waterside with houses, wherever the town has left room for one. `beach` is
+    the lowest ground a house may stand on. */
+export function waterside(K) {
+  const { at, house, some, span, pick, lamp, washing, clutter, blockers, fits, clear, haunts, styles, beach } = K;
+  const S = styles.dock, homes = [];
+  /* Two turned boxes with at least `gap` between them, by the four ways they
+     can be told apart. */
+  const apart = (a, b, gap) => {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    for (const r of [a.rot, b.rot]) for (const [ux, uz] of [[Math.cos(r), -Math.sin(r)], [Math.sin(r), Math.cos(r)]]) {
+      const half = q => q.hw * Math.abs(Math.cos(q.rot) * ux - Math.sin(q.rot) * uz) + q.hd * Math.abs(Math.sin(q.rot) * ux + Math.cos(q.rot) * uz);
+      if (Math.abs(dx * ux + dz * uz) > half(a) + half(b) + gap) return true;
+    }
+    return false;
+  };
+  const [qx, qz] = fromQuay(0, 0), quay = { x: qx, z: qz, hw: DOCKS.half + 1.5, hd: 27, rot: DOCKS.plan.yaw };
+  const place = (x, z, yaw, w, d, o) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), box = { x, z, hw: w / 2, hd: d / 2, rot: yaw };
+    let lo = Infinity, hi = -Infinity;
+    for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) {
+      const px = x + a * w * c + b * d * s, pz = z - a * w * s + b * d * c, y = at(px, pz);
+      if (laneGap(px, pz) < 0.3 || y < beach) return null;
+      lo = Math.min(lo, y); hi = Math.max(hi, y);
+    }
+    if (hi - lo > 2) return null;
+    if (!apart(box, quay, 0) || !blockers.every(b => apart(box, b, 0.12)) || !fits(x, z, Math.max(w, d) / 2 + 0.6, Math.max(w, d) / 2 + 0.6)) return null;
+    const H = house(x, z, yaw, w, d, S, { back: 'open', verge: 0.16, ...o });
+    homes.push({ x, z, yaw, w, d, H });
+    return H;
+  };
+  LANES.forEach(([half, pts], n) => {
+    for (const side of [1, -1]) {
+      let need = 3;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, az] = pts[i], dx = pts[i + 1][0] - ax, dz = pts[i + 1][1] - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+        while (need < len) {
+          const w = span(4.6, 6.6), d = span(4.6, 5.8), nx = -uz * side, nz = ux * side, back = half + span(0.5, 1.0) + d / 2;
+          const x = ax + ux * need + nx * back, z = az + uz * need + nz * back, yaw = Math.atan2(-nx, -nz) + span(-0.06, 0.06);
+          // the further from the wide ways, the lower and the meaner
+          const low = some(n < 4 ? 0.12 : 0.45);
+          need += place(x, z, yaw, w, d, low ? { floors: 1, tall: 0.94, wall: pick(S.walls.filter(q => q[0] === S.walls[0][0])), stack: some(0.6) ? undefined : false } : { floors: some(0.25) ? 3 : 2 }) ? w / 2 + span(2.7, 3.5) : 0.9;
+        }
+        need = Math.max(0, need - len);
+      }
+    }
+  });
+  for (const q of homes) if (some(0.5)) clutter(q.x, q.z, q.yaw, q.w, q.d, q.H, ['barrel', 'crate', 'sack', 'logs', 'barrel', 'crate']);
+
+  // washing over the lanes, between two houses that look at each other
+  let hung = 0;
+  homes.forEach((a, i) => {
+    if (hung > 9 || a.H.eave < 4) return;
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
+    const b = homes.find((q, k) => k > i && q.H.eave > 4 && Math.cos(q.yaw - a.yaw) < -0.8 && Math.abs((q.x - a.x) * fz - (q.z - a.z) * fx) < 2.4 && Math.hypot(q.x - a.x, q.z - a.z) < 11);
+    if (!b) return;
+    const h = q => q.H.floor + q.H.eave * 0.78, e = q => q.d / 2 + 0.25, y = Math.max(Math.max(h(a), h(b)) - 0.8, at((a.x + b.x) / 2, (a.z + b.z) / 2) + 3.4);
+    washing(a.x + fx * e(a), y, a.z + fz * e(a), b.x + Math.sin(b.yaw) * e(b), y + 0.2, b.z + Math.cos(b.yaw) * e(b)); hung++;
+  });
+
+  // a lamp here and there on the ways the carts take, and none anywhere else
+  const lit = fromQuay(STREET.x, -29);                    // the docks have one of their own there
+  for (const [half, pts] of LANES.slice(0, 4)) for (let i = 0; i + 1 < pts.length; i++) {
+    const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 12 || Math.hypot((a[0] + b[0]) / 2 - lit[0], (a[1] + b[1]) / 2 - lit[1]) < 14) continue;
+    const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len, x = (a[0] + b[0]) / 2 + nx * (half - 0.1), z = (a[1] + b[1]) / 2 + nz * (half - 0.1);
+    if (laneGap(x, z) > -0.4 && clear(x, z, 0.4) && blockers.every(q => apart({ x, z, hw: 0.3, hd: 0.3, rot: 0 }, q, 0.3))) lamp(x, z, Math.atan2(-nx, -nz));
+  }
+  for (const [half, pts] of LANES) for (let i = 0; i + 1 < pts.length; i++) {
+    const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 14));
+    for (let k = 0; k < n; k++) haunts.push([a[0] + (b[0] - a[0]) * (k + 0.5) / n, a[1] + (b[1] - a[1]) * (k + 0.5) / n]);
+  }
+  return homes;
+}
+
+/** The ground of Waterside at (x, z) in the town's plan, or null outside it: setts on
+    the ways the carts take, and mud everywhere else. */
+export function watersideFloor(x, z, ramp) {
+  const gap = laneGap(x, z), P = DOCKS.plan, dx = x - P.x, dz = z - P.z, u = dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw), v = dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw);
+  if (gap > 10 || (v > BACKS + 3 && Math.abs(u) < HALF + 6) || v > -8) return null;
+  let wide = 99;
+  for (const [half, pts] of LANES.slice(0, 4)) for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i], ex = pts[i + 1][0] - ax, ez = pts[i + 1][1] - az, k = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+    wide = Math.min(wide, Math.hypot(x - ax - ex * k, z - az - ez * k) - half);
+  }
+  return { edge: 1 - ramp(6.5, 9.8, gap), stone: Math.max(ramp(1.6, -0.6, wide) * 1.05, ramp(0.8, -0.8, gap) * 0.55) };
 }
 
 /** Move the derrick to where it is at `t`. */

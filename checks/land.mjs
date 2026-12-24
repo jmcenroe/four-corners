@@ -274,7 +274,7 @@ export function checkLand(seed) {
       });
     });
 
-    await t.test('the docks of Tarbean are level, with deep water beside them and a way up to the gate', () => {
+    await t.test('the docks of Tarbean are level, with deep water beside them and a way up into Waterside', () => {
       const D = W.DOCKS, c = Math.cos(D.yaw), s = Math.sin(D.yaw), P = (u, v) => [D.x + u * c + v * s, D.z - u * s + v * c], h = (u, v) => W.heightAt(...P(u, v));
       for (const [u, v] of [[0, 0], [30, -20], [-41, 25]]) { const q = W.onDocks(...P(u, v)); assert.ok(Math.hypot(q[0] - u, q[1] - v) < 1e-6, 'onDocks does not undo it'); }
       for (let u = -40; u <= 40; u += 4) for (let v = -26; v <= (Math.abs(u) > 30 ? -20 : -12); v += 2) assert.ok(Math.abs(h(u, v) - D.top) < 0.12, `the quay is ${(h(u, v) - D.top).toFixed(2)} m out at ${u}, ${v}`);

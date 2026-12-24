@@ -23,11 +23,11 @@
    ============================================================ */
 
 import { Mason, L, townFloor } from './masonry.js';
-import { landAt, SHEER, flightEnds } from './world.js';
+import { DOCKS, landAt, SHEER, flightEnds } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
 import { havenPlan } from './haven.js';
-import { docksPlan } from './docks.js';
+import { docksPlan, waterside, watersideFloor } from './docks.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -1271,7 +1271,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
      other without cutting through it. `paint(x, z)` answers in plan space:
      {edge, stone, lay, tint}, or null for no floor.
      ============================================================ */
-  const floorOf = (reach, paint) => {
+  const floorOf = (reach, paint, lift = 0) => {
     const st = 2.4, S = site || { x: 0, z: 0, y: 0, yaw: 0 }, c = Math.cos(S.yaw), si = Math.sin(S.yaw), N = Math.ceil(reach / st);
     const ox = Math.floor(S.x / st), oz = Math.floor(S.z / st), side = 2 * N + 1, id = new Int32Array(side * side).fill(-1), info = [];
     const pos = [], nor = [], col = [], tile = [], tan = [], idx = [];
@@ -1296,7 +1296,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       const sh = 0.62 + 0.38 * Math.min(1, Math.max(0, k) / 2.2), T = p.tint;
       id[(j + N) * side + i + N] = pos.length / 3;
       info.push([p.lay, p.scale || 2.2]);
-      pos.push(x, y + 0.05, z); nor.push(a * c - q * si, b, a * si + q * c); tan.push(1, 0, 0, p.stone - (k < 1.3 ? 0.35 * (1.3 - Math.max(0, k)) : 0));
+      pos.push(x, y + 0.05 + lift, z); nor.push(a * c - q * si, b, a * si + q * c); tan.push(1, 0, 0, p.stone - (k < 1.3 ? 0.35 * (1.3 - Math.max(0, k)) : 0));
       col.push(((T >> 16) & 255) / 255 * sh, ((T >> 8) & 255) / 255 * sh, (T & 255) / 255 * sh); tile.push(x / (p.scale || 2.2), z / (p.scale || 2.2), p.lay, p.edge);
     }
     for (let j = 0; j < side - 1; j++) for (let i = 0; i < side - 1; i++) {
@@ -1747,41 +1747,48 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         const a = strings.find(h => Math.sign(h[0]) === q && Math.abs(h[0]) < 22 && Math.abs(h[1] - z) < 4), b = strings.find(h => Math.sign(h[0]) === q && Math.abs(h[0]) > 22 && Math.abs(h[1] - z) < 4);
         if (a && b) washing(q * 20.6, Math.max(a[2], b[2] - 1), a[1], q * 25.6, Math.max(b[2], a[2] - 1), b[1]);
       }
-      // the wet end: stacked cargo under the wall
-      for (const q of [-1, 1]) for (let i = 0; i < 4; i++) {
-        const x = q * (12 + i * 11 + rnd() * 4), z = -d2 + 3.2;
-        frail('crate', () => {
-        stand(x, z, 0, () => { crate(0, 0, 0, 1.0, span(-0.2, 0.2)); crate(1.15, 0, 0.1, 0.9, span(-0.2, 0.2)); crate(0.5, 0.98, 0, 0.8, span(-0.3, 0.3)); barrel(-0.95, 0.15); barrel(-0.8, -0.6); });
-        block(x + 0.1, z, 1.55, 0.65, 0, at(x, z), at(x, z) + 1.6);
-        });
-      }
     } else for (const [x, z] of [[-11, 5.2], [11, 5.2], [-11, -5.2], [11, -5.2], [-41.4, 28.5], [41.4, 28.5], [41.4, -28.5], [-41.4, -28.5]]) if (clear(x, z, 0.7)) tub(x, z, Math.abs(x) > 20 ? 'cypress' : null);
 
-    const M = old ? { wall: [L.ASHLAR, 0xd6c8a6], trim: 0xeadfc4, roof: 0xb4785a } : { wall: [L.RUBBLE, 0xa8a294], trim: 0xb8b2a2, roof: 0x68665f };
-    /* Walked with the outside on the +x side of the run. */
-    const run = (ax, az, bx, bz) => cityWall(ax, az, bx, bz, 5.2, 1.3, M.wall[0], M.wall[1], { teeth: true, out: 1 });
-    const g2 = old ? { cap: 0.75, capLay: L.PANTILE, h: 9.2, r: 2.0 } : { cap: 1.3, h: 9.0, r: 1.9 };
-    const side = (name, ax, az, bx, bz, face) => {
-      if (!way || way.side !== name) { run(ax, az, bx, bz); return; }
-      /* The road meets this wall at a slant, so its gate is wider than
-         the main one to pass the same traffic. */
-      const HALF = SPAN / 2 + g2.r * 1.6, len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-      run(ax, az, way.x - ux * HALF, way.z - uz * HALF); run(way.x + ux * HALF, way.z + uz * HALF, bx, bz);
-      gate(way.x, way.z, face, SPAN, M, { ...g2, flat: 0.62 });
-    };
-    const gm = 3.5 + g2.r * 1.6;
-    side('back', -w2, -d2, w2, -d2, PI); side('left', -w2, d2, -w2, -d2, -PI / 2);
-    if (old) side('right', w2, -d2, w2, d2, PI / 2);
-    else {                          // the water gate, at the end of the lane, and the way down to the docks
-      run(w2, -d2, w2, -28.5 - gm); run(w2, -28.5 + gm, w2, d2);
-      gate(w2, -28.5, PI / 2, 7, M, g2);
-      haunts.push([0, 50], [0, 36], [0, 18], [0, 2], [0, -16], [0, -34], [0, -48], [23, 1], [-23, 1], [36, -1], [-36, 1], [23, 28.5], [-23, 28.5], [23, -28.5], [-23, -28.5], [41, -28.5], [56, -28.5], [-41, 28.5], [41.4, 12], [-41.4, 12], [41.4, -14]);
+    if (old) {
+      const M = { wall: [L.ASHLAR, 0xd6c8a6], trim: 0xeadfc4, roof: 0xb4785a }, g2 = { cap: 0.75, capLay: L.PANTILE, h: 9.2, r: 2.0 };
+      /* Walked with the outside on the +x side of the run. */
+      const run = (ax, az, bx, bz) => cityWall(ax, az, bx, bz, 5.2, 1.3, M.wall[0], M.wall[1], { teeth: true, out: 1 });
+      const side = (name, ax, az, bx, bz, face) => {
+        if (!way || way.side !== name) { run(ax, az, bx, bz); return; }
+        /* The road meets this wall at a slant, so its gate is wider than
+           the main one to pass the same traffic. */
+        const HALF = SPAN / 2 + g2.r * 1.6, len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+        run(ax, az, way.x - ux * HALF, way.z - uz * HALF); run(way.x + ux * HALF, way.z + uz * HALF, bx, bz);
+        gate(way.x, way.z, face, SPAN, M, { ...g2, flat: 0.62 });
+      };
+      const gm = 3.5 + g2.r * 1.6;
+      side('back', -w2, -d2, w2, -d2, PI); side('left', -w2, d2, -w2, -d2, -PI / 2); side('right', w2, -d2, w2, d2, PI / 2);
+      run(-gm, d2, -w2, d2); run(w2, d2, gm, d2);
+      gate(0, d2, 0, 7, M, g2);
+      // corner towers, because a walled city has them, and one midway along each long side
+      for (const a of [-1, 1]) for (const b of [-1, 1]) tower(a * w2, b * d2, 2.7, 10.5, M, { cap: g2.cap, capLay: g2.capLay });
+      for (const a of [-1, 1]) if (!way || way.side !== (a < 0 ? 'left' : 'right') || Math.abs(way.z) > 12) tower(a * w2, 0, 2.1, 8.4, M, {});
+    } else {
+      /* Tarbean is not a fortress. Hillside has a low stone wall to keep carts
+         and pigs out of its gardens, open wherever a lane comes to it, and
+         Waterside has nothing: it runs down to the quay. */
+      const post = (x, z, h = 2.5, lit = false) => {
+        stand(x, z, 0, () => {
+          m.box(0, h / 2 - 1, 0, 0.8, h + 2, 0.8, L.RUBBLE, 0xb4a992, { foot: 0.7 });
+          m.as('trim', () => { m.box(0, h + 0.07, 0, 1.0, 0.16, 1.0, L.ASHLAR, 0xc8bea8); m.turned(0, h + 0.15, 0, [[0.34, 0], [0.26, 0.1], [0.02, 0.32]], 8, L.ASHLAR, 0xc8bea8); });
+          if (lit) lantern(-Math.sign(x) * 0.55, h - 0.35, 0.45, true);
+        });
+        block(x, z, 0.44, 0.44, 0, at(x, z) - 1, at(x, z) + h);
+        if (lit) light(x, at(x, z) + h - 0.3, z + 1, 1.3, 20);
+      };
+      const low = (ax, az, bx, bz) => { cityWall(ax, az, bx, bz, 1.55, 0.5, L.RUBBLE, 0xb4a992, { cope: true, batter: 0.1 }); for (const [x, z] of [[ax, az], [bx, bz]]) post(x, z, 1.9); };
+      for (const q of [-1, 1]) {
+        low(q * 7.6, d2, q * 20.6, d2); low(q * 25.6, d2, q * 38.8, d2); low(q * 44, d2, q * w2, d2);
+        low(q * w2, d2, q * w2, 31.4); post(q * 5.4, d2 + 0.4, 2.7, true);
+      }
+      haunts.push([0, 50], [0, 36], [0, 18], [0, 2], [0, -16], [0, -34], [0, -48], [23, 1], [-23, 1], [36, -1], [-36, 1], [23, 28.5], [-23, 28.5], [23, -28.5], [-23, -28.5], [41, -28.5], [-41, 28.5], [41.4, 12], [-41.4, 12], [41.4, -14]);
+      waterside({ at, house, some, span, pick, lamp, washing, clutter, blockers, fits, clear, haunts, styles: STYLES, beach: site ? DOCKS.top - 0.6 - site.y : -99 });
     }
-    run(-gm, d2, -w2, d2); run(w2, d2, gm, d2);
-    gate(0, d2, 0, 7, M, g2);
-    // corner towers, because a walled city has them, and one midway along each long side
-    for (const a of [-1, 1]) for (const b of [-1, 1]) tower(a * w2, b * d2, 2.7, 10.5, M, { cap: g2.cap, capLay: g2.capLay });
-    for (const a of [-1, 1]) if (!way || way.side !== (a < 0 ? 'left' : 'right') || Math.abs(way.z) > 12) tower(a * w2, 0, 2.1, 8.4, M, {});
 
     if (site && site.name === 'ATUR') tavern(-9, 13, 'atur', 'THE THIRD BELL', [0x7a3a2c, 0xe2c078, [[0, 0.05, 0.34, 0.3], [0, -0.14, 0.48, 0.08], [0, -0.23, 0.1, 0.1], [0, 0.25, 0.1, 0.1]]]);
     else {
@@ -1789,13 +1796,14 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       tavern(10, 34, 'hill', 'THE TALLOW WICK', [0x8a6a34, 0xf4e6c0, [[0, -0.12, 0.16, 0.46], [0, 0.2, 0.08, 0.16]]]);
     }
 
-    const reach = Math.hypot(w2, d2) + 4;
+    const reach = old ? Math.hypot(w2, d2) + 4 : 122;
     floorOf(reach, (x, z) => {
       const e = Math.max(ramp(-0.2, 3.5, Math.min(w2 - Math.abs(x), d2 - Math.abs(z))), (1 - ramp(3.2, 6, Math.abs(x))) * inside(x, z, -9, d2 - 6, 9, d2 + 5, 2), way ? (1 - ramp(3.4, 6.5, offWay(x, z))) * (1 - ramp(Math.hypot(way.x, way.z) + 3, Math.hypot(way.x, way.z) + 7, x * way.dx + z * way.dz)) : 0);
-      if (e <= 0 && (Math.abs(x) > w2 + 5 || Math.abs(z) > d2 + 8)) return null;
+      const shore = old ? null : watersideFloor(x, z, ramp), out = Math.abs(x) > w2 || Math.abs(z) > d2;
+      if (e <= 0 && !shore && (Math.abs(x) > w2 + 5 || Math.abs(z) > d2 + 8)) return null;
       const lane = Math.max(1 - ramp(6.4, 8.4, Math.abs(x)), 1 - ramp(5, 8, Math.abs(z)), way ? 1 - ramp(3.6, 6.2, offWay(x, z)) : 0, inside(Math.abs(x), z, 20, -d2, 26, d2, 1) * 0.72, inside(Math.abs(x), z, 38.4, -d2, 44.4, d2, 1) * 0.62, inside(x, Math.abs(z), -w2, 25.6, w2, 31.4, 1) * 0.7);
       if (old) return { edge: e, stone: lane * 1.4 - 0.05, lay: Math.abs(x) < 8.4 || Math.abs(z) < 8 || (way && offWay(x, z) < 7) ? L.FLAG : L.COBBLE, scale: Math.abs(x) < 8.4 || Math.abs(z) < 8 || (way && offWay(x, z) < 7) ? 4 : 2.2, tint: 0xae9f7e };
-      return { edge: e, stone: lane * 1.2 - 0.05 - (z < 0 ? 0.12 : 0), lay: L.COBBLE, tint: z < -28 ? 0x837b6e : 0x968c7a };
+      return { edge: Math.max(e, shore ? shore.edge : 0), stone: Math.max(out ? 0 : lane * 1.2, shore ? shore.stone : 0) - 0.05 - (z < 0 ? 0.12 : 0), lay: L.COBBLE, tint: z < -28 ? 0x837b6e : 0x968c7a };
     });
   }
 

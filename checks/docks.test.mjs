@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 /* Three and the page, standing in for themselves: only the plan is run. */
 const any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : any, apply: () => any, construct: () => any });
 globalThis.window = { THREE: any }; globalThis.document = any;
-const { docksPlan, deckAt, derrickAt, HALF, DECK, TIDE, BED, JETTIES, STEPS, STREET, DERRICK } = await import('../docks.js');
+const { docksPlan, deckAt, derrickAt, HALF, DECK, TIDE, BED, JETTIES, STEPS, STREET, DERRICK, LANES, laneGap, fromQuay, waterside } = await import('../docks.js');
 const { DOCKS, TOWNS, WORLD } = await import('../world.js');
 
 let s = 31;
@@ -38,7 +38,7 @@ test('the water is where the plan thinks it is', () => {
   assert.ok(TOWNS.find(t => t.name === 'TARBEAN').docks);
 });
 
-test('a man can walk from the gate to the water, along it, and out on both jetties', () => {
+test('a man can walk from Waterside to the water, along it, and out on both jetties', () => {
   clear([STREET.x, -50], [STREET.x, -9]);
   clear([STREET.x, -9], [-6, -9]); clear([-6, -9], [-14, -7.8]); clear([-14, -7.8], [-26, -7.8]);
   clear([STREET.x, -9], [30, -9]);
@@ -75,4 +75,21 @@ test('the derrick goes round without a jump, and the load hangs between its tip 
     last = q;
   }
   assert.ok(full > 2000 && pulls > 1500);
+});
+
+test('the lanes of Waterside run down to the quay with nothing in them, between houses', () => {
+  const [a, b] = fromQuay(STREET.x, -27), end = LANES[0][1].at(-1), built = [], lamps = [];
+  assert.ok(Math.hypot(a - end[0], b - end[1]) < 1e-6, 'the way down misses the street on the docks');
+  const blockers = [], ways = [];
+  waterside({
+    at: () => 0, some: p => rnd() < p, span: (p, q) => p + (q - p) * rnd(), pick: q => q[rnd() * q.length | 0], lamp: (x, z) => lamps.push([x, z]), washing: nil, clutter: nil, blockers, fits: () => true, clear: () => true, haunts: ways, beach: -9,
+    styles: { dock: { walls: [[1, 0]] } }, house: (x, z, yaw, w, d) => { blockers.push({ x, z, hw: w / 2 + 0.15, hd: d / 2 + 0.15, rot: yaw }); built.push([x, z]); return { floor: 0, eave: 5, top: 7, dx: 0 }; },
+  });
+  assert.ok(built.length > 70, `only ${built.length} houses`);
+  for (const [half, pts] of LANES) for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k <= 20; k++) {
+    const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / 20, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / 20;
+    for (const b of blockers) { const c = Math.cos(b.rot), q = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; assert.ok(Math.abs(dx * c - dz * q) > b.hw + half - 0.6 || Math.abs(dx * q + dz * c) > b.hd + half - 0.6, `a house in the lane at ${x.toFixed(0)}, ${z.toFixed(0)}`); }
+  }
+  for (const [x, z] of lamps) assert.ok(laneGap(x, z) > -0.6, 'a lamp in the middle of the way');
+  assert.ok(ways.length > 20);
 });

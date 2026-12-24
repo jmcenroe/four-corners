@@ -1346,17 +1346,17 @@ export function townGate(t) {
   return { gateYaw, through: on && back ? toward(s - out) - gateYaw : null };
 }
 
-/* The docks of Tarbean, outside its water gate, on the shore west of the town
+/* The docks of Tarbean, at the foot of Waterside, on the shore west of the town
    where the Omethi meets the Reft. (x, z) is the middle of the quay's edge and
    `yaw` looks out to sea, so in the docks' own frame u runs along the quay and v
    out from it: nought at the edge, below it on land. The quay lies along the shore
    as the map has it, a few metres out, and the ground is made up behind it.
    `half` is half its length, `apron` how far back it is level at `top`,
-   `ramp` how far back the way up to the gate begins, and `berth` how deep
+   `ramp` how far back the way up into Waterside begins, and `berth` how deep
    the water is kept beside it. */
 export const DOCKS = (() => {
-  const t = TOWNS[0], a = townGate(t).gateYaw, c = Math.cos(a), s = Math.sin(a), [x, z] = [118, -40];     // in the plan of the town
-  return { x: t.x + x * c + z * s, z: t.z - x * s + z * c, yaw: a + 1.993, half: 42, apron: 27, ramp: 54, wall: 5, top: 2.9, berth: 22 };
+  const t = TOWNS[0], a = townGate(t).gateYaw, c = Math.cos(a), s = Math.sin(a), plan = { x: 118, z: -40, yaw: 1.993 }, { x, z } = plan;     // in the plan of the town
+  return { plan, x: t.x + x * c + z * s, z: t.z - x * s + z * c, yaw: a + plan.yaw, half: 42, apron: 27, ramp: 54, wall: 5, top: 2.9, berth: 22 };
 })();
 /** Where (x, z) is on the docks: [along the quay, out from it]. */
 export function onDocks(x, z) {
@@ -1380,7 +1380,7 @@ function quayShore(x, z, d) {
   return Math.min(d, d * (1 - w) + deep * w);
 }
 /** How much of the ground at (x, z) is made up for the docks: 1 on the level,
-    running out up the hill to the gate and along the beach. */
+    running out up the hill into Waterside and along the beach. */
 function quayGround(x, z, d) {
   if (d <= 0) return 0;
   const D = DOCKS, [u, v] = onDocks(x, z);
