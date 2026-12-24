@@ -72,7 +72,8 @@ versions. Slots: player, waystone, delve, chest, statue, inn, university.
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
-| `rooms.js` | the insides: the Eolian, the playhouse and twelve kinds of taproom, each one built whole |
+| `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
+| `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `instruments.js` | the fiddle, lute and flute, and how a body holds each |
 | `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |
@@ -289,8 +290,24 @@ it playable on a phone.
 - **An inside is a delve with better manners.** `mode` is 'delve' in there and
   `indoors` is the door he came by. J asked that every inn, tavern and music
   hall open, so a town or an inn lists `userData.venues` and `INNS` in
-  `rooms.js` says what is behind each kind: a new tavern is a line in each,
+  `rooms.js` (or `inns.js`) says what is behind each kind: a new tavern is a line in each,
   and one in `HOSTS`. `stepInto` is the way into any room, the Archives too.
+- **An open door is a place you can go into, and a shut one is not.** J's word, for
+  every building there is. `opens` in `town.js` takes the leaf off the house it
+  is given, hangs it out in the street and puts a lit passage behind the hole;
+  the two music houses and the Archives do it for themselves. The leaves are
+  solid, and go into `blockers` last (`ajar`), so the town is laid out as before.
+  A negative `glow` in `Mason` is a fire that burns by day as well.
+- **Each inn round the University has its own room**, J's word, Anker's left as it
+  was. A row in `inns.js` gives sizes, colours and seats, and `fit` adds what no
+  other has: a tree, a gilt pony, a barrel to sit in. The books give only the
+  names. `limb` there is a round thing through a list of points: use it for
+  animals and horns. The wayside inns share four looks, by where they stand.
+  `checks/inns.test.mjs` walks every room.
+- **`venueInteraction` stops looking past 130 m from a town's middle.** At 90 two
+  of the University's inns had doors that did nothing.
+- **`skip` in `Mason.box`: `b` is the back and `d` is the bottom.** Mixed up, the
+  Archives had no back wall.
 - **`here` is where he is on the map.** Indoors and underground `p.x` and `p.z`
   are places in the room. Coin, towns, bearings and both maps ask `here`.
 - **A room says what it is**: `floor(x, z, from, foot)`, `sides` and `high`,

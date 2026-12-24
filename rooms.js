@@ -20,6 +20,7 @@
 import { Mason, L } from './masonry.js';
 import { Hull } from './solids.js';
 import { makeFire } from './fire.js';
+import { COLLEGE_ROOMS, hangs } from './inns.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -66,7 +67,8 @@ function kit(seed) {
      Whoever sits there turns toward `see` if there is anything to look at. */
   k.table = (x, z, y = 0, r = 0.5, n = 3, turn = k.rnd() * 6, o = {}) => {
     m.as('trim', () => { m.turned(x, y + 0.7, z, [[r - 0.02, 0], [r, 0.02], [r, 0.055]], 14, L.PLANK, o.tint || OAK, { lid: L.PLANK }); });
-    m.as('fine', () => m.turned(x, y, z, [[0.2, 0], [0.18, 0.05], [0.05, 0.12], [0.06, 0.7]], 8, L.BEAM, DARK));
+    if (o.cask) k.barrel(x, y, z, 0.31, 0.72); else m.as('fine', () => m.turned(x, y, z, [[0.2, 0], [0.18, 0.05], [0.05, 0.12], [0.06, 0.7]], 8, L.BEAM, DARK));
+    if (o.cloth) m.as('trim', () => m.turned(x, y + 0.752, z, [[r + 0.012, -0.16], [r + 0.008, 0], [r, 0.008]], 14, L.CLOTH, o.cloth, { lid: L.CLOTH, sh: [0.75, 1, 1] }));
     k.post(x, z, r, y - 1, y + 0.8);
     k.candle(x, y + 0.755, z);
     for (let i = 0; i < n; i++) {
@@ -84,7 +86,8 @@ function kit(seed) {
     k.solid(x, z, len / 2, 0.4, yaw, -1, 0.8);
     for (const q of [-1, 1]) {
       m.as('trim', () => { m.box(0, SEAT - 0.03, q * 0.72, len, 0.06, 0.3, L.PLANK, o.tint || OAK); for (const e of [-1, 1]) m.box(e * (len / 2 - 0.2), 0.21, q * 0.72, 0.07, 0.42, 0.26, L.BEAM, DARK, { skip: 'ud' }); });
-      k.solid(...P(0, q * 0.72), len / 2, 0.15, yaw, -1, 0.5);
+      if (o.backs) m.as('trim', () => { m.box(0, 0.72, q * 0.9, len + 0.06, 1.44, 0.07, L.PLANK, o.tint || OAK); m.box(0, 1.0, q * 0.855, len - 0.12, 0.74, 0.04, L.CLOTH, o.backs); m.box(0, SEAT + 0.02, q * 0.71, len - 0.08, 0.05, 0.3, L.CLOTH, o.backs); });
+      k.solid(...P(0, q * (o.backs ? 0.76 : 0.72)), len / 2, o.backs ? 0.19 : 0.15, yaw, -1, o.backs ? 1.45 : 0.5);
       for (let i = 0, n = Math.floor(len / 0.72); i < n; i++) { const e = (i + 0.5 - n / 2) * 0.74, [sx, sz] = P(e, q * 0.72); k.spot(sx, sz, yaw + (q > 0 ? PI : 0), { sit: SEAT, table: true }); if (rnd() < 0.75) k.mug(e + 0.15, 0.755, q * 0.24); }
     }
   });
@@ -620,20 +623,29 @@ const INNS = {
   atur: { w: 13, d: 10.5, wall: [L.PLASTER, 0xecdfc0], low: [L.ASHLAR, 0xd0bf98], floor: [L.FLAG, 0xb8a684], hearth: [L.ASHLAR, 0xd6c8a8], bar: 0x7a5a3a, boards: 2, tables: 3, arches: true, music: true },
   severen: { w: 13, d: 10.5, wall: [L.PLASTER, 0xeee8da], low: [L.PLANK, 0x54688a], floor: [L.FLAG, 0x9a9a96], hearth: [L.ASHLAR, 0xd8d4c8], bar: 0x6a4a3a, boards: 1, tables: 5, banners: [0x3a5cae, 0xf0e6cc], music: true },
   imre: { w: 13, d: 10.5, wall: [L.PLASTER, 0xc6d2ba], low: [L.PLANK, 0x7a4a34], floor: [L.PLANK, 0xa07c56], hearth: [L.BRICK, 0xa86c54], bar: MAHOGANY, boards: 1, tables: 5, lutes: true, music: true },
-  // round the University: Anker's, the dear ones, the cheap ones, and the one with the sign over the door
+  // Anker's, by the University; the other twelve there are in `inns.js`
   anker: { w: 12.5, d: 10, wall: [L.PLANK, 0xa8764e], low: [L.PLANK, 0x6e4a32], floor: [L.PLANK, 0x8a6a4a], hearth: [L.RUBBLE, 0x948a7c], bar: MAHOGANY, boards: 2, tables: 3, music: true },
-  fine: { w: 15, d: 11, wall: [L.PLASTER, 0xe8dcc4], low: [L.PLANK, 0x5e3426], floor: [L.PLANK, 0x7a4e36], hearth: [L.ASHLAR, 0xd2ccc0], bar: MAHOGANY, boards: 0, tables: 5, wide: 2.4 },
-  plain: { w: 11.5, d: 9.5, wall: [L.PLASTER, 0xd8caa6], low: [L.PLANK, 0x6e5844], floor: [L.PLANK, 0x84684a], hearth: [L.BRICK, 0xa06a54], bar: 0x6e5038, boards: 3, tables: 2 },
-  nosympathy: { w: 11.5, d: 9.5, wall: [L.PLASTER, 0xccc4b0], low: [L.PLANK, 0x4e4a46], floor: [L.FLAG, 0x948e84], hearth: [L.ASHLAR, 0x7a7672], bar: 0x5a4636, boards: 2, tables: 3, candles: true },
   trebon: { w: 13, d: 10.5, wall: [L.PLASTER, 0xe2d6bc], low: [L.PLANK, 0x6a523c], floor: [L.PLANK, 0x86694c], hearth: [L.RUBBLE, 0x7c7872], bar: 0x6a4e36, boards: 2, tables: 4 },
+  ...COLLEGE_ROOMS,
 };
+/* The roads have thirty inns on them. Which of these one is goes by where it stands. */
+const WAYSIDES = [
+  {},
+  { wall: [L.RUBBLE, 0xb8ae9a], low: [L.PLANK, 0x6a5640], hearth: [L.BRICK, 0xa06a54], bar: 0x6a4a34, boards: 2, tables: 1, tall: 3.1, candles: true },
+  { wall: [L.PLANK, 0xa88a64], low: [L.PLANK, 0x5a4636], floor: [L.FLAG, 0x98907f], hearth: [L.RUBBLE, 0x8c8478], bar: 0x8a6a44, boards: 0, tables: 4, wide: 2.8 },
+  { wall: [L.PLASTER, 0xd8b484], low: [L.PLANK, 0x4a6452], floor: [L.PLANK, 0xa8885e], hearth: [L.ASHLAR, 0xc8bca4], bar: MAHOGANY, boards: 1, tables: 2, tall: 3.8, lutes: true },
+];
 export const INN_KINDS = Object.keys(INNS);
 
 export function makeTaproom(kind, seed = 1) {
-  const S = INNS[kind], k = kit(seed), { m } = k, W = S.w / 2, D = S.d / 2, H = 3.5, [wl, wt] = S.wall, [ll, lt] = S.low;
-  const flip = kind === 'wayside' && seed % 2 ? -1 : 1;             // one in two is the other way round
-  const X = x => x * flip;
-  m.quad([-W, 0, D], [W, 0, D], [W, 0, -D], [-W, 0, -D], S.floor[0], S.floor[1], { u0: 0, v0: 0 });
+  const S = kind === 'wayside' ? { ...INNS.wayside, ...WAYSIDES[(seed >> 1) % WAYSIDES.length] } : INNS[kind];
+  const k = kit(seed), { m } = k, W = S.w / 2, D = S.d / 2, H = S.tall || 3.5, [wl, wt] = S.wall, [ll, lt] = S.low;
+  const flip = S.side || (kind === 'wayside' && seed % 2 ? -1 : 1);             // one in two is the other way round
+  const X = x => x * flip, atBack = S.fire === 'back', fx = -W * 0.42;              // `fx` is how far along the end wall a hearth in it goes
+  if (S.tiles) for (let i = 0; i < S.w; i++) for (let j = 0; j < S.d; j++) {
+    const x0 = -W + i, x1 = Math.min(W, x0 + 1), z0 = -D + j, z1 = Math.min(D, z0 + 1);
+    m.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], S.floor[0], S.tiles[i + j & 1], { u0: x0 * 0.7, v0: z0 * 0.7 });
+  } else m.quad([-W, 0, D], [W, 0, D], [W, 0, -D], [-W, 0, -D], S.floor[0], S.floor[1], { u0: 0, v0: 0 });
   /* Four walls, each worked on standing in the room and looking at it. */
   const wall = (x, z, yaw, w, fn) => m.at(x, 0, z, yaw, () => {
     m.quad([-w, 0, 0.03], [w, 0, 0.03], [w, 1.05, 0.03], [-w, 1.05, 0.03], ll, lt, { sh: [0.65, 0.65, 1, 1] });
@@ -650,16 +662,17 @@ export function makeTaproom(kind, seed = 1) {
     if (S.banners) for (const q of [-1, 1]) m.as('trim', () => { m.quad([q * 1.5 - 0.4, 1.35, 0.05], [q * 1.5 + 0.4, 1.35, 0.05], [q * 1.5 + 0.4, 3.0, 0.05], [q * 1.5 - 0.4, 3.0, 0.05], L.CLOTH, S.banners[q > 0 ? 1 : 0]); m.box(q * 1.5, 3.02, 0.06, 0.95, 0.06, 0.06, L.BEAM, DARK); });
     if (S.lutes) for (const x of [-2.2, -0.9, 0.4]) m.as('fine', () => { m.at(x, 2.0, 0.1, 0, () => { m.turned(0, 0, -0.02, [[0.02, 0], [0.13, 0.08], [0.17, 0.2], [0.11, 0.38], [0.03, 0.5]], 12, L.PLANK, k.pick([0x9a6236, 0xb87c48, 0x7a4a2c])); m.box(0, 0.68, 0.05, 0.05, 0.5, 0.04, L.BEAM, 0x4a3020); m.box(0, 0.96, 0.02, 0.08, 0.15, 0.03, L.BEAM, 0x4a3020, { tip: -0.6 }); }); });
     if (S.arches) for (const x of [-3.0, 0]) m.as('trim', () => { m.box(x, 2.1, 0.02, 1.2, 1.4, 0.06, L.ASHLAR, 0xd6c8a8, { skip: 'b' }); m.box(x, 2.05, 0.05, 0.95, 1.2, 0.05, L.PLASTER, 0x9a4a38, { skip: 'b' }); m.box(x, 2.05, 0.08, 0.42, 0.42, 0.03, L.PLASTER, 0xe2c078, { skip: 'b', lean: PI / 4 }); });
-    k.sconce(X(-0.4 - W * 0.05), 1.95, 0.02);
+    if (atBack) { m.at(X(fx), 0, 0, 0, fire); k.sconce(X(W * 0.1), 1.95, 0.02); } else k.sconce(X(-0.4 - W * 0.05), 1.95, 0.02);
   });
-  wall(-W, 0, PI / 2, D, () => { if (flip < 0) barWall(); else fire(); });
-  wall(W, 0, -PI / 2, D, () => { if (flip < 0) fire(); else barWall(); });
+  const far = () => { if (!atBack) return fire(); for (const q of [-1, 0, 1]) if (q || !S.fit || kind === 'holly') k.window(q * D * 0.56, 1.25, 1.3, 1.2); };
+  wall(-W, 0, PI / 2, D, () => { if (flip < 0) barWall(); else far(); });
+  wall(W, 0, -PI / 2, D, () => { if (flip < 0) far(); else barWall(); });
   function fire() {
     k.hearth(S.wide || 2.3, 1.35, ...S.hearth, { ceiling: H, mantel: S.bar });
     const o = (S.wide || 2.3) / 2;
     m.as('fine', () => { for (const x of [-0.7, -0.3, 0.55]) m.turned(x, 1.93, 0.45, [[0.05, 0], [0.07, 0.1], [0.04, 0.2], [0.05, 0.24]], 8, L.PLASTER, k.pick([0x9a6a4a, 0x6a7a80, 0xc8b890])); });
     k.candle(0.1, 1.935, 0.45, 0.16);
-    for (const q of [-1, 1]) k.window(q * (o + 1.35), 1.25, 1.1, 1.15);
+    if (!atBack) for (const q of [-1, 1]) k.window(q * (o + 1.35), 1.25, 1.1, 1.15);
   }
   function barWall() {
     k.shelves(4.6, 1.35, 3);
@@ -668,8 +681,10 @@ export function makeTaproom(kind, seed = 1) {
        has never said what it is for. */
     if (S.board) m.as('trim', () => { m.box(0, 2.95, 0.06, 1.7, 0.3, 0.07, L.PLANK, 0x2a1814, { skip: 'b' }); for (const q of [-1, 1]) m.box(q * 0.5, 2.95, 0.13, 0.04, 0.12, 0.1, L.IRON, BRASS); });
   }
-  const hx = X(-W + 0.4); k.solid(hx, 0, 0.42, (S.wide || 2.3) / 2 + 0.05, 0, -1, 9);
-  k.post(X(-W + 1.15), 0, 0.3, -1, 0.3);
+  if (atBack) { k.solid(X(fx), -D + 0.4, (S.wide || 2.3) / 2 + 0.05, 0.42, 0, -1, 9); k.post(X(fx), -D + 1.15, 0.3, -1, 0.3); } else {
+    k.solid(X(-W + 0.4), 0, 0.42, (S.wide || 2.3) / 2 + 0.05, 0, -1, 9);
+    k.post(X(-W + 1.15), 0, 0.3, -1, 0.3);
+  }
   k.solid(X(W - 0.42), 0, 0.42, 2.4, 0, -1, 9);
 
   /* The bar: a counter out from the wall, and room behind it. */
@@ -696,27 +711,44 @@ export function makeTaproom(kind, seed = 1) {
     if (x > bx - 1.7 || (Math.abs(z) < 1.3 && x < -W + 3) || (z > D - 3.0 && Math.abs(x) < 1.7) || (z < -D + 2 && x > W - 5.6)) continue;
     free.push([x, z]);
   }
-  const stage = S.music || S.teller ? [-W + 1.35, D - 1.35] : null;
+  const stage = S.spot || (S.music || S.teller ? [-W + 1.35, D - 1.35] : null);
   let boards = S.boards, tables = S.tables;
-  for (const [x, z] of free) {
+  const boardsAt = (x, z, r) => { m.as('trim', () => m.turned(X(x), 0, z, [[r, 0], [r, 0.16]], 18, L.PLANK, S.bar, { lid: L.PLANK, lidTint: 0xa88460 })); k.discs.push({ x: X(x), z, r, y: 0.16 }); };
+  if (S.fit) {
+    /* A house with a room of its own says where everything goes. */
+    for (const [what, x, z, a, b] of S.seats) {
+      if (what === 'table') k.table(X(x), z, 0, a, b, undefined, { cask: S.cask, cloth: S.rich && S.cloth, tint: S.bar, stool: S.bar });
+      else k.board(X(x), z, a, b, { tint: S.bar, backs: what === 'booth' && (S.cloth || 0x7a5a3a) });
+    }
+    const [bx0, bz0, by0] = flip < 0 ? [W, 0, -PI / 2] : [-W, 0, PI / 2];
+    S.fit(k, { S, W, D, H, X, fx: X(fx), back: fn => m.at(0, 0, -D, 0, fn), left: fn => m.at(bx0, 0, bz0, by0, fn), stage: boardsAt });
+  } else for (const [x, z] of free) {
     if (stage && Math.hypot(x - stage[0], z - stage[1]) < 2.1) continue;
     const jx = X(x + (k.rnd() - 0.5) * 0.3), jz = z + (k.rnd() - 0.5) * 0.3;
     if (boards > 0 && Math.abs(z) > 1) { boards--; k.board(jx, jz, (k.rnd() - 0.5) * 0.12, 1.9); } else if (tables-- > 0) k.table(jx, jz, 0, 0.48, 2 + ((k.rnd() * 3) | 0));
   }
-  if (stage) { m.as('trim', () => m.turned(X(stage[0]), 0, stage[1], [[1.05, 0], [1.05, 0.16]], 18, L.PLANK, S.bar, { lid: L.PLANK, lidTint: 0xa88460 })); k.discs.push({ x: X(stage[0]), z: stage[1], r: 1.05, y: 0.16 }); k.stool(X(stage[0]), stage[1], 0.16); }
-  if (S.candles) for (const [x, z] of [[-1.5, 0], [2, 1.5]]) k.wheel(X(x), 2.55, z, 0.55, 8, H);
+  if (stage) { boardsAt(...stage, 1.05); k.stool(X(stage[0]), stage[1], 0.16); }
+  if (S.hang) for (const [what, x, ...rest] of S.hang) hangs(k, [what, X(x), ...rest], H);
+  else if (S.candles) for (const [x, z] of [[-1.5, 0], [2, 1.5]]) k.wheel(X(x), 2.55, z, 0.55, 8, H);
   else k.wheel(X(-0.4), 2.6, 0.2, 0.6, 6, H);
   for (let i = 0; i < 3; i++) { k.barrel(X(W - 0.5), 0, D - 0.5 - i * 0.68, 0.3, 0.85); k.post(X(W - 0.5), D - 0.5 - i * 0.68, 0.32, -1, 0.9); }
 
   // the ceiling and what holds it up
-  m.quad([W, H, D], [-W, H, D], [-W, H, -D], [W, H, -D], L.PLANK, 0x7a604a, { sh: 0.75 });
-  m.as('trim', () => { for (let i = 0; i < 6; i++) m.box(0, H - 0.13, -D + (i + 0.5) * S.d / 6, S.w, 0.24, 0.2, L.BEAM, DARK, { skip: 'ulr' }); m.box(X(-W * 0.12), H - 0.32, 0, 0.26, 0.28, S.d, L.BEAM, DARK, { skip: 'fb' }); });
-  for (const z of [-D * 0.42, D * 0.42]) { const x = X(-W * 0.12); m.as('trim', () => { m.box(x, H / 2, z, 0.22, H, 0.22, L.BEAM, DARK, { skip: 'ud' }); }); k.solid(x, z, 0.13, 0.13); }
+  if (S.roof === 'staves') {
+    /* Half a barrel, end to end: staves, and the hoops round them. */
+    const n = 11, lo = 2.25, P = (i, z) => { const a = PI * i / n; return [Math.cos(a) * W, lo + Math.sin(a) * (H - lo), z]; };
+    for (let i = 0; i < n; i++) {
+      k.wall(P(i, -D), P(i, D), P(i + 1, D), P(i + 1, -D), L.PLANK, i & 1 ? 0xa8845c : 0x96744e, { turn: true, sh: 0.8 });
+      m.as('trim', () => { for (let j = 0; j < 4; j++) { const z = -D + (j + 0.5) * S.d / 4, c = (q, w) => { const [x, y] = P(q, 0); return [x * 0.985, y - 0.05, z + w]; }; m.quad(c(i, -0.12), c(i, 0.12), c(i + 1, 0.12), c(i + 1, -0.12), L.IRON, 0x5c5e62); } });
+    }
+  } else m.quad([W, H, D], [-W, H, D], [-W, H, -D], [W, H, -D], L.PLANK, 0x7a604a, { sh: 0.75 });
+  if (S.beams !== false) m.as('trim', () => { for (let i = 0; i < 6; i++) m.box(0, H - 0.13, -D + (i + 0.5) * S.d / 6, S.w, 0.24, 0.2, L.BEAM, DARK, { skip: 'ulr' }); m.box(X(-W * 0.12), H - 0.32, 0, 0.26, 0.28, S.d, L.BEAM, DARK, { skip: 'fb' }); });
+  if (S.posts !== false) for (const z of [-D * 0.42, D * 0.42]) { const x = X(-W * 0.12); m.as('trim', () => { m.box(x, H / 2, z, 0.22, H, 0.22, L.BEAM, DARK, { skip: 'ud' }); }); k.solid(x, z, 0.13, 0.13); }
 
-  k.light(X(-W + 1.3), 1.0, 0, 1.6, 9, 0xff8a3c); k.light(X(-0.4), 2.4, 0.2, 0.85, 11, 0xffb878);
+  k.light(atBack ? X(fx) : X(-W + 1.3), 1.0, atBack ? -D + 1.3 : 0, 1.6, 9, 0xff8a3c); k.light(X(-0.4), 2.4, 0.2, 0.85, 11, 0xffb878);
   k.light(X(bx + 0.9), 2.5, 0, 0.8, 9, 0xffb878); k.light(X(-W * 0.4), 2.4, D - 1.4, 0.45, 8, 0xffb878); k.light(X(W * 0.3), 2.4, -D + 1.6, 0.45, 8, 0xffb878);
   return finish(k, {
-    kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - 1.7, PI], out: [0, D - 0.5], see: null, few: !!S.few,
+    kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - 1.7, PI], out: [0, D - 0.5], see: null, few: !!S.few, rich: !!S.rich, plays: S.plays,
     stage: stage && { x: X(stage[0]), y: 0.16, z: stage[1], yaw: X(1) * 2.4, sit: SEAT, players: S.teller ? 'teller' : 'house' }, bar: [X(bx + 0.72), 0, X(-1) * PI / 2],
     amb: [0xd8b8a0, 0.30], key: [0xffdcb0, 0.10, [3, 12, 5]], fog: [0x160e08, 14, 44],
   });

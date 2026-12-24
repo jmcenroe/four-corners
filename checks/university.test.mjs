@@ -103,6 +103,11 @@ test('the game knows every trade and every taproom', () => {
   }
 });
 
+test('no inn is too far from the middle for its door to work', () => {
+  const far = +source('indoors.js').match(/userData\.venues \|\| Math\.hypot\(.*?\) > (\d+)\)/)[1];
+  for (const v of plan.venues) assert.ok(Math.hypot(v.x, v.z) + 8 < far, `${v.name} is ${Math.hypot(v.x, v.z).toFixed(0)} m out`);
+});
+
 test('the Archives have four walls', async () => {
   const { Mason } = await import('../masonry.js'), { makeUniversity } = await import('../props.js'), { box } = Mason.prototype;
   const laid = [];

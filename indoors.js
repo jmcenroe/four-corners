@@ -84,19 +84,24 @@ const HOSTS = {
   severen: { who: 'THE KEEPER OF THE UNDER STAIR', hi: 'Up the stair they drink wine and say nothing. Down here it is the other way about. What will you have?' },
   imre: { who: 'THE KEEPER OF THE SPARE STRING', hi: 'If you play, there is a corner. If you do not, there is a bar. What will it be?' },
   anker: { who: 'ANKER', hi: 'Mind the step, mind the lute, and wipe your feet if you came in by the door. What will it be?' },
-  fine: { who: 'THE INNKEEPER', hi: 'Good evening. The sheets are clean, the wine is Vintish, and the students are upstairs being quiet, for what they pay. What may I bring you?' },
-  plain: { who: 'THE KEEPER', hi: 'Beer is a drab, soup is whatever is in it. Sit by anybody who is awake. What will you have?' },
+  horse: { who: 'CAVERIN', hi: 'Welcome to the best house this side of the river. I say so because it is mine, and because it is true. What can I offer you?' },
+  pony: { who: 'THE KEEPER OF THE GOLDEN PONY', hi: 'It is gilt, not gold. I tell everybody that on the first night, and it saves the saws. What may I bring you?' },
+  hart: { who: 'THE KEEPER OF THE WHITE HART', hi: 'Good evening. He was white when he was alive as well, or so I was told by the man who sold him to me. What will you have?' },
+  crown: { who: "THE KEEPER OF THE QUEEN'S CROWN", hi: 'The big chair is kept for the queen. She has not been in yet. You may sit anywhere else. What may I bring you?' },
+  oak: { who: 'THE KEEPER OF THE ROYAL OAK', hi: 'Mind the roots. The tree was here first, and it does not let us forget it. In the autumn there are leaves in the soup. What will you have?' },
+  holly: { who: 'THE KEEPER OF THE HOLLYBUSH', hi: 'Sit by the window, it is the best of the day. Do not lean on anything green. What may I bring you?' },
+  shepherd: { who: "THE KEEPER OF THE SHEPHERD'S REST", hi: 'Shut the door after you, there are people asleep by the fire. Some of them have paid. What will it be?' },
+  boar: { who: "THE KEEPER OF THE BOAR'S HEAD", hi: 'There is pork. There is also pork with an apple. Push in anywhere there is bench. What are you drinking?' },
+  dog: { who: 'THE KEEPER OF THE DOG IN THE WALL', hi: 'Rub his nose on your way by, everybody does before admissions. I never heard that it helped. What are you having?' },
+  staves: { who: 'THE KEEPER OF THE STAVES', hi: 'My father was a cooper, and he only knew how to build the one thing. What can I draw you?' },
+  tabard: { who: 'THE KEEPER OF THE TABARD', hi: 'Every coat on that wall was left for a bill. Yours would look well by the door. What will you have?' },
   nosympathy: { who: 'THE KEEPER OF THE COLD CANDLE', hi: 'You read the sign. Beer goes from the jug to the cup by way of my hand, and in no other way whatever. What are you having?' },
   trebon: { who: 'THE INNKEEPER AT TREBON', hi: 'If you are buying, sit. If you are asking about the farm, there is the door. What will you have?' },
   newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out in the yard, and would tell you to help yourself.' },
   eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
   playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
 };
-/* A house that shares its kind of room with others may still have its own host. */
-const HOST_OF = {
-  'THE HORSE AND FOUR': { who: 'CAVERIN', hi: 'Welcome to the best house this side of the river. I say so because it is mine, and because it is true. What can I offer you?' },
-};
-const hostOf = v => HOST_OF[v.name] || HOSTS[v.kind];
+const hostOf = v => HOSTS[v.kind];
 /* People inside with a name. The same shape as `NAMED` in game.js, which
    takes these in as well. */
 export const INSIDE = {
@@ -200,7 +205,7 @@ export const Indoors = {
     const p = this.p;
     let at = null;
     for (const node of this.propNodes.values()) {
-      if (!node.obj.userData.venues || Math.hypot(node.poi.x - p.x, node.poi.z - p.z) > 90) continue;
+      if (!node.obj.userData.venues || Math.hypot(node.poi.x - p.x, node.poi.z - p.z) > 130) continue;
       this.eachVenue(node, (v, x, z) => {
         const dx = p.x - x, dz = p.z - z, out = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw), across = Math.abs(dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw));
         // in front of it, and not on a roof over it
@@ -248,7 +253,7 @@ export const Indoors = {
     this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
     this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
     this.moodIndoors(true);
-    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', fine: 'CLEAN SHEETS, AND A PRICE FOR THEM', plain: 'FULL OF STUDENTS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
+    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', horse: 'THE BEST THIS SIDE OF THE RIVER', pony: 'IT IS NOT REAL GOLD', hart: 'WHITE STONE, AND A FIDDLE', crown: 'ONE CHAIR IS KEPT', oak: 'THE TREE WAS HERE FIRST', holly: 'GREEN ALL WINTER', shepherd: 'SOMEBODY IS ASLEEP', boar: 'PORK, AND PORK', dog: 'RUB HIS NOSE, FOR LUCK', staves: 'THE INSIDE OF A BARREL', tabard: 'COATS LEFT FOR BILLS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
   },
 
   /** A jot at the door of the Eolian, once a day. Nobody is turned away for
@@ -349,7 +354,7 @@ export const Indoors = {
     const s = this.spots.shift();
     if (!s) return;
     const own = Math.random(), look = (Math.random() * 5) | 0;
-    const obj = s.build ? s.build() : own < (kind === 'eolian' ? 0.35 : kind === 'playhouse' ? 0.2 : 0.05) ? makeNoble(look, true) : makeTraveller(look, false, true);
+    const obj = s.build ? s.build() : own < (kind === 'eolian' ? 0.35 : kind === 'playhouse' ? 0.2 : u.rich ? 0.35 : 0.05) ? makeNoble(look, true) : makeTraveller(look, false, true);
     addOutline(obj, 0.024);
     this.delveScene.add(obj);
     const rec = {
@@ -375,7 +380,7 @@ export const Indoors = {
     } else if (kind === 'playhouse') {
       out.push({ x: -1, z: S.from[1], y: S.y, yaw: 0, build: () => makeNoble(0), more: { ...still, actor: 0 } }, { x: 1, z: S.from[1], y: S.y, yaw: 0, build: () => makeTraveller(4), more: { ...still, actor: 1 } });
     } else if (S && S.players === 'teller') out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: makeSkarpi, more: { ...still, named: 'skarpi', table: false } });
-    else if (S) out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: () => makeTraveller(kind === 'atur' ? 0 : 1, false, true), plays: kind === 'severen' ? 'flute' : kind === 'hill' ? 'fiddle' : 'lute', more: { ...still, named: 'houseplayer', band: true } });
+    else if (S) out.push({ x: S.x, z: S.z, y: S.y, yaw: S.yaw, sit: S.sit, build: () => makeTraveller(kind === 'atur' ? 0 : 1, false, true), plays: u.plays || (kind === 'severen' ? 'flute' : kind === 'hill' ? 'fiddle' : 'lute'), more: { ...still, named: 'houseplayer', band: true } });
     return out;
   },
 

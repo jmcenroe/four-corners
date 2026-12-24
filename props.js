@@ -493,12 +493,18 @@ export function makeUniversity(tall, way = 0) {
     mesh(porch, new THREE.BoxGeometry(2.4, 7.2 + FOOTING, 9), stone, s * 3.9, 3.6 - FOOTING / 2, PORCH - 4.5);
     mesh(porch, new THREE.BoxGeometry(1.1, 6 + FOOTING, 0.9), pale, s * 3.1, 3 - FOOTING / 2, PORCH + 0.2);
   }
-  // black behind the doors, for when they stand open
-  for (const [w, h, y, z, tip] of [[5.4, 5.4, 2.7, PORCH - 4, 0], [5.4, 4, 5.38, PORCH - 2.4, PI / 2], [5.4, 4, 0.02, PORCH - 2.4, -PI / 2]]) {
-    const m = mesh(porch, new THREE.PlaneGeometry(w, h), glow(0x07070a), 0, y, z);
+  /* The great doors stand open by day and night, and what shows through them
+     is the porch room: bare stone, red light, and a pair of ordinary doors. */
+  const dim = toon(0x7a6660), oak = toon(0x6a4430), pit = glow(0x0c0808);
+  for (const [w, h, x, y, z, tip, mat] of [
+    [5.4, 5.4, 0, 2.7, PORCH - 4, 0, dim], [5.4, 4, 0, 5.38, PORCH - 2.4, PI / 2, dark], [5.4, 4, 0, 0.17, PORCH - 2.4, -PI / 2, dim],
+    [2.5, 3.1, 0, 1.7, PORCH - 3.97, 0, pit], [1.1, 2.9, -0.58, 1.6, PORCH - 3.95, 0, oak], [1.1, 2.9, 0.58, 1.6, PORCH - 3.95, 0, oak],
+  ]) {
+    const m = mesh(porch, new THREE.PlaneGeometry(w, h), mat, x, y, z);
     m.rotation.x = tip; m.castShadow = false;
   }
   const entry = new Doors(porch, { x: 0, z: PORCH - 0.45, w: 5.28, h: 5.4, thick: 0.3, pace: 1.3, label: 'STONE', leaf: stoneLeaf });
+  entry.put(1, 1);
   const motto = carved('VORFELAN  RHINATA  MORIE', 6.9, 0.86, 74);
   motto.position.set(0, 6, PORCH + 0.76);
   porch.add(motto);
@@ -515,7 +521,7 @@ export function makeUniversity(tall, way = 0) {
       mesh(porch, new THREE.BoxGeometry(0.025, 0.56, 0.025), brass, s * 3.1 + Math.sin(a) * 0.2, 4.2, PORCH + 0.95 + Math.cos(a) * 0.2);
     }
   }
-  porch.add(lampGlass([-1, 1].map(s => [s * 3.1, 4.2, PORCH + 0.95, 0.18])));
+  porch.add(lampGlass([...[-1, 1].map(s => [s * 3.1, 4.2, PORCH + 0.95, 0.18]), ...[-1, 1].map(s => [s * 1.7, 2.7, PORCH - 3.8, 0.14])]));
   const night = new THREE.PointLight(0xff8458, 1.6, 22, 1.6);
   night.position.set(0, 4.2, PORCH + 2.2);
   porch.add(night);
@@ -527,7 +533,7 @@ export function makeUniversity(tall, way = 0) {
   const yard = courtyard(g, way + COURT.turn, stone, slate, pale);
   blockers.push(...yard.blockers);
 
-  g.userData = { blockers, rounds: yard.rounds, grate: yard.grate, night, entry, doors: out(0, PORCH + 1.4), collide: 0 };
+  g.userData = { blockers, rounds: yard.rounds, grate: yard.grate, night, doors: out(0, PORCH + 1.4), collide: 0 };
   return g;
 }
 
