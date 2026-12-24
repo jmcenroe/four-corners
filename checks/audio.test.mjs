@@ -72,6 +72,17 @@ test('a score wanted at once waits for its players, and loses none of its beginn
   assert.equal(s.mood, 'archives'); assert.equal(s.bar, 1); assert.ok(heard.length > 0);
 });
 
+test('every score begins again when it is over', () => {
+  for (const k of Object.keys(SCORES)) {
+    const n = compile(SCORES[k]).length, { s, heard } = listening();
+    s.setMood(k, true);
+    for (let i = 0; i < n; i++) s._nextBar();
+    heard.length = 0;
+    for (let i = 0; i < 4; i++) s._nextBar();
+    assert.equal(s.mood, k); assert.ok(heard.length > 0, k + ' stops');
+  }
+});
+
 test('every part of every score adds up, and is in reach of whoever plays it', () => {
   const REACH = { violins: [55, 100], seconds: [55, 91], violas: [48, 84], celli: [36, 76], cello: [36, 76], basses: [28, 55], flute: [60, 96], oboe: [58, 91], clarinet: [50, 91], bassoon: [34, 70], horns: [41, 77], trumpets: [54, 82], fiddle: [55, 100], choir: [43, 69], choirO: [43, 69], cantor: [45, 67], cantorO: [45, 67], lute: [38, 84], timpani: [38, 57] };
   for (const [k, piece] of Object.entries(SCORES)) {

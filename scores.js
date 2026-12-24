@@ -87,15 +87,20 @@ const WAYS = {
   }).flat(),
 };
 
+/* It is played while he does something else, so nobody gets very loud. The swells
+   written in a piece are kept, at under half their size, and the last bars slow
+   down by half as much as they say: it is about to begin again. */
+const under = d => 0.44 + (d - 0.5) * 0.4;
+
 /** The whole piece as bars: { secs, notes: [who, midi, start, length, loud, to],
     from: the first bar of its section }. */
 export function compile(piece) {
   const bars = [], beats = piece.beats;
   for (const s of piece.form) {
-    const chords = readChords(s.chords, beats), n = chords.length, from = s.dyn[0], to = s.dyn[1] ?? from;
+    const chords = readChords(s.chords, beats), n = chords.length, from = under(s.dyn[0]), to = under(s.dyn[1] ?? s.dyn[0]), slow = s === piece.form.at(-1) && s.slow ? (1 + s.slow) / 2 : s.slow;
     const first = bars.length, lines = s.parts.map(p => p.line ? readLine(p.line) : null), carried = s.parts.map(() => ({}));
     for (let b = 0; b < n; b++) {
-      const easing = s.slow ? 1 + (s.slow - 1) * Math.max(0, (b - n + 4) / 3) : 1, beat = 60 / (piece.bpm * (s.tempo || 1) * easing), notes = [];
+      const easing = slow ? 1 + (slow - 1) * Math.max(0, (b - n + 4) / 3) : 1, beat = 60 / (piece.bpm * (s.tempo || 1) * easing), notes = [];
       const loud = x => from + (to - from) * (b + x / beats) / n;
       s.parts.forEach((p, i) => {
         if (b < (p.in || 0) || b >= (p.out || n)) return;
