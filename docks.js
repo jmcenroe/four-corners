@@ -41,8 +41,9 @@ export function deckAt(x, z) {
 const OAK = 0x7d6046, GREY = 0x8a7c6a, TAR = 0x4a3c30, DARK = 0x5a4836, IRON = 0x4a4c50, ROPE = 0xb09a70, CANVAS = 0xd8ccb0, STONE = 0xa39c8c, WEED = 0x5c6650;
 
 /* One turn of the derrick: up out of the barge, round, down onto the quay, and
-   back empty. Said as seconds, so the gang and the load agree. */
-const HAUL = 2.3, PULLS = 8, UP = HAUL * PULLS, TURN = 5, DOWN = 6, WAIT = 4;
+   back empty. Said as seconds, so the gang and the load agree. A heave is one
+   bar of the hauling song, which goes at 100 beats a minute. */
+const HAUL = 2.4, PULLS = 8, UP = HAUL * PULLS, TURN = 5, DOWN = 6, WAIT = 4;
 const ROUND = UP + TURN + DOWN + WAIT + DOWN * 0.7 + TURN + DOWN * 0.8;
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 /** Where it is at time `t`: how far round, how high the load hangs, whether
