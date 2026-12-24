@@ -559,6 +559,7 @@ const FOLK_LINES = {
     'If a crate is marked for the Church, we set it down gently. If it is marked for a baron, we do not.',
     'There are boys asleep in half the empty boxes on this quay. You learn to knock.',
     'Up the hill they say they can smell us. Good. They can smell their dinner coming.',
+    'There is an old man in the Half-Mast, up behind the harbour office, who tells stories. Sixth bell, more or less. Go in behind the children.',
   ],
   tally: [
     'Forty in, thirty-nine out. It is always thirty-nine. I would like to meet the fortieth.',
@@ -703,6 +704,7 @@ const BUMP_LINES = {
   tally: ['Thirty-seven, thirty- now look.', 'You have made me lose my place.'],
   foreman: ['Off the rope side, you!', 'Not there. Nobody stands there twice.'],
   fishwife: ['Mind the table! That is a day\'s catch.', 'Push the fish about, not me.'],
+  child: ['Ow! That is my hand.', 'There is no room. Look. No room.', 'Sit down, then!'],
   shipmaster: ['Steady, now. You are not at sea yet.', 'My deck, my elbows.'],
   trebonfolk: [
     'Watch it. We are none of us at our best.',
@@ -5035,6 +5037,7 @@ export class Game {
   folkName(rec) {
     if (rec.named) return NAMED_BY_KEY[rec.named].name;
     if (rec.trade) return SHOPS[rec.trade].who;
+    if (rec.person === 'child') return 'A CHILD';
     if (rec.room) return rec.sit ? 'SOMEBODY AT A TABLE' : 'SOMEBODY AT THE RAIL';
     return ({
       bast: 'BAST',

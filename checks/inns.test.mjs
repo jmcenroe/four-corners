@@ -68,3 +68,20 @@ test('every inn round the University has a room and a host of its own', () => {
   assert.equal(looks.size, kinds.length, 'two rooms are laid out alike');
   assert.equal(said.size, kinds.length, 'two hosts say the same');
 });
+
+test('the Half-Mast has room at Skarpi\'s feet, and a way in to him past the children', () => {
+  for (const seed of [1, 2, 3]) {
+    const u = makeTaproom('dock', seed).userData, { tale: T } = u;
+    assert.equal(T.circle.length, 20);
+    const kids = T.circle.map(([x, z]) => [x, z, 0.24, 0, 0, 1]);
+    for (const [i, [x, z, yaw]] of T.circle.entries()) {
+      for (const [a, b, r] of u.rounds) assert.ok(Math.hypot(x - a, z - b) > r + 0.22, 'a child sat in the furniture');
+      for (const s of u.spots) assert.ok(Math.hypot(x - s.x, z - s.z) > 0.7, 'a child under a table');
+      for (const [a, b] of T.circle.slice(i + 1)) assert.ok(Math.hypot(x - a, z - b) > 0.42, 'two children in one place');
+      assert.ok(Math.sin(yaw) * (T.x - x) + Math.cos(yaw) * (T.z - z) > 1, 'a child with his back to him');
+    }
+    const to = reach({ ...u, rounds: [...u.rounds, ...kids] });
+    assert.ok(to(T.x, T.z, 1.6), 'nobody can get near enough to ask him');
+    assert.ok(to(u.bar[0] - 1.4, u.bar[1], 1.0) && to(...u.out, 1.0));
+  }
+});

@@ -258,7 +258,7 @@ it playable on a phone.
   rectangle (`townEdge`) rather than a circle.
 - **Tarbean has no city wall and no gates.** J: it looked like a castle, and
   Waterside is part of the poorer end of town, not walled off from it. Hillside
-  has a low garden wall with gaps for the lanes; Waterside has nothing.
+  has a garden wall, 2.1 m (J asked for it a bit higher), with gaps for the lanes; Waterside has nothing.
   Atur keeps its walls. `waterside` in `docks.js` walks houses down both sides of
   `LANES`, in the town's plan, after everything else in the town is laid; move a lane and they follow.
   `watersideFloor` paves it as far as the backs of the warehouses, where the docks' own floor begins.
@@ -278,6 +278,12 @@ it playable on a phone.
 - **The derrick and its gang keep one clock.** `derrickAt(t)` says where the load is
   and how far through the heave the men are; `workDocks` runs it only while there
   is a gang to pull. `haul` in `motion.js` puts their hands on the rope.
+- **Skarpi sits in the Half-Mast as the book has him**, J's word: chapters 26 to 28.
+  The tavern takes the house behind the harbour office. No stage: a tall stool at the
+  bar, and the floor before him kept clear for twenty children (`tale` in `rooms.js`).
+  They come at sixth bell, more or less (`taleHour`), and go home when the day's story
+  is told (`runTale`). His cup stands upside down when it is empty. He tells it
+  whether or not there is a coin; a coin gets a greystone on the map as well.
 - **`docks: true` in `TOWNS` keeps people only near you**, as in a wide town, going
   between the haunts of the town and of its docks. `dryAt` keeps everybody out of
   the water.

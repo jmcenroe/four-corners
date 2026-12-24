@@ -27,7 +27,7 @@ import { DOCKS, landAt, SHEER, flightEnds } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
 import { havenPlan } from './haven.js';
-import { docksPlan, waterside, watersideFloor } from './docks.js';
+import { docksPlan, fromQuay, waterside, watersideFloor } from './docks.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -1781,10 +1781,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         block(x, z, 0.44, 0.44, 0, at(x, z) - 1, at(x, z) + h);
         if (lit) light(x, at(x, z) + h - 0.3, z + 1, 1.3, 20);
       };
-      const low = (ax, az, bx, bz) => { cityWall(ax, az, bx, bz, 1.55, 0.5, L.RUBBLE, 0xb4a992, { cope: true, batter: 0.1 }); for (const [x, z] of [[ax, az], [bx, bz]]) post(x, z, 1.9); };
+      const low = (ax, az, bx, bz) => { cityWall(ax, az, bx, bz, 2.1, 0.5, L.RUBBLE, 0xb4a992, { cope: true, batter: 0.1 }); for (const [x, z] of [[ax, az], [bx, bz]]) post(x, z, 2.55); };
       for (const q of [-1, 1]) {
         low(q * 7.6, d2, q * 20.6, d2); low(q * 25.6, d2, q * 38.8, d2); low(q * 44, d2, q * w2, d2);
-        low(q * w2, d2, q * w2, 31.4); post(q * 5.4, d2 + 0.4, 2.7, true);
+        low(q * w2, d2, q * w2, 31.4); post(q * 5.4, d2 + 0.4, 3.2, true);
       }
       haunts.push([0, 50], [0, 36], [0, 18], [0, 2], [0, -16], [0, -34], [0, -48], [23, 1], [-23, 1], [36, -1], [-36, 1], [23, 28.5], [-23, 28.5], [23, -28.5], [-23, -28.5], [41, -28.5], [-41, 28.5], [41.4, 12], [-41.4, 12], [41.4, -14]);
       waterside({ at, house, some, span, pick, lamp, washing, clutter, blockers, fits, clear, haunts, styles: STYLES, beach: site ? DOCKS.top - 0.6 - site.y : -99 });
@@ -1792,7 +1792,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
     if (site && site.name === 'ATUR') tavern(-9, 13, 'atur', 'THE THIRD BELL', [0x7a3a2c, 0xe2c078, [[0, 0.05, 0.34, 0.3], [0, -0.14, 0.48, 0.08], [0, -0.23, 0.1, 0.1], [0, 0.25, 0.1, 0.1]]]);
     else {
-      tavern(-10, -36, 'dock', 'THE HALF-MAST', [0x4a5a62, 0xe6dcc0, [[0, 0, 0.06, 0.68], [0.17, -0.06, 0.28, 0.2]]]);
+      // one row back from the quay, behind the harbour office
+      tavern(...fromQuay(4, -36), 'dock', 'THE HALF-MAST', [0x4a5a62, 0xe6dcc0, [[0, 0, 0.06, 0.68], [0.17, -0.06, 0.28, 0.2]]]);
       tavern(10, 34, 'hill', 'THE TALLOW WICK', [0x8a6a34, 0xf4e6c0, [[0, -0.12, 0.16, 0.46], [0, 0.2, 0.08, 0.16]]]);
     }
 

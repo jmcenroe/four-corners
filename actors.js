@@ -576,13 +576,59 @@ export function makeStanchion() {
   });
 }
 
-/** Skarpi: old, white-bearded and brown as a boot, on a stool with a drink. */
+/** Skarpi: old, thin, white-haired and bearded and brown as a boot. */
 export function makeSkarpi() {
   return enemyBody(0x5d5a52, {
-    ...FOLK_FRAME, height: 1.64, waist: 0.160, chest: 0.182, skirt: 0.40, skinTone: 0xa8714c, eyeIris: 0x5f8fc0,
+    ...FOLK_FRAME, height: 1.64, waist: 0.136, chest: 0.166, shoulderX: 0.174, armR: 0.052, legR: 0.076, neckR: 0.050, skirt: 0.40, skinTone: 0xa8714c, eyeIris: 0x5f8fc0,
     hair: 0xe8e4da, hairStyle: 'short', beard: 0xf0ece2, beardLong: true, browColor: 0xe8e4da,
     sleeve: 0x8a8272, pants: 0x4a463e, belt: 0x3a2a1c, boot: 0x33281e, trim: 0x8a8272,
   });
+}
+
+/** Whoever minds the Half-Mast: bald, broad and aproned. */
+export function makeBarkeep() {
+  return enemyBody(0x8a7a62, {
+    ...FOLK_FRAME, height: 1.66, waist: 0.200, chest: 0.206, shoulderX: 0.200, armR: 0.070, skinTone: 0xd29a78, eyeIris: 0x3a2d22, hair: 0x4a3a2c, hairStyle: 'bald', browColor: 0x4a3a2c,
+    pants: 0x3c362e, belt: 0xb8b09c, boot: 0x2c221a, trim: 0x8a7a62, sleeve: 0xd29a78, cuff: 0xd29a78,
+    // the apron: a bib, and a skirt that hangs to the knee
+    extra: y => {
+      const T = FOLK_FRAME.torso, C = 0xc8c0ac, W = [['hips', 0.4], ['spine', 0.6]];
+      const sheet = (w, half, rows) => ({ w, grid: { cols: 7, rows: 3, closed: false, at: (u, v) => { const a = (0.5 - u) * 2 * half, [h, rx, rz] = rows(v); return [Math.sin(a) * rx, h, Math.cos(a) * rz, C]; } } });
+      return [
+        sheet([['spine', 0.45], ['chest', 0.55]], 0.75, v => [y.yHips + T * lerp(0.80, 0.14, v), 0.222, 0.182]),
+        sheet(W, 1.15, v => [y.yHips + T * lerp(0.16, -0.62, v), lerp(0.222, 0.246, v), lerp(0.182, 0.222, v)]),
+      ];
+    },
+  });
+}
+
+/* A child of eight or so. `scale` on the object makes them older or younger. */
+const CHILD_FRAME = {
+  hipY: 0.58, torso: 0.37, neckLen: 0.135, headR: 0.126, waist: 0.112, chest: 0.128, neckR: 0.040,
+  shoulderX: 0.128, upper: 0.19, fore: 0.18, armR: 0.042, stance: 0.066, thigh: 0.29, shin: 0.26, legR: 0.060, head: 'human', ink: 0.018,
+};
+/* coat, skin, hair, long hair, how far the coat hangs, legs, shoes (none if 0) */
+const CHILDREN = [
+  [0x7a6a52, 0xd3a07a, 0x4a3422, 0, 0.42, 0x54493a, 0], [0x5f5a50, 0xe0b08a, 0x8a6a3c, 0, 0.55, 0x6a5c48, 0], [0x8a5a44, 0xc68d66, 0x2a1f18, 1, 0.98, 0x5c4a3e, 0], [0x3a4a6a, 0xe6b890, 0x7d5a34, 0, 0.45, 0x2c2a30, 0x2a1e16],
+  [0x6a6e52, 0xb07850, 0x1e1612, 0, 0.36, 0x4a4438, 0], [0x7e3440, 0xe8bc98, 0xb08a4c, 1, 1.05, 0xd8ccb0, 0x33241a], [0x90826a, 0xd9a47c, 0x5e3a22, 0, 0.66, 0x6e6450, 0], [0x586a66, 0xdcaa84, 0x4a3422, 1, 0.92, 0x4c4a40, 0],
+  [0x4e4238, 0xc99470, 0x6a4426, 0, 0.40, 0x3e3830, 0], [0x2f5046, 0xe2b188, 0x2a1f18, 0, 0.50, 0x3a3630, 0x2a1e16], [0x9a8a60, 0xe0ac86, 0xa07a40, 0, 0.44, 0x5c5446, 0], [0x6a5a6a, 0xcf9a74, 0x3a281c, 1, 0.96, 0x4a4048, 0],
+];
+/** A child of the docks, or one from up the hill who ought to be at home. */
+export function makeChild(which = 0) {
+  const [coat, skin, hair, long, skirt, legs, shoes] = CHILDREN[which % CHILDREN.length], size = 0.86 + (which * 7 % 10) * 0.036;
+  const rig = enemyBody(coat, {
+    ...CHILD_FRAME, height: 1.24 * size, skirt, skinTone: skin, eyeIris: [0x3a2d22, 0x4f6a7a, 0x4a5a34][which % 3], hair, hairStyle: long ? 'long' : 'short', browColor: hair,
+    pants: legs, belt: shoes ? 0x2a1e16 : 0x7a6a4c, boot: shoes || skin, trim: shoes ? 0xe0d8c4 : coat, sleeve: shoes || which % 3 ? coat : skin, cuff: shoes ? 0xe0d8c4 : which % 3 ? coat : skin,
+  });
+  rig.scale.setScalar(size);
+  return rig;
+}
+
+/** A wide clay cup. It is made standing on its rim, which means empty. */
+export function makeCup() {
+  const pts = [[0.086, 0], [0.078, 0.035], [0.058, 0.066], [0.040, 0.076], [0.036, 0.088], [0, 0.088]].map(([r, y]) => new THREE.Vector2(r, y));
+  const g = new THREE.Group(), clay = toon(0x9a5e40, 'wood').clone(); clay.side = THREE.DoubleSide;
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 18), clay)); return g;
 }
 
 /** Something to drink out of. */

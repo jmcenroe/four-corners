@@ -30,7 +30,7 @@ the books talk about them, as near as can be told.
 | **Haven** | The University's asylum, called the Rookery and the Crockery by people who are afraid of it. North-west through the woods, by a track. A great red-roofed house, a fine lawn, and a fence nobody could climb. Only the outside is built. |
 | **Imre** | Across the Omethi from the University. Music, money, and the Eolian. A cobbled court with a fountain, the players' house, a green with an open stage, and lamps from the Artificery that burn a little red. |
 | **The Eolian** | A round stage at the end of a long curved bar, two galleries up spiral stairs, Stanchion on his stool, and a talent to try for the silver pipes. |
-| **The Half-Mast** | A bar on Tarbean's waterside, where Skarpi tells one story a day for a drink. The stories are ours. |
+| **The Half-Mast** | A bar in Dockside, one row back from the quay. Skarpi has the tall stool at the bar and a floor full of children at sixth bell; one story a day, a small coin if you have it. Room, custom and people are from chapters 26 to 28 of the first book. The stories, Lanre's too, are told in our own words. |
 | **The other taverns** | The Spare String, the Tallow Wick, the Third Bell, the Under Stair and the wayside inns are ours, names and all. So are the three plays at the playhouse. |
 | **The Great Stone Bridge** | Where the Great Stone Road crosses the canyon of the Omethi, between Imre and the University. One vast old arch. |
 | **Tarbean** | The port below Imre, where the Omethi meets the Reft. Docks, Waterside and Hillside as two halves of one unhappy town. The book names Dockside and does not describe the docks: the quay, the ships, the trades on it and the lanes of Waterside behind it are ours. There is no city wall. |
