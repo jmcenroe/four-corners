@@ -5,6 +5,9 @@
    long rides across the field never wear a groove.
    ============================================================ */
 
+import { SCORES, compile } from './scores.js';
+import { Orchestra } from './orchestra.js';
+
 const NOTE = {};
 (() => {
   const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -232,6 +235,9 @@ const MOODS = {
   },
   quiet: { bpm: 80, chords: [['C3']], scale: ['C4'], quiet: true, harp: 0, strings: 0, bright: 0 },
 };
+// and the score of each place, from `pieces.js`
+for (const k in SCORES) MOODS[k] = { bpm: SCORES[k].bpm, score: SCORES[k] };
+const barsOf = m => m.bars || (m.bars = compile(m.score));
 /** How long a piece takes to play through, in seconds. */
 export const lengthOf = mood => THEMES[mood].length * 4 * 60 / MOODS[mood].bpm;
 /** What there is to play, for `checks/audio.test.mjs`. */
@@ -260,6 +266,8 @@ function silentWav(seconds) {
   for (let i = 0; i < len; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return 'data:audio/wav;base64,' + btoa(s);
 }
+
+const ORCH = 0.6;                            // the orchestra beside everything else
 
 export class Score {
   constructor() {
@@ -321,6 +329,13 @@ export class Score {
     sfxVerb.gain.value = 0.22;
     this.sfxBus.connect(sfxVerb);
     sfxVerb.connect(this.verb);
+
+    /* The orchestra has a hall of its own, and none of the filters: those are
+       there for the glare of plucked strings, and would take its air away. */
+    this.orchBus = ctx.createGain();
+    this.orchBus.gain.value = this.musicVol * ORCH;
+    this.orchBus.connect(this.master);
+    this.orch = new Orchestra(ctx, this.orchBus);
 
     this.noiseBuf = this._noise(2.0);
     this._startWindBed();
@@ -391,7 +406,7 @@ export class Score {
     });
   }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.9; }
-  setMusicVolume(v) { this.musicVol = v; if (this.musicBus) this.musicBus.gain.value = v; }
+  setMusicVolume(v) { this.musicVol = v; if (this.musicBus) { this.musicBus.gain.value = v; this.orchBus.gain.value = v * ORCH; } }
 
   _impulse(seconds, decay) {
     const rate = this.ctx.sampleRate, len = Math.floor(rate * seconds);
@@ -584,11 +599,25 @@ export class Score {
   /* ---------------- the score ---------------- */
   setMood(name, now = false) {
     if (!MOODS[name]) return;
+    if (name !== this.pendingMood || !this._asked) { this._asked = true; this._rehearse(name); }
     this.pendingMood = name;
     if (!this.mood) this.mood = name;
     /* Somebody has started playing, or stopped: from the first bar, and not
        when the tune before it is ready to give way. */
-    if (now && this.ctx) { this.mood = name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
+    // (players not ready yet are waited for in silence, or the first bars are lost)
+    if (now && this.ctx) { this.mood = MOODS[name].score && this.orch && !this.orch.ready ? 'quiet' : name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
+  }
+
+  /* A score needs its players first. They are drawn a few milliseconds at a
+     time while the music before goes on, and it gives way when they are ready. */
+  _rehearse(name) {
+    const m = MOODS[name];
+    if (!m.score || !this.orch) return;
+    this.orch.want(barsOf(m).flatMap(b => b.notes), m.score.room);
+    if (this._drawing) return;
+    this._drawing = true;
+    const go = () => { if (this.orch.work(3)) this._drawing = false; else setTimeout(go, 14); };
+    go();
   }
 
   /** Where he is in the Underthing: the tune goes on, and is played as that
@@ -670,13 +699,26 @@ export class Score {
   _nextBar() {
     this._scheduleBar(this.nextBar);
     const m = MOODS[this.mood];
-    this.nextBar += (60 / m.bpm) * (m.three ? 3 : 4);
+    this.nextBar += m.score ? barsOf(m)[(this.bar - 1) % barsOf(m).length].secs : (60 / m.bpm) * (m.three ? 3 : 4);
   }
 
   _scheduleBar(t) {
     // a mood change lands on a bar line, never mid-phrase
-    if (this.pendingMood !== this.mood && this.bar % 2 === 0) this.mood = this.pendingMood;
+    const next = MOODS[this.pendingMood];
+    if (this.pendingMood !== this.mood && this.bar % 2 === 0 && !(next.score && this.orch && !this.orch.ready)) {
+      if (MOODS[this.mood].score) this._left = { mood: this.mood, bar: this.bar, t };
+      this.mood = this.pendingMood;
+      // a place begins at the beginning, unless he was only gone for a fight
+      const back = this._left && this._left.mood === this.mood && t - this._left.t < 90;
+      if (next.score) { const bars = barsOf(next); this.bar = back ? bars[this._left.bar % bars.length].from : 0; if (this.orch) this.orch.trim(); }
+    }
     const m = MOODS[this.mood];
+    if (m.score) {
+      const b = barsOf(m)[this.bar++ % barsOf(m).length];
+      if (this.orch) this.orch.playIn(m.score.room);
+      if (this.orch) for (const [who, midi, at, len, loud, to] of b.notes) this.orch.play(who, midi, t + at + 0.02 + Math.random() * 0.016, len, loud * (0.94 + Math.random() * 0.1), to);
+      return;
+    }
     const beat = 60 / m.bpm;
     const barLen = beat * 4;
     const chord = m.chords[this.bar % m.chords.length];
@@ -787,9 +829,10 @@ export class Score {
     this._voice(f * 2, t, dur * 0.95, { type: 'sine', vol: vol * 0.10, attack: 0.18, release: Math.min(0.3, dur * 0.4) });
   }
 
-  /** One note of the tune, by whoever has it in this room. */
-  _underNote(lead, f, t, dur, vol) {
-    if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
+  /** One note of a tune, by whoever has it. */
+  _say(lead, f, t, dur, vol) {
+    if (lead === 'fiddle' || lead === 'flute') this.sound(lead, f, t, dur, vol);
+    else if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
     else if (lead === 'lute') this._pluck(f, t, Math.min(dur * 1.5, 2.6), 0.115 * vol, 0.6);
     else if (lead === 'horn') {          // big, and a long way off
       for (const cents of [-6, 6]) this._voice(f, t, dur * 1.08, { type: 'sawtooth', vol: 0.048 * vol, attack: 0.35, release: dur * 0.5, filter: 520, q: 0.6, detune: cents });
@@ -801,6 +844,16 @@ export class Score {
     }
   }
 
+  /** Two notes that are always there, leaning on each other. */
+  _drone(pair, t, long, vol) {
+    pair.forEach((n, i) => { for (const cents of [-5, 6]) this._voice(N(n), t, long * 1.5, { type: 'triangle', vol: 0.028 * (i ? 0.45 : 1) * vol, attack: long * 0.45, release: long * 0.6, filter: 520, detune: cents + Math.random() * 4 - 2 }); });
+  }
+
+  /** Bowed notes, one bar long. */
+  _pad(notes, t, long, vol) {
+    notes.forEach((f, i) => this._voice(f, t, long * 1.15, { type: 'sawtooth', vol: 0.020 * vol, attack: long * 0.4, release: long * 0.5, filter: 620, q: 0.6, detune: i * 5 - 5 }));
+  }
+
   _underBar(t, beat, m) {
     const u = UNDER[this.place], theme = THEMES.under, long = beat * 3, R = (a, b) => a + Math.random() * (b - a);
     /* At half speed each bar of the tune fills two, so the second of the pair
@@ -809,11 +862,8 @@ export class Score {
     const homed = u.homed && at === 15;
     const line = homed ? HOMED : theme[at], notes = m.chords[homed ? 0 : at].map(N);
 
-    // the pipes: two notes that are always there, leaning on each other
-    if (u.hum) for (const [n, a] of [['D3', 1], ['A3', 0.45]]) for (const cents of [-5, 6]) {
-      this._voice(N(n), t, long * 1.5, { type: 'triangle', vol: 0.028 * a * u.hum, attack: long * 0.45, release: long * 0.6, filter: 520, detune: cents + R(-2, 2) });
-    }
-    if (u.pad) notes.forEach((f, i) => this._voice(f, t, long * 1.15, { type: 'sawtooth', vol: 0.020 * u.pad, attack: long * 0.4, release: long * 0.5, filter: 620, q: 0.6, detune: i * 5 - 5 }));
+    if (u.hum) this._drone(['D3', 'A3'], t, long, u.hum);          // the pipes
+    if (u.pad) this._pad(notes, t, long, u.pad);
     if (u.iron && this.bar % 8 === 0) {  // something heavy, that has finished moving
       this._voice(73.4, t, 4.5, { type: 'sine', vol: 0.10, attack: 0.02, release: 4.2 });
       this._voice(203, t, 2.6, { type: 'triangle', vol: 0.022, attack: 0.01, release: 2.5 });
@@ -828,8 +878,8 @@ export class Score {
         b += beats;
         if (deg < 0 || start < 0 || start >= 3) continue;
         const f = N(m.scale[deg]) * u.up, when = t + start * beat + R(0, 0.03), v = u.vol * R(0.88, 1.08);
-        this._underNote(u.lead, f, when, dur, v);
-        for (let e = 1; e <= u.echo; e++) this._underNote(u.lead, f, when + e * beat * 0.75, dur * 0.8, v * 0.3 ** e);
+        this._say(u.lead, f, when, dur, v);
+        for (let e = 1; e <= u.echo; e++) this._say(u.lead, f, when + e * beat * 0.75, dur * 0.8, v * 0.3 ** e);
       }
     }
     // she knows how it goes, whatever the room is doing with it
