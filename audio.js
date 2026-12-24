@@ -141,6 +141,33 @@ const THEMES = {
     [[0, 0.5], [0, 0.5], [4, 1], [3, 1], [-1, 1]],
     [[2, 0.5], [1, 0.5], [0, 1], [-1, 2]],
   ],
+  /* The Underthing: a small slow three, sixteen bars and four of quiet. It
+     stops one note short of home. Only in Mantle is the last bar `HOMED`. */
+  under: [
+    [[5, 2], [7, 1]], [[8, 2], [7, 1]], [[5, 1], [4, 1], [3, 1]], [[4, 3]],
+    [[5, 2], [7, 1]], [[8, 2], [10, 1]], [[9, 1], [8, 1], [7, 1]], [[8, 3]],
+    [[6, 2], [8, 1]], [[7, 2], [5, 1]], [[6, 1], [5, 1], [4, 1]], [[3, 2], [1, 1]],
+    [[4, 2], [5, 1]], [[6, 2], [4, 1]], [[5, 1], [4, 1], [2, 1]], [[4, 3]],
+    [[-1, 3]], [[-1, 3]], [[-1, 3]], [[-1, 3]],
+  ],
+};
+const HOMED = [[3, 3]];
+
+/* How each kind of room in `warren.js` plays that one tune. `lead` is who has
+   it and `up` how far from where it is written; `bars` leaves some of it out;
+   `echo` is how many times the room gives a note back; `hum` the pipes, `pad`
+   the bowed notes, `lute` a figure under it. `slow` is half speed. */
+const UNDER = {
+  pipes: { lead: 'glass', up: 2, vol: 0.8, bars: b => b % 8 < 4, echo: 2, hum: 1 },
+  canyon: { lead: 'glass', up: 2, vol: 1, echo: 2, hum: 0.5, pad: 1 },
+  leaves: { lead: 'glass', up: 2, vol: 0.9, echo: 1, hum: 0.3, pad: 0.6, turn: 1 },
+  home: { lead: 'glass', up: 2, vol: 0.8, echo: 0, pad: 0.5, lute: 1, homed: true },
+  water: { lead: 'glass', up: 4, vol: 0.7, bars: b => b % 4 < 2, echo: 1, hum: 0.5, pad: 0.4 },
+  props: { lead: 'lute', up: 1, vol: 1, echo: 0, hum: 0.5, pad: 0.4 },
+  rubble: { lead: 'lute', up: 1, vol: 0.7, bars: b => b % 8 < 4, echo: 1, hum: 0.7 },
+  cracks: { lead: 'lute', up: 1, vol: 0.8, bars: b => b % 4 === 0, echo: 3, hum: 1.3 },
+  machines: { lead: 'horn', up: 0.5, vol: 1, echo: 1, hum: 0.8, pad: 1, slow: true, iron: true },
+  wind: { lead: 'breath', up: 1, vol: 0.9, bars: b => b % 8 < 3, echo: 2, hum: 1.1 },
 };
 
 
@@ -196,10 +223,19 @@ const MOODS = {
     bpm: 88, chords: [['D2', 'A2', 'F3'], ['D2', 'A2', 'F3'], ['G2', 'D3', 'B3'], ['A2', 'E3', 'C#4']],
     scale: ['D4', 'E4', 'F4', 'G4', 'A4', 'C5', 'D5'], solo: 'flute', soft: 0.35, tabor: true, harp: 0, strings: 0, bright: 0.6,
   },
+  // the Underthing: `three` in a bar, and arranged by the room (`UNDER`)
+  under: {
+    bpm: 63, three: true, chords: ['D', 'G', 'Bm', 'A', 'D', 'G', 'A', 'Bm', 'Em', 'D', 'C', 'G', 'Em', 'C', 'A', 'A', 'D', 'A', 'D', 'A'].map(c => ({
+      D: ['D3', 'A3', 'F#4'], G: ['G2', 'D3', 'B3'], Bm: ['B2', 'F#3', 'D4'], A: ['A2', 'E3', 'B3'], Em: ['E3', 'B3', 'G4'], C: ['C3', 'G3', 'E4'],
+    }[c])),
+    scale: ['A3', 'B3', 'C#4', 'D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'], harp: 0, strings: 0, bright: 0.6,
+  },
   quiet: { bpm: 80, chords: [['C3']], scale: ['C4'], quiet: true, harp: 0, strings: 0, bright: 0 },
 };
 /** How long a piece takes to play through, in seconds. */
 export const lengthOf = mood => THEMES[mood].length * 4 * 60 / MOODS[mood].bpm;
+/** What there is to play, for `checks/audio.test.mjs`. */
+export const MOOD_NAMES = Object.keys(MOODS), UNDER_KINDS = Object.keys(UNDER);
 
 
 /* A second of silence as a data URI, built rather than pasted — a
@@ -232,6 +268,8 @@ export class Score {
     this.pendingMood = 'field';
     this.timer = null;
     this.bar = 0;
+    this.place = 'pipes';                    // which room of the Underthing
+    this.near = 0;                           // and how near Auri is, 0 to 1
     this.muted = false;
     this.musicVol = 0.42;
     this.sfxVol = 0.85;
@@ -553,6 +591,13 @@ export class Score {
     if (now && this.ctx) { this.mood = name; this.bar = 0; this.nextBar = this.ctx.currentTime + 0.15; }
   }
 
+  /** Where he is in the Underthing: the tune goes on, and is played as that
+      kind of room plays it from the next bar. Auri hums it when he is by her. */
+  setPlace(kind, near = 0) {
+    if (UNDER[kind]) this.place = kind;
+    this.near = near;
+  }
+
   /* ---------------- a room with people in it ----------------
      Talk, with no words in it: noise through three narrow bands about where
      vowels are, each swelling and falling by itself. */
@@ -615,13 +660,17 @@ export class Score {
       const horizon = this.ctx.currentTime + 1.5;
       let guard = 0;
       while (this.nextBar < horizon && guard++ < 8) {
-        this._scheduleBar(this.nextBar);
-        const m = MOODS[this.mood];
-        this.nextBar += (60 / m.bpm) * 4;
+        this._nextBar();
       }
       this.timer = setTimeout(tick, 320);
     };
     tick();
+  }
+
+  _nextBar() {
+    this._scheduleBar(this.nextBar);
+    const m = MOODS[this.mood];
+    this.nextBar += (60 / m.bpm) * (m.three ? 3 : 4);
   }
 
   _scheduleBar(t) {
@@ -633,6 +682,7 @@ export class Score {
     const chord = m.chords[this.bar % m.chords.length];
     const nextChord = m.chords[(this.bar + 1) % m.chords.length];
     if (m.quiet) { this.bar++; return; }
+    if (m.three) { this._underBar(t, beat, m); this.bar++; return; }
     // a piece is played once: the bars after it would be heard under the clapping
     if (m.solo) { if (m.tabor || this.bar < THEMES[this.mood].length) this._soloBar(t, beat, m, chord); this.bar++; return; }
 
@@ -720,6 +770,76 @@ export class Score {
     }
     if (m.solo === 'fiddle') this._voice(N(chord[0]) * 2, t, beat * 3.9, { type: 'sawtooth', vol: 0.014, attack: 0.3, release: beat, filter: 900, q: 0.7 });
     if (m.tabor) for (const b of [0, 1.5, 2, 3]) { this._noiseHit(t + b * beat, 0.09, { vol: 0.05, hp: 120, lp: 900, bus: this.musicBus }); this._voice(130, t + b * beat, 0.12, { type: 'sine', vol: 0.05, attack: 0.002, release: 0.11, slide: 0.7 }); }
+  }
+
+  /* ---------------- the Underthing ----------------
+     A glass rung with a fingertip: nearly all one note, slow to go. */
+  _glass(f, t, dur, vol) {
+    for (const [n, a, d, cents] of [[1, 1, 1, -3], [1, 0.5, 0.8, 4], [2, 0.16, 0.55, 0], [4.1, 0.05, 0.2, 0]]) {
+      if (f * n > 5000) continue;
+      this._voice(f * n, t, dur * d, { type: 'sine', vol: vol * a, attack: 0.012, release: dur * d * 0.96, detune: cents });
+    }
+  }
+
+  /** Somebody humming to herself, with her mouth shut. */
+  _hum(f, t, dur, vol) {
+    this._voice(f, t, dur, { type: 'triangle', vol, attack: 0.14, release: Math.min(0.3, dur * 0.4), filter: 760, q: 0.8, vibrato: dur > 1.2 ? f * 0.007 : f * 0.003 });
+    this._voice(f * 2, t, dur * 0.95, { type: 'sine', vol: vol * 0.10, attack: 0.18, release: Math.min(0.3, dur * 0.4) });
+  }
+
+  /** One note of the tune, by whoever has it in this room. */
+  _underNote(lead, f, t, dur, vol) {
+    if (lead === 'glass') this._glass(f, t, Math.max(2.4, dur * 1.7), 0.08 * vol);
+    else if (lead === 'lute') this._pluck(f, t, Math.min(dur * 1.5, 2.6), 0.115 * vol, 0.6);
+    else if (lead === 'horn') {          // big, and a long way off
+      for (const cents of [-6, 6]) this._voice(f, t, dur * 1.08, { type: 'sawtooth', vol: 0.048 * vol, attack: 0.35, release: dur * 0.5, filter: 520, q: 0.6, detune: cents });
+      this._voice(f * 2, t, dur, { type: 'sine', vol: 0.02 * vol, attack: 0.4, release: dur * 0.5 });
+    } else {                             // the wind, finding a hole to blow across
+      this._voice(f, t, dur * 1.05, { type: 'sine', vol: 0.08 * vol, attack: 0.3, release: dur * 0.45, vibrato: f * 0.006 });
+      this._voice(f * 2, t, dur, { type: 'triangle', vol: 0.008 * vol, attack: 0.35, release: dur * 0.45 });
+      this._noiseHit(t, dur * 0.8, { vol: 0.016 * vol, hp: f * 1.5, lp: f * 4, bus: this.musicBus });
+    }
+  }
+
+  _underBar(t, beat, m) {
+    const u = UNDER[this.place], theme = THEMES.under, long = beat * 3, R = (a, b) => a + Math.random() * (b - a);
+    /* At half speed each bar of the tune fills two, so the second of the pair
+       plays what falls in its own half. */
+    const at = (u.slow ? this.bar >> 1 : this.bar) % theme.length, from = u.slow && this.bar % 2 ? 3 : 0, k = u.slow ? 2 : 1;
+    const homed = u.homed && at === 15;
+    const line = homed ? HOMED : theme[at], notes = m.chords[homed ? 0 : at].map(N);
+
+    // the pipes: two notes that are always there, leaning on each other
+    if (u.hum) for (const [n, a] of [['D3', 1], ['A3', 0.45]]) for (const cents of [-5, 6]) {
+      this._voice(N(n), t, long * 1.5, { type: 'triangle', vol: 0.028 * a * u.hum, attack: long * 0.45, release: long * 0.6, filter: 520, detune: cents + R(-2, 2) });
+    }
+    if (u.pad) notes.forEach((f, i) => this._voice(f, t, long * 1.15, { type: 'sawtooth', vol: 0.020 * u.pad, attack: long * 0.4, release: long * 0.5, filter: 620, q: 0.6, detune: i * 5 - 5 }));
+    if (u.iron && this.bar % 8 === 0) {  // something heavy, that has finished moving
+      this._voice(73.4, t, 4.5, { type: 'sine', vol: 0.10, attack: 0.02, release: 4.2 });
+      this._voice(203, t, 2.6, { type: 'triangle', vol: 0.022, attack: 0.01, release: 2.5 });
+    }
+    if (u.lute) [0, 1, 2, 1, 2].forEach((c, i) => this._pluck(notes[c], t + beat * [0, 0.5, 1, 1.5, 2][i] + R(0, 0.02), beat * 1.3, i ? 0.036 : 0.052, 0.6));
+    if (u.turn) for (let i = 0; i < 6; i++) if (Math.random() < 0.6) this._glass(notes[(i + this.bar) % 3] * 4, t + beat * i / 2 + R(0, 0.05), 1.1, 0.009);
+
+    if (!u.bars || u.bars(this.bar)) {
+      let b = 0;
+      for (const [deg, beats] of line) {
+        const start = b * k - from, dur = beats * k * beat;
+        b += beats;
+        if (deg < 0 || start < 0 || start >= 3) continue;
+        const f = N(m.scale[deg]) * u.up, when = t + start * beat + R(0, 0.03), v = u.vol * R(0.88, 1.08);
+        this._underNote(u.lead, f, when, dur, v);
+        for (let e = 1; e <= u.echo; e++) this._underNote(u.lead, f, when + e * beat * 0.75, dur * 0.8, v * 0.3 ** e);
+      }
+    }
+    // she knows how it goes, whatever the room is doing with it
+    if (this.near > 0.05 && !u.slow) {
+      let b = 0;
+      for (const [deg, beats] of line) {
+        if (deg >= 0) this._hum(N(m.scale[deg]), t + b * beat + 0.05, beats * beat * 0.94, 0.055 * this.near);
+        b += beats;
+      }
+    }
   }
 
   /* ---------------- sound effects ---------------- */
