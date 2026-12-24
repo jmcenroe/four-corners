@@ -293,10 +293,12 @@ it playable on a phone.
   `rooms.js` (or `inns.js`) says what is behind each kind: a new tavern is a line in each,
   and one in `HOSTS`. `stepInto` is the way into any room, the Archives too.
 - **An open door is a place you can go into, and a shut one is not.** J's word, for
-  every building there is. `opens` in `town.js` takes the leaf off the house it
-  is given, hangs it out in the street and puts a lit passage behind the hole;
-  the two music houses and the Archives do it for themselves. The leaves are
-  solid, and go into `blockers` last (`ajar`), so the town is laid out as before.
+  every building there is but one: the Archives' stone doors are shut until he
+  opens them and close behind him, his word again (`entry` in `props.js`).
+  `opens` in `town.js` takes the leaf off the house it is given, hangs it out in
+  the street and puts a lit passage behind the hole; the two music houses do it
+  for themselves. The leaves are solid, and go into `blockers` last (`ajar`), so
+  the town is laid out as before.
   A negative `glow` in `Mason` is a fire that burns by day as well.
 - **Each inn round the University has its own room**, J's word, Anker's left as it
   was. A row in `inns.js` gives sizes, colours and seats, and `fit` adds what no
