@@ -46,6 +46,7 @@ export const START_IN = { x: 0, z: 2.4 };
 export const WAY_OUT = { x: 0, z: 8.2 };
 export const PLATES = { x: -5.4, z: -96.2, y: DEEP };
 const DESK = { x: 0, z: -9.4 };
+const SIDE = { x: -18.6, z: -82.4 };            // a small door in the old rooms, for whoever sees to the air
 
 /** The floor under a place. The stair is ridden along the noses of its steps. */
 export function archiveFloor(x, z) {
@@ -61,7 +62,7 @@ export function archiveRoom(x, z) {
 /* ------------------------------------------------------------
    Laying stone in pieces small enough to hold a shadow
    ------------------------------------------------------------ */
-class Fine extends Mason {
+export class Fine extends Mason {
   quad(a, b, c, d, lay, tint, o = {}) {
     const len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     const w = len(a, b), h = len(a, d), nu = Math.ceil(w / 1.8), nv = Math.ceil(h / 1.8);
@@ -286,7 +287,7 @@ export class Doors {
 
 const part = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
 /** Oak planks on two rails, strapped with iron, a ring to pull. */
-function oakLeaf(g, w, h, side) {
+export function oakLeaf(g, w, h, side) {
   const oak = solid(0x452e1c, 'wood'), dark = solid(0x322214, 'wood'), iron = solid(0x2c2a29, 'metal'), x = -side * w / 2;
   const n = 5;
   for (let i = 0; i < n; i++) part(g, new THREE.BoxGeometry((w - 0.03) / n - 0.012, h - 0.04, 0.09), oak, x + (i - (n - 1) / 2) * (w - 0.03) / n, h / 2, 0);
@@ -565,9 +566,12 @@ export function makeArchive(open) {
   slab(R.old); slab(R.last);
   const D = DEEP, top = D + R.old.high;
   wall('x', -19.2, 8.4, -64, -63.4, D, top, [[-5.4, wide, 4.2]], DARKER);
-  wall('z', -84.8, -63.4, -19.2, -18.4, D, top, [], DARKER); wall('z', -84.8, -63.4, 7.6, 8.4, D, top, [], DARKER);
+  wall('z', -84.8, -63.4, -19.2, -18.4, D, top, [[SIDE.z, 1.5, 2.3]], DARKER); wall('z', -84.8, -63.4, 7.6, 8.4, D, top, [], DARKER);
   wall('x', -19.2, 8.4, -85.4, -84, D, D + 7.6, [[-5.4, 3.4, 4]], DARKER);
   for (const s of [-1, 1]) for (const z of [-67.6, -71.8, -76, -80.2]) bookcase(-5.4 + s * 7.8, D, z, 0, 8.4, 6);
+  { const small = new Doors(g, { x: SIDE.x - 0.1, y: D, z: SIDE.z, yaw: PI / 2, w: 1.5, h: 2.3, leaf: oakLeaf });
+    bars.push(...small.bars); }
+  onWall(R.old, -18.4, D + 2.7, SIDE.z + 1.9, 1, 0, 0.34, 6);
   hung(R.old, -5.4, -69.6, D + 3.4, 0.42, 9); hung(R.old, -5.4, -78.2, D + 3.4, 0.42, 9);
   for (const z of [-74, -82.4]) m.as('trim', () => m.box(-5.4, top - 0.25, z, 26, 0.5, 0.7, L.ASHLAR, STONE, { skip: 'u' }));
   wall('z', -98, -85, -12.2, -11.4, D, D + 7.6, [], DARKER); wall('z', -98, -85, 0.6, 1.4, D, D + 7.6, [], DARKER);
@@ -643,7 +647,7 @@ export function makeArchive(open) {
 
   g.userData = {
     archive: true, pieces: { walls: [], plates: [], balls: [], crackedWall: null }, altar: g, seam,
-    lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, frails: [],
+    lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, side: SIDE, frails: [],
     // what a room has that is not the size of a delve: its own floor, and its own walls
     floor: archiveFloor, own: true,
     amb: [0xffe6da, 0.68], key: [0xffc8ae, 0.2, [5, 14, 9]], fog: [0x100c0a, 18, 90],
@@ -772,6 +776,11 @@ export const Archive = {
       const name = d.label === 'WOOD' ? 'THE DOORS' : d.label;
       offer(d.x, d.z, 2.7, (d.open ? 'CLOSE  ·  ' : 'OPEN  ·  ') + name, () => { d.push(p.x, p.z); this.audio.sfx('door_oak'); });
     }
+    offer(SIDE.x, SIDE.z, 2.3, this.f.under.open ? 'GO THROUGH  ·  BILLOWS' : 'A SMALL DOOR', () => {
+      const node = this.propNodes.get(this.delveId);
+      if (this.f.under.open && node) this.enterUnder(node, true);
+      else { this.audio.sfx('error'); this.ui.toast('LOCKED, AND THERE IS WIND UNDER IT'); }
+    });
     offer(PLATES.x, PLATES.z, 4, 'THE FOUR-PLATE DOOR', () => this.fourPlateDoor());
     for (const z of u.reading.spots) offer(u.reading.x, z, 2.1, 'TAKE DOWN A BOOK', () => {
       const i = this._volume = ((this._volume ?? Math.floor(Math.random() * VOLUMES.length)) + 1) % VOLUMES.length;

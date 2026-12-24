@@ -63,7 +63,7 @@ function mapNote(poi, f) {
     case POI.INN: return 'Inn. Sleep, heal and save';
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.TOWN: return poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
-    case POI.UNIVERSITY: return 'The four-plate door is under the Archives, through the doors that face the road';
+    case POI.UNIVERSITY: return 'The four-plate door is under the Archives, through the doors that face the road. Behind Mains is a courtyard nobody uses';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
   }
   return '';

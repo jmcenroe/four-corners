@@ -235,7 +235,7 @@ export const Bounds = {
       const u = this.delveRoom.userData;
       /* In a room of several floors a thing is only in the way of whoever is
          level with it, and what comes no higher than his knee is a step. */
-      const y = u.indoors ? from ?? this.p.y : null, level = (lo, hi) => y === null || lo === undefined || (y < hi - 0.35 && y + 1.7 > lo);
+      const y = u.indoors || u.levels ? from ?? this.p.y : null, level = (lo, hi) => y === null || lo === undefined || (y < hi - 0.35 && y + 1.7 > lo);
       for (const q of u.rounds) if ((!q[3] || q[3].visible) && level(q[4], q[5])) _rounds.push(q);
       for (const b of u.bars) if ((!b.mesh || b.mesh.visible) && level(b.lo, b.hi) && Math.hypot(b.x - x, b.z - z) < near + b.hw + b.hd) _boxes.push(b);
     } else {

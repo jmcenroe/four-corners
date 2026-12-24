@@ -53,9 +53,13 @@ and the spin attack all draw on, which is close enough to right.
 **Waystones** are greystones. More on that below, because they are the
 whole point.
 
-**The Underthing** is what the delves are: the drowned architecture
-under the University, with the named places in it — Downings, Belows,
-the Mantle, Throughbottom, Candlebear — as delve variants.
+**The Underthing** is one place, under the University: pipes and tunnels
+below a grate in a shut-in courtyard of Mains, then three iron stairs to
+the Grey Twelve, with Downings, Cricklet, Woods, Vaults, Throughbottom and
+Billows beyond. Auri lives there, trades one thing for another, and nothing
+in it means you harm. The delves out in the hills are only old cellars and
+have no name from the books. Mantle is from *The Slow Regard of Silent
+Things*; the rest are in *The Name of the Wind*.
 
 **The Lethani** and the **Ketan** are the unarmed start. You begin with
 no sword because you begin with hands and a discipline.

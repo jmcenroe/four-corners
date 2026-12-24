@@ -1446,6 +1446,14 @@ function universityWood(x, z) {
   return d > 250 ? 0 : smooth(62, 78, d) * smooth(250, 190, d);
 }
 
+/** The courtyard in Mains that everybody has forgotten: how far round the
+    terrace from the doors of the Archives, and how much ground it takes. */
+export const COURT = { turn: 1.95, half: 13.5, far: 60, grate: [5.4, 45.4] };
+const GRATE = (() => {
+  const a = Math.atan2(BRIDGE.x - UNIVERSITY.x, BRIDGE.z - UNIVERSITY.z) + COURT.turn, [x, z] = COURT.grate;
+  return { x: UNIVERSITY.x + x * Math.cos(a) + z * Math.sin(a), z: UNIVERSITY.z - x * Math.sin(a) + z * Math.cos(a) };
+})();
+
 /** 0 on the University's terrace and down the ride cut from the doors of the
     Archives toward the bridge, so they are seen from where you come in; 1
     everywhere else. */
@@ -1454,6 +1462,9 @@ export function outsideDoors(x, z) {
   if (d > 130) return 1;
   const bx = BRIDGE.x - UNIVERSITY.x, bz = BRIDGE.z - UNIVERSITY.z, far = Math.hypot(bx, bz);
   const along = (dx * bx + dz * bz) / far, off = Math.abs(dx * bz - dz * bx) / far;
+  // and nothing of the wood in the forgotten courtyard, or in the way of its walls
+  const a = Math.atan2(bx, bz) + COURT.turn, out = dx * Math.sin(a) + dz * Math.cos(a), wide = Math.abs(dx * Math.cos(a) - dz * Math.sin(a));
+  if (out > 0 && out < COURT.far && wide < COURT.half) return 0;
   return d < 47 || (along > 0 && off < 9) ? 0 : 1;
 }
 
@@ -1481,6 +1492,7 @@ export function treeDensity(x, z, h, b) {
 }
 
 export function grassDensity(x, z, h, b) {
+  if (Math.hypot(x - GRATE.x, z - GRATE.z) < 2.3) return 0;          // somebody goes in and out here
   if (h < WORLD.seaLevel + 0.15) return 0;
   switch (b) {
     case BIOME.FIELD: return 1.0;
