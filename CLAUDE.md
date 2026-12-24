@@ -1258,6 +1258,11 @@ itself, one line in unison and no instruments, not even a bell (`chant` in
 `pieces.js`), in a church: `room: 'church'` on a piece picks one of `HALLS` in
 `orchestra.js`, and nobody sings again until the echo of the many has gone. Tarbean's is a hauling song, sung on the docks as well: `streamWorld` asks `docksDist`.
 
+**The University's streets are a round**, bright and busy, a town full of students:
+Claude's idea, and J liked it. It took the place of a tense piece with drums. The
+harmony of the round goes over every two bars, so each player can come in two bars
+behind the last; a new phrase for it has to fit all the others.
+
 **A note is a sample worked out at runtime**, every third semitone, three
 milliseconds at a time (`Score._rehearse`), while the music before goes on: 0.1 to
 1.5 s of work and 5 to 47 MB, let go when another score takes over. When parts
