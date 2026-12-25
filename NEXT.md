@@ -290,9 +290,8 @@ draw calls and 445k triangles — nowhere near geometry-bound.
   Sound checkbox, and the M key writes back to it.)
 - Two-finger tap for lock-on is listed for trackpads and does not reach
   a touchscreen; the LOCK button covers it.
-- Upright, a phone sees only about 31 degrees from side to side, because the
-  camera's 62 is top to bottom. Sideways is the better way to play. Widening
-  it upright is a choice about how the game looks, so it is not made.
+- Upright, a phone sees 44 degrees from side to side (it was 31, before
+  `lensFor`). Sideways, at 105, is still the better way to play.
 - An iPhone SE of the first kind on its side (568x232 in Safari) is still
   crowded: the clock lies under the stick.
 
