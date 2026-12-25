@@ -61,7 +61,7 @@ for (const [i, k] of laid.entries()) test(`it can be walked, laid out the ${['fi
 });
 
 test('whoever has a post has something to say on it', () => {
-  const game = readFileSync(new URL('../game.js', import.meta.url), 'utf8'), roles = game.match(/SEVEREN_POSTS = \{(.*?)\}/)[1], lines = game.match(/const FOLK_LINES = \{([\s\S]*?)\n\};/)[1];
+  const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), roles = read('folk.js').match(/SEVEREN_POSTS = \{(.*?)\}/)[1], lines = read('words.js').match(/const FOLK_LINES = \{([\s\S]*?)\n\};/)[1];
   for (const p of laid[0].posts) assert.match(roles, new RegExp(`\\b${p.name}: '`), `nobody is sent to ${p.name}`);
   for (const role of [...roles.matchAll(/'(\w+)'/g)].map(m => m[1]).concat('severenfolk', 'courtier', 'servant')) assert.match(lines, new RegExp(`\\n  ${role}: \\[`), `${role} has nothing to say`);
   assert.deepEqual(laid[0].lifts.map(q => q.kind).sort(), ['freight', 'horse']);

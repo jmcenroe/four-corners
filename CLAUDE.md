@@ -68,7 +68,9 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | File | What lives there |
 |---|---|
 | `main.js` | boot; puts `three` on `window` before anything imports |
-| `game.js` | the game: input, camera, player, combat, props, traffic, moods |
+| `game.js` | the game: input, camera, player, combat, props, shops, moods |
+| `folk.js` | the people on the road and in the towns: who is about, where they walk, speaking to them, bumping them, hurting them, what happens in a town |
+| `words.js` | what they say, the people with names, and what the counters say |
 | `world.js` | height field, erosion bake, biomes, POIs, the road, towns |
 | `atlas.js` | the map in the front of the book, plotted: coast, islands, lakes, ranges, the Eld, the road |
 | `erode.js` | hydraulic + thermal erosion, flow map |

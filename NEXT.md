@@ -129,7 +129,7 @@ keeper per entry. In Newarre the shops *replace* two of the row's own
 buildings rather than being added beside them, because that row is
 placed with a seeded jitter and its gaps are not knowable from outside.
 
-**Named people.** `NAMED` in `game.js`: Trapis in
+**Named people.** `NAMED` in `words.js`: Trapis in
 Tarbean, Bredon in Severen, Deoch at the door of the Eolian in Imre, Count Threpe in the court, and eight people at the University. A named figure is a role with a
 fixed short script instead of a shuffled deck, and its own footer —
 they say the same thing twice because they are the same person twice.
