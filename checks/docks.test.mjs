@@ -93,3 +93,11 @@ test('the lanes of Waterside run down to the quay with nothing in them, between 
   for (const [x, z] of lamps) assert.ok(laneGap(x, z) > -0.6, 'a lamp in the middle of the way');
   assert.ok(ways.length > 20);
 });
+
+test('every letter on a sign has its strokes', () => {
+  const town = readFileSync(new URL('../town.js', import.meta.url), 'utf8'), docks = readFileSync(new URL('../docks.js', import.meta.url), 'utf8');
+  const cut = new Set([...town.match(/const STROKES = \{([\s\S]*?)\n\};/)[1].matchAll(/(?:^|[ '])([A-Z-])'?: \[\[/gm)].map(m => m[1]));
+  const said = [...(town + docks).matchAll(/\bletters\('([^']+)'/g)].map(m => m[1]);
+  assert.ok(said.length >= 2, 'this check has stopped reading them');
+  for (const word of said) for (const c of word) assert.ok(cut.has(c), `no strokes for ${c}`);
+});
