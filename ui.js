@@ -3,7 +3,7 @@
    ============================================================ */
 
 import { WORLD, BIOME, POI, PLACES } from './world.js';
-import { WEAPONS } from './game.js';
+import { WEAPONS } from './fight.js';
 import * as Money from './money.js';
 import { GOODS, COATS, loadsIn } from './trade.js';
 import { recallUnder, underKnown, underPaper, underTitle, underNote, underMarks, makePaper, drawUnder, dialUnder } from './undermap.js';

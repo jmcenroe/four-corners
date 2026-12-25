@@ -21,6 +21,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const PI = Math.PI;
 
+export const GRAVITY = 26;
+
 /* How fast you can take a grade, as a multiple of your speed on the
    flat. Positive is uphill. Downhill is quicker, with the gain tailing
    off — you cannot keep accelerating down a mountainside — and uphill
