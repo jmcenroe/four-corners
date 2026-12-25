@@ -81,7 +81,7 @@ this it was a round island with the places in roughly the right relation.
 
 One connected place under the University, entered by a grate in a courtyard
 in Mains and by a small door in the oldest of the Stacks. `warren.js` is the
-plan, `under.js` builds it and has Auri in it. See `CLAUDE.md`.
+plan, `under.js` builds it and has Auri in it. See `docs/interiors.md`.
 
 **Still open:**
 

@@ -1,0 +1,116 @@
+# Bodies and movement
+
+Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting or slopes.
+
+- **Feet lead, joints follow.** A gait in `motion.js` is the path a foot
+  takes, carried back at exactly the speed of the ground while it is down,
+  and hip and knee are solved from it. Do not go back to swinging joints
+  on a sine: that is what made feet skate at 5-6 m/s under a 7 m/s run
+  (now 0.1-0.4). Stride length is `v^0.58` scaled by leg length; phase 0
+  is the L foot landing and `floor(phase / PI)` counts footfalls. Every
+  biped goes through `walk`, whichever builder made it; horses have their
+  own walk, trot and canter.
+- **A stroke is a table, and it bites at 0.34.** Each row of `STROKES` is
+  a hand position, a blade direction, a turn and a lunge, and the arm is
+  solved to it. Enemies land at 0.62 on the game's clock, so `poseEnemy`
+  warps their time onto the same table.
+- **A runner lands under himself and leaves from far behind.** `trail` in
+  `gaitOf` shifts the foot path back, and the hips ride as high as the
+  landing leg allows. Centred on the hip, both legs stay folded and he
+  runs on his haunches. Check a gait from the side, not from behind.
+- **Nobody moves on one beat.** The turn starts in the hips and reaches
+  chest, arms, elbows and hands late; `mannerOf` gives each figure its own
+  version, and `limber` lets the hero's spine lag behind changes of speed
+  and direction.
+- **The cloak is cloth, in world space.** A 13x10 net at 120 steps a
+  second, pushed by air along its normals and off ten capsules, drawn
+  through a spline. About 0.3 ms a frame with the pose, in one draw call.
+  Hero only. It starts again from rest if he is carried more than a few
+  metres in a frame.
+- **Every figure is one skinned mesh**, hats and held things apart: people
+  2-5 draw calls, horse and draccus 1. New parts go in as `parts`, not as
+  child meshes. Culling uses `mesh.boundingSphere`, set by hand: three
+  measures it from the first pose and never again.
+- **The face is sculpted, not drawn on.** `SKULL` and `onSkull` give the
+  surface; everything on a head sits on it. His hood lies on his shoulders
+  so hair and face show.
+- **`BODY_SKY` sets how much sky fills the shadow side of a figure**, warmed
+  a little so skin does not go green. Turn it down if the world fill goes
+  up. Bodies take no `grain`: it is fixed in the world and crawls over
+  anything that moves.
+- **Things are held at the palm.** The `hand` bone is the wrist; put what a
+  hand holds at `palmOf(armR, side)`, which grows with the hand.
+- **Outline shells show only in the ink look.** They used to draw black
+  edges round everyone in the natural one.
+- **`poseEnemy` is given `yaw: 0`.** The object is already turned; the
+  crawlers used to turn a second time and face the wrong way.
+- **`settle` blends by letting the gap close.** At a change of pose it
+  notes how far the body is from the new one and shrinks that, so the new
+  pose runs at full speed with no lag. It reads whatever it finds as the
+  pose, so *every* pose must write *every* joint every frame.
+- **Rig signs.** Facing +z with limbs down -y, positive `rotation.x`
+  swings an arm or leg back and folds a chest forward. The "R" side is at
+  +x, which makes everyone left-handed. Known, left alone.
+- **A swimmer's root is at the surface.** `p.y` is `WORLD.seaLevel` while
+  swimming; `p.rise` is the sprung offset that carries the picture between
+  there and the sea bed. Wade to 1.15 m, swim beyond, stand again at 1.0.
+  The swim branch returns early, so it calls `moveWithCollision` itself.
+  For a long time it did not, and nobody could move in the water at all.
+- **Splash size is `pace^2.6`, by what the legs do**, not by speed through the
+  water. W is 0.15, a sprint 0.5, a jump 1.25. Spray carries part of his
+  velocity, or a sprint outruns it. `plunge` fires once per fall.
+- **Figures' origins are at their feet.** To seat someone on a bench at
+  height h, set their local y to `h − hipY`, not to `h`.
+- **Riders are parented to what they ride**, not placed alongside by road
+  distance; otherwise they drift off on every bend.
+- **The land decides everyone's pace.** `gradeSpeed` scales the target
+  speed by the rise over the run *in the direction you are travelling* —
+  `-(dir . slope_horizontal) / slope.ny`, positive uphill. Downhill is
+  quicker with the gain tailing off; uphill falls away hard, so a steep
+  face has to be climbed rather than jogged up. Sprinting is judged by
+  intent (`p.sprinting`), not by resulting speed: the old `speed > RUN`
+  test refilled your Alar while you toiled up a mountain.
+- **Alar follows ground covered, not seconds.** A grade already slows
+  you, so charging a higher rate per second as well made a hill cost
+  twice over — more than five times the Alar per metre on a moderate
+  slope. The drain scales with `gradeSpeed` (floored at 0.45 so a slow
+  climb is never free) plus a modest surcharge for the climb itself.
+  Measured: the rate per second is near-flat on any grade, while the
+  cost per metre runs 1.0 flat, 1.8 at grade 0.35, 3.9 at 0.77, and
+  0.6 downhill.
+- **An empty wheel costs you your legs.** Sprinting to nothing sets
+  `p.winded`: 5.4 m/s, under a run, until 0.8 Alar is back (1.9 s, whatever
+  the size of the wheel), and the wheel stays orange. `p.ranOut` then keeps
+  him at a run until the wheel is full, when a sprint still held resumes by
+  itself (J's choice); pressing again need not wait. Testing `alar > 0`
+  alone let a trickle of refill buy a sprint every other frame, so he took
+  five seconds to fade and never went slower than a run. A sprint drains in
+  the air as well, or a string of hops is a free one.
+- **Ground snapping.** Running downhill the land drops away roughly ten
+  times faster than gravity pulls you into it over one frame, so a
+  descent used to be a string of little hops. If the frame began
+  grounded, `p.vy <= 0`, and the surface is within `0.3 + speed*dt*2.4`
+  below, the player is snapped back onto it. The allowance scales with
+  speed so a fast descent holds and stays small enough that a real drop
+  (anything past one stride) is still a fall — verified: 0.4 m already
+  produces an airborne arc, and jumping is untouched.
+- **NPCs run the same rules.** `gradeMul` takes one `slopeAt` for a
+  mover, a direction, and a `load` — how much more of the hill that
+  thing feels than a walker does (on foot 1.0, horseback 0.85, coach
+  1.7, farm cart 2.1). Uphill the grade is multiplied by the load;
+  downhill the *gain* is divided by it, because a loaded cart is held
+  back on a descent rather than let run. Enemies (chase, strafe and
+  wander), townsfolk and road parties all go through it.
+- **Vehicles and animals pitch to the road.** `tr.pitch` is the road's
+  grade along the party's heading; every non-person part is set with
+  `rotation.order = 'YXZ'` and `rotation.x = -pitch`, so a cart noses up
+  the rise instead of burying one axle. People stay upright, and riders
+  pitch with the animal under them because they are its children. Walking
+  enemies carry the same ground snapping, since they hopped downhill
+  for exactly the same reason the player did. Flyers and anything in a
+  delve skip both.
+- **A creeper's hop has its own clock, `beat`.** 0.66 s in the air, which is
+  what gravity gives a hop that high; only the wait on the ground shortens
+  when it chases. Off `phase` as well as the time it hopped 5 to 8 a second.
+- **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`
+  the boxes and posts beside him and the floor at nine points.

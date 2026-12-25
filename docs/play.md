@@ -1,0 +1,145 @@
+# Playing it
+
+Read before changing fights, loot, breaking things, money, talk, death, saving or people on the road.
+
+- **Road traffic keeps its side.** A party's lane is its own half-width
+  plus a little, so the two sides always have room to pass. `fore`, `aft`
+  and `wide` are measured from its parts; `roadGap` is the clear road
+  between two, and the one behind slows to nothing at 1.2 m. They stop for
+  anybody `inTheWay`. At the end of the road they turn when nobody looks.
+- **People are solid, speakable and mortal.** Travellers, their horses
+  and townsfolk all carry `bulk`, `hp` and (for people) a `person` role.
+  `eachPerson` walks them; `moveWithCollision`, `swingHit`, the arrow
+  path and `folkInteraction` all go through it. Riders take their world
+  position from their parent, which is set earlier in the same loop.
+- **Bumping someone is an event.** The collision resolve calls `jostle`,
+  which shoves them aside, turns them to face you and fires a `bark` —
+  a line that rides above their head rather than opening the dialogue
+  panel. The shove is re-applied every frame you stay leaning on them,
+  so it is capped; without the cap a steady lean walks a traveller clean
+  off the road.
+- **Everyone keeps their own hand of lines.** `pickLine` deals each
+  person a private shuffled deck of the pool for their role and refills
+  it only once spent, so one person runs the whole pool before repeating
+  and two people on the same stretch say different things.
+- **Cleared ground stays clear.** Killing a wanderer records its cell in
+  `f.cleared`; the spawner skips cells cleared within an in-game day.
+- **Dying takes your name.** `game.alarCap` — not `f.maxAlar` — is the
+  real ceiling, 55% of it while `f.nameLost`. Any waystone gives it
+  back. Read Alar through the getter, never the raw field.
+- **Dying is written down at once, but not where.** `save(true)` keeps
+  the last place on file, because `reviveAtLastSafe` returns there.
+  Underground, `save` writes the delve's mouth: `p.x` and `p.z` are
+  places in the room. `standingGround` finds the nearest dry, clear spot
+  for a drowned swimmer and for a file whose land has changed.
+- **Waystones are doors.** Waking one is the central act, not a save
+  point: it advances a counter that the four-plate door at the
+  University reports against, and that drives how often the Chandrian
+  signs land (`updateSigns`). No sign is ever attributed in play — the
+  fire just burns blue and nobody at it says anything.
+- **An enemy counts your height.** `off` in `updateEnemies` is distance with
+  height in it, for noticing, striking and giving up. `contends` is what the
+  music and the camera ask: somebody you are gliding over is not a fight
+  until he hurts you or you come down to him.
+- **Loot comes off the body, not out of a table.** `dropLoot` branches
+  on what the thing was: men carry coin, the blade they were swinging,
+  and whatever the Medica sold them; things out of the Fae leave
+  stranger salvage; a sympathist leaves a rune. Tier scales it. A blade
+  you already beat is scrapped for talents rather than wasted.
+- **A breakable is not an object until it is struck.** In a town, wrap what
+  stands it up in `frail(kind, fn)`: the vertices and boxes made inside go
+  together, and `hideSpans` folds them to a point. In a prop, list it in
+  `userData.frails` with its mesh, and in `rounds`. `setBroken` takes it out
+  of the picture, the solids and the camera's hull at once; do all three or
+  he walks into nothing. Kinds, toughness and odds are `KINDS` in `wreck.js`.
+- **What is cut is a number in `felled`**, made from where the plant stood.
+  `isFelled` is asked by the drawing, `gatherSolids` and `trees.near`.
+- **Mowing cuts all four grass bands**, or the grass stands up again as he
+  walks away and the next band takes over.
+- **Broken things mend in a day, out of sight** (`mend`). `f.smashed` is keyed
+  by place and number, so adding a breakable to a plan can move a few of them
+  in old files, for a day. Grass is not on file at all.
+- **A felled tree is a set of one** with the wood's own shape and material, so
+  tipping it over writes no shader. Hands do not fell trees; steel does.
+- **A cart takes the blow for whoever is up on it.** Without that, hitting a
+  cart killed its driver. When it breaks he runs off on foot.
+- **Loot floats.** Grass stands near a metre, so a pickup resting on
+  the ground is a pickup nobody finds. They hover ~1 m, turn, and bob.
+- **A bomb bursts on what it touches**, and what it touches takes all
+  18; the rest of the blast falls off with distance, you included. It
+  once reached the arrow's hit code with no `dmg`, and health with a NaN
+  taken off it is never `<= 0`. Every blow now goes through `soundBlow`,
+  which refuses one with no number in it.
+- **One key drinks.** `F` takes the tonic while you are hurt and the
+  draught of Alar otherwise; fumbling a menu mid-fight is not a
+  mechanic. Counts live in `f.tonics` / `f.draughts`.
+- **A boss says what it will do to you, and is not scaled to you.**
+  `warnOfBoss` fires once within 120 m and prints the real arithmetic
+  in blows (damage lands as `hearts -= amount / 4`). Scaling boss
+  damage to `maxHearts` was rejected: it quietly undoes the reward for
+  having earned them.
+- **`stats.scale` makes an enemy bigger; `height` and `reach` must
+  follow it.** `height` sets the collision radius and the anchor the
+  damage numbers float at, `reach` sets how far it can bite. The
+  draccus is the book's size, six feet at the shoulder and fifteen long
+  (chapter 74). It was three times that for a while, on a misreading.
+- **A draccus wants to be left alone.** `shy` is how near you get before it
+  minds; once hurt it uses `sight`. It bites within `reach` and breathes blue
+  fire to `breath`, turning slowly while it does, so step sideways.
+- **Steel does half to a scrael and fire half as much again** (`hard`,
+  `burns`). `hurtEnemy` is told `how`. They come in threes.
+- **The cutpurse is a person, not a tax.** They carry `stole` and
+  `thief`, run for the wall using the movement the crowd already has,
+  and `hurtPerson` returns the purse on the *first* hit — before the
+  damage lands, so a swing that kills still pays out. `wasThief` keeps
+  `strikeDown` from counting it against `folkSlain`: a fix you are
+  punished for using is not a fix. Thief 8.3 m/s, player run 7.6,
+  sprint 13.4 — running never catches one, sprinting always does, so
+  the chase costs Alar rather than reflexes.
+- **Shops have no inventory, only prices that remember.** A real stock
+  count is a number nobody sees, decremented and refilled by a timer
+  nobody sees either. What a finite shop *feels* like is the second one
+  costing more, so `priceHeat` counts purchases per town per line, the
+  price rises 20% a step to a cap of double, and `tickDayClock` burns
+  it off at dusk along with market day. Line ids are shared across
+  counters on purpose — arrows are arrows.
+- **A load is worth more the further it has come.** `going` in `trade.js` makes a
+  price out of the distance between two towns, so there is no table of prices and
+  moving a town moves them. Each town makes one thing (`GOODS`), sold and bought at
+  its provisioner's. What makes what is Claude's choice. Each load moves the price
+  1.5% that day, through `priceHeat`, so a big pack wants more than one kind of thing
+  in it. `checks/trade.test.mjs` holds that nothing sells at a gain where it was bought.
+- **An inn's work is dealt from the day and its name**, never rolled when he asks, or
+  he could ask until it was good. One piece at a time (`f.job`), once a day an inn. A
+  late parcel pays half; nothing is ever failed. `jobAt` is the red flag on both maps.
+- **A coat takes its share off blows, not falls** (`throughCoat`), and is not seen. The
+  draccus warning counts it.
+- **`Trade` goes on with `defineProperties`**, because it has getters.
+- **Money is two integers, never a float.** `money.js` holds each
+  coinage as a whole number of its smallest coin (`drabs`, `bits`) and
+  formats on the way out. The moment a talent is 0.1 of something you
+  have rounding error in a purse and every comparison becomes a
+  conversion bug. `coinageAt(x, z)` decides which coin prices are in where
+  you stand; drops are denominated by the ground they fall on.
+- **Cealdish coin is good everywhere, Vintish only in Vintas.** Pay with
+  `Money.pay` and ask `Money.good`, never `spend` and `amount`, or a man
+  with a talent in his pocket is turned away in Severen. The purse field
+  `bits` counts shims: it is in people's saves.
+- **Named people have their own bodies** (`makeBast`, `makeTrapis`,
+  `makeDeoch`, `makeThrepe`). `plan` in `NAMED` is their place in the town's
+  own plan, which turns with it.
+- **Saving at an inn is free; the bed is not.** A thin purse must never
+  lock a player out of their own progress, so `restAtInn` offers
+  "sleep rough — save only" and still writes the file.
+- **Ordinary conversation is a bubble, not a panel.** `ui.speech(rec,
+  who, text, note)` anchors over the speaker, types out, and never
+  touches `game.state` — you can walk away mid-sentence. It clamps
+  itself into the viewport and slides its tail back toward the speaker,
+  because on a phone someone standing to your right puts the bubble
+  half off-screen. The footer is `game.folkNote(rec)`: what that role
+  is actually good for, with a bearing and a distance.
+- **The panel survives only for real choices** (Bast, the Iron Wheel,
+  the Four-Plate Door). It sits at z-index 30, *over* the touch
+  controls, so on a phone none of the buttons that dismiss it are
+  reachable — `armDialogTap` makes a tap anywhere on it count, and
+  ignores taps on a choice button so a choice is never a dismissal.
