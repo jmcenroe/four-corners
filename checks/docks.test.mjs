@@ -50,7 +50,7 @@ test('the gang has room on its rope, and nobody stands inside anything', () => {
   assert.equal(gang.length, 4);
   for (const p of posts) assert.ok(!blocked(p.x, p.z, DECK, 0.4), `${p.name} is stuck`);
   gang.forEach((p, i) => { for (const q of gang.slice(i + 1)) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 1.1, 'two of the gang in one place'); });
-  const game = readFileSync(new URL('../game.js', import.meta.url), 'utf8'), roles = game.match(/PORT_POSTS = \{(.*?)\}/)[1];
+  const folk = readFileSync(new URL('../folk.js', import.meta.url), 'utf8'), roles = folk.match(/PORT_POSTS = \{(.*?)\}/)[1];
   for (const p of posts) assert.match(roles, new RegExp(`\\b${p.name}: '`), `nobody is sent to ${p.name}`);
 });
 

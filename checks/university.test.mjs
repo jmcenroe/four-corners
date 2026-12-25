@@ -48,9 +48,9 @@ test('it has as many of each trade as the book gives it', () => {
 });
 
 test('the two houses with red lamps are there, each with somebody on the step', () => {
-  const game = source('game.js');
+  const words = source('words.js');
   assert.deepEqual(plan.posts.map(p => p.name).sort(), ['garden', 'step']);
-  for (const p of plan.posts) assert.ok(game.includes(`post: '${p.name}'`), `nobody stands at ${p.name}`);
+  for (const p of plan.posts) assert.ok(words.includes(`post: '${p.name}'`), `nobody stands at ${p.name}`);
 });
 
 test('Haven is closed in by its fence, but for the gate, and its door can be walked up to', async () => {
@@ -91,8 +91,8 @@ test('the way in is paved from the gate to the doors', () => {
 });
 
 test('the game knows every trade and every taproom', () => {
-  const game = source('game.js'), indoors = source('indoors.js');
-  const shops = game.slice(game.indexOf('const SHOPS = {'), game.indexOf('const BOOKS'));
+  const game = source('game.js'), words = source('words.js'), indoors = source('indoors.js');
+  const shops = words.slice(words.indexOf('const SHOPS = {'), words.indexOf('const BOOKS'));
   for (const kind of new Set(plan.shops.map(s => s.kind))) {
     assert.ok(new RegExp(`\\n  ${kind}: \\{`).test(shops), `nobody keeps a ${kind}`);
     if (kind !== 'changer') assert.ok(game.includes(`case '${kind}':`), `a ${kind} has nothing to sell`);

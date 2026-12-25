@@ -21,6 +21,31 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const PI = Math.PI;
 
+/* How fast you can take a grade, as a multiple of your speed on the
+   flat. Positive is uphill. Downhill is quicker, with the gain tailing
+   off — you cannot keep accelerating down a mountainside — and uphill
+   falls away hard enough that a steep face has to be climbed rather
+   than jogged up. */
+export function gradeSpeed(g) {
+  if (g > 0) return 1 / (1 + 3.2 * g + 2.2 * g * g);
+  const u = -g;
+  return Math.min(1.28, 1 + 0.55 * u / (1 + 1.1 * u));
+}
+
+/* The same rule for anything else that walks. `sl` is one slopeAt for
+   the mover's position; the direction decides how much of that slope it
+   is actually taking. A hill is a hill whoever is climbing it. */
+export function gradeMul(sl, ax, az, load = 1) {
+  if (!sl) return 1;
+  const g = -(ax * sl.nx + az * sl.nz) / (sl.ny || 1);
+  /* `load` is how much more of the hill a thing feels than a walker
+     does. A loaded cart labours up a rise a man would barely notice,
+     and coming down it is held back rather than let run — a ton of
+     oak and turnips on a slope is a problem, not a free ride. */
+  if (g > 0) return gradeSpeed(g * load);
+  return 1 + (gradeSpeed(g) - 1) / load;
+}
+
 /** What the lens takes in from top to bottom, for a picture `aspect` as wide as
     it is high. `fov` is right for one on its side. Kept the same on a phone
     held upright it left 31 degrees from side to side, so there it opens, by half
