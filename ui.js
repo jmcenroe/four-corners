@@ -5,6 +5,7 @@
 import { WORLD, BIOME, POI, PLACES } from './world.js';
 import { WEAPONS } from './game.js';
 import * as Money from './money.js';
+import { GOODS, COATS, loadsIn } from './trade.js';
 import { recallUnder, underKnown, underPaper, underTitle, underNote, underMarks, makePaper, drawUnder, dialUnder } from './undermap.js';
 
 const $ = id => document.getElementById(id);
@@ -29,6 +30,8 @@ const MARK = {
   university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
   bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
   farm: `<path d="M-5 5 V-1 L0 -5.5 L5 -1 V5 Z" fill="#57483a" stroke="#3a2b1e" stroke-width="1.3"/>`,
+  // a flag, planted at its foot
+  job: `<path d="M0 0V-19" stroke="#2c2016" stroke-width="2.2" stroke-linecap="round"/><path d="M1 -19L14 -14.5L1 -10Z" fill="#d8432c" stroke="#2c2016" stroke-width="1.3"/>`,
   place: `<circle r="2.6" fill="#3a2b1e"/>`,
   you: `<path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/>`,
   road: `<path d="M-11 0H11" stroke="#e8dcc2" stroke-width="4.2"/><path d="M-11 0H11" stroke="#3e2e20" stroke-width="1.5"/>
@@ -48,6 +51,7 @@ const MARK = {
 };
 const MAP_KEY = [
   ['you', 'You'],
+  ['job', 'Your work'],
   ['stoneWoken', 'Waystone, woken'],
   ['stoneAsleep', 'Waystone, asleep'],
   ['delveDone', 'Delve, finished'],
@@ -123,6 +127,9 @@ const ICON = {
   talent: `<circle cx="16" cy="16" r="11" fill="#d8bd72" stroke="#8e7330" stroke-width="1.6"/>
       <circle cx="16" cy="16" r="7.4" fill="none" stroke="#8e7330" stroke-width="1.1" opacity=".8"/>
       <path d="M16 9.5v13M11.5 13.5h9M11.5 18.5h9" stroke="#8e7330" stroke-width="1.5" stroke-linecap="round"/>`,
+  pack: `<path d="M9 12Q16 3 23 12" fill="none" stroke="#d8bd72" stroke-width="2"/><rect x="6" y="11" width="20" height="17" rx="4" fill="#7a5230" stroke="#d8bd72" stroke-width="1.4"/>
+      <path d="M6 17h20" stroke="#d8bd72" stroke-width="1.4"/><rect x="13.5" y="15" width="5" height="5" rx="1" fill="#d8bd72"/>`,
+  coat: `<path d="M11 4 5 8 3 18l5 1v9h16v-9l5-1-2-10-6-4-5 4Z" fill="#6b4a2e" stroke="#d8bd72" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 8v20M8 22h16" stroke="#d8bd72" stroke-width="1.2"/>`,
   sword: `<path d="M16 3 19 9v12h-6V9Z" fill="#dfe7f2" stroke="#8d94a3" stroke-width="1.2"/>
       <rect x="8" y="20.5" width="16" height="3" rx="1" fill="#d8b64a"/>
       <rect x="14.5" y="23.5" width="3" height="5" fill="#3f5fa8"/>
@@ -1191,6 +1198,25 @@ export class UI {
       else blip(f.x, f.z, 2.4, 'rgba(206,196,170,.7)');
     }
 
+    /* Where the work is: a red flag, kept upright, and on the rim of the
+       dial while the place is further off than it shows. */
+    const job = game.jobAt();
+    if (job) {
+      const dx = (job[0] - hx) * scale, dz = (job[1] - hz) * scale, d = Math.hypot(dx, dz), k = Math.min(1, (S / 2 - 32) / (d || 1));
+      c.save();
+      c.translate(dx * k, dz * k);
+      c.rotate(-game.cam.yaw);
+      c.scale(2.1, 2.1);
+      c.beginPath(); c.moveTo(0, 7); c.lineTo(0, -8);
+      c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = 'rgba(10,13,19,.85)'; c.stroke();
+      c.beginPath(); c.moveTo(0, -8); c.lineTo(11, -4); c.lineTo(0, 0); c.closePath();
+      c.fillStyle = '#ff5a3c'; c.fill();
+      c.lineWidth = 1.6; c.stroke();
+      c.beginPath(); c.moveTo(0, 7); c.lineTo(0, -8);
+      c.lineWidth = 1.8; c.strokeStyle = '#f4ead0'; c.stroke();
+      c.restore();
+    }
+
     c.restore();
 
     // a ring at half range, so the dial has a sense of scale
@@ -1216,7 +1242,7 @@ export class UI {
     renderCards($('pauseGear'), [
       { icon: 'sword', name: w.name, val: w.dmg, dim: !f.weapon,
         desc: f.weapon
-          ? `${w.dmg} damage · ${w.reach.toFixed(1)} m reach · tap to swing, hold to spin`
+          ? `${w.dmg} damage${game.keen ? ', and a quarter more while it is keen' : ''} · ${w.reach.toFixed(1)} m reach · tap to swing, hold to spin`
           : 'You walked out with nothing. There are blades in the chests out here' },
       { icon: 'bow', name: 'TRAVELLER\'S BOW', val: f.arrows,
         desc: (touch ? 'Hold BOW' : 'Hold R') + ' to aim · a shot to the head lands for 2.4×' },
@@ -1230,6 +1256,10 @@ export class UI {
       { icon: 'alar', name: f.nameLost ? 'ALAR  ·  NAME LOST' : 'ALAR',
         val: game.alarCap.toFixed(1) + '×', dim: !!f.nameLost,
         desc: 'The will you spend climbing, running and calling the wind; it returns when you stand still' },
+      { icon: 'coat', name: 'UNDER THE CLOAK', val: f.coat ? '−' + Math.round((1 - COATS[f.coat].takes) * 100) + '%' : '—', dim: !f.coat,
+        desc: f.coat ? COATS[f.coat].name[0] + COATS[f.coat].name.slice(1).toLowerCase() + '. Every blow does that much less' : 'A shirt. A smith sells better' },
+      { icon: 'pack', name: 'YOUR PACK', val: `${loadsIn(f.goods)}<small>/${game.packHolds}</small>`, dim: !loadsIn(f.goods),
+        desc: Object.keys(f.goods || {}).map(id => `${f.goods[id]} ${GOODS[id].name.toLowerCase()}`).join(', ') || 'No goods in it. A provisioner sells what the town makes, by the load' },
       { icon: 'rune', name: 'THE LACKLESS BOX', val: f.box ? '1' : '—', dim: !f.box,
         desc: f.box ? 'Roah wood, no hinge and no lid. It will not open for you'
                     : 'Somebody is keeping it, and it is not you' },
@@ -1248,6 +1278,7 @@ export class UI {
     const runes = game.pois.filter(p => p.kind === POI.RUNE).length;
     const camps = game.pois.filter(p => p.kind === POI.CAMP).length;
     renderCards($('pauseJourney'), [
+      { icon: 'map', name: 'YOUR WORK', val: f.jobsDone || 0, dim: !f.job, desc: game.jobLine() },
       { icon: 'delve', name: 'DELVES', val: `${Object.keys(f.delves).length}<small>/${delves}</small>`,
         desc: 'Each one holds a trial and gives up a Spirit Orb' },
       { icon: 'waystone', name: 'WAYSTONES', val: `${Object.keys(f.waystones).length}<small>/${waystones}</small>`,
@@ -1292,7 +1323,7 @@ export class UI {
     $('mapSub').textContent = under ? `${known.rooms.length} of ${known.all} rooms walked · ${left} ${left === 1 ? 'way' : 'ways'} not taken`
       : `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
     $('mapLegend').innerHTML = (under ? UNDER_KEY : MAP_KEY).map(([k, label]) =>
-      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${MARK[k]}</svg>${label}</span>`).join('');
+      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${k === 'job' ? `<g transform="translate(-4 9)">${MARK[k]}</g>` : MARK[k]}</svg>${label}</span>`).join('');
     $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom · tap a symbol for its name'
       : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom · point at a symbol for its name'
         : 'Drag to move · wheel to zoom · point at a symbol for its name';
@@ -1916,6 +1947,12 @@ export class UI {
     const moving = Math.hypot(game.p.vx, game.p.vz) > 0.6;
     const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
     const a = 180 - head * 180 / Math.PI;
+    const job = game.jobAt();
+    if (job) {
+      const [jx, jy] = toPx(...job);
+      add(mark('job', jx, jy));
+      tips.push({ x: jx + 6 * u, y: jy - 13 * u, r: 10 * u, name: 'YOUR WORK', note: game.jobLine() });
+    }
     add(mark('you', px, py, a));
     marks.innerHTML = written() + marked;
   }

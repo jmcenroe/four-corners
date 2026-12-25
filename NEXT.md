@@ -43,7 +43,17 @@ project's own. A drab is worth 1, a shim 1.4.
 Item 5's shops added two more: a smith sells weapons, and the Iron Wheel
 takes one measure of Alar and a large sum in place of four measures.
 
-**Still open:** nothing sells armour, because there is no armour.
+**Reasons to earn** (`trade.js`): goods bought where they are made and sold far
+off, work at every inn (a parcel, or a camp to clear), and three things to save
+for: bigger packs, a coat under the cloak from the smith, a keen edge for a day.
+
+**Still open:**
+
+- **The numbers are worked out, not played.** A full pack of four clears
+  2 jots to a talent next door, and half a talent to four and a half across the map.
+- **The coat and the pack are not seen on him.**
+- University tuition, and somebody to borrow it from, would be the book's own
+  reason to need money. Not built.
 
 ---
 
@@ -134,7 +144,6 @@ sound inhabited.
 
 **Still open:**
 
-- Nothing sells armour, because there is no armour.
 - ~~The Iron Wheel still deals only in Alar.~~ Done: it takes one
   measure plus a large sum as well as four measures, and the coin price
   climbs 60% each time it is used, so money gets you out of a hole
