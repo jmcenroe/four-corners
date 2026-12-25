@@ -103,6 +103,13 @@ const mix = (a, b, t) => {
   return f(16) | f(8) | f(0);
 };
 
+/* Letters as strokes, in a box one wide and one high. */
+const STROKES = {
+  A: [[0, 0, 0.5, 1], [1, 0, 0.5, 1], [0.2, 0.34, 0.8, 0.34]], E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.52, 0.8, 0.52], [0, 0, 1, 0]], F: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.52, 0.8, 0.52]],
+  H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]], L: [[0, 0, 0, 1], [0, 0, 1, 0]], M: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 1, 0.5, 0.4], [1, 1, 0.5, 0.4]],
+  S: [[0, 1, 1, 1], [0, 0.5, 0, 1], [0, 0.5, 1, 0.5], [1, 0, 1, 0.5], [0, 0, 1, 0]], T: [[0, 1, 1, 1], [0.5, 0, 0.5, 1]], '-': [[0.1, 0.5, 0.9, 0.5]],
+};
+
 /* `through` is the bearing, in plan space, that a road comes in from when
    it passes through the town rather than ending there; null otherwise.
    `site` is where the plan is being laid: {x, z, y, yaw}, and `keep`,
@@ -699,6 +706,20 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     if (o.solid !== false) block(x, z, o.round ? r * 1.06 : r + 0.24, o.round ? r * 1.06 : r + 0.24, o.yaw || 0, at(x, z) + lo - 1, at(x, z) + h);
   });
 
+  /* Words on a board: strokes of paint, `high` tall, about (x, y) on whatever
+     faces +z at `z`. Only the letters somebody has needed are cut. */
+  const letters = (text, x, y, z, high, tint) => {
+    const w = high * 0.62, step = high * 0.90, t = high * 0.17;
+    let left = x - (text.length * step - (step - w)) / 2;
+    for (const c of text) {
+      for (const [a, b, p, q] of STROKES[c] || []) {
+        const dx = (p - a) * w, dy = (q - b) * high;
+        m.box(left + (a + p) / 2 * w, y + ((b + q) / 2 - 0.5) * high, z, t, Math.hypot(dx, dy) + t, 0.03, L.PLASTER, tint, { skip: 'b', lean: -Math.atan2(dx, dy) });
+      }
+      left += step;
+    }
+  };
+
   const flag = (x, y, z, c, w = 1.5, h = 0.7) => {
     const P = [], Q = [];
     for (let i = 0; i <= 4; i++) { const f = i / 4, zz = Math.sin(f * 5) * 0.16 * f; P.push([[x + 0.05 + f * w, y + f * f * -0.12, z + zz], [x + 0.05 + f * w, y + h * (1 - f * 0.4) - f * f * 0.12, z + zz]]); }
@@ -1235,7 +1256,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
      it: the one nearest (px, pz) whose door has nothing standing in front.
      It takes a house that was going to be there anyway and rolls no dice, so
      a town with a tavern is the same town. */
-  const tavern = (px, pz, kind, name, [ground, ink, mark]) => {
+  const tavern = (px, pz, kind, name, [ground, ink, mark], outside) => {
     const front = (h, out) => { const c = Math.cos(h.face), si = Math.sin(h.face), b = h.front + out; return [h.x + h.dx * c + b * si, h.z - h.dx * si + b * c]; };
     const open = h => [0.7, 1.5, 2.3].every(out => {
       const [x, z] = front(h, out);
@@ -1261,6 +1282,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     const [lx, lz] = front(h, 1.0), [x, z] = front(h, 0.3);
     light(lx, h.floor + 2.3, lz, 1.3, 20);
     opens(x, z, h.face, kind, name, -q);
+    if (outside) outside(h);
   };
 
   /* ============================================================
@@ -1433,7 +1455,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
        a house's own top and bottom are too fine for that: a man stands a little
        above the foot of a crate and is stopped by it all the same. */
     const loose = (x, z, hw, hd, rot, lo, hi) => block(x, z, hw, hd, rot, lo - 0.6, hi + 1.5);
-    over.rig = docksPlan({ m, g, at, stand, house, block: loose, solid: block, frail, some, span, pick, mix, light, lantern, lamp, barrel, crate, sack, logs, cart, bench, roof, flag, floorOf, ramp, haunts, posts, styles: STYLES });
+    over.rig = docksPlan({ m, g, at, stand, house, block: loose, solid: block, frail, some, span, pick, mix, light, lantern, lamp, barrel, crate, sack, logs, cart, bench, roof, flag, letters, floorOf, ramp, haunts, posts, styles: STYLES });
 
   } else if (plan === 'college') {
     collegePlan({ m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
@@ -1793,7 +1815,26 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     if (site && site.name === 'ATUR') tavern(-9, 13, 'atur', 'THE THIRD BELL', [0x7a3a2c, 0xe2c078, [[0, 0.05, 0.34, 0.3], [0, -0.14, 0.48, 0.08], [0, -0.23, 0.1, 0.1], [0, 0.25, 0.1, 0.1]]]);
     else {
       // one row back from the quay, behind the harbour office
-      tavern(...fromQuay(4, -36), 'dock', 'THE HALF-MAST', [0x4a5a62, 0xe6dcc0, [[0, 0, 0.06, 0.68], [0.17, -0.06, 0.28, 0.2]]]);
+      tavern(...fromQuay(4, -36), 'dock', 'THE HALF-MAST', [0x4a5a62, 0xe6dcc0, [[0, 0, 0.06, 0.68], [0.17, -0.06, 0.28, 0.2]]], h => {
+        /* J could not find it. So it has a ship's mast at the corner on the
+           street, over the roofs, with its flag halfway up; and its name on a
+           board across the street from that, to be read from the quay. */
+        const a = h.w / 2 + 0.5, b = h.front + 0.1, c = Math.cos(h.face), si = Math.sin(h.face), x = h.x + a * c + b * si, z = h.z - a * si + b * c, SPAR = 0xd8ccb0, BOARD = 0x23404e;
+        m.place(x, z);
+        m.at(x, h.floor, z, h.face, () => {
+          m.turned(0, -2, 0, [[0.2, 0], [0.17, 7], [0.09, 17.5]], 9, L.BEAM, SPAR);
+          m.box(0, 11.6, 0, 3.4, 0.13, 0.13, L.BEAM, SPAR); m.turned(0, 15.45, 0, [[0.13, 0], [0.16, 0.12], [0, 0.26]], 8, L.PLASTER, 0xe2c078);
+          flag(0, 9.0, 0, 0xb8402e, 2.6, 1.4);
+          m.box(1.95, 4.4, 0, 3.7, 0.86, 0.1, L.PLANK, BOARD);
+          m.as('trim', () => {
+            for (const y of [3.95, 4.85]) m.box(1.95, y, 0, 3.8, 0.08, 0.16, L.BEAM, SPAR);
+            letters('HALF-MAST', 1.95, 4.4, 0.065, 0.42, 0xf4ead0); m.at(1.95, 0, 0, PI, () => letters('HALF-MAST', 0, 4.4, 0.065, 0.42, 0xf4ead0));
+            m.brace(0, 6.4, 3.4, 4.9, 0, 0.05, 0.05, L.IRON, IRON);
+          });
+          lantern(0.3, 3.1, 0.3, true);
+        });
+        block(x, z, 0.24, 0.24, h.face, h.floor - 1, h.floor + 9);
+      });
       tavern(10, 34, 'hill', 'THE TALLOW WICK', [0x8a6a34, 0xf4e6c0, [[0, -0.12, 0.16, 0.46], [0, 0.2, 0.08, 0.16]]]);
     }
 

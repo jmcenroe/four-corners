@@ -5109,6 +5109,9 @@ export class Game {
       case 'miner':
         bits.push(place('GREYSTONES', TREBON.stone.x, TREBON.stone.z));
         break;
+      case 'docker': case 'foreman': case 'tally': case 'fishwife': case 'shipmaster':
+        for (const node of this.propNodes.values()) for (const v of node.obj.userData.venues || []) if (v.kind === 'dock') bits.push(place(v.name, node.poi.x + v.x, node.poi.z + v.z));
+        break;
       default:
         if (town) bits.push(place(town.name, town.x, town.z));
     }

@@ -20,7 +20,7 @@ const m = new Proxy({ as: run, at: run, constructor: function () { return { box:
 docksPlan({
   m, g: { add: nil }, at: (x, z) => deckAt(x, z) ?? 0, stand: (x, z, yaw, fn) => fn(), solid, block: (x, z, hw, hd, rot, lo, hi) => solid(x, z, hw, hd, rot, lo - 0.6, hi + 1.5),
   frail: (kind, fn) => fn(), span: (a, b) => a + (b - a) * rnd(), pick: a => a[rnd() * a.length | 0], mix: () => 0, light: nil, lantern: nil, lamp: (x, z) => solid(x, z, 0.2, 0.2, 0, -0.6, 5), barrel: nil, crate: nil, sack: nil,
-  cart: (x, z, yaw) => solid(x, z, 0.82, 1.15, yaw, -0.6, 2.7), bench: (x, z, yaw) => solid(x, z, 0.8, 0.19, yaw, -0.6, 2), roof: nil, flag: nil, floorOf: nil, ramp: nil, haunts, posts,
+  cart: (x, z, yaw) => solid(x, z, 0.82, 1.15, yaw, -0.6, 2.7), bench: (x, z, yaw) => solid(x, z, 0.8, 0.19, yaw, -0.6, 2), roof: nil, flag: nil, letters: nil, floorOf: nil, ramp: nil, haunts, posts,
   house: (x, z, yaw, w, d, S, o) => { solid(x, z, w / 2 + 0.15, d / 2 + 0.15, yaw, -1.6, 9); if (o.extra) o.extra({ eave: 6, top: 9 }); }, styles: { dock: { roof: { tints: [0, 0, 0] } }, hill: {} },
 });
 const blocked = (x, z, y, r = 0.42) => boxes.find(b => {
@@ -92,4 +92,12 @@ test('the lanes of Waterside run down to the quay with nothing in them, between 
   }
   for (const [x, z] of lamps) assert.ok(laneGap(x, z) > -0.6, 'a lamp in the middle of the way');
   assert.ok(ways.length > 20);
+});
+
+test('every letter on a sign has its strokes', () => {
+  const town = readFileSync(new URL('../town.js', import.meta.url), 'utf8'), docks = readFileSync(new URL('../docks.js', import.meta.url), 'utf8');
+  const cut = new Set([...town.match(/const STROKES = \{([\s\S]*?)\n\};/)[1].matchAll(/(?:^|[ '])([A-Z-])'?: \[\[/gm)].map(m => m[1]));
+  const said = [...(town + docks).matchAll(/\bletters\('([^']+)'/g)].map(m => m[1]);
+  assert.ok(said.length >= 3, 'this check has stopped reading them');
+  for (const word of said) for (const c of word) assert.ok(cut.has(c), `no strokes for ${c}`);
 });
