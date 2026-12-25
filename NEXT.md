@@ -4,9 +4,9 @@ Seven things, in the user's words, with what exists today and where
 each one lands. Read `CLAUDE.md` first for how the code works, and `LORE.md`
 for the setting and the Doors of Stone reading the game is built on.
 
-Items 3 and 6 are not started; item 4 was attempted and backed out. Item 7 has had a first pass; what is
-left is listed there. Everything else described as "today" is in
-`47524c7`.
+Items 1 to 4 are done. Items 5 and 7 have had a first pass. Item 6 is part
+done: the trees and the weather follow the year, the ground and the light do
+not. What is left is listed under each.
 
 ---
 
