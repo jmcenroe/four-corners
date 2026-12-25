@@ -49,7 +49,7 @@ test('nothing asks through a box the artifact frame refuses', () => {
 });
 
 test('every door that opens has a room behind it, and somebody to ask', () => {
-  const town = bare(text['town.js']);
+  const town = bare(text['town.js'] + text['severen.js']);
   const kinds = [...town.matchAll(/\bopens\([^;]*?'([a-z]+)',/g), ...town.matchAll(/\btavern\((?:-?\d+, -?\d+|\.\.\.fromQuay\(-?\d+, -?\d+\)), '([a-z]+)'/g)].map(m => m[1]);
   assert.ok(new Set(kinds).size >= 9, `only ${kinds} found: this check has stopped reading them`);
   const hosts = text['indoors.js'].match(/const HOSTS = \{([\s\S]*?)\n\};/)[1];
@@ -61,7 +61,7 @@ test('every door that opens has a room behind it, and somebody to ask', () => {
 
 test('nothing one part of the game calls itself is taken by another', () => {
   const out = Object.create(null);
-  for (const f of ['bounds.js', 'wreck.js', 'indoors.js', 'trade.js']) {
+  for (const f of ['bounds.js', 'wreck.js', 'indoors.js', 'trade.js', 'lifts.js']) {
     for (const m of bare(text[f]).split(/^export const \w+ = \{$/m).pop().matchAll(/^  (?:get )?([a-zA-Z_]+)\([^)]*\) \{/gm)) {
       assert.ok(!out[m[1]], `${m[1]} is in ${out[m[1]]} and ${f}`);
       out[m[1]] = f;

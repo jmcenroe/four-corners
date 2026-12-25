@@ -39,7 +39,7 @@ import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.j
 import { Sky, Rain, Snow } from './sky.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound, View } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeDocker, makeHouseholder, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -55,6 +55,8 @@ import { Indoors, INSIDE, ROOM_LINES } from './indoors.js';
 import { pushFromRound, nearestOn } from './solids.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
 import { Under } from './under.js';
+import { hiddenShelves } from './severen.js';
+import { Lifts, FARES } from './lifts.js';
 import { nameOf } from './warren.js';
 import { lensFor, openTo, Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
@@ -102,9 +104,14 @@ const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musicia
   // down on the quay, and a few of them up in the town
   DOCKS: ['docker', 'docker', 'docker', 'docker', 'docker', 'docker', 'townsfolk', 'changer', 'tinker'],
   TARBEAN: ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk', 'townsfolk', 'docker', 'docker', 'student', 'trouper', 'tinker', 'changer'],
+  // everybody's business at the bottom, and the few it is all for at the top
+  SEVEREN: ['severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'musician', 'tinker', 'changer'],
+  'SEVEREN-HIGH': ['courtier', 'courtier', 'courtier', 'courtier', 'servant', 'servant', 'servant'],
   TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'] };
 /* Who stands where on the quay, and what the gang on the rope call out. */
 const PORT_POSTS = { haul: 'docker', bosun: 'foreman', tally: 'tally', fishwife: 'fishwife', skipper: 'shipmaster' };
+/* And who has a post in Severen. */
+const SEVEREN_POSTS = { freightLow: 'liftman', freightHigh: 'liftman', horseLow: 'groom', horseHigh: 'groom', gateman: 'gateman', maersman: 'maersman' };
 const HEAVES = ['And up!', 'Heave, and hold her!', 'All together, now!', 'Up she comes!', 'Lean on it!'];
 const roleFrom = t => t[(Math.random() * t.length) | 0];
 
@@ -134,7 +141,7 @@ const NAMED = [
     ],
   },
   {
-    key: 'bredon', town: 'SEVEREN', dx: -14, dz: -46, yaw: 2.6, build: () => makeNoble(1),
+    key: 'bredon', town: 'SEVEREN', plan: [-30.4, -22.2], turn: 0.5, build: () => makeNoble(1),
     name: 'BREDON',
     note: '<b>PLAYS A BEAUTIFUL GAME</b>',
     lines: [
@@ -629,6 +636,64 @@ const FOLK_LINES = {
     'Anyone can play for people who are listening. Try it at a market.',
     'The stage on the green is free, if you can stand what gets shouted at you.',
     'I know a man with silver pipes. He says it is only a pin. He never takes it off.',
+  ],
+  /* Severen. The Sheer, the two halves, the lifts and who will not ride in
+     them are the second book's; the talk is ours. */
+  severenfolk: [
+    'Low is where the work is. High is where they look at it.',
+    'Free by the stairs, a penny by the freight lift. My knees are worth a penny.',
+    'I was born down here and I have been to the top twice. It is flat.',
+    'Never stand right under the Sheer after rain. It lets go of things.',
+    'They charge silver for the horse lift so that nobody like me is in it.',
+    'My mother says the freight lift runs on something out of the University. She takes the stairs. All of them.',
+    'You can tell the time by when the Sheer takes the sun off us.',
+    'Anything you want is down here. Anything you want to be is up there. So they say, up there.',
+    'Three gates, and a guard on each who would like to know your business.',
+    'If your hat goes over the edge up there, some child down here has a new hat.',
+    'The big house on the rock is the Maer\'s. You can see it from everywhere. That is the idea of it.',
+    'Two flights up you stop talking. Four flights up you stop thinking.',
+  ],
+  courtier: [
+    'One does not go down. One sends.',
+    'Sit by the rail and you will see everybody worth seeing come up in the horse lift. So will they see you.',
+    'You came up by the stairs? How very thorough of you.',
+    'The Maer has not been seen at dinner. I have not said so, and nor have you.',
+    'A ring is worth more than a letter here, and what it is made of is worth more than the ring.',
+    'I never look over the edge. It only encourages it.',
+    'That tower has a red lamp in it at all hours. Medicine, one is told.',
+    'Everyone in this street is somebody\'s cousin, and most of us are sorry about it.',
+  ],
+  servant: [
+    'Four times down and four times up, and it is not noon.',
+    'I take the freight lift. The house pays the penny, and I am not proud.',
+    'If you are lost, look rich or look busy. Busy is cheaper.',
+    'The flowers in the big garden are selas. I am to say I do not know who they are for.',
+    'Mind the walk by the lift. The horses come first there, and they know it.',
+    'Quality in the front, coal in the back. I have been both sides of the door and the back is warmer.',
+  ],
+  liftman: [
+    'Penny up, halfpenny down. It is harder to fall upward.',
+    'It takes a horse and a wagon. It will take you.',
+    'It is not witchery. It is arithmetic, only with more humming.',
+    'Half of them will not get on and the other half will not shut up about it.',
+  ],
+  groom: [
+    'One silver bit. The horses do not haggle and nor do I.',
+    'Twenty of them, in turns. You see the ones on the walk. The rest are at breakfast.',
+    'New rope every season. Do not ask about the old rope.',
+    'They walk out and you go up. They walk home and you come down. That is the whole secret.',
+  ],
+  gateman: [
+    'In or out, but not in the middle.',
+    'Three gates. This is the good one. They all say that.',
+    'Peace-bound, if you are wearing it. That is the custom, and I am the custom.',
+    'Straight on for the Sheer. You cannot miss it. People have tried.',
+  ],
+  maersman: [
+    'The gardens you may look at. The house you may look at from the gardens.',
+    'His Grace is not receiving.',
+    'Keep to the gravel.',
+    'If you had an appointment I would know your name.',
   ],
   townsfolk: [
     'Mind the well. The rope is older than I am.',
@@ -1700,18 +1765,19 @@ export class Game {
        and they go between the places the plan says people go: its middle is
        the Archives, and nobody takes a stroll through those. Tarbean goes on
        down to the water. */
-    const city = town.r > 100, wide = city || town.docks, home = this.townNode(town), port = town.docks ? this.docksNode() : null;
+    const city = town.r > 100, tiers = !!town.tier, wide = city || town.docks || tiers, home = this.townNode(town), port = town.docks ? this.docksNode() : null;
     const haunts = wide && home ? this.hauntsOf(home, port) : null;
     if (wide) for (let i = live.length - 1; i >= 0; i--) {
-      if (live[i].thief || Math.hypot(live[i].x - p.x, live[i].z - p.z) < 78) continue;
+      if (live[i].thief || (Math.hypot(live[i].x - p.x, live[i].z - p.z) < 78 && !(tiers && Math.abs(live[i].y - p.y) > 45))) continue;
       this.clearAway(live[i].obj); live.splice(i, 1);
     }
     const haunt = from => {
       let last = null;
       for (let k = 0; k < 10; k++) {
-        const q = haunts[(Math.random() * haunts.length) | 0], x = q[0] + rnd(-1.5, 1.5), z = q[1] + rnd(-1.5, 1.5);
+        const q = haunts[(Math.random() * haunts.length) | 0], slack = q[2] ?? 1.5, x = q[0] + rnd(-slack, slack), z = q[1] + rnd(-slack, slack);
         const d = from ? Math.hypot(x - from.x, z - from.z) : Math.hypot(x - p.x, z - p.z);
         if (d < (from ? 4 : 14) || d > (from ? 48 : 60) || !this.pushOutOfSolids(x, z, 0.46, pp) || Math.hypot(pp[0] - x, pp[1] - z) > 0.02 || !this.dryAt(x, z)) continue;
+        if (tiers && Math.abs(this.standAt(x, z) - (from ? from.y : p.y)) > 14) continue;       // nobody walks off the Sheer to see a friend
         last = { x, z };
         if (!from) return last;
         let open = true;           // a way there that does not go through a house
@@ -1746,7 +1812,7 @@ export class Game {
        the common deck. */
     let arrived = false;      // one a frame: a whole town at once is a stumble
     const planted = (person, x, z, yaw, build, extra = {}) => {
-      if (arrived || (wide && Math.hypot(x - p.x, z - p.z) > 62) || live.some(f => f.person === person && f.spot === extra.spot)) return;
+      if (arrived || (wide && Math.hypot(x - p.x, z - p.z) > 62) || (tiers && Math.abs(this.standAt(x, z) - p.y) > 40) || live.some(f => f.person === person && f.spot === extra.spot)) return;
       arrived = true;
       /* Nudge them out of whatever they would otherwise be standing in.
          The plan knows where a counter is; it does not know that a
@@ -1789,6 +1855,11 @@ export class Game {
         planted(PORT_POSTS[q.name] || 'docker', q.x + port.poi.x, q.z + port.poi.z, q.yaw, () => q.name === 'haul' ? makeDocker(i, false) : q.name === 'fishwife' ? makeHouseholder(1) : makeTraveller([4, 0, 2][i % 3], false, true), at);
       });
     }
+
+    if (tiers && node) (node.obj.userData.posts || []).forEach((q, i) => {
+      const role = SEVEREN_POSTS[q.name], lift = q.name.startsWith('freight') ? 'freight' : q.name.startsWith('horse') ? 'horse' : undefined;
+      planted(role, node.obj.position.x + q.x, node.obj.position.z + q.z, q.yaw, () => role === 'gateman' || role === 'maersman' ? makeGuard(i) : makeTraveller([4, 0, 2][i % 3], false, true), { spot: 'severen:' + i, lift });
+    });
 
     /* Named people, where the books put them. A named figure is a role
        with a fixed script, not a new system. */
@@ -1843,14 +1914,16 @@ export class Game {
     if (at) {
       const kind = (Math.random() * 5) | 0;
       const quay = port && docksDist(at.x, at.z) < 0;
-      const noble = town.name !== 'TREBON' && !quay && Math.random() < (city ? 0.08 : 0.25);       // nobody dresses up to dig iron
-      const role = roleFrom(CROWDS[quay ? 'DOCKS' : town.name] || TOWN_ROLES);
-      const obj = role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble ? makeNoble(kind) : makeTraveller(kind);
+      const above = tiers && this.standAt(at.x, at.z) - node.poi.y > 40;
+      const noble = town.name !== 'TREBON' && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
+      const role = roleFrom(CROWDS[quay ? 'DOCKS' : above ? 'SEVEREN-HIGH' : town.name] || TOWN_ROLES);
+      const obj = role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
+      at.y = this.standAt(at.x, at.z);
       live.push({
-        obj, x: at.x, z: at.z, target: pick(at),
+        obj, x: at.x, z: at.z, y: at.y, target: pick(at),
         speed: 1.1 + Math.random() * 0.8,
         phase: Math.random() * 6.28, wait: Math.random() * 3,
         yaw: Math.random() * 6.28,
@@ -1937,7 +2010,7 @@ export class Game {
   hauntsOf(home, port) {
     if (home.haunts && home.hauntsWith === port) return home.haunts;
     home.hauntsWith = port;
-    return (home.haunts = [home, port].flatMap(n => n ? n.obj.userData.haunts.map(q => [n.poi.x + q[0], n.poi.z + q[1]]) : []));
+    return (home.haunts = [home, port].flatMap(n => n ? n.obj.userData.haunts.map(q => [n.poi.x + q[0], n.poi.z + q[1], q[2]]) : []));
   }
   /** Is there something here to stand on, or only water? */
   dryAt(x, z) { return this.standAt(x, z) > WORLD.seaLevel - 0.3; }
@@ -2201,7 +2274,7 @@ export class Game {
 
   /* ---------------- files ---------------- */
   async startFile(slot, name) {
-    this.slot = slot;
+    this.slot = slot; this.aboard = null;
     const existing = this.store.files[slot];
     this.f = existing && existing.used ? JSON.parse(JSON.stringify(existing)) : BLANK();
     // a new file takes the land rolled at boot, if nobody has set foot in it
@@ -2794,6 +2867,7 @@ export class Game {
     this.ui.clearPrompt();
     if (this.recital) this.watchRecital(dt); else this.updateCamera(dt);
     if (this.mode === 'delve') this.updateDelve(sdt);
+    if (this.mode !== 'delve') this.runLifts(sdt);
     this.updatePlayer(sdt);
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
@@ -2829,7 +2903,13 @@ export class Game {
       for (const l of node.obj.userData.lights || []) l.intensity = l.userData.full * night;
       const at = this._townAt || (this._townAt = new THREE.Vector3());
       const reach = [60, 75, 95, 120, 140][this.perfTier], frames = [90, 120, 200, 300, 360][this.perfTier];
+      let gone = null;
+      if (node.obj.userData.lifts) {                 // the Sheer hides one half of Severen from the other
+        const a = node.obj.rotation.y, c = Math.cos(a), s = Math.sin(a), dx = camPos.x - node.obj.position.x, dz = camPos.z - node.obj.position.z;
+        gone = hiddenShelves(dx * c - dz * s, dx * s + dz * c, camPos.y - node.obj.position.y);
+      }
       for (const m of node.obj.children) {
+        if (gone && m.userData.shelf) { m.visible = !gone[m.userData.shelf]; if (!m.visible) continue; }
         const far = m.userData.grade === 'fine' ? reach : m.userData.grade === 'trim' ? frames : 0;
         if (!far) continue;
         at.copy(m.geometry.boundingSphere.center).applyMatrix4(node.obj.matrixWorld);
@@ -3226,6 +3306,7 @@ export class Game {
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.wetT = Math.max(0, p.wetT - dt);
+    if (this.aboard) { this.finishPlayerFrame(dt, p.y, false); return; }       // the lift has him
 
     const gy = this.standAt(p.x, p.z, p.y);
     const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : this.slopeUnder(p.x, p.z, p.y);
@@ -3722,7 +3803,7 @@ export class Game {
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
 
     // the land under each foot, relative to the land under the body
-    const under = (fx, fz) => this.footAt(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy, p.y) - p.y;
+    const under = (fx, fz) => this.aboard ? 0 : this.footAt(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy, p.y) - p.y;
     /* A foot is as long as a step is deep. Where the ground breaks under it,
        toe, heel and sole all have to clear the highest of it. */
     const lift = (fx, fz) => {
@@ -3815,6 +3896,13 @@ export class Game {
       x = clamp(at[0], -limX, limX); z = clamp(at[1], -limZ, limZ);
     }
     p.brush = drag;
+    /* Down off the Sheer onto somebody's roof: he slides off it, and is not
+       put out in the street all at once. */
+    const thrown = Math.hypot(x - p.x, z - p.z), most = Math.hypot(dx, dz) + 7 * dt + 0.08;
+    if (!p.grounded && thrown > most && this.mode !== 'delve') {
+      x = p.x + (x - p.x) * most / thrown; z = p.z + (z - p.z) * most / thrown;
+      p.vy = Math.max(p.vy, -3);
+    }
     /* Whatever stopped you took that much of your speed. Now that speed
        takes time to turn round, keeping it would glue you to the wall you
        ran into until you had braked. */
@@ -4056,7 +4144,7 @@ export class Game {
   reviveAtLastSafe() {
     this.f.hearts = this.f.maxHearts;
     this.f.alar = this.alarCap;
-    this.cancelSwing();
+    this.cancelSwing(); this.aboard = null;
     this.p.dodgeT = 0; this.p.state = 'idle'; this.p.aim = 0; this.p.bowDraw = 0;
     const pos = this.f.pos || [START.x, START.z];
     this.p.x = pos[0]; this.p.z = pos[1];
@@ -4929,7 +5017,7 @@ export class Game {
       }
     }
 
-    if (!this.venueInteraction()) this.folkInteraction();
+    if (!this.venueInteraction() && !this.liftInteraction()) this.folkInteraction();
   }
 
   /* ---------------- the people ---------------- */
@@ -5037,6 +5125,13 @@ export class Game {
       imrefolk: 'A TOWNSFOLK',
       trebonfolk: 'A TOWNSFOLK',
       collegefolk: 'A TOWNSFOLK',
+      severenfolk: 'A TOWNSFOLK',
+      courtier: 'SOMEBODY AT COURT',
+      servant: 'IN SERVICE',
+      liftman: 'WORKS THE FREIGHT LIFT',
+      groom: 'WORKS THE HORSE LIFT',
+      gateman: 'A GUARD ON THE GATE',
+      maersman: 'ONE OF THE MAER\'S MEN',
       miner: 'A MINER',
       docker: 'A DOCKER',
       tally: 'A TALLY CLERK',
@@ -5101,6 +5196,15 @@ export class Game {
       case 'miner':
         bits.push(place('GREYSTONES', TREBON.stone.x, TREBON.stone.z));
         break;
+      case 'severenfolk': case 'servant': case 'gateman': case 'liftman': case 'groom': {      // the ways up, or down
+        const node = this.liftNode();
+        if (node) for (const q of node.obj.userData.lifts) {
+          const end = rec.y - node.poi.y > 40 ? 1 : 0;
+          if (rec.lift === q.kind) bits.push(`<b>${Money.short(FARES[q.kind].up, Money.VINT).toUpperCase()}</b> UP, <b>${Money.short(FARES[q.kind].down, Money.VINT).toUpperCase()}</b> DOWN`);
+          else if (!rec.lift) bits.push(place(FARES[q.kind].name, ...this.inTown(node, ...(end ? q.head : q.foot))));
+        }
+        break;
+      }
       case 'docker': case 'foreman': case 'tally': case 'fishwife': case 'shipmaster':
         for (const node of this.propNodes.values()) for (const v of node.obj.userData.venues || []) if (v.kind === 'dock') bits.push(place(v.name, node.poi.x + v.x, node.poi.z + v.z));
         break;
@@ -6221,7 +6325,7 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Bounds, Wreck, Indoors, Archive, Under);
+Object.assign(Game.prototype, Bounds, Wreck, Indoors, Archive, Under, Lifts);
 // it has getters, and `assign` would ask them for a number instead of keeping them
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Trade));
 

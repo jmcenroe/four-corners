@@ -719,6 +719,17 @@ export function makeDocker(kind = 0, loaded = kind % 2 === 1) {
 /** Someone from the University: bareheaded, in a long plain coat, with ink
     on the cuffs and nothing on their back. */
 const GOWNS = [0x3f4a44, 0x4a3b30, 0x39425a, 0x5a4a3a, 0x54343a, 0x3a3a40, 0x5c5642];
+/** One of the Maer's: sapphire and ivory, an iron hat, and a spear to lean on. */
+export function makeGuard(kind = 0) {
+  const skin = [0xd3a07a, 0xe2b188, 0xb47a52, 0xd9a47c][kind % 4], rig = enemyBody(0x34508f, {
+    ...TALL, hipY: 0.92, torso: 0.60, neckLen: 0.17, headR: 0.150, waist: 0.196, chest: 0.232, neckR: 0.074, shoulderX: 0.228, upper: 0.31, fore: 0.29, armR: 0.076, stance: 0.106,
+    thigh: 0.47, shin: 0.41, legR: 0.100, height: 1.88, skirt: 0.44, weapon: 'spear', skinTone: skin, eyeIris: 0x3a3a42, hair: HAIRS[kind % 5], hairStyle: 'short', beard: kind % 2 ? HAIRS[kind % 5] : 0,
+    sleeve: 0xf0e6cc, cuff: 0x34508f, pants: 0x3f3c3a, belt: 0x4a3220, boot: 0x2a201a, trim: 0xf0e6cc,
+  });
+  const hat = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.17], [0.09, 0.15], [0.15, 0.08], [0.17, 0.0], [0.27, -0.045], [0.272, -0.06], [0.16, -0.02]].map(q => new THREE.Vector2(...q)), 22), toon(0x7c828c, 'metal'));
+  hat.position.y = 0.105; hat.scale.setScalar(1.12); rig.userData.crown.add(hat);
+  return rig;
+}
 export function makeStudent(kind = 0) {
   const gown = GOWNS[kind % GOWNS.length], long = kind % 3 === 0;
   return enemyBody(gown, {

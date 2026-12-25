@@ -226,20 +226,29 @@ export function checkLand(seed) {
       assert.ok(far > 3000 && wrong === 0, `${wrong} of ${far} points are on the wrong side of the shore`);
     });
 
-    await t.test('the palace stair at Severen meets both streets', () => {
-      const T = of(W.POI.TOWN).find(p => p.name === 'SEVEREN'), S = W.SHEER, a = T.gateYaw;
-      // walk it from the street below to the one above, a hand at a time
-      const at = v => { const z = -T.radius * 1.5 * 0.06 - v; return [T.x + z * Math.sin(a), T.z + z * Math.cos(a)]; };
-      let last = W.heightAt(...at(-S.RUN - 2)), most = 0;
-      const { foot, head } = W.flightEnds();
-      for (let v = -S.RUN - 2; v <= S.RUN + 2; v += 0.1) {
-        const y = W.heightAt(...at(v));
-        most = Math.max(most, Math.abs(y - last)); last = y;
-        const on = W.flightAt(...at(v));
-        if (Math.abs(Math.abs(v) - S.RUN) > 0.01) assert.equal(on !== null, Math.abs(v) < S.RUN, `${v.toFixed(1)} m along`);
+    await t.test('the Sheer is sixty metres, and both stairs go all the way up it', () => {
+      const T = of(W.POI.TOWN).find(p => p.name === 'SEVEREN'), S = W.SHEER, c = Math.cos(T.gateYaw), s = Math.sin(T.gateYaw), face = S.LINE[0][1];
+      const at = (x, z) => [T.x + x * c + z * s, T.z - x * s + z * c], h = (x, z) => W.heightAt(...at(x, z));
+      for (let x = -50; x <= 50; x += 4) {
+        if (Math.abs(x) > 18) assert.ok(Math.abs(h(x, 4) - T.y) < 2.4, `the street below is ${(h(x, 4) - T.y).toFixed(1)} m out at ${x}`);
+        assert.ok(Math.abs(h(x, -20) - h(x, 30) - S.RISE) < 3, `the Sheer is ${(h(x, -20) - h(x, 30)).toFixed(1)} m at ${x}`);
       }
-      assert.ok(head - foot > 3.5 && head - foot < 6.5, `it climbs ${(head - foot).toFixed(2)} m`);
-      assert.ok(most < 0.2, `there is a drop of ${most.toFixed(2)} m on it`);
+      S.STAIRS.forEach((q, i) => {
+        const { foot, head } = W.flightEnds(i), way = Math.sign(q.to - q.x), long = Math.abs(q.to - q.x);
+        assert.ok(head - foot > 56 && head - foot < 64, `stair ${i} climbs ${(head - foot).toFixed(1)} m`);
+        // from the street, up the middle of every flight, a hand at a time
+        const walk = [[q.x + way * 1.3, face + q.n * q.w + 1.5]];
+        for (let k = 0; k < q.n; k++) { const z = face + (q.n - k - 0.5) * q.w, a = k & 1 ? long - 1.3 : 1.3; walk.push([q.x + way * a, z], [q.x + way * (long - a), z]); }
+        walk.push([walk.at(-1)[0], face - 2]);
+        let last = h(...walk[0]), most = 0;
+        for (let k = 0; k + 1 < walk.length; k++) for (let f = 0, n = Math.ceil(Math.hypot(walk[k + 1][0] - walk[k][0], walk[k + 1][1] - walk[k][1]) / 0.1); f <= n; f++) {
+          const [x, z] = [walk[k][0] + (walk[k + 1][0] - walk[k][0]) * f / n, walk[k][1] + (walk[k + 1][1] - walk[k][1]) * f / n], y = W.flightAt(...at(x, z)) ?? h(x, z) + (z < face ? S.WALK : 0);
+          if (z < face + 0.01 && z > face - 0.35) continue;               // the paving carries him over the very edge
+          most = Math.max(most, Math.abs(y - last)); last = y;
+        }
+        assert.ok(most < 0.3, `there is a step of ${most.toFixed(2)} m on stair ${i}`);
+        assert.ok(last - h(...walk[0]) > 56, `stair ${i} stops short`);
+      });
     });
 
     await t.test('Imre is flat to its last house, and walked into from the road', () => {
