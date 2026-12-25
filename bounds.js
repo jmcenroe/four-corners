@@ -18,7 +18,32 @@ import { isFelled } from './flora.js';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const PI = Math.PI;
+
+/** What the lens takes in from top to bottom, for a picture `aspect` as wide as
+    it is high. `fov` is right for one on its side. Kept the same on a phone
+    held upright it left 31 degrees from side to side, so there it opens, by half
+    of what the width has lost: all of it, and he is a speck between sky and paving. */
+export const lensFor = (fov, aspect) => Math.atan(Math.tan(fov * PI / 360) * openTo(aspect)) * 360 / PI;
+export const openTo = aspect => clamp(Math.sqrt(1 / aspect), 1, 1.5);
+
+/** Bring c[k] to `to` as a spring with no bounce in it does, so that it neither
+    starts nor stops with a jerk. Its speed is kept beside it, as c[k + 'V']. */
+function spring(c, k, to, w, dt) {
+  const gap = c[k] - to, q = ((c[k + 'V'] || 0) + w * gap) * dt, e = Math.exp(-w * dt);
+  c[k + 'V'] = ((c[k + 'V'] || 0) - w * q) * e;
+  c[k] = to + (gap + q) * e;
+}
+
+/* The camera: how steeply it may look down on him, the heights it tries with
+   no room behind him, and how far to each side it feels, in radians, with the
+   share of the way back out it may still go when something is there. */
+const SNUG = 0.06;             // the nearest to the lens that the picture may start
+const CLOSE = 1.8, STEEP = 1.35, LIFTS = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2];
+const FEEL = [[0.14, 0.3], [0.3, 0.5], [0.5, 0.75]];
+const AHEAD = [[0.15, 0.05], [0.3, 0.25], [0.5, 0.55], [0.7, 0.8]];       // and where he will be, in seconds
+const _v = new THREE.Vector3();
 
 /* ------------------------------------------------------------
    Taking the measure of a prop, once, when it is built
@@ -412,19 +437,27 @@ export const Bounds = {
   },
 
   /** How close to the lens the picture starts, and how much room it needs
-      there. Drawn in when the boom is short, so that a man with his back to
-      a wall can still have a camera between them. */
-  lensAt(d) {
-    const near = clamp(d * 0.12, 0.06, 0.25), t = Math.tan(this.camera.fov * PI / 360);
+      there. The closest it can be drawn in is what decides where the lens may
+      go: asking for half a metre all the way along an alley is what used to
+      haul the camera in. `nearest` then opens it as far as there is room. */
+  lensAt(near = SNUG) {
+    const t = Math.tan(this.camera.fov * PI / 360);
     return { near, r: near * t * Math.hypot(1, this.camera.aspect) + 0.04 };
+  },
+
+  /** The picture starts as far off as nothing is lost by, since far things
+      flicker through one another when it starts close. */
+  nearest(L, o, v, d) {
+    for (const near of [0.25, 0.12]) if (near <= d * 0.12 && !this.lensHits(L, o, v, d, near)) return near;
+    return SNUG;
   },
 
   /** The lowest the lens may be over a place: clear of land and water. */
   underLens(x, z) { return Math.max(drawnAt(x, z), WORLD.seaLevel + 0.12); },
 
   /** Is a lens `d` along the boom in anything? */
-  lensHits(L, o, v, d) {
-    const { near, r } = this.lensAt(d), k = d - near;
+  lensHits(L, o, v, d, start) {
+    const { near, r } = this.lensAt(start), k = d - near;
     const x = o.x + v.x * k, y = o.y + v.y * k, z = o.z + v.z * k;
     for (const h of L.hulls) if (h.touch(x, y, z, r)) return true;
     for (const t of L.rounds) if (Math.hypot(x - t.x, z - t.z) < t.r + r) return true;
@@ -445,12 +478,103 @@ export const Bounds = {
     return false;
   },
 
+  /** Where the lens goes behind him, and how much of the way there it can.
+      Nothing is allowed to be in the lens or in the way, so when something is
+      the boom has to come in at once; and a boom that waits to be told is
+      jerked in and let out again at every doorpost.
+
+      So it feels round itself: to each side, further on the side the view is
+      turning to, and along from where he will be in a moment. What it finds
+      there draws it in early, the more the nearer it is, and it has mostly
+      arrived by the time it must. It goes out again gently, and not until
+      the way has been clear for a little. Sets `v`, `cam.boom`, `cam.lift`. */
+  reachBack(L, o, v, side, dt) {
+    const cam = this.cam, p = this.p;
+    const aim = (yaw, lift, to) => {
+      const a = Math.min(STEEP, cam.pitch + lift), c = Math.cos(a) * cam.dist;
+      const sx = Math.sin(yaw), sz = Math.cos(yaw);
+      to.set(sx * c + sz * side, Math.sin(a) * cam.dist, sz * c - sx * side);
+      const far = to.length();
+      to.divideScalar(far);
+      return far;
+    };
+    const clear = lift => this.clearBoom(L, o, v, aim(cam.yaw, lift, v));
+
+    /* A thumb that brings the view down takes over whatever height the walls
+       had put it at, or it swings lower still when the wall is behind him.
+       One that takes it up stops at the steepest there is: what it went past
+       that had to be wound back before the view would move again. */
+    if (cam.tipped < 0 && cam.lift > 0) {
+      const k = Math.min(cam.lift * (1 - Math.exp(-10 * dt)), Math.max(0, 1.15 - cam.pitch));
+      cam.pitch += k; cam.lift -= k; cam.liftTo = Math.max(0, cam.liftTo - k);
+    } else if (cam.tipped > 0) cam.pitch = Math.min(cam.pitch, Math.max(cam.pitch - cam.tipped, STEEP - cam.lift));
+
+    /* With his back to a wall there is no room behind him at any distance.
+       Then it goes up and looks down over his shoulder, as far as it needs to
+       and no further. It keeps to the height it has chosen while that still
+       serves, and comes down only when lower has served for a while. */
+    const pace = Math.hypot(p.vx, p.vz), step = this._ahead || (this._ahead = []);
+    if (pace > 0.6) {
+      _v.set(p.vx / pace, 0, p.vz / pace);
+      const go = Math.max(0, this.sight(L, o, _v, pace * 0.7 + 0.4) - 0.4);
+      AHEAD.forEach(([t], i) => (step[i] || (step[i] = new THREE.Vector3())).copy(o).addScaledVector(_v, Math.min(go, pace * t)));
+    }
+    const room = Math.min(cam.dist * 0.95, 2.0);
+    let lift = 0, best = -1;
+    for (const k of LIFTS) {
+      let d = clear(k);
+      if (pace > 0.6) d = Math.min(d, Math.min(this.sight(L, step[1], v, d), this.sight(L, step[2], v, d) * 1.4));
+      if (d > best + 0.2) { best = d; lift = k; }
+      if (d >= room) break;
+    }
+    if (lift >= cam.liftTo) { cam.liftTo = lift; cam.liftT = 0; }
+    else if ((cam.liftT = (cam.liftT || 0) + dt) > 0.3 || clear(cam.liftTo) < best - 0.6) { cam.liftTo = lift; cam.liftT = 0; }
+    if (cam.fresh) { cam.lift = cam.liftTo; cam.liftV = 0; }
+    spring(cam, 'lift', cam.liftTo, cam.liftTo > cam.lift ? 13 : 4.5, dt);
+
+    const far = aim(cam.yaw, cam.lift, v);
+    let want = far;
+    const feel = (from, along, reach, slack, built) => {                // never so near on a guess that he fills the screen
+      const d = this.sight(L, from, along, reach, built);
+      if (d < reach) want = Math.min(want, Math.max(CLOSE, d + (far - d) * slack));
+    };
+    const turn = cam.yawWas == null || dt <= 0 ? 0 : Math.atan2(Math.sin(cam.yaw - cam.yawWas), Math.cos(cam.yaw - cam.yawWas)) / dt;
+    cam.yawWas = cam.yaw;
+    cam.turn = damp(cam.turn || 0, clamp(turn, -4, 4), 12, dt);
+    for (const [a, slack] of FEEL) for (const s of [-1, 1]) {
+      const on = clamp(cam.turn * s / 2.5, -0.5, 1);             // turning that way, look further round
+      const reach = aim(cam.yaw + s * a * (1 + Math.max(0, on)), cam.lift, _v);
+      feel(o, _v, reach, clamp(slack - on * 0.25, 0, 1), true);      // a wood would have it breathing in and out all day
+    }
+    for (const a of [-0.2, 0.2]) feel(o, _v, aim(cam.yaw, cam.lift + a, _v), 0.4, true);
+    if (pace > 0.6) AHEAD.forEach(([, slack], i) => feel(step[i], v, far, slack));
+
+    const free = this.clearBoom(L, o, v, far);
+    want = Math.min(want, free);
+    if (cam.fresh) { cam.boom = want; cam.boomV = 0; cam.fresh = false; }      // set down somewhere new: be there already
+    if (want < cam.boom - 0.02) cam.shutT = clamp((want - 1.6) * 0.3, 0, 0.4);      // too close, and it does not wait
+    else cam.shutT = Math.max(0, (cam.shutT || 0) - dt);
+    if (want < cam.boom || !cam.shutT) spring(cam, 'boom', want, want < cam.boom ? 24 : 3.6 + 9 * clamp(2 - cam.boom, 0, 1), dt);
+    else spring(cam, 'boom', cam.boom, 24, dt);
+    const boom = free < cam.boom ? free : this.backOff(L, o, v, cam.boom);
+    if (boom < cam.boom) { cam.boom = boom; cam.boomV = Math.min(0, cam.boomV); }
+    cam.near = this.nearest(L, o, v, cam.boom);
+  },
+
   /** How far out along `v` from `o` the camera can stand and still see him:
       short of the first thing in the way, and with nothing in the lens. */
   clearBoom(L, o, v, far) {
+    const d = this.sight(L, o, v, far);
+    return this.backOff(L, o, v, Math.max(0.05, d - (d < far ? 0.03 : 0)));
+  },
+
+  /** How far a line from `o` along `v` runs before something hides him.
+      `built` asks about walls only, and not trees, stones or the land. */
+  sight(L, o, v, far, built = false) {
     let d = far;
     for (const h of L.hulls) d = Math.min(d, h.cast(o, v, d));
     for (const b of L.towns) d = Math.min(d, alongBox(b, o, v, d));
+    if (built && this.mode !== 'delve') return d;
     const flat = Math.hypot(v.x, v.z);
     if (flat > 1e-3) for (const t of L.rounds) {
       const rx = t.x - o.x, rz = t.z - o.z, along = (rx * v.x + rz * v.z) / flat;
@@ -485,7 +609,7 @@ export const Bounds = {
         was = q;
       }
     }
-    return this.backOff(L, o, v, Math.max(0.05, d - (d < far ? 0.03 : 0)));
+    return d;
   },
 
   /** Come in along the boom until there is nothing in the lens. */
@@ -497,7 +621,7 @@ export const Bounds = {
   /** Nobody is drawn from the inside. A traveller who walks through the
       place the camera is standing goes out of the picture until he is past. */
   hideFromLens() {
-    const c = this.camera.position, { near, r } = this.lensAt(this.cam.boom);
+    const c = this.camera.position, { near, r } = this.lensAt(this.cam.near);
     const m = near + r;
     const show = (obj, hit) => { if (obj.visible === hit) obj.visible = !hit; };
     if (this.mode === 'delve') for (const rec of this.delveRoom.userData.people || []) {
