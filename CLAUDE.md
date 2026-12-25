@@ -234,6 +234,10 @@ it playable on a phone.
   automatic yaw turns the player. It follows by the *sine* of the angle,
   at most 0.35 rad/s: nothing when you run at it, nothing when you stand.
   Chasing the full angle spun the view 330 degrees a second with S held.
+- **An upright screen has a wider lens** (`lensFor` in `bounds.js`): 62 degrees
+  top to bottom becomes 83 on a phone, so 31 across becomes 44, and the camera
+  stands a tenth nearer. A picture wider than it is high is untouched. `cam.fov`
+  is what the game asks for; `camera.fov` is what the screen gets.
 - **A two-finger swipe leads the view.** Fingers right look right, fingers
   up look up, the same way as a mouse or a drag. Natural scrolling reports
   the opposite sign to the fingers, so the wheel deltas are negated. The

@@ -21,6 +21,13 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const PI = Math.PI;
 
+/** What the lens takes in from top to bottom, for a picture `aspect` as wide as
+    it is high. `fov` is right for one on its side. Kept the same on a phone
+    held upright it left 31 degrees from side to side, so there it opens, by half
+    of what the width has lost: all of it, and he is a speck between sky and paving. */
+export const lensFor = (fov, aspect) => Math.atan(Math.tan(fov * PI / 360) * openTo(aspect)) * 360 / PI;
+export const openTo = aspect => clamp(Math.sqrt(1 / aspect), 1, 1.5);
+
 /** Bring c[k] to `to` as a spring with no bounce in it does, so that it neither
     starts nor stops with a jerk. Its speed is kept beside it, as c[k + 'V']. */
 function spring(c, k, to, w, dt) {

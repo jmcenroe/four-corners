@@ -56,7 +56,7 @@ import { pushFromRound, nearestOn } from './solids.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
 import { Under } from './under.js';
 import { nameOf } from './warren.js';
-import { Bounds, measureProp, girthOf, gapTo } from './bounds.js';
+import { lensFor, openTo, Bounds, measureProp, girthOf, gapTo } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Wreck, Pieces } from './wreck.js';
 import { Score } from './audio.js';
@@ -1404,7 +1404,7 @@ export class Game {
     this.labels = [];
 
     // camera rig
-    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, boom: 6.8, lift: 0, liftTo: 0, near: 0.25, height: 1.68, shake: 0, manualT: 9, combat: 0 };
+    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, boom: 6.8, lift: 0, liftTo: 0, near: 0.25, height: 1.68, shake: 0, manualT: 9, combat: 0, fov: 62 };
     this.lockTarget = null;
     this.paved = [];           // props with something to stand on
 
@@ -1432,6 +1432,7 @@ export class Game {
     this.renderer.setPixelRatio(this.tierPixelRatio(this.perfTier));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.camera.fov = lensFor(this.cam.fov, w / h);        // a phone being turned has its new lens at once
     this.camera.updateProjectionMatrix();
     if (this.post) this.post.resize(w, h);
     this._resized = true;       // and the canvas is blank until something draws
@@ -3118,6 +3119,8 @@ export class Game {
     } else {
       targetDist = cam.want;
     }
+    // a wide lens makes him small, so upright it stands a little nearer
+    if (p.aim <= 0.5) targetDist *= Math.pow(openTo(this.camera.aspect), -0.35);
     cam.dist = damp(cam.dist, targetDist, 6, dt);
 
     if (this.lockTarget) {
@@ -3160,8 +3163,9 @@ export class Game {
     }
     this.camera.lookAt(look);
     this.camera.near = cam.near;
-    this.camera.fov = damp(this.camera.fov,
+    cam.fov = damp(cam.fov,
       62 + (p.speed > RUN ? 7 : 0) + cam.combat * 3 - (p.aim > 0.5 ? 16 : 0), 5, dt);
+    this.camera.fov = lensFor(cam.fov, this.camera.aspect);
     this.camera.updateProjectionMatrix();
   }
 

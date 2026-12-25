@@ -16,7 +16,7 @@ const THREE = { Vector3: any };
 globalThis.window = { THREE: new Proxy(THREE, { get: (t, k) => t[k] || any }) }; globalThis.document = any;
 await import('../props.js');              // what it draws with needs no real numbers; what is asked about here does
 THREE.Vector3 = Vector3;
-const { Bounds } = await import('../bounds.js');
+const { Bounds, lensFor } = await import('../bounds.js');
 const { Hull } = await import('../solids.js');
 
 /** Walls four metres high, each from (a, b) to (c, d) on the plan. */
@@ -67,4 +67,15 @@ test('the view stays where a thumb brought it down to', () => {
   const left = g.looks();
   g.p.vz = 5; for (let i = 0; i < 90; i++) g.step();         // and away from the wall
   assert.ok(g.looks() > -0.05 && g.looks() > left - 0.3, `it swung from ${left.toFixed(2)} down to ${g.looks().toFixed(2)}`);
+});
+
+test('held upright a phone sees more from side to side, and on its side the same as ever', () => {
+  const rad = Math.PI / 180, across = a => 2 * Math.atan(Math.tan(lensFor(62, a) * rad / 2) * a) / rad;
+  for (const a of [1, 4 / 3, 896 / 414]) assert.ok(Math.abs(lensFor(62, a) - 62) < 1e-9, `${a} was changed`);
+  assert.ok(across(414 / 896) > 42, `${across(414 / 896).toFixed(1)} degrees`);
+  let was = 0;
+  for (let a = 0.4; a < 2.2; a += 0.01) {
+    assert.ok(lensFor(72, a) < 96, `${lensFor(72, a).toFixed(1)} top to bottom at ${a.toFixed(2)}`);
+    assert.ok(across(a) > was, 'a wider picture shows less'); was = across(a);
+  }
 });
