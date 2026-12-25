@@ -792,6 +792,19 @@ it playable on a phone.
   alone and retried next frame — skipping uncached cells mid-rebuild
   draws the field with holes in it, which is what "blanks in the middle
   distance while moving" actually was.
+- **Trees, shrubs and stones are one set to a kind** (`whole` on a Scatter),
+  and `thin` sends for drawing only those the picture holds, one by one, by
+  `View`. In tiles, an upright phone drew most of a wood off to one side. What
+  is out of sight but shades something in sight goes after the rest and only the
+  shadow pass counts that far (`inView`, `drawn`). It picks again when the
+  camera has used up `SPARE`: raise what it may turn or go before then, and the
+  room in `sees` has to grow with it. Grass is still in tiles, because it is
+  thousands of clumps.
+- **A body's shadow has its own shorter list of triangles** (`shadowList` in
+  `skin.js`), over the same corners, picked by draw range in `onBeforeShadow`.
+  It is no good for the eye: at thirty metres faces lost their eyes.
+- **`fuse` anything built of many still parts.** The bridge was 193 draws and is four.
+  It leaves alone whatever carries `userData` or is in `keep`.
 - **Measure while moving, with rAF.** Every grass/tree timing taken
   from a stationary camera is worthless: the cost is in the rebuild,
   which only happens when you move.

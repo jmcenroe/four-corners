@@ -37,7 +37,7 @@ const facesDownhill = (() => {
 import { hydraulic, thermal, flowMap } from './erode.js';
 import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.js';
 import { Sky, Rain, Snow } from './sky.js';
-import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound } from './flora.js';
+import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound, View } from './flora.js';
 import {
   makePlayer, posePlayer, strideRate, poseEnemy, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeBast, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeDocker, makeHouseholder, makeStudent, makeScholar, CLOAKS, makeHorse, makeCart, makeCoach,
 } from './actors.js';
@@ -2955,8 +2955,18 @@ export class Game {
     }
   }
 
+  /** Leave out the trees, shrubs and stones that are not in the picture. */
+  thinOut() {
+    if (!this.trees) return;
+    const { sun } = this.sky, view = this._view || (this._view = new View());
+    view.look(this.camera, sun, this.renderer.shadowMap.enabled ? this.sky.shadowExtent : 0);
+    for (const s of this.trees.scatters) s.thin(view);
+    for (const s of this.bushes.scatters) s.thin(view);
+    this.rocks.thin(view);
+  }
+
   draw(scene) {
-    if (scene === this.scene) this.lendLights();
+    if (scene === this.scene) { this.lendLights(); this.thinOut(); }
     if (!this.post) { this.renderer.render(scene, this.camera); return; }
     this.post.use(scene, this.camera);
     this._outlined = this._outlined || [];

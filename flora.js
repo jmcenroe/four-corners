@@ -272,14 +272,15 @@ class Scatter {
   constructor(scene, geometry, material, opts) {
     const {
       cell, radius, minRadius = 0, max, perCell, place,
-      sector = 48, perSector = 1024, tall = 3,
+      sector = 48, perSector = 1024, tall = 3, whole = false,
     } = opts;
+    this.whole = whole;         // one set, thinned to what is in view: see `thin`
     this.scene = scene;
     this.geometry = geometry;
     this.material = material;
     this.cell = cell; this.radius = radius; this.minRadius = minRadius;
     this.max = max; this.perCell = perCell; this.place = place;
-    this.sector = sector; this.perSector = perSector; this.tall = tall;
+    this.sector = sector; this.perSector = whole ? max : perSector; this.tall = tall;
     this.cache = new Map();
     this.pending = [];
     this.live = new Map();      // sector key -> InstancedMesh in the scene
@@ -401,7 +402,7 @@ class Scatter {
           if (total >= this.max) break;
           if (isFelled(it)) continue;
           // an item belongs to the sector it stands in, not the cell
-          const sk = Math.floor(it.x / S) + ':' + Math.floor(it.z / S);
+          const sk = this.whole ? 'all' : Math.floor(it.x / S) + ':' + Math.floor(it.z / S);
           let list = bucket.get(sk);
           if (!list) { list = []; bucket.set(sk, list); }
           if (list.length >= this.perSector) continue;
@@ -431,6 +432,7 @@ class Scatter {
         this.live.set(sk, mesh);
         this.scene.add(mesh);
       }
+      if (this.whole) { this._hold(mesh, list, px, pz); continue; }
       const mArr = mesh.instanceMatrix.array;
       const cArr = mesh.instanceColor.array;
       let lo = Infinity, hi = -Infinity;
@@ -463,6 +465,113 @@ class Scatter {
       mesh.computeBoundingSphere = () => {};
       mesh.boundingSphere.radius = rad;
     }
+  }
+
+  /* A tile is thrown out only when all of it is out of view, and an upright
+     phone sees 31 degrees of the country: most of the wood in every tile it
+     drew stood off to one side. So the trees, the shrubs and the stones are
+     one set to a kind, and which of them go to the graphics card is settled
+     one by one. That is fewer draws as well, because there are no tiles.
+
+     `_hold` works out where everything stands, once a refill, nearest first
+     so that what is near hides what is far. `thin` picks. */
+  _hold(mesh, list, px, pz) {
+    const n = list.length, ball = this.geometry.boundingSphere || (this.geometry.computeBoundingSphere(), this.geometry.boundingSphere);
+    if (!this.held || this.held.room < n) {
+      const room = Math.min(this.max, Math.ceil(n * 1.5) + 16);
+      this.held = { room, m: new Float32Array(room * 16), c: new Float32Array(room * 3), s: new Float32Array(room * 4) };
+      mesh.frustumCulled = false;                  // it has been seen to already
+      /* Drawn, it is only as long as what is in view. Whatever comes after
+         that is out of sight and throws a shadow that is not. */
+      mesh.onBeforeRender = () => { mesh.count = this.inView; };
+      mesh.onAfterRender = () => { mesh.count = this.drawn; };
+    }
+    const h = this.held;
+    list.sort((a, b) => (a.x - px) ** 2 + (a.z - pz) ** 2 - (b.x - px) ** 2 - (b.z - pz) ** 2);
+    list.forEach((it, i) => {
+      this.place(this._m, it);
+      this._m.toArray(h.m, i * 16);
+      h.c[i * 3] = it.r; h.c[i * 3 + 1] = it.g; h.c[i * 3 + 2] = it.b;
+      _at.copy(ball.center).applyMatrix4(this._m).toArray(h.s, i * 4);
+      h.s[i * 4 + 3] = ball.radius * this._m.getMaxScaleOnAxis() + SWAY;
+    });
+    h.n = n;
+    this.stale = true;
+  }
+
+  /** Send for drawing what `view` can see, then what only throws a shadow
+      into it. */
+  thin(view) {
+    const mesh = this.live.get('all');
+    if (!mesh || !(this.stale || this.seenAs !== view.round)) return;
+    this.stale = false; this.seenAs = view.round;
+    const { n, m, c, s } = this.held, M = mesh.instanceMatrix, C = mesh.instanceColor, late = _late;
+    let k = 0;
+    const send = i => {
+      for (let q = 0; q < 16; q++) M.array[k * 16 + q] = m[i * 16 + q];
+      for (let q = 0; q < 3; q++) C.array[k * 3 + q] = c[i * 3 + q];
+      k++;
+    };
+    late.length = 0;
+    for (let i = 0; i < n; i++) {
+      const x = s[i * 4], y = s[i * 4 + 1], z = s[i * 4 + 2], r = s[i * 4 + 3];
+      if (view.sees(x, y, z, r)) send(i);
+      else if (this.castShadow && view.shades(x, y, z, r)) late.push(i);
+    }
+    this.inView = k;
+    for (const i of late) send(i);
+    this.drawn = mesh.count = k;
+    mesh.visible = k > 0;
+    for (const [a, w] of [[M, 16], [C, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, k * w); a.needsUpdate = true; }
+  }
+}
+const _at = new THREE.Vector3(), _late = [];
+const SWAY = 0.6;           // how far the wind carries the edge of a crown
+
+/* What the camera sees, with something to spare all round, so that the sets
+   are picked over again only when it has turned or gone further than that. */
+const SPARE = { turn: 0.10, wide: 0.02, go: 4 };
+export class View {
+  constructor() {
+    this.round = 0;
+    this.eye = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.sun = new THREE.Vector3();
+    this.sides = [0, 1, 2, 3].map(() => new THREE.Vector3());
+    this.right = new THREE.Vector3(); this.up = new THREE.Vector3();
+    this.across = this.high = -1; this.reach = -1;
+    this._e = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._m = new THREE.Matrix4();
+  }
+  /** `reach` is half the width of the shadow map, or 0 for no shadows. */
+  look(camera, light, reach) {
+    camera.updateMatrixWorld();
+    camera.matrixWorld.decompose(this._e, this._q, this._s);
+    const P = camera.projectionMatrix.elements, across = Math.atan(1 / P[0]), high = Math.atan(1 / P[5]);
+    const sun = this._s.copy(light.position).sub(light.target.position).normalize();
+    if (reach === this.reach && this._e.distanceTo(this.eye) < SPARE.go && this._q.angleTo(this.q) < SPARE.turn
+      && Math.abs(across - this.across) < SPARE.wide && Math.abs(high - this.high) < SPARE.wide
+      && sun.dot(this.sun) > 0.9998) return;                 // about a degree
+    this.round++;
+    this.eye.copy(this._e); this.q.copy(this._q); this.sun.copy(sun);
+    this.across = across; this.high = high; this.reach = reach;
+    // the four sides of the picture, each looking inward
+    const [l, r, b, t] = this.sides;
+    l.set(Math.cos(across), 0, -Math.sin(across)); r.set(-Math.cos(across), 0, -Math.sin(across));
+    b.set(0, Math.cos(high), -Math.sin(high)); t.set(0, -Math.cos(high), -Math.sin(high));
+    for (const p of this.sides) p.applyQuaternion(this.q);
+    // and the two ways across the shadow map, which is centred on the eye
+    this._m.lookAt(light.position, light.target.position, light.shadow.camera.up);
+    this.right.setFromMatrixColumn(this._m, 0); this.up.setFromMatrixColumn(this._m, 1);
+  }
+  sees(x, y, z, r) {
+    x -= this.eye.x; y -= this.eye.y; z -= this.eye.z;
+    const room = -(r + SPARE.go + Math.hypot(x, y, z) * (SPARE.turn + SPARE.wide));
+    for (const p of this.sides) if (p.x * x + p.y * y + p.z * z < room) return false;
+    return true;
+  }
+  shades(x, y, z, r) {
+    if (!this.reach) return false;
+    x -= this.eye.x; y -= this.eye.y; z -= this.eye.z;
+    const room = r + SPARE.go + this.reach * 1.05, { right, up } = this;
+    return Math.abs(right.x * x + right.y * y + right.z * z) < room && Math.abs(up.x * x + up.y * y + up.z * z) < room;
   }
 }
 
@@ -1395,9 +1504,7 @@ export function makeTrees(scene, gradient) {
     const size = new THREE.Vector3();
     const build = (geo, minRadius, radius, max) => {
       const s = new Scatter(scene, geo, mat, {
-        cell: 26, radius, minRadius, max, tall: 15,
-        // twelve kinds of tree are twelve draws a tile, so the far tiles are big
-        sector: minRadius ? 156 : 104, perSector: minRadius ? 320 : 190,
+        cell: 26, radius, minRadius, max, whole: true,
         perCell: (cx, cz, c) => standOf(cx, cz, c)[si],
         place(m, it) {
           m.makeRotationY(it.rot);
@@ -1566,7 +1673,7 @@ export function makeRocks(scene, gradient) {
   const geo = boulderGeometry(0x3f12);
   const mat = surface({ vertexColors: true, kind: 'rock', grain: 0.62 });
   const s = new Scatter(scene, geo, mat, {
-    cell: 34, radius: 300, max: 900, sector: 100, perSector: 60, tall: 3,
+    cell: 34, radius: 300, max: 900, whole: true,
     perCell(cx, cz, c) {
       const out = [];
       for (let i = 0; i < 2; i++) {
@@ -1891,7 +1998,7 @@ export function makeBushes(scene, gradient) {
   const newarre = TOWNS.find(t => t.name === 'NEWARRE');
   const scatters = SHRUBS.map((sp, si) => {
     const s = new Scatter(scene, sp.make(), mat, {
-      cell: 16, radius: 86, max: 520, sector: 56, perSector: 150, tall: 1.6,
+      cell: 16, radius: 86, max: 520, whole: true,
       perCell(cx, cz, c) {
         const out = [];
         for (let i = 0; i < 3; i++) {
