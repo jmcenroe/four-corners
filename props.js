@@ -8,6 +8,7 @@ import { solid } from './look.js';
 import { boulderGeometry, courtyardGreen } from './flora.js';
 import { COURT } from './world.js';
 import { makeFire } from './fire.js';
+import { fuse } from './skin.js';
 import { Mason, L } from './masonry.js';
 import { Doors, stoneLeaf, carved, lampGlass } from './archives.js';
 
@@ -125,7 +126,7 @@ export function makeWaystone() {
   }
 
   // the shaft: a rough slab, wider at the base, leaning a little off true
-  const shaft = new THREE.Group();
+  const shaft = new THREE.Group(), pale = toon(STONE), dark = toon(STONE_DK), cut = glow(RUNE_COLD);
   shaft.rotation.z = 0.045;
   shaft.rotation.x = -0.03;
   g.add(shaft);
@@ -138,25 +139,26 @@ export function makeWaystone() {
   for (let i = 0; i < seg.length - 1; i++) {
     const [y0, w0, d0] = seg[i], [y1, w1, d1] = seg[i + 1];
     const block = mesh(g, new THREE.CylinderGeometry(w1, w0, y1 - y0, 7),
-      toon(i % 2 ? STONE : STONE_DK), 0, (y0 + y1) / 2);
+      i % 2 ? pale : dark, 0, (y0 + y1) / 2);
     block.rotation.y = i * 0.3;
     shaft.add(block);
   }
-  const capstone = mesh(shaft, stoneGeometry(1.0), toon(STONE), 0, 12.3);
+  const capstone = mesh(shaft, stoneGeometry(1.0), pale, 0, 12.3);
   capstone.scale.set(1, 0.6, 0.85);
 
   // carved channels, four faces
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2;
     for (let k = 0; k < 6; k++) {
-      const bar = mesh(shaft, new THREE.BoxGeometry(0.1, 1.1, 0.1), glow(RUNE_COLD),
+      const bar = mesh(shaft, new THREE.BoxGeometry(0.1, 1.1, 0.1), cut,
         Math.cos(a) * 1.08, 1.4 + k * 1.9, Math.sin(a) * 1.08);
       bar.castShadow = false;
       bar.rotation.y = -a;
       bar.rotation.z = (k % 2 ? 1 : -1) * 0.22;
-      lights.push(bar);
     }
   }
+  lights.push({ material: cut });
+  fuse(shaft);
   const ring = circuit(shaft, 1.22, 11.4, RUNE_COLD, 16);
   lights.push(ring);
   const crownGlow = mesh(shaft, new THREE.SphereGeometry(0.34, 12, 10), glow(RUNE_COLD), 0, 12.9);
@@ -430,6 +432,7 @@ export function makeBridge({ half, crown }, over) {
     blockers.push({ x: 0, z: z * (SPAN + 1.6), hw: WIDE / 2 + 1.2, hd: 2.2, rot: 0, lo: BED, hi: SPRING + 0.8 });
     blockers.push({ x: 0, z: z * (SPAN + 5), hw: WIDE / 2 + 0.8, hd: 1.7, rot: 0, lo: BED, hi: -1.5 });
   }
+  fuse(g);
   g.userData = { span: true, collide: 0, blockers };
   return g;
 }
@@ -503,7 +506,9 @@ export function makeUniversity(tall, way = 0) {
     const m = mesh(porch, new THREE.PlaneGeometry(w, h), mat, x, y, z);
     m.rotation.x = tip; m.castShadow = false;
   }
+  const had = porch.children.length;
   const entry = new Doors(porch, { x: 0, z: PORCH - 0.45, w: 5.28, h: 5.4, thick: 0.3, pace: 1.3, label: 'STONE', leaf: stoneLeaf });
+  const leaves = porch.children.slice(had);
   const motto = carved('VORFELAN  RHINATA  MORIE', 6.9, 0.86, 74);
   motto.position.set(0, 6, PORCH + 0.76);
   porch.add(motto);
@@ -520,6 +525,7 @@ export function makeUniversity(tall, way = 0) {
       mesh(porch, new THREE.BoxGeometry(0.025, 0.56, 0.025), brass, s * 3.1 + Math.sin(a) * 0.2, 4.2, PORCH + 0.95 + Math.cos(a) * 0.2);
     }
   }
+  fuse(porch, leaves);
   porch.add(lampGlass([...[-1, 1].map(s => [s * 3.1, 4.2, PORCH + 0.95, 0.18]), ...[-1, 1].map(s => [s * 1.7, 2.7, PORCH - 3.8, 0.14])]));
   const night = new THREE.PointLight(0xff8458, 1.6, 22, 1.6);
   night.position.set(0, 4.2, PORCH + 2.2);
@@ -589,21 +595,7 @@ function courtyard(g, yaw, stone, slate, pale) {
   for (let i = 0; i < 6; i++) hedge.push([-5.6 + i * 0.95, 43.2 + (i % 2) * 0.3, 1.45 + (i * 5 % 4) * 0.12, i * 2.3]);
   for (const [x, z, s] of hedge) rounds.push([...at(x, z), s * 0.42]);
   /* It is seen from half a mile off, so all of one stone is one draw. */
-  c.updateMatrixWorld(true);
-  const back = c.matrixWorld.clone().invert(), kinds = new Map();
-  c.traverse(o => { if (o.isMesh && !o.userData.tread) kinds.set(o.material, [...(kinds.get(o.material) || []), o]); });
-  for (const [mat, list] of kinds) {
-    const P = [], N = [], U = [];
-    for (const o of list) {
-      const k = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(back.clone().multiply(o.matrixWorld));
-      for (const [to, name] of [[P, 'position'], [N, 'normal'], [U, 'uv']]) for (const v of k.attributes[name].array) to.push(v);
-      o.removeFromParent();
-    }
-    const b = new THREE.BufferGeometry();
-    for (const [name, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) b.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
-    mesh(c, b, mat);
-  }
-  for (const o of [...c.children]) if (o.isGroup && !o.children.length) c.remove(o);
+  fuse(c);
   const tree = [-5.3, 50.6];
   c.add(courtyardGreen(...tree, hedge)); rounds.push([...at(...tree), 0.34]);
   return { blockers, rounds, grate: at(GX, GZ) };

@@ -5,7 +5,7 @@
    ============================================================ */
 
 import { buildHumanoid, palmOf, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
-import { buildBody, skinnedOutline, inked } from './skin.js';
+import { buildBody, skinnedOutline, inked, fuse } from './skin.js';
 import { makeCloak, moveCloak } from './cloth.js';
 import { makeLute } from './instruments.js';
 import { solid, isInk } from './look.js';
@@ -948,6 +948,7 @@ function wheelGeo(r, tyre, spokes = 8) {
     sp.rotation.z = ang;
     g.add(sp);
   }
+  fuse(g);
   return outer;
 }
 
@@ -989,6 +990,7 @@ export function makeCart(kind = 0) {
     shaft.position.set(s * 0.42, 0.9, 1.6);
     body.add(shaft);
   }
+  fuse(body, wheels);
   root.userData = { cart: true, body, wheels, height: 1.4 };
   return root;
 }
@@ -1040,6 +1042,7 @@ export function makeCoach(kind = 0) {
     shaft.position.set(s * 0.5, 1.0, 2.6);
     body.add(shaft);
   }
+  fuse(body, wheels);
   root.userData = { coach: true, body, wheels, height: 2.3 };
   return root;
 }

@@ -242,7 +242,38 @@ function finish(out, skinned) {
   const n = geo.attributes.normal.array;
   for (const [from, count] of out.keep) for (let i = from * 3; i < (from + count) * 3; i++) n[i] = out.nor[i];
   geo.computeBoundingSphere();
+  if (skinned) shadowList(geo);
   return geo;
+}
+
+/* ---------------- a body's shadow, in fewer triangles ----------------
+   Everybody is drawn again for the shadows, all six thousand triangles, onto
+   a map whose dots are nine centimetres wide. So the index carries a second,
+   shorter list after the full one, over the same corners: corners closer
+   together than `JOIN` become one of them, and what is left without a width is
+   dropped. Corners facing different ways are kept apart, or a wrist would go
+   flat. It is for shadows only: by day, thirty metres off, a face drawn from
+   it had lost its eyes. */
+const JOIN = 0.06;
+function shadowList(geo) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array;
+  const full = geo.index.array, n = P.length / 3, to = new Uint32Array(n), out = [], first = new Map();
+  const at = v => (Math.round(v / JOIN) + 512) & 1023;
+  for (let i = 0; i < n; i++) {
+    const x = i * 3, y = x + 1, z = x + 2, ax = Math.abs(N[x]), ay = Math.abs(N[y]), az = Math.abs(N[z]);
+    const side = ax > ay && ax > az ? (N[x] > 0 ? 0 : 1) : ay > az ? (N[y] > 0 ? 2 : 3) : (N[z] > 0 ? 4 : 5);
+    const k = ((side * 1024 + at(P[x])) * 1024 + at(P[y])) * 1024 + at(P[z]), was = first.get(k);
+    if (was === undefined) first.set(k, to[i] = i); else to[i] = was;
+  }
+  for (let i = 0; i < full.length; i += 3) {
+    const a = to[full[i]], b = to[full[i + 1]], c = to[full[i + 2]];
+    if (a !== b && b !== c && c !== a) out.push(a, b, c);
+  }
+  const all = new full.constructor(full.length + out.length);
+  all.set(full); all.set(out, full.length);
+  geo.setIndex(new THREE.BufferAttribute(all, 1));
+  geo.setDrawRange(0, full.length);
+  geo.userData.coarse = [full.length, out.length];
 }
 
 function normWeights(list, boneIndex) {
@@ -278,6 +309,9 @@ export function buildBody(skeletonDefs, parts, material, features) {
   mesh.boundingSphere.radius *= 1.6;
   mesh.add(root);
   mesh.bind(new THREE.Skeleton(order));
+  const [full, few] = geo.userData.coarse;
+  mesh.onBeforeShadow = () => geo.setDrawRange(full, few);
+  mesh.onAfterShadow = () => geo.setDrawRange(0, full);
   return { mesh, bones, skeleton: mesh.skeleton };
 }
 
@@ -362,6 +396,41 @@ export function solidOutline(mesh, thickness, color) {
   shell.userData.isShell = true;
   shell.visible = isInk();          // a drawn line belongs to the drawn look only
   return shell;
+}
+
+/** Lay the parts of a thing that never move against each other into one mesh
+    for each material. A bridge was 193 draws and is four. Anything somebody
+    has a hold of is left alone: what has `userData`, and what is in `keep`. */
+export function fuse(root, keep = []) {
+  root.updateMatrixWorld(true);
+  const home = root.matrixWorld.clone().invert(), heaps = new Map();
+  (function walk(o) {
+    for (const q of o.children) if (!keep.includes(q)) walk(q);
+    if (o === root || !o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.children.length || Object.keys(o.userData).length || Array.isArray(o.material)) return;
+    const list = heaps.get(o.material);
+    if (list) list.push(o); else heaps.set(o.material, [o]);
+  })(root);
+  const m = new THREE.Matrix4();
+  for (const [material, list] of heaps) {
+    if (list.length < 2) continue;
+    const parts = list.map(o => {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      return g.applyMatrix4(m.multiplyMatrices(home, o.matrixWorld));
+    });
+    const geo = new THREE.BufferGeometry();
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+      if (!parts.every(g => g.attributes[name])) continue;
+      const all = new Float32Array(parts.reduce((n, g) => n + g.attributes[name].count, 0) * size);
+      let at = 0;
+      for (const g of parts) { all.set(g.attributes[name].array, at); at += g.attributes[name].array.length; }
+      geo.setAttribute(name, new THREE.BufferAttribute(all, size));
+    }
+    const one = new THREE.Mesh(geo, material);
+    one.castShadow = list[0].castShadow; one.receiveShadow = list[0].receiveShadow;
+    for (const o of list) o.parent.remove(o);
+    root.add(one);
+  }
+  return root;
 }
 
 /** Mesh plus its ink line, as one group. */
