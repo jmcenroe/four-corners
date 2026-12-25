@@ -22,7 +22,8 @@ addEventListener('fetch', e => {
   e.respondWith((async () => {
     const kept = await caches.match(key);
     if (!kept) return fresh;
-    const late = new Promise(done => setTimeout(done, PATIENCE, kept));
-    return Promise.race([fresh.then(res => res.ok ? res : kept, () => kept), late]);
+    let timer;
+    const late = new Promise(done => { timer = setTimeout(done, PATIENCE, kept); });
+    return Promise.race([fresh.then(res => res.ok ? res : kept, () => kept), late]).finally(() => clearTimeout(timer));
   })());
 });
