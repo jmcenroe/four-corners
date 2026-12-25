@@ -882,9 +882,19 @@ it playable on a phone.
   `Hull`, which makes it cheap (0.1 to 0.25 ms a frame in a town, in the
   software browser). `clearBoom` stops short of the first thing over half a
   square metre in the way; `lensHits` then makes sure nothing at all is in
-  the near plane. It comes in at once and goes out gently. With no room
-  behind him (`cam.lift`) it goes up and looks down instead. `camera.near`
-  shrinks with the boom, and `post.js` has to be told.
+  the near plane. With no room behind him (`cam.lift`) it goes up and looks
+  down instead. `cam.near` is where the picture starts, and `post.js` has to
+  be told.
+- **The boom feels its way** (`reachBack` in `bounds.js`). It still comes in at
+  once for a wall, because nothing may be in the lens; but it feels to each side
+  and along his path for the next 0.7 s, and has mostly arrived by then. Told
+  only at the last moment, it lurched 20 cm or more in a frame about once a
+  second in an alley. Length and height are springs, `aimCamera` sets it down
+  already settled (`cam.fresh`), and a thumb that brings the view down takes
+  over the height the wall gave it.
+- **The lens needs 13 cm of room, not 40** (`SNUG`). Asked for the wide one all
+  along an alley wall, it was hauled in by a wall it was only beside. `nearest`
+  opens the near plane again wherever there is room.
 - **A delve opens with room behind him.** You come in at `ROOM.start`, not
   at the door: 6.8 m of boom behind a man at the door was behind the wall.
 - **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`

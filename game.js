@@ -1404,7 +1404,7 @@ export class Game {
     this.labels = [];
 
     // camera rig
-    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, boom: 6.8, lift: 0, height: 1.68, shake: 0, manualT: 9, combat: 0 };
+    this.cam = { yaw: Math.PI, pitch: 0.16, dist: 6.8, want: 6.8, boom: 6.8, lift: 0, liftTo: 0, near: 0.25, height: 1.68, shake: 0, manualT: 9, combat: 0 };
     this.lockTarget = null;
     this.paved = [];           // props with something to stand on
 
@@ -3028,6 +3028,7 @@ export class Game {
     /* ---- what the player asked for ---- */
     const sens = 0.0022 * (this.ui.sensitivity || 1) * (inp.locked ? 1 : 0.62);
     const invert = inp.invertY ? -1 : 1;
+    const pitchWas = cam.pitch;
     let manual = false;
     if (inp.lookDX || inp.lookDY) {
       cam.yaw -= inp.lookDX * sens;
@@ -3044,6 +3045,7 @@ export class Game {
     if (inp.down('ArrowUp')) { cam.pitch -= dt * 1.6 * invert; manual = true; }
     if (inp.down('ArrowDown')) { cam.pitch += dt * 1.6 * invert; manual = true; }
     cam.manualT = manual ? 0 : cam.manualT + dt;
+    cam.tipped = cam.pitch - pitchWas;                    // up or down, by hand
     if (inp.down('Minus')) cam.want += dt * 6;
     if (inp.down('Equal')) cam.want -= dt * 6;
     if (inp.zoom) cam.want += inp.zoom;
@@ -3121,41 +3123,13 @@ export class Game {
     // down at the water with him, and following his body rather than his feet
     cam.low = damp(cam.low || 0, p.state === 'swim' ? 0.95 : 0, 3, dt);
     const focusY = p.y + p.rise + cam.height - cam.low + (p.aim > 0.5 ? 0.3 : 0);
-    /* Where he would like the lens to be, and how much of the way there it
-       can go. Nothing is allowed to be in the lens or in the way, so the
-       boom comes in at once and only goes back out gently.
-
-       With his back to a wall there is no room behind him at any distance.
-       Then it goes up and looks down over his shoulder, as far as it needs
-       to and no further. */
     const side = p.aim > 0.5 ? 0.75 : 0;
     const rightX = Math.cos(cam.yaw), rightZ = -Math.sin(cam.yaw);
     const org = this._camOrg || (this._camOrg = new THREE.Vector3());
     const dir = this._camDir || (this._camDir = new THREE.Vector3());
     org.set(p.x, this.mode === 'delve' ? focusY : Math.max(focusY, this.underLens(p.x, p.z) + 0.45), p.z);
     const lens = this.gatherForLens(p.x, p.z, cam.dist + 1.5);
-    let far = 0;
-    const point = lift => {
-      const a = Math.min(1.35, cam.pitch + lift), c = Math.cos(a);
-      dir.set(Math.sin(cam.yaw) * c * cam.dist + rightX * side, Math.sin(a) * cam.dist, Math.cos(cam.yaw) * c * cam.dist + rightZ * side);
-      far = dir.length();
-      dir.divideScalar(far);
-      return this.clearBoom(lens, org, dir, far);
-    };
-    const room = Math.min(cam.dist * 0.95, cam.lift > 0.03 ? 2.9 : 2.5);
-    let lift = 0;
-    if (point(0) < room) {
-      let best = -1;
-      for (const k of [0, 0.25, 0.5, 0.75, 1.0, 1.25]) {
-        const d = point(k);
-        if (d > best + 0.15) { best = d; lift = k; }
-        if (d >= room) break;
-      }
-    }
-    cam.lift = damp(cam.lift, lift, lift > cam.lift ? 7 : 2.5, dt);
-    if (cam.lift < 0.004) cam.lift = 0;
-    const free = point(cam.lift);
-    cam.boom = free < cam.boom ? free : this.backOff(lens, org, dir, damp(cam.boom, free, 5, dt));
+    this.reachBack(lens, org, dir, side, dt);
 
     const at = this.camera.position;
     at.copy(org).addScaledVector(dir, cam.boom);
@@ -3166,7 +3140,7 @@ export class Game {
       const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k;
       at.x += sx; at.y += sy;
       const v = at.clone().sub(org), l = v.length();
-      if (this.lensHits(lens, org, v.divideScalar(l), l)) at.copy(org).addScaledVector(dir, cam.boom);
+      if (this.lensHits(lens, org, v.divideScalar(l), l, cam.near)) at.copy(org).addScaledVector(dir, cam.boom);
     }
     const look = new THREE.Vector3(p.x + rightX * side, org.y, p.z + rightZ * side);
     if (this.lockTarget) {
@@ -3175,7 +3149,7 @@ export class Game {
       look.lerp(new THREE.Vector3(t.x, t.y + t.stats.height * 0.5, t.z), clamp(0.22 + sep * 0.018, 0.22, 0.45));
     }
     this.camera.lookAt(look);
-    this.camera.near = this.lensAt(cam.boom).near;
+    this.camera.near = cam.near;
     this.camera.fov = damp(this.camera.fov,
       62 + (p.speed > RUN ? 7 : 0) + cam.combat * 3 - (p.aim > 0.5 ? 16 : 0), 5, dt);
     this.camera.updateProjectionMatrix();
@@ -6076,7 +6050,8 @@ export class Game {
       rather than letting it swing there. */
   aimCamera(yaw) {
     const c = this.cam;
-    c.yaw = yaw; c.pitch = 0.17; c.lift = 0; c.low = 0;
+    c.yaw = yaw; c.pitch = 0.17; c.low = 0;
+    c.lift = c.liftTo = 0; c.yawWas = null; c.fresh = true;
     c.dist = c.boom = c.want;
   }
 
