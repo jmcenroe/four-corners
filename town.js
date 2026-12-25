@@ -621,7 +621,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       if (o.extra) o.extra({ S, eave, top, wall, tint, dx });
     });
     block(x, z, w / 2 + SILL, d / 2 + SILL, face, lo - 1, floor + eave + (top - eave) * 0.5);
-    if (!o.shop) homes.push({ x, z, face, floor, dx, w, front: d / 2, jet, up: fh[0], door });
+    if (!o.shop) homes.push({ x, z, face, floor, dx, w, front: d / 2, jet, up: fh[0], eave, door });
     return { x, z, floor, eave, top, dx };
   };
 
@@ -1268,7 +1268,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     m.place(h.x, h.z);
     m.at(h.x, h.floor, h.z, h.face, () => {
       m.as('trim', () => {
-        m.at(h.dx + q * 1.05, h.up + 0.62, zf, 0, () => {
+        if (mark) m.at(h.dx + q * 1.05, h.up + 0.62, zf, 0, () => {
           m.box(0, 0.62, 0.62, 0.07, 0.07, 1.3, L.IRON, IRON); m.box(0, 0.3, 0.3, 0.05, 0.05, 0.85, L.IRON, IRON, { tip: 0.8 });
           for (const e of [0.42, 1.0]) m.box(0, 0.5, e, 0.03, 0.2, 0.03, L.IRON, IRON);
           m.box(0, 0, 0.71, 0.07, 0.84, 0.98, L.PLANK, ground); m.box(0, 0.45, 0.71, 0.1, 0.08, 1.06, L.BEAM, DARK_OAK); m.box(0, -0.44, 0.71, 0.1, 0.06, 1.06, L.BEAM, DARK_OAK);
@@ -1455,7 +1455,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
        a house's own top and bottom are too fine for that: a man stands a little
        above the foot of a crate and is stopped by it all the same. */
     const loose = (x, z, hw, hd, rot, lo, hi) => block(x, z, hw, hd, rot, lo - 0.6, hi + 1.5);
-    over.rig = docksPlan({ m, g, at, stand, house, block: loose, solid: block, frail, some, span, pick, mix, light, lantern, lamp, barrel, crate, sack, logs, cart, bench, roof, flag, letters, floorOf, ramp, haunts, posts, styles: STYLES });
+    over.rig = docksPlan({ m, g, at, stand, house, block: loose, solid: block, frail, some, span, pick, mix, light, lantern, lamp, barrel, crate, sack, logs, cart, bench, roof, flag, floorOf, ramp, haunts, posts, styles: STYLES });
 
   } else if (plan === 'college') {
     collegePlan({ m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
@@ -1815,25 +1815,31 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     if (site && site.name === 'ATUR') tavern(-9, 13, 'atur', 'THE THIRD BELL', [0x7a3a2c, 0xe2c078, [[0, 0.05, 0.34, 0.3], [0, -0.14, 0.48, 0.08], [0, -0.23, 0.1, 0.1], [0, 0.25, 0.1, 0.1]]]);
     else {
       // one row back from the quay, behind the harbour office
-      tavern(...fromQuay(4, -36), 'dock', 'THE HALF-MAST', [0x4a5a62, 0xe6dcc0, [[0, 0, 0.06, 0.68], [0.17, -0.06, 0.28, 0.2]]], h => {
-        /* J could not find it. So it has a ship's mast at the corner on the
-           street, over the roofs, with its flag halfway up; and its name on a
-           board across the street from that, to be read from the quay. */
-        const a = h.w / 2 + 0.5, b = h.front + 0.1, c = Math.cos(h.face), si = Math.sin(h.face), x = h.x + a * c + b * si, z = h.z - a * si + b * c, SPAR = 0xd8ccb0, BOARD = 0x23404e;
-        m.place(x, z);
-        m.at(x, h.floor, z, h.face, () => {
-          m.turned(0, -2, 0, [[0.2, 0], [0.17, 7], [0.09, 17.5]], 9, L.BEAM, SPAR);
-          m.box(0, 11.6, 0, 3.4, 0.13, 0.13, L.BEAM, SPAR); m.turned(0, 15.45, 0, [[0.13, 0], [0.16, 0.12], [0, 0.26]], 8, L.PLASTER, 0xe2c078);
-          flag(0, 9.0, 0, 0xb8402e, 2.6, 1.4);
-          m.box(1.95, 4.4, 0, 3.7, 0.86, 0.1, L.PLANK, BOARD);
-          m.as('trim', () => {
-            for (const y of [3.95, 4.85]) m.box(1.95, y, 0, 3.8, 0.08, 0.16, L.BEAM, SPAR);
-            letters('HALF-MAST', 1.95, 4.4, 0.065, 0.42, 0xf4ead0); m.at(1.95, 0, 0, PI, () => letters('HALF-MAST', 0, 4.4, 0.065, 0.42, 0xf4ead0));
-            m.brace(0, 6.4, 3.4, 4.9, 0, 0.05, 0.05, L.IRON, IRON);
-          });
-          lantern(0.3, 3.1, 0.3, true);
-        });
-        block(x, z, 0.24, 0.24, h.face, h.floor - 1, h.floor + 9);
+      tavern(...fromQuay(4, -36), 'dock', 'THE HALF-MAST', [0x23404e, 0xf4ead0, null], h => {
+        /* J could not find it, and wants the sign on the house itself: its name
+           and mark on a board across the front, and a big sign on a bracket at
+           the corner on the street, square to the quay. */
+        const INK = 0xf4ead0, BOARD = 0x3a6a80, side = h.w / 2, zf = h.front + h.jet;
+        const mark = (x, y, z, k) => {                 // a ship with her stays up, and the flag halfway down the mast
+          const line = (a, b, c, d, t) => m.box(x + (a + c) / 2 * k, y + (b + d) / 2 * k, z, t * k, Math.hypot(c - a, d - b) * k, 0.03, L.PLASTER, INK, { skip: 'b', lean: -Math.atan2(c - a, d - b) });
+          line(0, -0.3, 0, 0.5, 0.06); line(0, 0.47, -0.42, -0.24, 0.025); line(0, 0.47, 0.42, -0.24, 0.025);
+          m.quad([x - 0.34 * k, y - 0.5 * k, z + 0.015], [x + 0.34 * k, y - 0.5 * k, z + 0.015], [x + 0.5 * k, y - 0.26 * k, z + 0.015], [x - 0.5 * k, y - 0.26 * k, z + 0.015], L.PLASTER, INK);
+          m.box(x + 0.17 * k, y + 0.04 * k, z + 0.01, 0.3 * k, 0.2 * k, 0.03, L.PLASTER, 0xd84a30, { skip: 'b' });
+        };
+        m.place(h.x, h.z);
+        m.at(h.x, h.floor, h.z, h.face, () => m.as('trim', () => {
+          const wide = h.w - 0.3, high = Math.min(0.5, (wide - 1.3) / 8.1), y = h.up + 0.2;
+          m.box(0, y, zf + 0.09, wide, 0.86, 0.1, L.PLANK, BOARD);
+          for (const e of [-1, 1]) m.box(0, y + e * 0.45, zf + 0.1, wide + 0.08, 0.07, 0.16, L.BEAM, DARK_OAK);
+          mark(-wide / 2 + 0.46, y, zf + 0.15, 0.74); letters('HALF-MAST', 0.4, y, zf + 0.15, high, INK);
+          // the one on the bracket
+          const x = side + 1.12, Y = h.up + 0.95, z = zf - 0.45;
+          if (h.eave < Y + 1.8) m.box(side + 0.1, Y + 0.3, z, 0.16, 3.1, 0.16, L.BEAM, DARK_OAK);      // a low house: a timber up its corner to hang it from
+          m.box(side + 1.0, Y + 1.12, z, 2.1, 0.09, 0.09, L.IRON, IRON); m.brace(side, Y + 0.35 + 1.4, side + 1.5, Y + 1.14, z, 0.05, 0.05, L.IRON, IRON);
+          for (const e of [-0.6, 0.6]) m.box(x + e, Y + 1.0, z, 0.03, 0.24, 0.03, L.IRON, IRON);
+          m.box(x, Y, z, 1.66, 1.8, 0.09, L.PLANK, BOARD); for (const e of [-1, 1]) m.box(x, Y + e * 0.92, z, 1.76, 0.08, 0.15, L.BEAM, DARK_OAK);
+          for (const q of [0, PI]) m.at(x, 0, z, q, () => { mark(0, Y + 0.24, 0.06, 1.14); letters('HALF-MAST', 0, Y - 0.62, 0.06, 0.19, INK); });
+        }));
       });
       tavern(10, 34, 'hill', 'THE TALLOW WICK', [0x8a6a34, 0xf4e6c0, [[0, -0.12, 0.16, 0.46], [0, 0.2, 0.08, 0.16]]]);
     }

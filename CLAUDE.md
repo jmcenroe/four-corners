@@ -302,9 +302,10 @@ it playable on a phone.
   They come at sixth bell, more or less (`taleHour`), and go home when the day's story
   is told (`runTale`). His cup stands upside down when it is empty. He tells it
   whether or not there is a coin; a coin gets a greystone on the map as well.
-- **The Half-Mast is signed from the quay**, because J walked Dockside and never found
-  it: a ship's mast over the roofs with its flag halfway up, its name on a board across
-  the street, and a post with an arrow by the harbour office. Dockers give its bearing.
+- **The Half-Mast is signed on its own walls**, because J walked Dockside and never
+  found it, and did not want a mast or a post standing in the street: name and mark on a
+  board across the front, and a big sign on a bracket at the street corner, square to the
+  quay. Dockers give its bearing.
   `letters` in `town.js` paints words out of boxes; a new letter is a line in `STROKES`.
 - **`docks: true` in `TOWNS` keeps people only near you**, as in a wide town, going
   between the haunts of the town and of its docks. `dryAt` keeps everybody out of

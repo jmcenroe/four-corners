@@ -62,7 +62,7 @@ export function derrickAt(t) {
 }
 
 export function docksPlan(K) {
-  const { m, g, at, stand, house, block, solid, frail, span, pick, mix, light, lantern, lamp, barrel, crate, sack, cart, bench, roof, flag, letters, floorOf, ramp, haunts, posts, styles } = K;
+  const { m, g, at, stand, house, block, solid, frail, span, pick, mix, light, lantern, lamp, barrel, crate, sack, cart, bench, roof, flag, floorOf, ramp, haunts, posts, styles } = K;
   const S = styles.dock;
 
   /* A thing with two ends, anywhere: a rope, a stay, a spar. */
@@ -430,15 +430,6 @@ export function docksPlan(K) {
     m.as('trim', () => { m.turned(2.2, eave + 3.95, 0, [[0.28, 0], [0.34, 0.3], [0, 0.6]], 8, L.CLOTH, 0x2a2826); line([2.2, eave + 4.5, 0], [2.2, eave + 4.8, 0], 0.03); });
   } });
   light(0.6, 2.4, -15.2, 1.2, 20);
-  // which way the tavern is: a post at the corner of the office, and an arrow up the street
-  stand(6.5, -14.4, 0, () => {
-    m.turned(0, -1, 0, [[0.1, 0], [0.08, 4.1]], 7, L.BEAM, 0xd8ccb0); m.box(0, 2.62, 0.1, 3.1, 0.62, 0.07, L.PLANK, 0x23404e);
-    m.as('trim', () => {
-      letters('HALF-MAST', -0.25, 2.62, 0.15, 0.28, 0xf4ead0);
-      m.box(1.25, 2.58, 0.15, 0.06, 0.34, 0.03, L.PLASTER, 0xf4ead0, { skip: 'b' }); for (const q of [-1, 1]) m.box(1.25 + q * 0.085, 2.71, 0.15, 0.06, 0.24, 0.03, L.PLASTER, 0xf4ead0, { skip: 'b', lean: q * 0.78 });
-    });
-  });
-  solid(6.5, -14.4, 0.14, 0.14, 0, -1, 4);
   // the fish hall: a roof on posts, and the morning's catch
   {
     const x = 33, z = -21, w = 8.6, d = 9;
