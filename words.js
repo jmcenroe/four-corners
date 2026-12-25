@@ -324,8 +324,8 @@ export const SHOPS = {
 /* What a drab or two buys at a bookseller's. Written for the game: none of
    it is out of the books this world comes from. */
 export const BOOKS = [
-  ['A CHAPBOOK, SPLIT DOWN THE SPINE', 'On the grey stones.\n\nThe author walked to nineteen of them and slept against eleven. He reports no dreams, and then, in another hand, one.'],
-  ['A STUDENT\'S COPYBOOK', 'Heat goes from the warm to the cold and asks for nothing. Bind it, and it asks.\n\nUnder this somebody has drawn a very good goose.'],
+  ['A CHAPBOOK, SPLIT DOWN THE SPINE', 'On the grey stones.\n\nThe author walked to nineteen of them and slept against eleven. He writes that he never dreamed beside any of them.\n\nBelow that, somebody else has written: I did.'],
+  ['A STUDENT\'S COPYBOOK', 'Heat flows from warm to cold by itself. A sympathist puts it to work on the way.\n\nUnder this somebody has drawn a very good goose.'],
   ['HOUSEHOLD REMEDIES', 'For a burn, honey. For a cough, honey. For a broken heart, work.\n\nThe page on iron over the door has been torn out and used for something.'],
   ['A HISTORY OF THE STONE ROAD', 'It is older than every city it goes to. The writer finds this strange for forty pages and then changes the subject.'],
   ['NURSERY RHYMES, COLLECTED', 'Seven of them, and every one has a door in it.\n\nIn the margin: ask why the children in Trebon know a verse that the children in Imre leave out.'],
