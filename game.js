@@ -66,6 +66,7 @@ import { solid, setGradient as setLookGradient, setRenderer as setLookRenderer, 
 import { setTextureAniso } from './textures.js';
 import { tickFire, flicker, burnBlue } from './fire.js';
 import * as Money from './money.js';
+import { Trade, COATS } from './trade.js';
 import { SaveStore, BLANK, LAND, resettle } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
@@ -632,6 +633,8 @@ const FOLK_LINES = {
   townsfolk: [
     'Mind the well. The rope is older than I am.',
     'Everything costs talents. Even the asking.',
+    'My cousin buys salt at the docks and sells it a long way inland. He has a house now.',
+    'If you want work, ask at a bar. If you want rest, ask at the same bar.',
     'Ten drabs to a jot, ten jots to a talent, and none of it stays in my hand.',
     'Market was thin today. It is thin most days now.',
     'If you want a bed, ask at the inn before the light goes.',
@@ -3285,7 +3288,7 @@ export class Game {
       if (p.dodgeT <= 0) p.state = 'idle';
     } else if (p.attackT > 0 && (p.state === 'attack' || p.state === 'spin')) {
       p.attackT += dt / (p.state === 'spin' ? 0.75 : 0.42);
-      const w = WEAPONS[this.f.weapon];
+      const own = WEAPONS[this.f.weapon], w = this.keen && this.f.weapon ? { ...own, dmg: own.dmg * 1.25 } : own;
       if (p.state === 'attack' && !p.hitDone && p.attackT > 0.34) { p.hitDone = true; this.swingHit(w, 1); }
       if (p.state === 'spin') {
         p.yaw += dt * 16;
@@ -4020,6 +4023,7 @@ export class Game {
   damagePlayer(amount, sx, sz, unavoidable) {
     const p = this.p;
     if ((p.invuln > 0 && !unavoidable) || !soundBlow(amount)) return;
+    if (!unavoidable) amount = this.throughCoat(amount);       // no coat helps with a fall
     this.f.hearts = Math.max(0, this.f.hearts - amount / 4);
     p.invuln = 1.0;
     p.hurtT = 0.4;
@@ -4274,7 +4278,7 @@ export class Game {
      `hearts -= amount / 4`, so the arithmetic is the player's to make
      and this just makes it out loud. */
   warnOfBoss(e) {
-    const perBlow = e.dmg / 4;
+    const perBlow = this.throughCoat(e.dmg) / 4;
     const blows = Math.max(1, Math.ceil(this.f.hearts / perBlow));
     const WORD = ['', 'ONE BLOW', 'TWO BLOWS', 'THREE BLOWS', 'FOUR BLOWS'];
     const count = WORD[blows] || blows + ' BLOWS';
@@ -5351,10 +5355,11 @@ export class Game {
         }
         out.push({ id: 'arrow', label: 'ARROWS  ×20', cost: p('arrow', 24),
           run: () => { f.arrows += 20; } });
-        out.push({
-          id: 'grind', label: 'HAVE THE BLADE GROUND', cost: p('grind', 40),
-          run: () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); },
-        });
+        const coat = COATS[(f.coat || 0) + 1];
+        if (coat) out.push({ id: 'coat', label: coat.name + '  ·  A BLOW DOES ' + Math.round((1 - coat.takes) * 100) + '% LESS', cost: p('coat', coat.cost),
+          run: () => { f.coat = (f.coat || 0) + 1; this.ui.bigTitle(coat.name, 'WORN UNDER THE CLOAK'); } });
+        if (f.weapon && !this.keen) out.push({ id: 'grind', label: 'A KEEN EDGE FOR A DAY  ·  A QUARTER MORE', cost: p('grind', 30),
+          run: () => { f.keen = f.playtime + this.sky.dayLength; } });
         return out;
       }
       case 'apothecary':
@@ -5472,6 +5477,7 @@ export class Game {
         this.save();
       },
     }));
+    if (trade === 'provisioner' && this.townHere()) opts.unshift({ label: 'BUY AND SELL BY THE LOAD', run: () => this.tradeGoods(rec) });
     opts.push({ label: 'NOTHING TODAY', run: () => {} });
     if (!stock.length) { this.ui.speech(rec, this.folkName(rec), SHOPS[trade].broke, this.folkNote(rec)); return; }
     // if you have already been through this counter today, it says so
@@ -6216,5 +6222,7 @@ export class Game {
 }
 
 Object.assign(Game.prototype, Bounds, Wreck, Indoors, Archive, Under);
+// it has getters, and `assign` would ask them for a number instead of keeping them
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Trade));
 
 export { WEAPONS, ENEMY_STATS };

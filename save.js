@@ -82,7 +82,7 @@ export function resettle(f, pois) {
     for (let i = 1; i < OLD_STONES.length; i++) if (off(...f.pos, i) < off(...f.pos, near)) near = i;
     if (stones[near]) f.pos = [stones[near].x + 6, stones[near].z + 6];
   }
-  f.seen = {}; f.trail = []; f.cleared = {}; f.smashed = {}; f.felled = {};
+  f.seen = {}; f.trail = []; f.cleared = {}; f.smashed = {}; f.felled = {}; f.job = null;
   f.land = LAND;
   return true;
 }
@@ -124,6 +124,13 @@ export const BLANK = () => ({
   marketDay: 0,         // a town's counters are cheap until dusk
   wheelCoin: 0,         // times the Iron Wheel was paid in coin; its price climbs
   priceHeat: {},        // 'TOWN:line' -> times bought today; burns off at dusk
+  goods: {},            // what is in his pack, in loads: see trade.js
+  pack: 0,              // which size of pack, 0 the one he set out with
+  coat: 0,              // what he wears under the cloak, 0 nothing
+  keen: 0,              // playtime until which the blade is sharp
+  job: null,            // the work he has taken on, one piece at a time
+  worked: {},           // inn -> the day after the one work was last taken there on
+  jobsDone: 0,
   nameLost: 0,          // dying costs your name; a greystone gives it back
   box: 0,               // the Lackless box — carried, never opened
   doorOpened: 0,        // the four-plate door, and what it was holding

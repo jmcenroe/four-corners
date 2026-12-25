@@ -697,6 +697,10 @@ export const Indoors = {
     if (inn) opts.push({ label: 'A ROOM FOR THE NIGHT', run: () => this.restAtInn(H.who) });
     opts.push(buy(cup, kind === 'playhouse' ? 'SMALL BEER' : kind === 'eolian' ? 'CINNAMON MEAD' : 'SOMETHING TO DRINK', () => { f.alar = this.alarCap; this.ui.toast('IT WARMS YOU THROUGH'); }));
     opts.push(buy(dish, kind === 'playhouse' ? 'HOT NUTS' : 'SOMETHING TO EAT', () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); this.ui.toast('BETTER'); }));
+    if (inn) {
+      if (this.jobEndsHere()) opts.unshift({ label: f.job.kind === 'camp' ? 'THAT CAMP IS QUIET NOW' : 'I HAVE A PARCEL FOR THIS TOWN', run: () => this.endJob(H.who) });
+      else opts.push({ label: 'IS THERE ANY WORK?', run: () => this.askForWork(H.who) });
+    }
     if (inn && kind !== 'newarre') opts.push({ label: 'WHAT IS THE NEWS?', run: () => this.newsAt(rec, name) });
     opts.push({ label: 'NOTHING JUST NOW', run: () => {} });
     this.ui.choice(H.who, H.hi + '\n\nYou are carrying ' + Money.carrying(f.purse, coin) + '.', opts);
