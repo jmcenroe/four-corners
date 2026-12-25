@@ -353,7 +353,7 @@ export class Mason {
   }
   /* Which stretch of the town this belongs to, so the half behind you is
      thrown out whole. */
-  place(x, z) { this.ck = Math.round(x / this.chunk) + ',' + Math.round(z / this.chunk); this.u = x * 0.37; this.v = z * 0.29; }
+  place(x, z) { this.ck = Math.round(x / this.chunk) + ',' + Math.round(z / this.chunk) + (this.shelf ? '#' + this.shelf(x, z) : ''); this.u = x * 0.37; this.v = z * 0.29; }
   at(x, y, z, yaw, fn) {
     const { o, c, s } = this;
     this.o = [o[0] + x * c + z * s, o[1] + y, o[2] - x * s + z * c];
@@ -528,6 +528,7 @@ export class Mason {
       m.castShadow = grade === 'body' || grade === 'leaf';
       m.receiveShadow = true;
       m.userData.grade = grade;
+      m.userData.shelf = k.split('#')[1];        // which part of a town on a cliff, or nothing
       m.matrixAutoUpdate = false;
       h.mesh = m;
       root.add(m);

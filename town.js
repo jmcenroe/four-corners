@@ -6,8 +6,9 @@
              the hill, slate on all of it and washing across the lanes.
    ATUR      the old Empire's city. Pale dressed stone and lime wash
              under low red tile, arches, and the Church over the roofs.
-   SEVEREN   the Maer's. Trade below in timber and white plaster; above
-             the Sheer, tall stone, steep slate, sapphire and ivory.
+   SEVEREN   the Maer's. Trade below in timber and white plaster; sixty metres
+             up the Sheer, tall stone, steep slate, sapphire and ivory. It is
+             laid out in `severen.js`.
    NEWARRE   one street, deep thatch, gardens, and an inn too big for it.
    IMRE      the city of the arts. No wall round it: painted plaster, brown
              tile, more glass than anywhere, and one short street from the
@@ -23,10 +24,11 @@
    ============================================================ */
 
 import { Mason, L, townFloor } from './masonry.js';
-import { DOCKS, landAt, SHEER, flightEnds } from './world.js';
+import { DOCKS, landAt, heightAt } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
 import { havenPlan } from './haven.js';
+import { severenPlan } from './severen.js';
 import { docksPlan, fromQuay, waterside, watersideFloor } from './docks.js';
 
 const THREE = window.THREE;
@@ -1291,13 +1293,14 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
      Cut on the land's own lattice, 2.4 m squares set to the compass, so
      the two surfaces are the same planes and one can lie an inch over the
      other without cutting through it. `paint(x, z)` answers in plan space:
-     {edge, stone, lay, tint}, or null for no floor.
+     {edge, stone, lay, tint}, or null for no floor. `top` is a floor on top
+     of the Sheer, where the land is drawn further back than it is.
      ============================================================ */
-  const floorOf = (reach, paint, lift = 0) => {
+  const floorOf = (reach, paint, lift = 0, top = false) => {
     const st = 2.4, S = site || { x: 0, z: 0, y: 0, yaw: 0 }, c = Math.cos(S.yaw), si = Math.sin(S.yaw), N = Math.ceil(reach / st);
     const ox = Math.floor(S.x / st), oz = Math.floor(S.z / st), side = 2 * N + 1, id = new Int32Array(side * side).fill(-1), info = [];
     const pos = [], nor = [], col = [], tile = [], tan = [], idx = [];
-    const high = (wx, wz) => site ? landAt(wx, wz) - S.y : at(wx * c - wz * si, wx * si + wz * c);
+    const high = (wx, wz) => site ? (top ? heightAt : landAt)(wx, wz) - S.y : at(wx * c - wz * si, wx * si + wz * c);
     // how near the foot of something solid: where the mud and the shadow gather
     const near = (x, z) => {
       let best = 9;
@@ -1313,7 +1316,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       const wx = (ox + i) * st, wz = (oz + j) * st, dx = wx - S.x, dz = wz - S.z;
       const x = dx * c - dz * si, z = dx * si + dz * c, p = paint(x, z);
       if (!p) continue;
-      const y = high(wx, wz), e = 1.2, nx = high(wx - e, wz) - high(wx + e, wz), nz = high(wx, wz - e) - high(wx, wz + e);
+      const y = high(wx, wz), e = 1.2, nx = top ? 0 : high(wx - e, wz) - high(wx + e, wz), nz = top ? 0 : high(wx, wz - e) - high(wx, wz + e);
       const nl = Math.hypot(nx, 2 * e, nz), a = nx / nl, b = 2 * e / nl, q = nz / nl, k = near(x, z);
       const sh = 0.62 + 0.38 * Math.min(1, Math.max(0, k) / 2.2), T = p.tint;
       id[(j + N) * side + i + N] = pos.length / 3;
@@ -1496,132 +1499,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     opens(0, 3.5, 0, 'wayside', null);
 
   } else if (plan === 'terrace') {
-    /* SEVEREN. Two tiers on a hillside, split by the Sheer with a stair
-       through it: trade below, the Maer's people above, and his own house
-       across the top of everything. */
-    const W = radius * 1.25, D = radius * 1.5, split = -D * 0.06, lo = STYLES.low, hi = STYLES.high;
-    const SAPPHIRE = 0x3a5cae, IVORY = 0xf0e6cc, w2 = W * 0.6, d2 = D * 0.58, cc = 12, white = 0xcdc7b6;
-    const cl = ['barrel', 'crate', 'pots', 'bench', 'pots', 'sack'];
-
-    /* Below: two rows look at each other across a market street, with the
-       shops at the gate end where the carts stop, and a second pair
-       behind them back to back. */
-    const end = D * 0.40 - 3.76, F = 14;
-    for (const q of [-1, 1]) {
-      row(q * F, -q, 1.5, end, 6.6, lo, { plot: 6.4, clutter: cl, ivy: 0.2 });
-      row(q * 27.2, q, 1.5, end, 6.4, lo, { plot: 7.0, clutter: cl, ivy: 0.35 });
-      row(q * 34.6, -q, 3, D * 0.40, 6.6, lo, { plot: 7.4, clutter: cl, ivy: 0.3, back: 'open' });
-      for (let i = 0; i < 4; i++) if (clear(q * 46.5, 6 + i * 11, 1)) tub(q * 46.5, 6 + i * 11, 'cypress');
-    }
-    const sx = F + 3.25;
-    shopfront(-sx, D * 0.40, PI / 2, 'smith', lo, { floors: 2, right: 'wall', left: 'wall', gable: false }); shopfront(sx, D * 0.40, -PI / 2, 'apothecary', lo, { floors: 2, left: 'wall', right: 'wall', gable: false });
-    shopfront(-sx, D * 0.40 + 7.52, PI / 2, 'provisioner', lo, { floors: 2, right: 'wall', gable: true }); shopfront(sx, D * 0.40 + 7.52, -PI / 2, 'changer', lo, { floors: 2, left: 'wall', gable: true });
-    for (let i = 0; i < 6; i++) { const q = i < 3 ? -1 : 1, z = D * 0.10 + (i % 3) * 6.2; if (clear(q * 7.6, z, 1.4)) stall(q * 7.6, z, -q * PI / 2 + span(-0.1, 0.1), i); }
-    if (clear(0, 17.5, 2.6)) fountain(0, 17.5);
-    for (const [x, z] of [[-5.4, 6], [5.4, 6], [-5.4, D * 0.34], [5.4, D * 0.34]]) if (clear(x, z, 0.4)) lamp(x, z, x < 0 ? PI / 2 : -PI / 2);
-    if (clear(-10.4, D * 0.31, 1.4)) cart(-10.6, D * 0.31, 0.2);
-    for (const [x, z, y] of [[-3.4, 13.4, 0.6], [3.4, 13.4, -0.6], [-3.4, 21.6, 2.4], [3.4, 21.6, -2.4]]) if (clear(x, z, 0.9)) bench(x, z, y);
-    for (const x of [-9.4, 9.4]) for (const z of [-0.5, D * 0.37]) if (clear(x, z, 0.6)) tub(x, z);
-
-    /* The Sheer: buttressed white stone with a rail along the top. The land
-       really does step up behind it (`tierLift` in world.js), and the
-       lattice the land is drawn on cannot turn so sharp a corner, so the
-       first few metres of the upper town are a built walk. */
-    const { RISE, BACK, STAIR, RUN, STEPS, WALK } = SHEER, lowAt = x => at(x, split + 2.2), wx = w2 - 0.4;
-    const walk = (a, b, from) => {
-      const n = Math.max(1, Math.round((b - a) / 2.4)), z0 = split - from, z1 = split - BACK - 3.8;
-      m.place((a + b) / 2, split - 4);
-      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {      // the last edge goes to ground, or it flickers with the paving
-        const X = j => a + (b - a) * j / n, Z = j => z0 + (z1 - z0) * j / 4, P = (p, q) => [X(p), at(X(p), Math.min(Z(q), split - RUN - 0.1)) + (q > 3 ? -0.12 : WALK), Z(q)];
-        m.quad(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), L.FLAG, 0x9a9484, { u0: X(i), v0: k * (z0 - z1) / 4 });
-        m.tread(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1));
-        if (!k) {                      // its front edge, or you look in under the paving
-          const e = P(i, 0), f = P(i + 1, 0), low = p => [p[0], p[1] - 1.2, p[2]];
-          m.quad(low(e), low(f), f, e, L.ASHLAR, white, { u0: X(i), v0: 0, sh: [0.7, 0.7, 1, 1] });
-        }
-      }
-    };
-    const sheer = (a, b) => {
-      cityWall(a, split, b, split, RISE, 1.4, L.ASHLAR, white, { buttress: true, batter: 0.2, ref: -2.2, rail: true });
-      walk(a, b, 0.6);
-    };
-    sheer(-wx, -STAIR - 0.7); sheer(STAIR + 0.7, wx); walk(-STAIR - 0.75, STAIR + 0.75, RUN);
-    /* The stair. Each step is a solid block from under the ground up to its
-       tread. What carries you is the slope that lies along their noses
-       (`flightAt` in world.js), so no step ever stands above it, and your
-       feet find the treads for themselves. The first is the street. */
-    const ends = site ? flightEnds() : { foot: lowAt(0), head: lowAt(0) + RISE }, base = site ? site.y : 0;
-    const lowY = ends.foot - base, up = (ends.head - ends.foot) / STEPS, going = RUN * 2 / STEPS;
-    for (let i = 1; i < STEPS; i++) {
-      const z = split + RUN - (i + 0.5) * going, t = lowY + i * up, hgt = t - lowY + 4, X = STAIR + 0.05, a = z + going / 2, b = z - going / 2 - 0.02;
-      m.tread([-X, t, a], [X, t, a], [X, t, b], [-X, t, b]);
-      m.place(0, split);
-      m.box(0, t - hgt / 2, z, STAIR * 2 + 0.1, hgt, going + 0.02, L.ASHLAR, 0xa39d8f, { skip: 'dlr', u0: i * 0.7, v0: i });
-      m.as('trim', () => m.box(0, t - 0.045, z + going / 2 - 0.03, STAIR * 2 + 0.1, 0.09, 0.09, L.ASHLAR, white, { skip: 'blr' }));
-    }
-    for (const q of [-1, 1]) {
-      m.place(q * STAIR, split);
-      m.at(q * (STAIR + 0.35), 0, split, 0, () => {     // the cheeks, stepping down with it
-        for (let k = 0; k < 4; k++) {
-          const z = RUN - (k + 0.5) * RUN / 2, t = lowY + (k + 1) * RISE / 4 + 0.55;
-          m.box(0, (t + lowY - 3) / 2, z, 0.7, t - lowY + 3, RUN / 2 + 0.02, L.ASHLAR, white, { skip: 'd' });
-          m.as('trim', () => m.box(0, t + 0.07, z, 0.86, 0.16, RUN / 2 + 0.1, L.ASHLAR, mix(white, 0xffffff, 0.35)));
-        }
-        const f = lowY + RISE / 4 + 0.71;
-        m.box(0, f + 0.5, RUN - 0.45, 0.8, 1.0, 0.8, L.ASHLAR, white); lantern(0, f + 1.3, RUN - 0.45);
-      });
-      m.at(q * (STAIR + 0.98), 0, split, 0, () => {      // a pier to end the wall, which is hollow
-        const t = lowAt(q * (STAIR + 0.98)) + RISE + 1.15;
-        m.box(0, (t + lowY - 2) / 2, 0, 0.62, t - lowY + 2, 1.62, L.ASHLAR, white, { skip: 'd' });
-        m.as('trim', () => m.box(0, t + 0.08, 0, 0.8, 0.16, 1.8, L.ASHLAR, mix(white, 0xffffff, 0.35)));
-      });
-      block(q * (STAIR + 0.98), split, 0.4, 0.9, 0, lowY - 1, lowY + RISE + 1.2);
-      block(q * (STAIR + 0.35), split, 0.36, RUN, 0, lowY - 1, lowY + RISE * 0.7);
-      // on the first length of wall that has no buttress to stand in front of it
-      const many = Math.max(2, Math.round((wx - STAIR - 0.7) / 4)), length = (wx - STAIR - 0.7) / many, k = q > 0 || many % 2 ? 1 : 0;
-      m.at(q * (STAIR + 0.7 + (k + 0.5) * length), lowY, split + 0.72, 0, () => banner(0, RISE - 0.5, 1.0, 2.7, SAPPHIRE, IVORY));
-    }
-    light(STAIR + 0.35, lowY + 3.2, split + RUN + 0.3, 0.9, 24);
-
-    /* Above. Four houses in a court with the palace closing the end. */
-    for (const q of [-1, 1]) {
-      const face = q > 0 ? -PI / 2 : PI / 2;
-      for (const [zz, w, x] of [[-19.5, 11.5, 22.5], [-34.5, 12.5, 22.5]]) {
-        if (fits(q * x, zz, 4.9, w / 2)) house(q * x, zz, face, w, 9, hi, { back: 'open', hip: 3.2, verge: 0.36, doorX: 0, ivy: some(0.6), floors: 2 });
-      }
-      if (fits(q * 39, -26, 4.6, 7)) house(q * 39, -26, face, 14, 8.5, hi, { back: 'open', hip: 3.0, verge: 0.36, doorX: 0, floors: 2, ivy: true });
-      for (const zz of [-26.5, -42.5]) if (clear(q * 15.4, zz, 0.6)) tub(q * 15.4, zz);
-      for (const [a, b] of [[10, -15.5], [31, -17], [31, -36], [44, -44]]) if (clear(q * a, b, 0.7)) tub(q * a, b, 'cypress');
-    }
-    let pz = -53.5;
-    while (pz < -49 && !fits(0, pz, 13.5, 4.75)) pz += 0.5;      // a greystone can stand behind it
-    const pal = { ...hi, storey: 3.7, lit: 1 };
-    house(0, pz, 0, 27, 9.5, pal, { floors: 3, hip: 4.2, verge: 0.36, doorX: 0, back: 'wall', extra: ({ eave }) => m.at(0, 0, 4.75, 0, () => {
-      // a frontispiece, two banners, and steps up to the door
-      for (const q of [-1, 1]) { banner(q * 5.4, eave - 0.9, 1.5, 6.2, SAPPHIRE, IVORY); for (const e of [2.2, 3.1]) m.turned(q * e, 0, 0.45, [[0.32, 0], [0.32, 0.3], [0.25, 0.36], [0.22, 4.6], [0.34, 4.9]], 10, L.PLASTER, 0xf0eadc, { sh: 1 }); }
-      m.box(0, 5.2, 0.5, 7.4, 0.55, 1.2, L.ASHLAR, 0xf0eadc, { skip: 'b' });
-      m.quad([-3.7, 5.47, 1.0], [3.7, 5.47, 1.0], [0, 7.0, 1.0], [0, 7.0, 1.0], L.ASHLAR, 0xe6e0d0); for (const q of [-1, 1]) { const a = [q * 3.9, 5.45, 1.15], b = [0, 7.15, 1.15], c = [0, 7.15, 0], e = [q * 3.9, 5.45, 0]; if (q > 0) m.quad(a, e, c, b, L.SLATE, 0x606a7a); else m.quad(e, a, b, c, L.SLATE, 0x606a7a); }
-    }) });
-    for (const x of [-3.1, -2.2, 2.2, 3.1]) block(x, pz + 5.2, 0.3, 0.3, 0, at(x, pz + 5.2), at(x, pz + 5.2) + 5);
-    for (const q of [-1, 1]) tower(q * 14.6, pz + 2.6, 2.5, 14.5, { wall: [L.ASHLAR, 0xe4ded0], roof: 0x5a6880 }, { round: true, cone: 7, flag: q > 0 ? SAPPHIRE : IVORY });
-    tavern(-14, 24, 'severen', 'THE UNDER STAIR', [0xe9e2d0, 0x3a5cae, [[-0.27, -0.24, 0.18, 0.14], [-0.09, -0.16, 0.18, 0.3], [0.09, -0.08, 0.18, 0.46], [0.27, 0, 0.18, 0.62]]]);
-    for (const [x, z] of [[-7.4, -20], [7.4, -20], [-7.4, -40], [7.4, -40]]) if (clear(x, z, 0.4)) lamp(x, z, x < 0 ? PI / 2 : -PI / 2);
-
-    // the wall round it: a rectangle with the corners cut, gate at the low end
-    const CW = (a, b, c, d) => cityWall(a, b, c, d, 4.6, 1.2, L.ASHLAR, 0xccc6b8, { teeth: true, out: 1 });
-    const ring = [[-5 - 1.5, d2], [-w2 + cc, d2], [-w2, d2 - cc], [-w2, -d2 + cc], [-w2 + cc, -d2], [w2 - cc, -d2], [w2, -d2 + cc], [w2, d2 - cc], [w2 - cc, d2], [5 + 1.5, d2]];
-    for (let i = 0; i + 1 < ring.length; i++) CW(...ring[i], ...ring[i + 1]);
-    for (let i = 1; i + 1 < ring.length; i++) tower(...ring[i], 1.9, 6.6, { wall: [L.ASHLAR, 0xd2ccbe], roof: 0x5a6880 }, { round: true, cone: i % 2 ? 4.2 : 0 });
-    gate(0, d2, 0, 7, { wall: [L.ASHLAR, 0xd8d2c4], roof: 0x5a6880, trim: 0xf0eadc }, { round: true, cone: 4.6, h: 9, banner: null, flag: SAPPHIRE, r: 1.9 });
-
-    floorOf(Math.hypot(w2, d2), (x, z) => {
-      const cut = w2 + d2 - cc, e = ramp(0, 5, Math.min(w2 - Math.abs(x), d2 - Math.abs(z), (cut - Math.abs(x) - Math.abs(z)) * 0.7)), out = Math.max(e, (1 - ramp(4, 7, Math.abs(x))) * inside(x, z, -9, d2 - 6, 9, d2 + 5, 2));
-      if (out <= 0) return Math.hypot(Math.max(0, Math.abs(x) - w2), Math.max(0, Math.abs(z) - d2)) < 4 ? { edge: 0, stone: 0, lay: L.COBBLE, tint: 0xb8b2a4 } : null;
-      const up = z < split;
-      if (up) return { edge: out * inside(x, z, -34, -60, 34, 20, 4), stone: inside(x, z, -16, -49, 16, 20, 2) * 1.4 - 0.1, lay: L.FLAG, scale: 4, tint: 0x9a9484 };
-      const lane = Math.max(inside(x, z, -14.5, -8, 14.5, d2 + 8, 2), inside(Math.abs(x), z, 27, -8, 34.8, D * 0.44, 1) * 0.75);
-      return { edge: Math.max(out * Math.max(lane, inside(x, z, -48, -8, 48, D * 0.44, 4)), 0), stone: lane * 1.25 - 0.1, lay: L.COBBLE, tint: 0x9c9484 };
-    });
+    over.lifts = severenPlan({ m, g, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, cart, trough, bench, stall, tub, lime, booth, fountain,
+      banner, tower, gate, cityWall, shopfront, tavern, clutter, washing, floorOf, ramp, blockers, shops, haunts, posts, styles: STYLES, site, THREE });
 
   } else if (plan === 'court') {
     /* IMRE. The street comes off the Great Stone Road between shops and
@@ -1869,6 +1748,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   m.finish(g);
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
   g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, posts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
+  if (over.lifts) g.userData.lifts = over.lifts;
   if (plan === 'docks') Object.assign(g.userData, { span: true, level: true, rig: over.rig, rounds: [over.rig.round] });
   return g;
 }

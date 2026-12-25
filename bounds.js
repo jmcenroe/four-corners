@@ -61,6 +61,7 @@ export function measureProp(node, yaw) {
   node.treads = steps.length ? new Hull(steps) : null;
   node.town = !!u.town;
   node.span = !!u.span;          // stands over somewhere else a body can be
+  node.sheer = !!u.lifts;        // there are sixty metres of it, one on top of the other
   node.level = !!u.level;        // and what is built of it is flat
   node.boxes = (u.blockers || []).map(b => {
     /* A thing pitched to the hill leans over its own footprint. So the box
@@ -265,7 +266,8 @@ export const Bounds = {
         const { poi } = node, d = Math.hypot(x - poi.x, z - poi.z);
         if (d > node.reach + near || !node.obj.visible) continue;
         const high = node.span ? from ?? poi.y : null;       // nobody said: he is on it
-        for (const b of node.boxes) if (!(b.of && b.of.broken) && (high === null || (high > b.lo && high < b.hi)) && Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
+        const over = node.sheer && from !== undefined ? from : -1e9;       // off the Sheer, he goes over the roofs below
+        for (const b of node.boxes) if (!(b.of && b.of.broken) && b.hi > over && (high === null || (high > b.lo && high < b.hi)) && Math.abs(x - b.x) < b.hw + b.hd + near && Math.abs(z - b.z) < b.hw + b.hd + near) _boxes.push(b);
         for (const q of node.rounds) if (!q[3] || q[3].visible) _rounds.push(q);
         const wide = node.obj.userData.collide;
         if (wide) _rounds.push([poi.x, poi.z, wide(heightAt(x, z) - poi.y), null]);

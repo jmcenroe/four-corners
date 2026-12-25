@@ -90,6 +90,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
 | `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, and the lanes of Waterside behind them, laid with the kit in `town.js`; the derrick's round |
+| `severen.js` | the plan of Severen: the Sheer and its two stairs, the city below, the Maer's house and the streets above, laid with the kit in `town.js` |
+| `lifts.js` | riding the two lifts up the Sheer, their fares, and the horses on the walk |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
@@ -269,7 +271,7 @@ it playable on a phone.
   `f.cleared`; the spawner skips cells cleared within an in-game day.
 - **Settlements are authored, not generated.** `makeTown` takes a plan
   name — `grid` (Tarbean, a port in blocks, and Atur, in blocks behind a wall),
-  `terrace` (Severen, two tiers split by a retaining wall and a stair)
+  `terrace` (Severen, a city at the foot of a cliff and another on top, in `severen.js`),
   `ribbon` (Newarre, one road and an inn)
   or `court` (Imre, a street up from the road into a cobbled court). Nothing
   is a ring of houses on a disc, and the levelling pad under a town is a rounded
@@ -881,13 +883,34 @@ it playable on a phone.
   One takes about 0.2 s, which on the road was a stumble.
 - **Town lamps are lit at dusk.** `userData.full` is a lamp's night power;
   `lightTowns` scales it, and the glow in the windows, by the sky.
-- **Severen's upper town is really 5 m up.** `tierLift` adds the step to
-  `heightAt`. The drawn land cannot turn that sharply, so `landAt`
-  (terrain mesh and paving only) sets the step back behind the wall and
-  `walk` paves over the gap. The stair is built between the two ends
-  `flightEnds` measures, and `flightAt` is the slope along its noses. Built
-  from a fixed rise it stood up to a metre over the street it led to and
-  swallowed whoever climbed it.
+- **The Sheer is sixty metres, and really there.** The book says two hundred
+  feet, a cliff inside the city that fades outside it. `SHEER` in `world.js` holds its line,
+  the two stairs and the two lifts; `tierLift` adds the step to `heightAt`. The
+  levelled pad under the town did not change: change it and the rain cuts the
+  whole world again. The drawn land cannot turn that sharply, so `landAt`
+  (terrain mesh and paving only) sets the step back, the rock is a mesh of its
+  own (`userData.sheer`) and paving covers the gap.
+- **The rock of the Sheer wears the ground's own material**, or the cliff in the
+  town and the hill beside it are two kinds of stone. `kind: 'rock'` repeats
+  every metre and is for boulders.
+- **The stairs are cut in the rock**, so the outside of each flight is rock
+  (`hewn`) with a dressed parapet. `flightEnds(i)` measures the two streets a stair joins,
+  and `flightAt` is the slope along its noses: built from a fixed rise, one
+  once stood a metre over the street it led to. `besideSheer` keeps the
+  edge from being felt as a hill, or everybody crawls along the promenade.
+- **Severen's wall stays, with three gates.** The book gives a stone wall and
+  three guarded gates below. Above there is only a garden wall. The streets, the houses, where the lifts
+  stand and all the talk are ours; the four horses on the walk are the ones of the
+  twenty that fit.
+- **`aboard` is a ride.** While it is set the lift moves him and `updatePlayer`
+  does nothing. A lift's car has `noOutline`, which keeps it out of the hull the
+  camera asks. Its fares are the book's as near as our coins go.
+- **He can go over the edge.** A town with lifts (`node.sheer`) lets him pass over any box
+  whose top is under his feet, so he can jump the rail and glide off over
+  the roofs. Landing on one, he slides off it.
+- **The Sheer hides half of Severen, always.** `m.shelf` sorts the town into heaps by
+  where they stand and `hiddenShelves` leaves out the ones behind the rock.
+  People keep to the player's own level the same way (`tiers`).
 - **Plans build round what the land put there.** `standingIn` hands a town
   the greystones, inns and runes inside it; ask `fits` or `clear` before
   standing anything new. `offWay` keeps Atur's second road open.
@@ -1129,7 +1152,7 @@ it playable on a phone.
   are on the paving. Without it a swimmer below was lifted onto the deck.
 - **Measure a new town site on several seeds** before building it: one seed
   cannot tell a plain from a mountainside. Severen now stands on ground that
-  falls 5 to 7 m across it, Atur and Newarre under 2.
+  falls 5 to 7 m across it before it is levelled, Atur and Newarre under 2.
 - **`PLACES` is names, `TOWNS` is buildings.** A place with a name,
   a position and nothing standing on it lives in `PLACES` and is only
   ever a label; when something gets built there it moves to `TOWNS`

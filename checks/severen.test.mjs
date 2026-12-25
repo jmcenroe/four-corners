@@ -1,0 +1,68 @@
+/* Severen on paper: the streets are clear, everybody can get to the stairs and
+   the lifts, nobody stands inside anything, and nothing the plan wants was left
+   out for want of room. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+/* Three and the page, standing in for themselves: only the plan is run. */
+const any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'children' ? [] : any, apply: () => any, construct: () => any });
+globalThis.window = { THREE: any }; globalThis.document = any;
+const { severenPlan, STREETS, HIGH, SIDE_GATES, HEADS, wayGap, footOfLift, headOfLift } = await import('../severen.js');
+const { SHEER, sheerIn, TOWNS } = await import('../world.js');
+
+const nil = () => {}, run = (...a) => a.at(-1)(), kit = seed => {
+  let s = seed;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const blockers = [], shops = [], haunts = [], posts = [], homes = [], taverns = [];
+  const block = (x, z, hw, hd, rot = 0, lo, hi) => { for (const v of [x, z, hw, hd, rot]) assert.ok(Number.isFinite(v)); blockers.push({ x, z, hw, hd, rot, lo, hi }); };
+  const clear = (x, z, r) => blockers.every(b => { const c = Math.cos(b.rot), q = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * q) > b.hw + r || Math.abs(dx * q + dz * c) > b.hd + r; });
+  const house = (x, z, yaw, w, d, S, o = {}) => { block(x, z, w / 2 + 0.15, d / 2 + 0.15, yaw, 0, 9); homes.push({ x, z, yaw, w, d }); if (o.extra) o.extra({ eave: 6, top: 9 }); return { floor: 0, eave: 6 }; };
+  const m = new Proxy({ as: run, at: run, constructor: function () { return new Proxy({ at: run }, { get: (t, k) => t[k] || nil }); } }, { get: (t, k) => t[k] || nil });
+  return { rnd, blockers, shops, haunts, posts, homes, taverns, clear, K: {
+    m, g: { add: nil }, at: (x, z) => sheerIn(x, z) > 0 ? SHEER.RISE : 0, stand: (x, z, yaw, fn) => fn(), house, block, some: p => rnd() < p, span: (a, b) => a + (b - a) * rnd(), pick: a => a[rnd() * a.length | 0], mix: () => 0, clear, fits: () => true,
+    light: nil, lantern: nil, lamp: (x, z) => block(x, z, 0.2, 0.2), barrel: nil, crate: nil, sack: nil, cart: (x, z, yaw) => block(x, z, 0.82, 1.15, yaw), trough: (x, z, yaw) => block(x, z, 1, 0.4, yaw), bench: (x, z, yaw) => block(x, z, 0.8, 0.3, yaw),
+    stall: (x, z, yaw) => block(x, z, 1.1, 0.6, yaw), tub: (x, z) => block(x, z, 0.45, 0.45), lime: (x, z) => block(x, z, 0.35, 0.35), booth: (x, z, yaw) => block(x, z, 2.6, 1.8, yaw), fountain: (x, z) => block(x, z, 1.9, 1.9),
+    banner: nil, tower: (x, z, r) => block(x, z, r * 0.85, r * 0.85), gate: nil, cityWall: (ax, az, bx, bz, h, thick) => block((ax + bx) / 2, (az + bz) / 2, thick / 2, Math.hypot(bx - ax, bz - az) / 2, Math.atan2(bx - ax, bz - az)),
+    shopfront: (x, z, yaw, kind) => { house(x, z, yaw, 6, 6.5); shops.push({ x: x + Math.sin(yaw) * 3.6, z: z + Math.cos(yaw) * 3.6, kind }); }, tavern: (x, z, kind) => taverns.push([x, z, kind]), clutter: nil, washing: nil, floorOf: nil, ramp: () => 0,
+    blockers, shops, haunts, posts, styles: { low: { roof: { tints: [0, 0, 0] } }, high: {} }, site: null, THREE: any } };
+};
+const laid = [31, 7, 1999].map(seed => { const k = kit(seed); k.lifts = severenPlan(k.K); return k; });
+/* Where he can walk to, on a grid, from the main gate or the head of a stair. */
+const flood = (k, from) => {
+  const key = (x, z) => x + ',' + z, seen = new Set([key(...from)]), todo = [from];
+  while (todo.length) {
+    const [x, z] = todo.pop();
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + a, v = z + b; if (Math.abs(u) > 140 || Math.abs(v) > 160 || seen.has(key(u, v)) || (sheerIn(u / 2, v / 2) > 0) !== (sheerIn(...from.map(q => q / 2)) > 0) || !k.clear(u / 2, v / 2, 0.42)) continue; seen.add(key(u, v)); todo.push([u, v]); }
+  }
+  return (x, z, r = 1) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (seen.has(key(Math.round(x * 2) + a, Math.round(z * 2) + b))) return true; return false; };
+};
+
+test('Severen is still the town with a cliff in it, and its lifts and stairs stand clear of each other', () => {
+  assert.ok(TOWNS.find(t => t.name === 'SEVEREN').tier);
+  for (const q of SHEER.LIFTS) for (const s of SHEER.STAIRS) assert.ok(Math.min(s.x, s.to) > q.x + q.hw || Math.max(s.x, s.to) < q.x - q.hw, 'a lift runs through a stair');
+  for (const [a, b] of HEADS) assert.ok(b - a > 1.8);
+});
+
+for (const [i, k] of laid.entries()) test(`it can be walked, laid out the ${['first', 'second', 'third'][i]} way`, () => {
+  const low = flood(k, [0, 116]), high = flood(k, [0, -76]), face = SHEER.LINE[0][1];
+  for (const [x, z] of SIDE_GATES) assert.ok(low(x - Math.sign(x) * 3, z), `the gate at ${x} is shut in`);
+  for (const q of SHEER.STAIRS) assert.ok(low(q.x + Math.sign(q.to - q.x) * 1.3, face + q.n * q.w + 1.2), 'the foot of a stair cannot be reached');
+  for (const [a, b] of HEADS) assert.ok(high((a + b) / 2, face - 1.2), 'the head of a stair cannot be reached');
+  for (const q of SHEER.LIFTS) { assert.ok(low(...footOfLift(q)), `no way to the foot of the ${q.kind} lift`); assert.ok(high(...headOfLift(q)), `no way to the head of the ${q.kind} lift`); }
+  for (const [j, [half, pts]] of STREETS.entries()) for (const [x, z] of pts) if (Math.abs(x) < 53 && z < 61) assert.ok(low(x, z, 5), `street ${j} is shut at ${x}, ${z}`);
+  for (const [, pts] of HIGH) for (const [x, z] of pts) if (z > -60) assert.ok(high(x, z, 3), `the way above is shut at ${x}, ${z}`);
+  for (const [x, z, tight] of k.haunts) if (tight === undefined) assert.ok(sheerIn(x, z) > 0 ? high(x, z, 4) : low(x, z, 4), `nobody can get to ${x.toFixed(1)}, ${z.toFixed(1)}`);
+  for (const p of k.posts) assert.ok(k.clear(p.x, p.z, 0.4), `${p.name} stands in something at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+  for (const q of k.shops) assert.ok(low(q.x, q.z, 3) || k.clear(q.x, q.z, 0.2), `the ${q.kind} is walled up`);
+  assert.equal(k.shops.length, 6);
+  assert.ok(k.homes.length > 40, `only ${k.homes.length} houses found room`);
+  for (const h of k.homes) if (h.z > 0 && h.w < 8) for (const e of [-0.4, 0, 0.4]) assert.ok(wayGap(STREETS, h.x + Math.cos(h.yaw) * h.w * e + Math.sin(h.yaw) * h.d / 2, h.z - Math.sin(h.yaw) * h.w * e + Math.cos(h.yaw) * h.d / 2) > 0, `a house stands in the street at ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
+});
+
+test('whoever has a post has something to say on it', () => {
+  const game = readFileSync(new URL('../game.js', import.meta.url), 'utf8'), roles = game.match(/SEVEREN_POSTS = \{(.*?)\}/)[1], lines = game.match(/const FOLK_LINES = \{([\s\S]*?)\n\};/)[1];
+  for (const p of laid[0].posts) assert.match(roles, new RegExp(`\\b${p.name}: '`), `nobody is sent to ${p.name}`);
+  for (const role of [...roles.matchAll(/'(\w+)'/g)].map(m => m[1]).concat('severenfolk', 'courtier', 'servant')) assert.match(lines, new RegExp(`\\n  ${role}: \\[`), `${role} has nothing to say`);
+  assert.deepEqual(laid[0].lifts.map(q => q.kind).sort(), ['freight', 'horse']);
+});

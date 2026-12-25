@@ -49,7 +49,7 @@ let SEED = 20261204;
 
 /* the baked, eroded land — declared up here because reseed() clears it */
 let FIELD = null;      // eroded heights
-let FLIGHT = null;      // the two ends of Severen's stair, see flightEnds
+let FLIGHT = null;      // the two ends of each of Severen's stairs, see flightEnds
 let FLOW = null;       // how much water passes through each cell
 let FLOW_MAX = 1;
 let ROADW = null;      // 0..255 — how much a cell belongs to the graded road
@@ -730,55 +730,118 @@ export function roadHeightAt(s) {
   return prof[a] + (prof[b] - prof[a]) * (k - a);
 }
 
-/* Severen is two tiers: the Sheer is a cliff with a city on either side of
-   it. The field cannot hold one, its cells are four metres wide, so the
-   step is worked out here from the plan: up behind the wall, up the stair
-   through the middle of it, and running out into the hill beyond the walls.
-   RISE is the height of it, STAIR the half width of the stair, RUN how far
-   the stair reaches to either side of the wall, and WALK how far the paving
-   along the top of it lies over the land. */
-export const SHEER = { RISE: 5, BACK: 6.4, STAIR: 5, RUN: 4.4, STEPS: 20, WALK: 0.11 };
+/* Severen is two cities with a cliff between them. The Sheer is two hundred feet
+   of it, near enough upright inside the walls, and it fades into the hills on
+   either side. The field cannot hold one, its cells are four metres wide, so
+   it is worked out here, in the plan of the town: x across, z toward the gate.
+
+   LINE is the edge of the cliff from west to east. The middle of it comes
+   forward, and the Maer's house stands on that. RISE is the height, HALF where
+   the walls of the town are and REAR its back. BACK is how far behind the edge the
+   land is *drawn* going up, and WALK how far the paving up there lies over it.
+
+   STAIRS are cut in the face to either side: `n` flights, each a strip `w` wide
+   and each in front of the one above it, so that no flight is over another and the
+   stair is a shape of the ground like any hill. `x` is where the first flight
+   begins, `to` the far end of it, and LAND the length of a landing. LIFTS stand
+   against the face between them and the Maer's rock. */
+export const SHEER = {
+  RISE: 60, BACK: 6.4, WALK: 0.11, HALF: 54, REAR: 62, LAND: 2.6,
+  LINE: [[-54, -16], [-17, -16], [-17, 4], [-12, 9], [12, 9], [17, 4], [17, -16], [54, -16]],
+  STAIRS: [{ x: -25, to: -52, n: 5, w: 2.4 }, { x: 52, to: 25, n: 5, w: 2.4 }],
+  LIFTS: [{ kind: 'freight', x: -21, hw: 2.4, d: 4.6, speed: 3.6 }, { kind: 'horse', x: 21, hw: 1.7, d: 3.4, speed: 6 }],
+};
 let TIER = null;
 function tierAt() {
   if (!TIER) {
-    const t = TOWNS.find(q => q.tier), r = t.r;
-    const yaw = townGate(t).gateYaw;
-    TIER = { x: t.x, z: t.z, c: Math.cos(yaw), s: Math.sin(yaw), at: -r * 1.5 * 0.06, w: r * 1.25 * 0.6, d: r * 1.5 * 0.58 };
+    const t = TOWNS.find(q => q.tier), yaw = townGate(t).gateYaw;
+    TIER = { x: t.x, z: t.z, c: Math.cos(yaw), s: Math.sin(yaw) };
   }
   return TIER;
 }
-function tierLift(x, z, back) {
+/** Where a place in the world is in the plan of Severen, or null when it is far off. */
+export function inSeveren(x, z) {
   const T = tierAt(), dx = x - T.x, dz = z - T.z;
-  if (Math.abs(dx) > 135 || Math.abs(dz) > 135) return 0;
-  const px = Math.abs(dx * T.c - dz * T.s), up = T.at - (dx * T.s + dz * T.c);     // metres behind the face
-  const out = Math.max(0, px - T.w), S = SHEER;
-  if (!back && px < S.STAIR + 0.35) return S.RISE * Math.max(0, Math.min(1, (up + S.RUN) / (2 * S.RUN)));
-  const wide = 0.3 + Math.min(30, out * 2.2);
-  return S.RISE * smooth(0, 1, (up - back + 0.15 + out * 0.6) / wide) * smooth(34, 2, out) * smooth(34, 2, up + T.at - T.d);
+  return Math.abs(dx) > 330 || Math.abs(dz) > 330 ? null : [dx * T.c - dz * T.s, dx * T.s + dz * T.c];
 }
-
-/** The height of the street at the foot of the stair and of the one at its
-    head. The steps are cut between these two and nothing else, and a man on
-    them walks the line over their noses: the stair was once built from a
-    height read partway up it, stood a metre and a quarter proud of the
-    slope he was walking, and swallowed him to the shoulders. */
-export function flightEnds() {
-  if (!FLIGHT) {
-    const T = tierAt(), S = SHEER;
-    const street = v => { const z = T.at - v; return groundAt(T.x + z * T.s, T.z + z * T.c); };
-    FLIGHT = { foot: street(-S.RUN - 0.6), head: street(S.RUN + 0.6) + S.RISE + S.WALK };
+/* Beyond the walls nobody has dressed it and it wanders. */
+const stray = px => { const o = Math.max(0, Math.abs(px) - SHEER.HALF); return smooth(0, 14, o) * (Math.sin(px * 0.13) * 2.6 + Math.sin(px * 0.31 + 1) * 1.2); };
+/** Metres in from the edge of the Sheer, in the plan of the town: below zero at
+    the foot of it. */
+export function sheerIn(px, pz) {
+  const L = SHEER.LINE, last = L.length - 1, z = pz - stray(px);
+  let best = Infinity, edge = L[0][1];
+  for (let i = 0; i < last; i++) {
+    const ax = i ? L[i][0] : -1e4, az = L[i][1], bx = i + 1 < last ? L[i + 1][0] : 1e4, bz = L[i + 1][1], dx = bx - ax, dz = bz - az;
+    const k = Math.max(0, Math.min(1, ((px - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(px - ax - dx * k, z - az - dz * k));
+    if (dx > 0 && px >= ax && px < bx) edge = az + dz * (px - ax) / dx;
   }
-  return FLIGHT;
+  return z < edge ? best : -best;
+}
+function tierLift(x, z, back) {
+  const q = inSeveren(x, z);
+  if (!q) return 0;
+  const S = SHEER, [px, pz] = q, out = Math.max(0, Math.abs(px) - S.HALF), rear = Math.max(0, -pz - S.REAR);
+  if (pz > 30 || out > 190 || rear > 210) return 0;
+  // the further out, the lower it is and the more it leans
+  const d = sheerIn(px, pz) - back * smooth(6, 0, out) + 0.15 + out * 0.4, wide = 0.3 + Math.min(44, out * 0.8);
+  return d <= 0 ? 0 : S.RISE * smooth(0, 1, d / wide) * smooth(190, 0, out) * smooth(210, 0, rear);
 }
 
-/** The slope of the stair at (x, z), or null off it. */
+/** The height of the street at the foot of a stair and of the one at its head.
+    The steps are cut between these two and nothing else, and a man on them walks
+    the line over their noses: a stair was once built from a height read partway
+    up it, stood a metre and a quarter proud of the slope he was walking, and
+    swallowed him to the shoulders. */
+export function flightEnds(i = 0) {
+  if (!FLIGHT) {
+    const T = tierAt(), S = SHEER, street = (px, pz) => groundAt(T.x + px * T.c + pz * T.s, T.z - px * T.s + pz * T.c), face = S.LINE[0][1];
+    FLIGHT = S.STAIRS.map(q => {
+      const way = Math.sign(q.to - q.x), top = q.n & 1 ? q.to - way * S.LAND / 2 : q.x + way * S.LAND / 2;
+      return { foot: street(q.x + way * S.LAND / 2, face + q.n * q.w + 0.6), head: street(top, face - 0.6) + S.RISE + S.WALK };
+    });
+  }
+  return FLIGHT[i];
+}
+
+/** How far up stair `q` a place in the plan is, from 0 at the foot to 1 at the
+    head, or null off it. */
+export function climbed(q, px, pz) {
+  const S = SHEER, long = Math.abs(q.to - q.x), a = (px - q.x) * Math.sign(q.to - q.x), out = pz - S.LINE[0][1];
+  if (a < 0 || a > long || out < 0 || out > q.n * q.w) return null;
+  const k = q.n - 1 - Math.min(q.n - 1, Math.floor(out / q.w)), run = k & 1 ? long - a : a;       // which flight, counted from the bottom
+  return (k + Math.max(0, Math.min(1, (run - S.LAND) / (long - 2 * S.LAND)))) / q.n;
+}
+
+/** The slope of a stair at (x, z), or null off them. */
 export function flightAt(x, z) {
-  const T = tierAt(), dx = x - T.x, dz = z - T.z, S = SHEER;
-  if (Math.abs(dx * T.c - dz * T.s) > S.STAIR + 0.35) return null;
-  const up = T.at - (dx * T.s + dz * T.c);
-  if (Math.abs(up) > S.RUN) return null;
-  const { foot, head } = flightEnds();
-  return foot + (head - foot) * (up + S.RUN) / (2 * S.RUN);
+  const p = inSeveren(x, z);
+  if (!p || Math.abs(p[1]) > 30) return null;
+  for (let i = 0; i < SHEER.STAIRS.length; i++) {
+    const k = climbed(SHEER.STAIRS[i], p[0], p[1]);
+    if (k !== null) { const { foot, head } = flightEnds(i); return foot + (head - foot) * k; }
+  }
+  return null;
+}
+
+/* What a body feels of the ground beside the Sheer. Asked for in the usual way,
+   a metre either side, the edge of a cliff is a hill nobody could walk along,
+   and a man on the promenade would crawl. Inside the walls it is a wall. */
+function besideSheer(x, z, e) {
+  const p = inSeveren(x, z);
+  if (!p || Math.abs(p[0]) > SHEER.HALF || p[1] > 14 || p[1] < -30) return null;
+  const T = tierAt(), S = SHEER;
+  for (const q of S.STAIRS) {
+    const k = climbed(q, p[0], p[1]);
+    if (k === null) continue;
+    const flat = 1e-9, a = climbed(q, p[0] - 0.1, p[1]), b = climbed(q, p[0] + 0.1, p[1]), { foot, head } = flightEnds(S.STAIRS.indexOf(q));
+    const g = a === null || b === null || Math.abs(b - a) < flat ? 0 : (b - a) * (head - foot) / 0.2, l = Math.hypot(g, 1);
+    return { nx: -g * T.c / l, ny: 1 / l, nz: g * T.s / l, steep: 1 - 1 / l };
+  }
+  if (Math.abs(sheerIn(p[0], p[1])) > e * 1.5 + 0.5) return null;
+  const nx = (groundAt(x - e, z) - groundAt(x + e, z)) / (2 * e), nz = (groundAt(x, z - e) - groundAt(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nz);
+  return { nx: nx / l, ny: 1 / l, nz: nz / l, steep: 1 - 1 / l };
 }
 
 /** The ground the game runs on: eroded rock plus a breath of fine detail. */
@@ -808,9 +871,9 @@ function groundAt(x, z) {
 }
 
 /* The land as it is drawn, which is the land as it is walked except along
-   the foot of the Sheer. The mesh is a 2.4 m lattice: asked for a five
-   metre step it draws a bank three metres wide that comes out through the
-   face of the wall. So the drawn step stands back behind it, and the town
+   the foot of the Sheer. The mesh is a 2.4 m lattice: asked for a cliff
+   it draws a bank three metres wide that comes out through the
+   face of the rock. So the drawn step stands back behind it, and the town
    lays a stone walk over the difference. */
 export function landAt(x, z) {
   return groundAt(x, z) + (FIELD ? tierLift(x, z, SHEER.BACK) : 0);
@@ -826,6 +889,8 @@ export function flowAt(x, z) {
 
 /* finite-difference normal — cheap and smooth enough for shading and slopes */
 export function slopeAt(x, z, e = 1.4) {
+  const sheer = FIELD && besideSheer(x, z, e);
+  if (sheer) return sheer;
   const hL = heightAt(x - e, z), hR = heightAt(x + e, z);
   const hD = heightAt(x, z - e), hU = heightAt(x, z + e);
   const nx = (hL - hR) / (2 * e), nz = (hD - hU) / (2 * e);
@@ -1523,6 +1588,8 @@ export function buildPOIs() {
     push(POI.TOWN, t.x, t.z, {
       name: t.name, radius: t.r, seed: 101 + i * 37,
       plan: t.plan, safe: !!t.safe, gateYaw, through,
+      // the middle of Severen is up on the Maer's rock, and the town is measured from its streets
+      ...(t.tier ? { y: heightAt(t.x + Math.sin(gateYaw) * 40, t.z + Math.cos(gateYaw) * 40) } : null),
     });
   });
 
