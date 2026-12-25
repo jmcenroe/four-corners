@@ -111,6 +111,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `scores.js` | how written music is read: chords, lines, ways of playing them; which town plays what |
 | `pieces.js` | the music: a piece for the orchestra for every place but the Underthing |
 | `orchestra.js` | the orchestra: strings, winds, harp and drums worked out as samples, and the hall |
+| `trade.js` | goods by the load, work from the inns, the smith's coats, and what each pays |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |
@@ -1243,6 +1244,18 @@ it playable on a phone.
   price rises 20% a step to a cap of double, and `tickDayClock` burns
   it off at dusk along with market day. Line ids are shared across
   counters on purpose — arrows are arrows.
+- **A load is worth more the further it has come.** `going` in `trade.js` makes a
+  price out of the distance between two towns, so there is no table of prices and
+  moving a town moves them. Each town makes one thing (`GOODS`), sold and bought at
+  its provisioner's. What makes what is Claude's choice. Each load moves the price
+  1.5% that day, through `priceHeat`, so a big pack wants more than one kind of thing
+  in it. `checks/trade.test.mjs` holds that nothing sells at a gain where it was bought.
+- **An inn's work is dealt from the day and its name**, never rolled when he asks, or
+  he could ask until it was good. One piece at a time (`f.job`), once a day an inn. A
+  late parcel pays half; nothing is ever failed. `jobAt` is the red flag on both maps.
+- **A coat takes its share off blows, not falls** (`throughCoat`), and is not seen. The
+  draccus warning counts it.
+- **`Trade` goes on with `defineProperties`**, because it has getters.
 - **Money is two integers, never a float.** `money.js` holds each
   coinage as a whole number of its smallest coin (`drabs`, `bits`) and
   formats on the way out. The moment a talent is 0.1 of something you
