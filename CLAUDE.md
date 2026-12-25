@@ -903,7 +903,8 @@ it playable on a phone.
   stand and all the talk are ours; the four horses on the walk are the ones of the
   twenty that fit.
 - **`aboard` is a ride.** While it is set the lift moves him and `updatePlayer`
-  does nothing. A lift's car has `noOutline`, which keeps it out of the hull the
+  does nothing. A pause, the map or a word with somebody holds it; dying, opening a
+  file or being carried 14 m off ends it. A lift's car has `noOutline`, which keeps it out of the hull the
   camera asks. Its fares are the book's as near as our coins go.
 - **He can go over the edge.** A town with lifts (`node.sheer`) lets him pass over any box
   whose top is under his feet, so he can jump the rail and glide off over

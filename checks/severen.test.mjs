@@ -66,3 +66,41 @@ test('whoever has a post has something to say on it', () => {
   for (const role of [...roles.matchAll(/'(\w+)'/g)].map(m => m[1]).concat('severenfolk', 'courtier', 'servant')) assert.match(lines, new RegExp(`\\n  ${role}: \\[`), `${role} has nothing to say`);
   assert.deepEqual(laid[0].lifts.map(q => q.kind).sort(), ['freight', 'horse']);
 });
+
+/* One lift, one passenger, and as much of the game as `runLifts` asks for. */
+const { Lifts, FARES } = await import('../lifts.js');
+const rider = kind => {
+  const thing = () => ({ position: { x: 0, y: 0, z: 0, set() {} }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1, set() {} }, visible: true });
+  const at = SHEER.LIFTS.find(q => q.kind === kind), q = { ...at, low: 0, up: SHEER.RISE, speed: 4, z: footOfLift(at)[1] - 3, stand: 0, tall: SHEER.RISE + 6, hang: 3, rope: thing(), wheel: thing(), foot: footOfLift(at), head: headOfLift(at), car: thing() };
+  const node = { obj: { ...thing(), userData: { lifts: [q] } } };
+  const g = Object.assign(Object.create(Lifts), { state: 'play', time: 0, aboard: null, propNodes: new Map([[1, node]]), townsfolk: [], paid: 0, press: false,
+    p: { x: q.foot[0], y: 0, z: q.foot[1], yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true }, cam: { yaw: 0 }, ui: { setPrompt: nil, toast: nil, bark: nil }, audio: { sfx: nil },
+    input: { hit: () => g.press }, paysFor(n) { this.paid += n; return true; }, standAt: (x, z, y) => y });
+  const step = n => { for (let i = 0; i < n; i++) { g.time += 1 / 60; g.runLifts(1 / 60); } };
+  step(1); q.k = q.want = 0; g.press = true; g.liftInteraction(); g.press = false;
+  assert.ok(g.aboard, 'he paid and was not let on');
+  return { g, q, step };
+};
+
+for (const kind of ['freight', 'horse']) test(`a paid ride on the ${kind} lift waits for a pause, the map and a word with somebody`, () => {
+  for (const state of ['pause', 'map', 'dialog']) for (const stage of ['on', 'go', 'off']) {
+    const { g, q, step } = rider(kind);
+    for (let i = 0; i < 6000 && (g.aboard.stage !== stage || (stage === 'go' && q.k < 0.5)); i++) step(1);
+    assert.equal(g.aboard.stage, stage);
+    g.state = state; const { x, y, z } = g.p; g.ride(g.liftNode(), 1 / 60);
+    assert.ok(g.aboard, `${state} put him off the lift`);
+    assert.ok([x, y, z].every(Number.isFinite)); assert.deepEqual([g.p.x, g.p.y, g.p.z], [x, y, z]);
+    g.state = 'play';
+    for (let i = 0; i < 6000 && g.aboard; i++) step(1);
+    assert.ok(!g.aboard && Math.abs(g.p.y - q.up) < 0.5, `after ${state} he was left at ${g.p.y.toFixed(1)} m`);
+    assert.equal(g.paid, FARES[kind].up);
+  }
+});
+
+test('being carried off, dying and opening a file all end the ride', () => {
+  const { g, step } = rider('freight');
+  step(120); g.p.x += 40; step(1);
+  assert.equal(g.aboard, null);
+  const game = readFileSync(new URL('../game.js', import.meta.url), 'utf8');
+  for (const fn of ['reviveAtLastSafe() {', 'async startFile(slot, name) {']) assert.match(game.slice(game.indexOf('\n  ' + fn)).slice(0, 400), /this\.aboard = null/, `${fn} leaves him on the lift`);
+});

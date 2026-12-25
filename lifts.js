@@ -115,7 +115,8 @@ export const Lifts = {
   /* He walks on, holds on, and walks off at the other end. */
   ride(node, dt) {
     const p = this.p, r = this.aboard, q = r.q, base = node.obj.position.y, [cx, cz] = this.inTown(node, q.x, q.z + q.stand);
-    if (this.state !== 'play' || Math.hypot(p.x - cx, p.z - cz) > 14) { this.aboard = null; return; }       // he has been carried off somewhere else
+    if (this.state !== 'play') return;                                                                       // it waits: he has paid
+    if (Math.hypot(p.x - cx, p.z - cz) > 14) { this.aboard = null; return; }                                 // he has been carried off somewhere else
     const wx = p.x, wz = p.z, walk = (ax, az, ay, bx, bz, by) => { const k = clamp(r.t / STEP, 0, 1); p.x = ax + (bx - ax) * k; p.z = az + (bz - az) * k; p.y = ay + (by - ay) * clamp(k * 3 - 0.8, 0, 1); p.yaw = Math.atan2(bx - ax, bz - az); return k === 1; };
     r.t += dt;
     if (r.stage === 'on') {

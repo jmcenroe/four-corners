@@ -2270,7 +2270,7 @@ export class Game {
 
   /* ---------------- files ---------------- */
   async startFile(slot, name) {
-    this.slot = slot;
+    this.slot = slot; this.aboard = null;
     const existing = this.store.files[slot];
     this.f = existing && existing.used ? JSON.parse(JSON.stringify(existing)) : BLANK();
     // a new file takes the land rolled at boot, if nobody has set foot in it
@@ -4162,7 +4162,7 @@ export class Game {
   reviveAtLastSafe() {
     this.f.hearts = this.f.maxHearts;
     this.f.alar = this.alarCap;
-    this.cancelSwing();
+    this.cancelSwing(); this.aboard = null;
     this.p.dodgeT = 0; this.p.state = 'idle'; this.p.aim = 0; this.p.bowDraw = 0;
     const pos = this.f.pos || [START.x, START.z];
     this.p.x = pos[0]; this.p.z = pos[1];
