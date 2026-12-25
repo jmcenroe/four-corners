@@ -357,6 +357,17 @@ function floorOf(k) {
 
 /* Candle flames and daylight, which light themselves. */
 const FLAME = new THREE.SphereGeometry(1, 7, 6).scale(1, 1.7, 1);
+/* The lens passes closer to a lamp than anybody stands, and a flame the size
+   of a thumb then covers a quarter of the picture. So it dwindles to nothing
+   over the last metre before the eye. */
+const flameLight = () => {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffd48c });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>',
+      'transformed *= smoothstep(0.35, 1.0, length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz));\n#include <project_vertex>');
+  };
+  return m;
+};
 let BLOT = null;
 /** `n` soft shadows on the floor, in one draw. `put(i, x, y, z, rx, rz, yaw)`
     lays one down. */
@@ -380,7 +391,7 @@ function finish(k, o) {
   const { g, m } = k;
   m.finish(g);
   if (k.flames.length) {
-    const f = new THREE.InstancedMesh(FLAME, new THREE.MeshBasicMaterial({ color: 0xffd48c }), k.flames.length), M = new THREE.Matrix4();
+    const f = new THREE.InstancedMesh(FLAME, flameLight(), k.flames.length), M = new THREE.Matrix4();
     k.flames.forEach(([x, y, z, s], i) => f.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)));
     f.frustumCulled = false; g.add(f);
   }
