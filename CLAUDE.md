@@ -68,7 +68,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | File | What lives there |
 |---|---|
 | `main.js` | boot; puts `three` on `window` before anything imports |
-| `game.js` | the game: input, camera, player, props, shops, waystones, delves, moods |
+| `game.js` | the game: input, camera, player, props, waystones, delves, moods |
 | `fight.js` | swings, arrows, bombs, the enemies from where they turn up to what they drop, and what he picks up and drinks |
 | `folk.js` | the people on the road and in the towns: who is about, where they walk, speaking to them, bumping them, hurting them, what happens in a town |
 | `words.js` | what they say, the people with names, and what the counters say |
@@ -115,6 +115,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `pieces.js` | the music: a piece for the orchestra for every place but the Underthing |
 | `orchestra.js` | the orchestra: strings, winds, harp and drums worked out as samples, and the hall |
 | `trade.js` | goods by the load, work from the inns, the smith's coats, and what each pays |
+| `shops.js` | every counter and its prices, the tinker, the money-changer, a bed at an inn, what the Iron Wheel asks |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |
