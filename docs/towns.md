@@ -98,8 +98,9 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   crowd) and `lawn` (the grass comes down 3 m to the gate), at `HAVEN` in
   `world.js`, 295 m north-west of the University at the end of the last of
   `TRACKS`. `havenLawn` keeps the trees out, `universityWood` closes them round
-  it. Outside only: the door is locked, because interiors are on hold. The piece
-  of paler wall by the balcony on the east wing is the one somebody walked out of.
+  it. Its front door stands open, and `asylum.js` is behind it (see interiors.md).
+  The paler wall by the balcony is on the west wing: the book puts Whin on the east
+  side of the second floor and the copper room in another wing.
 - **A wide town keeps people only near you.** Over 100 m across, nobody is planted
   beyond 62 m and everybody goes at 78, and they walk between `userData.haunts`,
   because the middle of this town is a solid block of stone. `quiet` keeps

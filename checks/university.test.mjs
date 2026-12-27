@@ -75,7 +75,7 @@ test('the two houses with red lamps are there, each with somebody on the step', 
 test('Haven is closed in by its fence, but for the gate, and its door can be walked up to', async () => {
   const { havenPlan, GROUNDS: G, DOOR } = await import('../haven.js');
   const boxes = [], nil = () => {}, block = (x, z, hw, hd, yaw) => boxes.push([x, z, hw, hd, yaw]);
-  havenPlan({ m: any, at: () => 0, stand: nil, block, span: a => a, pick: a => a[0], mix: () => 0, light: nil, lantern: nil, lamp: nil, bench: nil,
+  havenPlan({ m: any, at: () => 0, stand: nil, opens: nil, block, span: a => a, pick: a => a[0], mix: () => 0, light: nil, lantern: nil, lamp: nil, bench: nil,
     fountain: (x, z) => block(x, z, 2.35, 2.35, 0), lime: nil, floorOf: nil, ramp: nil, house: (x, z, yaw, w, d) => block(x, z, w / 2, d / 2, yaw) });
   const shut = (x, z) => boxes.some(([bx, bz, hw, hd, yaw]) => inside([bx, bz, hw + 0.4, hd + 0.4, yaw], x, z));
   const seen = new Set(), todo = [[0, 48]];

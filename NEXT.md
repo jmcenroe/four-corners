@@ -190,7 +190,7 @@ inns included (`rooms.js`, `indoors.js`).
 ---
 
 **The University and its town are built** (`college.js`). Still open: the insides
-of Mains, Hollows and the other halls (the Fishery is built, `fishery.js`, and the Medica, `medica.js`), the inside of Haven (`haven.js` is the outside),
+of Mains, Hollows and the other halls (the Fishery is built, `fishery.js`, and the Medica, `medica.js`),
 admissions, classes, and any work to be had at the Fishery. At the Medica he can only work off what he owes, and only the ground floor is built.
 
 ## 6. Seasons

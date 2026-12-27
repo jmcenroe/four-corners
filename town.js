@@ -1470,7 +1470,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       shopfront, clutter, opens, wheel, archStones, floorOf, ramp, chimney });
 
   } else if (plan === 'haven') {
-    havenPlan({ m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, floorOf, ramp });
+    havenPlan({ m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, opens, floorOf, ramp });
 
   } else if (plan === 'docks') {
     /* It stands over the water, so its boxes are asked how high they are, and

@@ -966,15 +966,60 @@ export function makePatient(kind = 0, hurt = [1, 2, 4, 0, 3, 8, 2, 5][kind % 8],
   return enemyBody(0xe4dcc8, o);
 }
 
-/** Haven's men: big, clean and dressed alike, with keys. 0 has the door, the
-    other two the gate. */
+/** Haven's men: big, clean and dressed alike, with keys. 0 has the door, 1
+    and 2 the gate, and 3 is Timothy, upstairs: a head over anybody, and wide. */
 export function makePorter(which = 0) {
+  const huge = which === 3;
   return enemyBody(0xb9bcb4, {
-    ...TALL, hipY: 0.92, torso: 0.62, neckLen: 0.19, headR: 0.148, waist: which ? 0.178 : 0.204, chest: which ? 0.222 : 0.246, neckR: 0.076, shoulderX: which ? 0.218 : 0.240, upper: 0.32, fore: 0.30, armR: 0.080, stance: 0.108,
-    thigh: 0.47, shin: 0.41, legR: 0.104, height: which ? 1.86 : 1.96, skirt: 0.34, skinTone: [0xd8a27c, 0xb47a52, 0xe2b188][which], eyeIris: [0x54606a, 0x2e2620, 0x4a5a34][which],
-    hair: [0x6a4e34, 0x1e1814, 0x9a8460][which], hairStyle: which === 1 ? 'bald' : 'short', beard: which === 2 ? 0x9a8460 : 0, browColor: [0x5a4028, 0x1e1814, 0x84704e][which],
+    ...TALL, hipY: huge ? 0.96 : 0.92, torso: huge ? 0.66 : 0.62, neckLen: 0.19, headR: huge ? 0.150 : 0.148, waist: [0.204, 0.178, 0.178, 0.226][which], chest: [0.246, 0.222, 0.222, 0.276][which], neckR: huge ? 0.088 : 0.076, shoulderX: [0.240, 0.218, 0.218, 0.272][which], upper: 0.32, fore: 0.30, armR: huge ? 0.092 : 0.080, stance: huge ? 0.118 : 0.108,
+    thigh: huge ? 0.49 : 0.47, shin: huge ? 0.43 : 0.41, legR: huge ? 0.114 : 0.104, height: [1.96, 1.86, 1.86, 2.06][which], skirt: 0.34, skinTone: [0xd8a27c, 0xb47a52, 0xe2b188, 0xdca684][which], eyeIris: [0x54606a, 0x2e2620, 0x4a5a34, 0x5a4630][which],
+    hair: [0x6a4e34, 0x1e1814, 0x9a8460, 0x4a3828][which], hairStyle: which === 1 ? 'bald' : 'short', beard: which === 2 ? 0x9a8460 : 0, browColor: [0x5a4028, 0x1e1814, 0x84704e, 0x3e2e20][which],
     sleeve: 0xd6d6cc, cuff: 0xd6d6cc, pants: 0x4c5054, belt: 0x2a2018, boot: 0x24201c, trim: 0x7c8480,
   });
+}
+
+/** Emmie, who has the desk at Haven. The book says only that she is young. */
+export function makeEmmie() {
+  return enemyBody(0x5d7484, {
+    ...FOLK_FRAME, height: 1.60, waist: 0.128, chest: 0.156, shoulderX: 0.156, armR: 0.048, legR: 0.070, neckR: 0.047, stance: 0.078, skirt: 1.0, skinTone: 0xe6b896, eyeIris: 0x4a5a3a,
+    hair: 0x6a4630, hairStyle: 'long', browColor: 0x54382a, pants: 0x4a5c68, boot: 0x2c241e, sleeve: 0xe8e4d8, cuff: 0xe8e4d8, belt: 0xe8e4d8, trim: 0xe8e4d8,
+  });
+}
+
+/** Alder Whin: about thirty and thin as a stick, bare to the waist in a
+    blanket, with his hair every way and a guilder of lead on a cord. The
+    blanket is hung to go round him sitting on a floor, and nowhere else. */
+export function makeWhin() {
+  const SKIN_W = 0xc4967a;
+  const rig = enemyBody(SKIN_W, {
+    ...FOLK_FRAME, height: 1.66, waist: 0.116, chest: 0.148, shoulderX: 0.160, armR: 0.040, legR: 0.064, neckR: 0.044, headR: 0.138, skirt: 0.02, skinTone: SKIN_W, eyeIris: 0x6a7a84,
+    hair: 0x6e563e, hairStyle: 'short', browColor: 0x5a4632, sleeve: SKIN_W, cuff: SKIN_W, belt: 0xd8d2c2, trim: SKIN_W, pants: 0xd8d2c2, boot: SKIN_W,
+  });
+  const u = rig.userData, lead = toon(0x9a9ea4), cord = toon(0x6a5a48);
+  const guilder = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.008, 14).rotateX(Math.PI / 2), lead);
+  guilder.position.set(0, 0.06, 0.135); u.chest.add(guilder);
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.20, 5), cord); c.position.set(s * 0.032, 0.15, 0.118); c.rotation.set(-0.12, 0, s * 0.34); u.chest.add(c); }
+  // the blanket: open down the front, off one shoulder, and heaped where it meets the floor
+  const rows = [[0.70, 0.175, 0.13], [0.67, 0.235, 0.165], [0.55, 0.275, 0.205], [0.36, 0.31, 0.27], [0.16, 0.38, 0.36], [0.05, 0.47, 0.45], [0.012, 0.56, 0.54]], n = 40, P = [], ix = [];
+  for (let k = 0; k < rows.length; k++) for (let i = 0; i <= n; i++) {
+    const [y, rx, rz] = rows[k], open = 0.62 - k * 0.03, a = open + (Math.PI * 2 - open * 2) * i / n, f = 1 + Math.sin(a * 11 + k * 0.5) * 0.022 * k * 0.6, slip = k < 3 && a > Math.PI ? Math.sin((a - Math.PI) / (Math.PI - open) * Math.PI) * 0.17 * (1 - k / 3) : 0;
+    P.push(Math.sin(a) * rx * f, y - slip, Math.cos(a) * rz * f + 0.02);
+  }
+  for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i < n; i++) { const a = k * (n + 1) + i, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals();
+  const wrap = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xa89c86, side: THREE.DoubleSide }));
+  wrap.userData.noOutline = true; wrap.position.y = u.hips.position.y - 0.085; rig.add(wrap);
+  // hair nobody has seen to for a while: tufts of it, all round and all ways
+  const tuft = toon(0x6e563e), H = u.head;
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4, up = 0.25 + 0.75 * ((i * 0.37) % 1), out = Math.sqrt(1 - up * up), l = 0.075 + (i * 0.61 % 1) * 0.055, z = Math.cos(a) * out;
+    if (z > 0.55 && up < 0.6) continue;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.030, l, 5), tuft);
+    c.position.set(Math.sin(a) * out * 0.142, 0.045 + up * 0.150, z * 0.140 - 0.008);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(a) * out + Math.sin(i * 5) * 0.5, up * 0.8, z + Math.cos(i * 3) * 0.5).normalize());
+    H.add(c);
+  }
+  return rig;
 }
 
 /** Who answers for the two houses with the red lamps: 0 the one who owns hers,

@@ -9,7 +9,7 @@
    upper rooms has copper round its window, a balcony, and a wall that has had
    to be built again.
 
-   Only the outside of it is here, and its door is locked. The plan is laid by
+   This is the outside of it; the inside is `asylum.js`. The plan is laid by
    `makeTown` in town.js, which hands over its kit: x and z are metres from the
    middle of the grounds, with +z the way to the gate.
    ============================================================ */
@@ -29,7 +29,7 @@ const manor = {
 };
 
 export function havenPlan(K) {
-  const { m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, floorOf, ramp } = K;
+  const { m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, opens, floorOf, ramp } = K;
   const G = GROUNDS;
 
   /* ---- the house: a middle, two wings that come forward of it, and a low
@@ -45,9 +45,22 @@ export function havenPlan(K) {
       }
       for (const q of [-1, 1]) m.box(q * 1.8, 6.1, 0.1, 0.36, 4.2, 0.3, L.ASHLAR, TRIM, { skip: 'b' });
       m.box(0, 8.2, 0.1, 4.2, 0.36, 0.34, L.ASHLAR, TRIM, { skip: 'b' });
-      m.box(0, 1.55, 0.1, 2.5, 3.1, 0.14, L.PLANK, 0x4c3424, { skip: 'bd' });       // a thick door, and a lock on the outside of it
-      for (const y of [0.6, 1.6, 2.6]) m.box(0, y, 0.19, 2.4, 0.13, 0.05, L.IRON, IRON, { skip: 'b' });
-      m.box(0.75, 1.35, 0.22, 0.26, 0.34, 0.1, L.IRON, 0x74767a, { skip: 'b' });
+      /* The door, a thick one with the lock on the outside of it. One leaf stands
+         open, as every door does that can be gone in by. The case it hangs in
+         stands out from the wall, and what is seen in there is drawn to look
+         deeper than it is: white walls, a marble floor, the foot of a stair. */
+      const OUT = 0.85, B = 0.07, HI = 3.1, HW = 1.25;
+      for (const q of [-1, 1]) m.box(q * (HW + 0.17), HI / 2 + 0.05, OUT / 2, 0.34, HI + 0.1, OUT, L.ASHLAR, TRIM, { skip: 'b' });
+      m.box(0, HI + 0.3, OUT / 2, HW * 2 + 0.9, 0.5, OUT + 0.1, L.ASHLAR, TRIM, { skip: 'b' });
+      m.quad([-HW, 0.12, OUT], [HW, 0.12, OUT], [HW, 0.8, B], [-HW, 0.8, B], L.FLAG, 0xe8e8e6, { glow: -0.16 });
+      m.quad([-HW, 0.8, B], [HW, 0.8, B], [HW, HI, B], [-HW, HI, B], L.PLASTER, 0xf4efe4, { glow: -0.3 });
+      for (let i = 0; i < 6; i++) m.quad([0.32 - i * 0.02, 0.86 + i * 0.13, B + 0.02], [1.18, 0.86 + i * 0.13, B + 0.02], [1.18, 0.96 + i * 0.13, B + 0.02], [0.32 - i * 0.02, 0.96 + i * 0.13, B + 0.02], L.PLASTER, 0xffffff, { glow: -0.38 });
+      const leaf = () => {
+        m.box(HW / 2, HI / 2 + 0.06, 0, HW - 0.03, HI - 0.12, 0.13, L.PLANK, 0x4c3424);
+        for (const y of [0.6, 1.6, 2.6]) m.box(HW / 2, y, 0, HW - 0.1, 0.13, 0.17, L.IRON, IRON);
+      };
+      m.at(-HW, 0, OUT - 0.1, 0, leaf);
+      m.at(HW, 0, OUT - 0.02, PI - 1.75, () => { leaf(); m.box(HW - 0.16, 1.35, -0.1, 0.26, 0.34, 0.1, L.IRON, 0x74767a); });
       // the porch: six pillars two floors high, and a gable on top of them
       const out = 3.6;
       m.box(0, -0.45, out / 2 + 0.3, 13.6, 1.1, out + 1.2, L.ASHLAR, 0xc9c1ae, { skip: 'd' });
@@ -63,15 +76,18 @@ export function havenPlan(K) {
     // chimneys, and all of them capped with a grille
     for (const x of [-9, 9]) { m.box(x, eave + 3.4, -2, 1.5, 4.6, 1.2, L.ASHLAR, 0xc4bca8); m.as('trim', () => m.box(x, eave + 5.8, -2, 1.7, 0.2, 1.4, L.IRON, IRON)); }
   } });
+  opens(0, DOOR[1], 0, 'haven', 'HAVEN');
+  for (const q of [-1, 1]) block(q * 1.42, -6.05, 0.18, 0.45, 0, at(0, -6) - 1, at(0, -6) + 4);
   for (const x of [-6, -3.9, -1.9, 1.9, 3.9, 6]) block(x, -2.9, 0.44, 0.44, 0, at(x, -3) - 1, at(x, -3) + 7);
   light(0, at(0, -2) + 3, -2, 1.5, 24);
 
   const wing = q => house(q * 21, -10, 0, 12.6, 24, manor, { floors: 3, storey: manor.storey, doorX: 0, hip: 3.6, wall, left: 'open', right: 'open', back: 'open', gable: false, stack: false, extra: ({ eave }) => {
     m.box(q * 2, eave + 2.6, -4, 1.4, 4.4, 1.2, L.ASHLAR, 0xc4bca8);
-    if (q < 0) return;
+    if (q > 0) return;
     /* The room somebody walked out of, high up on the outside wall: copper
-       round the window, a balcony, and a piece of newer stone beside it. */
-    m.at(6.3, eave - 3.3, 3, PI / 2, () => {
+       round the window, a balcony, and a piece of newer stone beside it. It is
+       on the west wing, because Whin is on the east and it is not in the same one. */
+    m.at(-6.3, eave - 3.3, 3, -PI / 2, () => {
       m.quad([-1.0, 0.3, 0.07], [1.0, 0.3, 0.07], [1.0, 2.6, 0.07], [-1.0, 2.6, 0.07], L.GLASS, 0x96685c, { glow: 0.15 });
       m.box(3.1, 1.3, 0.03, 3.1, 2.9, 0.1, L.PLASTER, 0xc9c6bd, { skip: 'b' });
       m.as('trim', () => {
@@ -85,7 +101,7 @@ export function havenPlan(K) {
     });
   } });
   wing(-1); wing(1);
-  house(32.6, -7, 0, 10, 14, manor, { floors: 1, tall: 1.55, flat: true, roofTint: 0x8c8a84, doorX: 0, wall, left: 'wall', right: 'open', back: 'open', stack: false });
+  house(-32.6, -7, 0, 10, 14, manor, { floors: 1, tall: 1.55, flat: true, roofTint: 0x8c8a84, doorX: 0, wall, left: 'open', right: 'wall', back: 'open', stack: false });
 
   /* ---- the fence: too tall to climb and with nothing on it to stand on ---- */
   const corners = [[-3.2, G.gate], [-G.x, G.gate], [-G.x, G.back], [G.x, G.back], [G.x, G.gate], [3.2, G.gate]];

@@ -98,6 +98,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `severen.js` | the plan of Severen: the Sheer and its two stairs, the city below, the Maer's house and the streets above, laid with the kit in `town.js` |
 | `lifts.js` | riding the two lifts up the Sheer, their fares, and the horses on the walk |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
+| `asylum.js` | the inside of Haven: the hall, the second floor, Whin's room, the copper room, and who is in them |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
 | `fishery.js` | the inside of the Fishery: benches, forges, kilns, drenches, fifty lamps, the stair and walkways |
