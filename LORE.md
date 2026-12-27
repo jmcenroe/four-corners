@@ -60,6 +60,45 @@ the black robe but Kilvin, by J's word. In the book Elodin seldom does.
 | Kilvin, Artificer | Cealdish, a bear of a man, bristling black beard, huge hands, works in his shirt with a thick leather glove — the apron and hammer |
 | Elodin, Namer | younger than the rest by a dozen years, clean-shaven, middling height and build, tanned, barefoot under the robe — brown hair, green eyes |
 
+### The Fishery
+
+**From the book:** a workshop the size of a granary's inside, with a couple of
+dozen heavy tables, some topped with stone; rooms' worth of trades under one
+roof, with a forge and smelt-works; about fifty glass lamps on chains among the
+rafters, no two alike, because Kilvin has spent years after one that never goes
+out; an iron stair to narrow walkways up there; a round stone fire pit with a
+lip at the waist; brick kilns; fume hoods on the east wall; drenches, which are
+great tanks of toughened glass with a handle; a floor that falls to its drains;
+the frosted canister of bone-tar; Kilvin's office with its window, slate and
+lamps; the stores and their ledger. It is fuller in the evening than the
+morning. Cammar, Kilvin's second, is tall, scarred down the left of his face,
+with a patch on that eye. Manet minds a kiln, Fela cuts obsidian in the
+north-east corner of a morning, and Jaxim looks tired and knows his work.
+
+**Ours:** the plan and its size, which corner has the forges and the kilns, four
+drenches, the potter and the joiner by the door, the aprons, everyone's hours
+and rounds, how the lamps are named and described, and every line spoken.
+
+### The Medica
+
+**From the book:** a large, oddly shaped building past the Archives, like Mains
+but taller and with less wandering about it. It treats the sick as well as
+teaching. Nobody is sent away for being poor: you settle afterwards, or work
+until it is even. Deep inside is a room with a long clean table, a cabinet of
+bottles, a basin, and a tray of boiled linen, needles and gut; hands are washed
+over and over. Arwyl teaches there while students stand and watch for two hours
+a day, calling on them in turn, and he has his study there. Elsewhere there are
+beds that are comfortable, but not very, with counters round the walls, a
+sharp clean smell and a written report for each patient. The staff wear dark
+clothes. Geri is Arwyl's young helper by the door. Mola has pale skin, green
+eyes and short fair hair. Arwyl strokes his upper lip with a finger.
+
+**Ours:** the plan and its size; the hall, the linen room, the dispensary and
+the quiet room; the upper floors, which stay behind a shut door; the hours of
+the class (nine to twelve and two to five) and of Mola (nine to five); what
+mending costs and what an hour's work is worth; every face the book does not
+give, and every line spoken.
+
 **Money** is Cealdish everywhere: ten drabs to a jot, ten jots to a
 talent. Vintas strikes its own as well: nobles, then bits, then pennies,
 then shims, good only in Vintas. The purse holds both, each counted in its

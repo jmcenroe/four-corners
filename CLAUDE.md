@@ -101,6 +101,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `asylum.js` | the inside of Haven: the hall, the second floor, Whin's room, the copper room, and who is in them |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
+| `fishery.js` | the inside of the Fishery: benches, forges, kilns, drenches, fifty lamps, the stair and walkways |
+| `artificers.js` | who works in the Fishery, at what, and when; their lines, and everything in there that can be tried or read |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `instruments.js` | the fiddle, lute and flute, and how a body holds each |
 | `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |
@@ -109,6 +111,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `warren.js` | the plan of the Underthing as numbers: rooms, passages, stairs, floors |
 | `under.js` | the Underthing built from that plan, Auri, and going in and out |
 | `undermap.js` | the map of the Underthing, drawn from that plan as he walks it |
+| `medica.js` | the inside of the Medica: the hall, the ward, the theatre, the dispensary, the linen room and Arwyl's study |
+| `physickers.js` | who works and who lies in the Medica, and when; their lines, being mended, and paying for it |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |

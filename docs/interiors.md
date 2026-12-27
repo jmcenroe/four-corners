@@ -24,6 +24,35 @@ Read before changing an inn, the Eolian, the Archives, the Underthing, a delve, 
   names. `limb` there is a round thing through a list of points: use it for
   animals and horns. The wayside inns share four looks, by where they stand.
   `checks/inns.test.mjs` walks every room.
+- **A house that is not an inn brings its own rules.** `HOUSES` in `indoors.js`
+  gives a kind an object, `u.house`: its mood, who is in (`crew`), how they hold
+  themselves (`pose`), what moves (`tick`), what can be tried (`touch`). An inn
+  has none and is as it was. The Fishery is the first, in `artificers.js`; its
+  room is `fishery.js`, and `makeRoom` picks it.
+- **The Fishery is one hall with nothing in the way of seeing it**, 32 by 24 m.
+  `WALKS` is the walkways as rectangles that meet and never lap; the rails are
+  worked out from them, so a new walk needs no rail drawn. All fifty lamps are
+  glass, flame and halo drawn in three calls, and only five real lights carry
+  the room. The floor falls 5 cm to each drain, in `floor` as well as in the mesh.
+  `checks/fishery.test.mjs` walks to every bench, lamp and drench.
+- **The Medica is eight rooms on one floor**, `medica.js`, with the people in
+  `physickers.js`. `ROOMS` are inside faces and `DOORS` the ways between them; the
+  walls, frames, floors and collision all come from those two, so a new room is a
+  row in each. Neighbours are 0.2 m apart, and each draws half of the doorway.
+  Four lamps are lit at a time, the nearest to him, and they fade as they change.
+  `checks/medica.test.mjs` walks to every bed, seat and basin.
+- **A man in a bed is the standing man laid on his back** (`lie`), under a cloth
+  shaped to go over him (`cover`). `makePatient(kind, hurt, true)` is without the
+  skirt of the shirt, which stands out through the blanket.
+- **`work` in `artificers.js` takes a trade.** The Fishery's is `SHOP`; the
+  Medica's is `CRAFT`. A trade says which strokes, which tools and how far to lean.
+- **What he owes the Medica is `f.medicaOwes`, in drabs.** It is written down when
+  he is mended, and the clerk in the hall settles it, in coin or in hours. Over
+  40 drabs it is worked off then and there. Nobody is ever refused.
+- **Somebody at work indoors is not also outside.** `shift` on a named person in
+  `words.js` is the hours they are in the Fishery or the Medica, and `folk.js` leaves them out
+  of the streets for those hours. `artificers.js` must not import `words.js`:
+  the hours are read the other way, as the file loads.
 - **`venueInteraction` stops looking past 130 m from a town's middle.** At 90 two
   of the University's inns had doors that did nothing.
 - **A room says what it is**: `floor(x, z, from, foot)`, `sides` and `high`,

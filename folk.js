@@ -359,6 +359,11 @@ export const Folk = {
        with a fixed script, not a new system. */
     for (const n of NAMED) {
       if (n.town !== town.name) continue;
+      if (n.shift && this.sky.hour >= n.shift[0] && this.sky.hour < n.shift[1]) {      // at work indoors, and nobody sees him go
+        const i = live.findIndex(f => f.named === n.key), f = live[i];
+        if (f && Math.hypot(f.x - p.x, f.z - p.z) > 30) { this.clearAway(f.obj); live.splice(i, 1); }
+        continue;
+      }
       if (!node) continue;      // no walls yet, so nobody would know he was inside one
       let nx = town.x + (n.dx || 0), nz = town.z + (n.dz || 0), yaw = n.yaw || 0;
       const a = node.poi.gateYaw || 0;
@@ -729,6 +734,7 @@ export const Folk = {
     if (rec.named) return NAMED_BY_KEY[rec.named].name;
     if (rec.trade) return SHOPS[rec.trade].who;
     if (rec.person === 'child') return 'A CHILD';
+    if (rec.title) return rec.title;
     if (rec.room) return rec.sit ? 'SOMEBODY AT A TABLE' : 'SOMEBODY AT THE RAIL';
     return ({
       bast: 'BAST',
@@ -834,6 +840,7 @@ export const Folk = {
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
     this.audio.sfx('text');
+    if (rec.work) rec.look = 5;                    // he puts his work down for as long as it takes to say it
     if (rec.master) { rec.wait = Math.max(rec.wait, 7); rec.look = 7; }      // he stops, and turns to see who it is
     // a bubble over their head, not a panel over the world
     this.ui.speech(rec, this.folkName(rec), this.pickLine(rec, 'talk'), this.folkNote(rec));

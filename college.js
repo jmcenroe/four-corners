@@ -129,7 +129,7 @@ const LETTERS = {
 
 export function collegePlan(K) {
   const { m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
-    shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts } = K;
+    shopfront, tavern, opens, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts } = K;
   const lots = [];                             // what stands where, as turned boxes: [x, z, half wide, half deep, yaw]
   const lot = (x, z, hw, hd, yaw = 0) => lots.push([x, z, hw, hd, yaw]);
   const apart = (a, b, gap) => {
@@ -203,6 +203,7 @@ export function collegePlan(K) {
       m.box(0, 3.12, 0.9, 4.6, 0.3, 1.9, L.ASHLAR, 0xb4b1a6);
     });
   } });
+  opens(-4, -40.7, 0, 'medica', 'THE MEDICA');
   for (const q of [-1, 1]) block(-4 + q * 1.9, -39.6, 0.22, 0.22, 0, at(-4, -40), at(-4, -40) + 3);
   grey(-14, -59, -PI / 2, 13, 10, { ...S.tin, lit: 1 }, { floors: 3, doorX: 0, gable: false, wall: GREYS[0] });
   grey(5, -59.5, 0.12, 12, 13, { ...S.hall, lit: 1 }, { floors: 3, back: 'open', gable: true, wall: GREYS[1] });
@@ -210,12 +211,10 @@ export function collegePlan(K) {
 
   /* ---- the Artificery, which everybody calls the Fishery: one great shop
      with a forge in it, and a chimney for every furnace ---- */
-  grey(-46, -20, PI / 2, 25, 19, S.works, { floors: 2, storey: 4.2, doorX: 0, bare: 3, gable: false, extra: ({ eave }) => {
-    m.at(0, 0, 9.5, 0, () => {                                       // doors a cart can go through, and the forge behind
-      m.box(0, 1.9, 0.02, 4.6, 3.9, 0.1, L.PLANK, 0x2a1c14, { skip: 'bd' });
-      m.quad([-1.0, 0.1, 0.09], [1.0, 0.1, 0.09], [1.0, 3.2, 0.09], [-1.0, 3.2, 0.09], L.GLASS, 0xff7a38, { glow: 1.6, sh: [1, 1, 0.4, 0.4] });
-      for (const q of [-1, 1]) { m.box(q * 2.4, 1.8, 0.9, 0.12, 3.6, 2.0, L.PLANK, 0x5a4636); m.box(q * 2.75, 2, 0.2, 0.5, 4.2, 0.5, L.ASHLAR, 0xa09d95, { skip: 'b' }); lantern(q * 3.4, 2.5, 0.3, true); }
-      m.box(0, 4.15, 0.2, 6.2, 0.5, 0.6, L.ASHLAR, 0xa09d95, { skip: 'b' });
+  grey(-46, -20, PI / 2, 25, 19, S.works, { floors: 2, storey: 4.2, doorX: 0, bare: 3, gable: false, gate: { w: 4.2, h: 3.6, tint: 0x5a4636, kind: 'fishery', name: 'THE FISHERY' }, extra: ({ eave }) => {
+    m.at(0, 0, 9.5, 0, () => {                                       // doors a cart can go through, standing open, and the forge light behind
+      for (const q of [-1, 1]) { m.box(q * 2.4, 2, 0.12, 0.56, 4.2, 0.34, L.ASHLAR, 0xa09d95, { skip: 'b' }); lantern(q * 3.4, 2.5, 0.3, true); }
+      m.box(0, 3.92, 0.14, 5.6, 0.56, 0.4, L.ASHLAR, 0xa09d95, { skip: 'b' });
     });
     for (const [x, z, h, r] of [[-10, -4, 9, 0.9], [-6.5, -6.4, 7.6, 0.7], [-1, -5.5, 10.4, 1.1], [5, -6.4, 7.2, 0.7], [9.6, -4.5, 8.6, 0.85]]) m.turned(x, eave - 0.5, z, [[r, 0], [r * 0.82, h * 0.82], [r * 0.98, h * 0.85], [r * 0.98, h * 0.93], [r * 0.7, h]], 10, L.BRICK, 0x94604e, { sh: [0.8, 1, 0.8, 0.7, 0.5], lid: L.EARTH, lidTint: 0x14110f });
   } });

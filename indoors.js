@@ -20,6 +20,8 @@ import { tickFire, flicker } from './fire.js';
 import {
   addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeBarkeep, makeChild, makeCup, makeMug,
 } from './actors.js';
+import { FISHERY } from './artificers.js';
+import { MEDICA } from './physickers.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -111,6 +113,9 @@ const HOSTS = {
   eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
   playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
 };
+/* A place that is not an inn says for itself who is in it and what there is to
+   do: `crew`, `pose`, `tick` and `touch`, with a `mood` and how much `talk`. */
+const HOUSES = { fishery: FISHERY, medica: MEDICA };
 const hostOf = v => HOSTS[v.kind];
 /* People inside with a name. The same shape as `NAMED` in game.js, which
    takes these in as well. */
@@ -236,7 +241,7 @@ export const Indoors = {
       this.eachVenue(node, (v, x, z) => {
         const dx = p.x - x, dz = p.z - z, out = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw), across = Math.abs(dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw));
         // in front of it, and not on a roof over it
-        if (out > -0.6 && out < 2.1 && across < (v.kind === 'eolian' ? 1.7 : 1.25) && Math.abs(p.y - this.standAt(x + Math.sin(v.yaw) * 0.8, z + Math.cos(v.yaw) * 0.8, p.y)) < 1.6) at = { ...v, x, z, node };
+        if (out > -0.6 && out < 2.1 && across < (v.wide || (v.kind === 'eolian' ? 1.7 : 1.25)) && Math.abs(p.y - this.standAt(x + Math.sin(v.yaw) * 0.8, z + Math.cos(v.yaw) * 0.8, p.y)) < 1.6) at = { ...v, x, z, node };
       });
     }
     if (!at) return false;
@@ -271,7 +276,7 @@ export const Indoors = {
     const seed = Math.round(Math.abs(v.x * 7 + v.z * 13)) + 1;
     if (v.kind === 'eolian' && !this.payTheDoor()) return;
     const room = makeRoom(v.kind, seed), u = room.userData, out = [v.x + Math.sin(v.yaw) * 1.3, v.z + Math.cos(v.yaw) * 1.3];
-    this.inArchive = false; this.delveId = ''; this.indoors = v;
+    this.inArchive = false; this.delveId = ''; this.indoors = v; u.house = HOUSES[v.kind];
     this.stepInto(room, ...u.start, [...out, this.p.y]);
     if (this.p.drawn) this.p.drawn = false;          // nobody walks into a taproom with a blade out
     this.dressRoom(u);
@@ -281,7 +286,7 @@ export const Indoors = {
     this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
     this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
     this.moodIndoors(true);
-    this.ui.bigTitle(v.name, { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', horse: 'THE BEST THIS SIDE OF THE RIVER', pony: 'IT IS NOT REAL GOLD', hart: 'WHITE STONE, AND A FIDDLE', crown: 'ONE CHAIR IS KEPT', oak: 'THE TREE WAS HERE FIRST', holly: 'GREEN ALL WINTER', shepherd: 'SOMEBODY IS ASLEEP', boar: 'PORK, AND PORK', dog: 'RUB HIS NOSE, FOR LUCK', staves: 'THE INSIDE OF A BARREL', tabard: 'COATS LEFT FOR BILLS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
+    this.ui.bigTitle(v.name, u.house ? u.house.subtitle : { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', horse: 'THE BEST THIS SIDE OF THE RIVER', pony: 'IT IS NOT REAL GOLD', hart: 'WHITE STONE, AND A FIDDLE', crown: 'ONE CHAIR IS KEPT', oak: 'THE TREE WAS HERE FIRST', holly: 'GREEN ALL WINTER', shepherd: 'SOMEBODY IS ASLEEP', boar: 'PORK, AND PORK', dog: 'RUB HIS NOSE, FOR LUCK', staves: 'THE INSIDE OF A BARREL', tabard: 'COATS LEFT FOR BILLS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
   },
 
   /** A jot at the door of the Eolian, once a day. Nobody is turned away for
@@ -342,6 +347,7 @@ export const Indoors = {
     tickFire(t);
     if (u.fires.length && Math.random() < dt * 2.2) this.audio.crackle(clamp(1.3 - Math.hypot(this.p.x - u.fires[0].position.x, this.p.z - u.fires[0].position.z) / 12, 0.15, 1));
     this.seatGuests();
+    if (u.house) u.house.tick(this, dt);
     if (u.tale) this.runTale(dt, u.tale);
     this.runShow(dt);
     this.moveGuests(dt);
@@ -353,9 +359,9 @@ export const Indoors = {
   moodIndoors(now) {
     const { kind } = this.indoors, s = this.show, u = this.delveRoom.userData;
     const on = s.act === 'play' ? 1 : 0;
-    const mood = this.recital ? 'quiet' : kind === 'eolian' ? (on ? s.what : 'quiet') : kind === 'playhouse' ? (on ? 'play' : 'quiet') : kind === 'newarre' || kind === 'dock' ? 'quiet' : 'inn';
+    const mood = u.house ? u.house.mood : this.recital ? 'quiet' : kind === 'eolian' ? (on ? s.what : 'quiet') : kind === 'playhouse' ? (on ? 'play' : 'quiet') : kind === 'newarre' || kind === 'dock' ? 'quiet' : 'inn';
     if (mood !== this._roomMood || now) { this.audio.setMood(mood, true); this._roomMood = mood; }
-    const talk = kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : s.act === 'intro' || s.act === 'verdict' ? 0.2 : kind === 'wayside' ? 0.45 : u.tale && this.taleHour() ? 0.35 : 0.85;
+    const talk = u.house ? u.house.talk : kind === 'newarre' ? 0.1 : on && u.stage && u.stage.players !== 'house' ? 0.12 : s.act === 'intro' || s.act === 'verdict' ? 0.2 : kind === 'wayside' ? 0.45 : u.tale && this.taleHour() ? 0.35 : 0.85;
     this.audio.setRoom(this.recital ? 0.04 : talk, u.fires.length ? 1 : 0);
   },
 
@@ -372,6 +378,7 @@ export const Indoors = {
   /* ---------------- who is there ---------------- */
   seatGuests() {
     const u = this.delveRoom.userData, kind = this.indoors.kind;
+    if (!this.spots && u.house) this.spots = u.house.crew(this, u).slice(0, MOST);
     if (!this.spots) {
       /* More of them in the evening, and as many as the machine can carry.
          They fill up from all over the room, not from one end. */
@@ -611,8 +618,9 @@ export const Indoors = {
     for (const g of this.guests) {
       if (g.away) continue;
       g.clapT = Math.max(0, (g.clapT || 0) - dt);
-      const near = g.look > 0, tx = near ? p.x : front ? front.x : g.x + Math.sin(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8), tz = near ? p.z : front ? front.z : g.z + Math.cos(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8);
+      const near = g.look > 0 && Math.abs(p.y - g.y) < 2, tx = near ? p.x : front ? front.x : g.x + Math.sin(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8), tz = near ? p.z : front ? front.z : g.z + Math.cos(g.yaw + Math.sin(t * 0.11 + g.own * 30) * 0.8);
       const want = Math.hypot(tx - g.x, tz - g.z) > 0.2 ? wrap(Math.atan2(tx - g.x, tz - g.z) - g.face) : 0;
+      if (u.house && u.house.pose(this, g, dt, want)) continue;
       if (g.floor) {
         g.low = clamp(g.low + (g.route ? -dt : dt) / 0.6, 0, 1);
         const down = g.low > 0.02 && !g.pace, want2 = wrap(Math.atan2((front || S).x - g.x, (front || S).z - g.z) - g.face), k = smooth(g.low), scale = g.obj.scale.y;
@@ -672,6 +680,7 @@ export const Indoors = {
     if (this.recital) return;
     const use = (label, fn) => { this.ui.setPrompt(label, 'KeyE'); if (inp.hit('KeyE', 'Pad_a')) fn(); };
     if (p.y < 0.5 && Math.hypot(p.x - u.out[0], p.z - u.out[1]) < (this.indoors.kind === 'eolian' || this.indoors.kind === 'playhouse' ? 2.3 : 1.5)) { use('STEP OUTSIDE', () => this.exitDelve()); return; }
+    if (u.house) { if (!u.house.touch(this, u, use)) this.folkInteraction(); return; }
     const T = u.tale, old = T && this.guests.find(g => g.named === 'skarpi'), to = old ? Math.hypot(p.x - old.x, p.z - old.z) : 9;
     if (old && to < 2.3 && to < Math.hypot(p.x - u.bar[0], p.z - u.bar[1])) { use(this.f.storyDay === this.sky.day + 1 ? 'SPEAK TO SKARPI' : 'ASK FOR A STORY', () => this.askSkarpi(old)); return; }
     // the bar is wider than a man's reach, and so is whoever stands behind it

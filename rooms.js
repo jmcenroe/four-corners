@@ -21,6 +21,8 @@ import { Mason, L } from './masonry.js';
 import { Hull } from './solids.js';
 import { makeFire } from './fire.js';
 import { COLLEGE_ROOMS, hangs } from './inns.js';
+import { makeFishery } from './fishery.js';
+import { makeMedica } from './medica.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -34,7 +36,7 @@ const at = (r, a, y = 0) => [Math.sin(a) * r, y, Math.cos(a) * r];
 const between = (a, lo, hi) => { a = ((a - lo) % TAU + TAU) % TAU; return a <= hi - lo; };
 
 /* Everything a room is collected in while it is being built. */
-function kit(seed) {
+export function kit(seed) {
   const g = new THREE.Group(), m = new Mason(1e6);
   let s = (seed >>> 0) || 7;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -384,7 +386,7 @@ export function makeShade(n) {
   return s;
 }
 
-function finish(k, o) {
+export function finish(k, o) {
   const { g, m } = k;
   m.finish(g);
   if (k.flames.length) {
@@ -396,7 +398,7 @@ function finish(k, o) {
      a soft dark place to stand in. Without it the furniture floats. */
   const shade = [];
   for (const [x, z, r, , lo] of k.rounds) if (r < 1.2) shade.push([x, lo || 0, z, r * 1.75, r * 1.75, 0]);
-  for (const b of k.bars) if (b.hw < 4 && b.hd < 4) shade.push([b.x, b.lo || 0, b.z, b.hw * 1.12 + 0.28, b.hd * 1.12 + 0.28, b.rot]);
+  for (const b of k.bars) if (b.hw < 4 && b.hd < 4 && !b.bare) shade.push([b.x, b.lo || 0, b.z, b.hw * 1.12 + 0.28, b.hd * 1.12 + 0.28, b.rot]);
   const under = makeShade(shade.length);
   shade.forEach((q, i) => under.userData.put(i, ...q));
   g.add(under);
@@ -408,7 +410,7 @@ function finish(k, o) {
     panes = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: 0xbfd4e6, side: THREE.DoubleSide }));
     g.add(panes);
   }
-  const fires = k.fires.map(([x, y, z, yaw, wide], i) => { const f = makeFire('hearth', wide, i + 1); f.position.set(x, y, z); f.rotation.y = yaw; g.add(f); return f; });
+  const fires = k.fires.map(([x, y, z, yaw, wide, where], i) => { const f = makeFire(where || 'hearth', wide, i + 1); f.position.set(x, y, z); f.rotation.y = yaw; g.add(f); return f; });
   /* As many lamps as a delve has, so that shaders already written will do. */
   const lights = [];
   for (let i = 0; i < 5; i++) {
@@ -779,5 +781,5 @@ export function makeTaproom(kind, seed = 1) {
 
 /** The room behind a door, by the kind the town gave it. */
 export function makeRoom(kind, seed) {
-  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : makeTaproom(kind, seed);
+  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : makeTaproom(kind, seed);
 }

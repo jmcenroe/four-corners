@@ -854,6 +854,7 @@ function forgeApron(o, y) {
     const roll = (t, r) => ({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: o.armR * r, rz: o.armR * r, c: 0x8d8370, w });
     parts.push({ radial: 12, smooth: 2, capTop: false, capBottom: false, rings: [roll(te - 0.15, 1.0), roll(te - 0.14, 1.20), roll(te - 0.10, 1.25), roll(te - 0.06, 1.20), roll(te - 0.05, 0.94)] });
   }
+  if (o.belted === false) return parts;
   // a hammer through a loop behind one hip, head up, and gloves over the belt behind the other
   const hung = (phi, up, out, rx, rz, c) => { const q = onTrunk(o, y, phi, 0.10, out).p; return [q[0], y.yHips + up, q[2], rx, rz, c, [['hips', 1]]]; };
   parts.push(along([hung(2.0, 0.16, 0.036, 0.014, 0.014, 0x7b5a34), hung(2.0, -0.04, 0.036, 0.014, 0.015, 0x7b5a34), hung(2.0, -0.24, 0.046, 0.017, 0.018, 0x6a4c2c)], 8));
@@ -861,6 +862,25 @@ function forgeApron(o, y) {
   parts.push({ w: [['hips', 1]], c: 0x63666c, shape: new THREE.BoxGeometry(0.15, 0.062, 0.058), at: new THREE.Matrix4().makeRotationY(2.0).setPosition(hx, hy, hz) });
   for (const [phi, d] of [[-1.85, 0], [-2.2, 0.03]]) parts.push(along([[0.10, 0.026, 0.8], [0.03, 0.044, 1], [-0.09 - d, 0.046, 0.95], [-0.18 - d, 0.050, 0.6]].map(([up, out, w]) => hung(phi, up, out, 0.022 * w, 0.044 * w, 0x8a6a44)), 8));
   return parts;
+}
+
+/** A patch on the left eye and its strap, a web of scars down that side of the
+    face, and the strips over the ear where nothing grows any more. */
+function burntSide(o, y) {
+  const hr = y.hr, W = [['head', 1]], HIDE = 0x241c18, SCAR = 0xe0a890, parts = [];
+  const at = (x, h, z, rx, rz, c) => [x * hr, y.yHead + h * hr, z * hr, rx * hr, rz * hr, c, W];
+  parts.push(along([at(0.37, 0.27, 0.90, 0.03, 0.01, HIDE), at(0.37, 0.19, 0.96, 0.22, 0.05, HIDE), at(0.37, 0.02, 1.00, 0.29, 0.07, HIDE), at(0.37, -0.15, 0.985, 0.23, 0.05, HIDE), at(0.37, -0.25, 0.95, 0.04, 0.01, HIDE)], 12, { across: [1, 0, 0] }));
+  for (const way of [[[0.52, 0.12, 0.90], [0.74, 0.18, 0.64], [0.88, 0.22, 0.30]], [[0.24, 0.17, 1.00], [-0.10, 0.36, 0.99], [-0.45, 0.50, 0.82], [-0.70, 0.58, 0.52]]]) parts.push(along(way.map(([x, h, z]) => at(x, h, z, 0.022, 0.045, HIDE)), 5, { across: [0, 1, 0] }));
+  // each one a line of [round from the front, up], in radians and heads
+  for (const line of [[[0.42, -0.36], [0.62, -0.50], [0.78, -0.72]], [[0.66, -0.26], [0.80, -0.44], [1.02, -0.52]], [[0.62, -0.50], [0.86, -0.44]], [[0.74, 0.06], [0.95, -0.10], [1.10, -0.32]], [[0.50, 0.36], [0.72, 0.22], [0.96, 0.24]], [[0.40, -0.60], [0.58, -0.76]]])
+    parts.push(along(line.map(([a, h]) => { const k = Math.sqrt(Math.max(0.1, 1 - h * h * 0.62)) * 0.955; return at(Math.sin(a) * k * 0.93, h, Math.cos(a) * k, 0.024, 0.024, SCAR); }), 5));
+  for (const a of [1.18, 1.62, 2.06]) parts.push(along([0.20, 0.42, 0.64, 0.84].map(h => { const k = Math.sqrt(1 - h * h * 0.80) * 1.055; return at(Math.sin(a) * k * 0.98, h, Math.cos(a) * k, 0.06, 0.035, 0xc88e72); }), 6));
+  return parts;
+}
+/** Long hair tied behind for work, so that none of it gets into anything. */
+function tail(o, y) {
+  const hr = y.hr, H = o.hair, W = [['head', 1]], N = [['head', 0.35], ['chest', 0.65]];
+  return [along([[0.20, 0.98, 0.20], [0.10, 1.22, 0.19], [-0.25, 1.36, 0.24], [-0.85, 1.32, 0.27], [-1.5, 1.22, 0.23], [-2.1, 1.16, 0.13], [-2.35, 1.14, 0.03]].map(([h, z, r], i) => [0, y.yHead + h * hr, -z * hr, r * hr, r * hr * 0.72, i === 1 ? 0x6a2f3c : H, i < 3 ? W : N]), 10, { across: [1, 0, 0] })];
 }
 
 /* The people the book puts at the University. J: every master is in his robes
@@ -886,14 +906,64 @@ const SCHOLARS = {
   brandeur: { ...ROBES, aged: 0.7, height: 1.66, waist: 0.220, chest: 0.204, neckR: 0.068, shoulderX: 0.196, armR: 0.066, faceWide: 1.07, skinTone: 0xe2b090, eyeIris: 0x3a2d22, hair: 0x6e5a46, hairStyle: 'balding', browColor: 0x5e4c3a },
   // the wicked magician out of a bad play, to look at
   dal: { ...ROBES, stern: 1, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, hairStyle: 'falling', hairFall: -1.75, slick: true, goatee: 0x151213, browColor: 0x151213 },
-  mola: { coat: 0x6e7480, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xe6b890, eyeIris: 0x4a6a5a, hair: 0xc8a868, hairStyle: 'long', browColor: 0xa88a50, pants: 0x3a3a42, cuff: 0xe4e0d4 },
+  // close-cropped and very fair, with green eyes, in the dark that everybody at the Medica wears
+  mola: { coat: 0x2b3036, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xf0cdb2, eyeIris: 0x3f9a5a, hair: 0xe0c684, browColor: 0xb89a5c, pants: 0x24272c, cuff: 0xe4e0d4, belt: 0x1c1e22, trim: 0x3c434a },
   manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
   fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
+  // the same woman at her table in the Fishery: a thin linen shirt cuffed at the elbow, and light trousers
+  felaAtWork: { over: tail, coat: 0xe2d9c6, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 0.16, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, browColor: 0x241812, pants: 0xa8987c, sleeve: 0xd8a27c, cuff: 0xd8a27c, belt: 0x4a3626 },
+  // Kilvin's second, and a warning to everybody
+  cammar: { ...TALL, over: (o, y) => [...forgeApron(o, y), ...burntSide(o, y)], belted: false, coat: 0x5a5f58, height: 1.92, waist: 0.172, chest: 0.216, neckR: 0.070, shoulderX: 0.212, armR: 0.074, skinTone: 0xd29a76, eyeIris: 0x3a2d22, hair: 0x1a1614, beard: 0x1c1816, browColor: 0x1a1614, sleeve: 0xd29a76, cuff: 0xd29a76, pants: 0x35302c, belt: 0x3c281b, trim: 0x74796f, aged: 0.4 },
+  jaxim: { over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
 };
+/** Anybody else in the Fishery: shirt sleeves and a leather apron. */
+export function makeArtificer(kind = 0) {
+  const o = { ...FOLK_FRAME, over: forgeApron, belted: false, height: 1.56 + (kind * 7 % 5) * 0.045, waist: [0.150, 0.162, 0.144, 0.170][kind % 4], belt: 0x3c281b, boot: 0x2c211a, trim: 0xb8ac94, pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3],
+    hair: HAIRS[(kind * 3 + 1) % 5], hairStyle: kind % 4 === 2 ? 'long' : 'short', beard: kind % 5 === 3 ? HAIRS[(kind * 3 + 1) % 5] : 0, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
+    skinTone: [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5] };
+  o.sleeve = o.cuff = o.skinTone;
+  o.extra = y => forgeApron(o, y);
+  return enemyBody([0xb0a284, 0x7a8a8c, 0x9a7a5c, 0x6a7a62, 0xc0b498, 0x86708a, 0x8c6a58][kind % 7], o);
+}
 export function makeScholar(who) {
   const { over, ...of } = SCHOLARS[who], o = { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of };
   if (over) o.extra = y => over(o, y);
   return enemyBody(o.coat, o);
+}
+
+/** Anybody else at the Medica: a long dark coat, and clean cuffs. */
+export function makeGiller(kind = 0) {
+  const hair = HAIRS[(kind * 2 + 1) % 5];
+  return enemyBody([0x2b3036, 0x2e2c34, 0x283230][kind % 3], {
+    ...FOLK_FRAME, height: 1.58 + (kind * 3 % 5) * 0.04, waist: [0.146, 0.158, 0.140, 0.164][kind % 4], skirt: [0.92, 0.60, 0.80][kind % 3], skinTone: [0xe2b188, 0x9a6a48, 0xe6b890, 0xc68d66, 0xd3a07a][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
+    pants: 0x24272c, belt: 0x1c1e22, boot: 0x1e1a18, trim: 0x3c434a, cuff: 0xe4e0d4, hair, hairStyle: ['short', 'long', 'short', 'balding'][kind % 4], beard: kind % 5 === 3 ? hair : 0,
+  });
+}
+
+/** Somebody in a bed there, in a linen shirt, with clean bandage on whatever
+    is wrong: 1 the head, 2 a forearm, 4 a whole arm in splints, 8 both hands. */
+export function makePatient(kind = 0, hurt = [1, 2, 4, 0, 3, 8, 2, 5][kind % 8], abed = false) {
+  const CLEAN = 0xf4f0e2, FOLD = 0xd6d0bc, skin = [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5], hair = HAIRS[(kind * 3 + 2) % 5];
+  const o = {
+    ...FOLK_FRAME, height: 1.60 + (kind % 4) * 0.03, waist: [0.150, 0.166, 0.140, 0.176][kind % 4], skirt: abed ? 0.04 : 0.5, skinTone: skin, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3], hair, hairStyle: kind % 3 === 1 ? 'long' : 'short', beard: kind % 5 === 2 ? hair : 0,
+    pants: 0xd8d0bc, belt: 0xe4dcc8, boot: skin, trim: 0xe4dcc8, sleeve: hurt & 14 ? skin : 0xe4dcc8, cuff: hurt & 14 ? skin : 0xe4dcc8,
+  };
+  o.extra = y => {
+    const parts = [], wound = (s, t0, t1, thick) => {              // turns of it round an arm, from one place on it to another
+      const k = s < 0 ? 'L' : 'R', te = o.upper / (o.upper + o.fore), n = Math.round((t1 - t0) * 34), rings = [];
+      for (let i = 0; i <= n; i++) { const t = lerp(t0, t1, i / n), below = t > te, r = o.armR * lerp(1.02, 0.80, t) * thick * (i % 2 ? 1.04 : 1); rings.push({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: r, rz: r, c: i % 2 ? CLEAN : FOLD, w: [[(below ? 'elbow' : 'shoulder') + k, 1]] }); }
+      parts.push({ radial: 12, smooth: 1, capTop: false, capBottom: false, rings });
+    };
+    if (hurt & 1) parts.push({ w: [['head', 1]], grid: { cols: 30, rows: 8, closed: true, at: (u, v) => {
+      const phi = -((u > 0.5 ? u - 1 : u) * Math.PI * 2), h = lerp(0.86, 0.20, v) + 0.16 * Math.sin(phi + 0.6) * (1 - v * 0.6), q = onSkull(phi, h, 0.17 + (v === 0 || v === 1 ? -0.09 : 0) + 0.012 * (Math.round(v * 8) % 2));
+      return [q[0] * y.hr, y.yHead + q[1] * y.hr, q[2] * y.hr, Math.round(v * 8) % 3 ? CLEAN : FOLD];
+    } } });
+    if (hurt & 2) wound(1, 0.60, 0.94, 1.22);
+    if (hurt & 4) wound(-1, 0.18, 0.95, 1.34);
+    if (hurt & 8) { wound(1, 0.80, 1.02, 1.28); wound(-1, 0.80, 1.02, 1.28); }
+    return parts;
+  };
+  return enemyBody(0xe4dcc8, o);
 }
 
 /** Haven's men: big, clean and dressed alike, with keys. 0 has the door, 1
