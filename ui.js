@@ -91,7 +91,7 @@ function mapNote(poi, f) {
     case POI.INN: return 'Inn. Sleep, heal and save';
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.FARM: return 'A burnt farm on Barrow Hill. Nobody in Trebon will take you there';
-    case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. Go up and knock, and expect to stay outside' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
+    case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. The door is open to visitors. Ask at the desk, and keep your voice down' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
     case POI.UNIVERSITY: return 'A town of inns and booksellers round the Archives. The four-plate door is under them, through the doors that face the road. Behind Mains is a courtyard nobody uses';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
   }

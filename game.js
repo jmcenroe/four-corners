@@ -49,9 +49,9 @@ import {
 import { makeTown } from './town.js';
 import { deckAt } from './docks.js';
 import { TOWN_MUSIC } from './scores.js';
-import { DOOR as HAVEN_DOOR } from './haven.js';
 import { Indoors } from './indoors.js';
 import { pushFromRound } from './solids.js';
+import { Asylum, havenRoom } from './asylum.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
 import { Under } from './under.js';
 import { hiddenShelves } from './severen.js';
@@ -1957,7 +1957,7 @@ export class Game {
 
     /* Where he is asked to go, and where he goes: round whatever is in the
        way, and back onto the line he was given once he is past it. */
-    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder)), unarmed = !quiet && this.unarmed();
+    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder || this.inHaven)), unarmed = !quiet && this.unarmed();
     p.skirtT = Math.max(0, (p.skirtT || 0) - dt);
     if (dir && p.state !== 'climb') {
       p.askYaw = Math.atan2(dir.x, dir.z);
@@ -2655,14 +2655,6 @@ export class Game {
         }
       }
 
-      if (poi.plan === 'haven') {
-        const [u, v] = HAVEN_DOOR, a = poi.gateYaw;
-        if (Math.hypot(p.x - poi.x - u * Math.cos(a) - v * Math.sin(a), p.z - poi.z + u * Math.sin(a) - v * Math.cos(a)) < 1.4) {
-          this.ui.setPrompt('TRY THE DOOR', 'KeyE');
-          if (inp.hit('KeyE', 'Pad_a')) { this.audio.sfx('step'); this.ui.toast('LOCKED  ·  AND YOU CANNOT HEAR A THING BEHIND IT'); }
-        }
-      }
-
       if (poi.kind === POI.FARM && Math.hypot(p.x - poi.x + 5.2, p.z - poi.z - 5.6) < 2) {
         this.ui.setPrompt('TRY THE PUMP', 'KeyE');
         if (inp.hit('KeyE', 'Pad_a')) { this.audio.sfx('step'); this.ui.toast('IT COMES APART IN YOUR HAND  ·  RUST, ALL THE WAY THROUGH'); }
@@ -3049,6 +3041,7 @@ export class Game {
     if (this.indoors) { this.updateRoom(dt); return; }
     if (this.inArchive) { this.updateArchive(dt); return; }
     if (this.inUnder) { this.updateUnder(dt); return; }
+    if (this.inHaven) { this.updateHaven(dt); return; }
     const pieces = room.userData.pieces;
     // rolling ball onto the plate
     for (const b of pieces.balls) {
@@ -3098,6 +3091,7 @@ export class Game {
     const p = this.p, inp = this.input;
     if (this.inArchive) { this.archiveInteractions(); return; }
     if (this.inUnder) { this.underInteractions(); return; }
+    if (this.inHaven) { this.havenInteractions(); return; }
     const altarD = Math.hypot(p.x - 0, p.z + 9.5);
     if (altarD < 4.2 && this.delvePuzzleDone) {
       if (this.f.delves[this.delveId]) {
@@ -3124,9 +3118,9 @@ export class Game {
   exitDelve(silent) {
     const venue = this.indoors;
     if (venue) this.shutRoom();
-    const below = this.inUnder && !venue;
-    this.inUnder = false;
-    if ((this.inArchive || below) && !venue) { this.undressRoom(); this.ui.clearSpeech(); }
+    const below = this.inUnder && !venue, haven = this.inHaven && !venue;
+    this.inUnder = this.inHaven = false;
+    if ((this.inArchive || below || haven) && !venue) { this.undressRoom(); this.ui.clearSpeech(); }
     this.mode = null;
     this.delveScene.remove(this.player);
     this.scene.add(this.player);
@@ -3148,10 +3142,10 @@ export class Game {
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.cancelSwing();
     this.p.dodgeT = 0; this.p.hurtT = 0; this.p.state = 'idle';
-    if (!silent) { this.audio.sfx(venue ? 'door' : below ? 'iron' : this.inArchive ? 'door_stone' : 'warp'); this.ui.flash(venue ? '#140c06' : '#e8c89a', 0.7); }
+    if (!silent) { this.audio.sfx(venue || haven ? 'door' : below ? 'iron' : this.inArchive ? 'door_stone' : 'warp'); this.ui.flash(venue || haven ? '#140c06' : '#e8c89a', 0.7); }
     this.audio.setMood(this.sky.isNight ? 'night' : 'field');
     this.terrain.prime(this.p.x, this.p.z);
-    if (venue) this.p.yaw = venue.yaw;
+    if (venue || haven) this.p.yaw = (venue || this._havenDoor).yaw;
     else if (node) this.p.yaw = Math.atan2(this.p.x - node.poi.x, this.p.z - node.poi.z);
     this.aimCamera(this.p.yaw + Math.PI);
   }
@@ -3179,10 +3173,11 @@ export class Game {
     if (this.indoors) return this.indoors.name;
     if (this.mode === 'delve' && this.inUnder) return nameOf(this.p.x, this.p.z);
     if (this.mode === 'delve' && this.inArchive) return (archiveRoom(this.p.x, this.p.z) || { name: 'THE ARCHIVES' }).name;
+    if (this.mode === 'delve' && this.inHaven) return (havenRoom(this.p.x, this.p.z) || { name: 'HAVEN' }).name;
     return placeNameAt(...this.here, this.pois);
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Under, Lifts);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts);
 // these have getters, and `assign` would ask them for a number instead of keeping them
 for (const part of [Trade, Shops]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

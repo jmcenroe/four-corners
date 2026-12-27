@@ -197,7 +197,7 @@ function poseGuest(rig, s) {
 }
 
 /** On the floor: legs crossed, or knees up and held. `g` is how far down. */
-function poseOnFloor(rig, s) {
+export function poseOnFloor(rig, s) {
   const u = rig.userData, { t, own } = s, slow = Math.sin(t * 0.8 + own * 9), sway = Math.sin(t * 0.37 + own * 13), look = clamp(s.look, -1.2, 1.2);
   rest(u); u.spine.rotation.set(0, 0, 0);
   const cross = own < 0.55;
@@ -267,6 +267,7 @@ export const Indoors = {
   },
 
   enterVenue(v) {
+    if (v.kind === 'haven') { this.enterHaven(v); return; }
     const seed = Math.round(Math.abs(v.x * 7 + v.z * 13)) + 1;
     if (v.kind === 'eolian' && !this.payTheDoor()) return;
     const room = makeRoom(v.kind, seed), u = room.userData, out = [v.x + Math.sin(v.yaw) * 1.3, v.z + Math.cos(v.yaw) * 1.3];
