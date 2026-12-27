@@ -154,6 +154,25 @@ export const UNIVERSITY = (() => {
   const c = Math.cos(yaw), s = Math.sin(yaw), [u, v] = [12, -22];
   return { ...p, yaw, mid: { x: p.x + u * c + v * s, z: p.z - u * s + v * c }, top: 14, flat: 108, foot: 200, tall: 41 };
 })();
+/* Where the University stops and its town begins, in the plan's own metres:
+   round the halls, the Archives and the square, and between the backs of the
+   houses. No shop or inn is inside it. Nobody carries a weapon in here. */
+export const CAMPUS = [[-29.5, 49], [10, 49], [13, 28], [44, 24.3], [56, 23], [58, 12], [73, 8.4], [73.5, -26], [72, -40], [77, -52], [81, -72], [74, -90], [58, -95],
+  [-14, -96], [-35, -88], [-50, -72], [-51, -58], [-50.5, -45], [-51, -36], [-57, -33], [-57, -6], [-41, -4], [-41, 24], [-29.5, 27]];
+/** Is this place in the plan of the University on its own ground? */
+export function inCampus(u, v) {
+  let is = false;
+  for (let i = 0, j = CAMPUS.length - 1; i < CAMPUS.length; j = i++) {
+    const [a, b] = CAMPUS[i], [c, d] = CAMPUS[j];
+    if (b > v !== d > v && u < a + (c - a) * (v - b) / (d - b)) is = !is;
+  }
+  return is;
+}
+/** The same, asked with a place on the map. */
+export function onCampus(x, z) {
+  const c = Math.cos(UNIVERSITY.yaw), s = Math.sin(UNIVERSITY.yaw), dx = x - UNIVERSITY.x, dz = z - UNIVERSITY.z;
+  return inCampus(dx * c - dz * s, dx * s + dz * c);
+}
 export const IMRE = onSheet(575, along(575) - 15);         // across the Omethi from it, on the north side of the road
 export const PLATEAU = { ...onSheet(652, 776), r: 100, top: 44 };   // the hill below Imre, where you start
 /** On the brow of it, looking across the canyon at the University. */

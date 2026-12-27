@@ -686,7 +686,8 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
   } else {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 1.5, 10), toon(0x6b5536, 'wood'));
     staff.position.copy(palmOf(FOLK_FRAME.armR, 1));
-    u.handR.add(staff);
+    u.staff = new THREE.Group();         // so that it can be put by, outline and all
+    u.staff.add(staff); u.handR.add(u.staff);
     u.pole = true;
   }
   return rig;

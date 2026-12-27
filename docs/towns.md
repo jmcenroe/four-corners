@@ -87,6 +87,13 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   neither a name, so neither has one here: good stone, drawn curtains, a red lamp,
   and somebody fully dressed on the step (`posts`). Kvothe is not grown, so nobody
   lets him in and there is nothing behind the door. Keep it that way.
+- **No weapons on the University's own ground, and no musicians out of doors.** J's
+  words: art is Imre's, across the bridge, though an inn or a tavern on this side may
+  have music, as Anker's does. So no `musician` or `trouper` in the crowd. `CAMPUS` in
+  `world.js` is the edge of the halls, the Archives and the square; `unarmed` in
+  `game.js` puts his sword, bow and bombs away inside it, unless something has chased
+  him in. The town round it is an ordinary town: arms are sold and may be carried.
+  A townsman's walking staff is put by the same way (`u.staff`) while he is on campus.
 - **Haven is a town with nobody in it.** An entry in `TOWNS` with `still` (no
   crowd) and `lawn` (the grass comes down 3 m to the gate), at `HAVEN` in
   `world.js`, 295 m north-west of the University at the end of the last of

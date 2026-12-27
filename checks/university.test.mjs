@@ -10,7 +10,7 @@ const any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive 
 globalThis.window = { THREE: any }; globalThis.document = any;
 const { collegePlan, COLLEGE_INNS } = await import('../college.js');
 const { INN_KINDS } = await import('../rooms.js');
-const { TOWNS, UNIVERSITY } = await import('../world.js');
+const { TOWNS, UNIVERSITY, inCampus, onCampus } = await import('../world.js');
 const source = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 function lay() {
@@ -45,6 +45,24 @@ test('every shop, inn and workshop has found somewhere to stand', () => {
 test('it has as many of each trade as the book gives it', () => {
   const n = kind => plan.shops.filter(s => s.kind === kind).length;
   assert.deepEqual(['apothecary', 'bookseller', 'glassblower', 'tailor', 'bottles', 'baker', 'pawnbroker', 'smith'].map(n), [3, 4, 2, 2, 2, 1, 1, 1]);
+});
+
+test('the University\'s own ground holds its halls, and no shop, inn or house of the town', () => {
+  const corners = ([x, z, hw, hd, yaw]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * hw * Math.cos(yaw) + b * hd * Math.sin(yaw), z - a * hw * Math.sin(yaw) + b * hd * Math.cos(yaw)]);
+  let halls = 0;
+  for (const h of plan.houses) {
+    const n = corners(h).filter(q => inCampus(...q)).length;
+    assert.ok(n === 0 || n === 4, `the edge runs through the house at ${h.slice(0, 2)}`);
+    if (n) halls++;
+  }
+  assert.equal(halls, 23);      // seven of Mains, eight wings of Mews, and the rest one or a few each
+  for (const q of [...plan.shops, ...plan.venues, ...plan.posts]) assert.ok(!inCampus(q.x, q.z), `${q.kind || q.name} is on University ground`);
+  const c = Math.cos(UNIVERSITY.yaw), s = Math.sin(UNIVERSITY.yaw);
+  for (const [u, v] of [[0, 26], [48, 0], [-12, 38], [58, -72], [31, 71]]) assert.equal(onCampus(UNIVERSITY.x + u * c + v * s, UNIVERSITY.z - u * s + v * c), v < 71);
+});
+
+test('nobody goes about here with an instrument: what music there is, is in the inns', () => {
+  assert.ok(!/'THE UNIVERSITY': \[[^\]]*(musician|trouper)/.test(source('folk.js')));
 });
 
 test('the two houses with red lamps are there, each with somebody on the step', () => {
