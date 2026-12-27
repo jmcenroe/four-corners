@@ -55,6 +55,11 @@ Read before changing a shader, material, light, the sea, quality tiers, or anyth
   and relief that contribute nothing. An implicit `texture2D` or `dFdx`
   in there is undefined, and is believed to make Direct3D run both sides
   of the branch, which would cost the whole saving back.
+- **Late frames are counted, not only the median** (`pace.js`). A 60 Hz screen
+  shows a frame on time or a whole beat late, so the median reads a perfect 60
+  until half of them are late. A phone dropping two frames in five was left
+  there, and even moved up. Over a fifth late, twice running, now steps down,
+  though never to tier 0, which has no shadows. `checks/pace.test.mjs` plays it out.
 - **Resolution is a pixel budget, not a device-pixel ratio.**
   `tierPixelRatio(t)` picks the ratio that lands the tier's megapixel
   budget on *this* viewport, clamped to `[0.8, devicePixelRatio]`. A

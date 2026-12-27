@@ -69,6 +69,7 @@ import { setTextureAniso } from './textures.js';
 import { tickFire, flicker, burnBlue } from './fire.js';
 import * as Money from './money.js';
 import { Trade } from './trade.js';
+import { Pace } from './pace.js';
 import { Shops } from './shops.js';
 import { SaveStore, BLANK, LAND, resettle } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
@@ -1296,63 +1297,6 @@ export class Game {
   /* ============================================================
      Main loop
      ============================================================ */
-  /** Step the quality tier from measured frame time.
-
-      Every clock here runs in seconds and is advanced every frame. The
-      cooldown used to lose one frame's worth per forty-five-frame window,
-      so its two seconds lasted eighteen hundred frames and a slow machine
-      spent four and a half minutes at settings it could not run. */
-  governQuality(dt) {
-    const log = this._frameLog;
-    this._tierT -= dt;
-    this._tryT += dt;
-    if (this._next) {
-      // three seconds is long enough to wait for a driver that says nothing
-      this._next.wait -= dt;
-      if (this._next.ready() || this._next.wait <= 0) this.changeTier(this._next.tier);
-      log.length = 0;
-      return;
-    }
-    log.push(dt * 1000);
-    if (log.length < 45) return;
-    const sorted = log.slice().sort((a, b) => a - b);
-    const med = sorted[sorted.length >> 1];
-    const span = log.reduce((a, b) => a + b, 0) / 1000;
-    log.length = 0;
-    this._calmT = med < 18 ? this._calmT + span : 0;
-    if (this._tierT > 0) return;
-
-    let tier = this.perfTier;
-    /* A phone saving its battery draws thirty frames a second and no more,
-       whatever it is given to draw. If even the bottom tier runs at exactly
-       that, dropping bought nothing: go back to where it started, and stay
-       until the rate is something other than thirty. */
-    const thirty = Math.abs(med - 33.3) < 1.2;
-    if (this._capped && !thirty) { this._capped = false; this._fellFrom = 0; }
-    if (thirty && !this._capped && tier === 0 && this._fellFrom > 0) {
-      this._capped = true;
-      tier = this._fellFrom;
-    } else if (this._capped) {
-      return;
-    } else if (med > 24 && tier > 0) {
-      if (!thirty) this._fellFrom = 0;
-      else if (!this._fellFrom) this._fellFrom = tier;
-      // under 25 fps, one step at a time is just more bad seconds
-      const next = Math.max(0, tier - (med > 40 ? 2 : 1));
-      if (this._tryT < 15) this._tryFails[tier]++;   // the last step up was a mistake
-      tier = next;
-    } else if (tier < 4 && this._tryFails[tier + 1] < 2) {
-      /* Going up. A display that waits for vsync never reports faster than
-         its own refresh, so spare capacity cannot be read off the clock at
-         60 Hz: the only way to know is to try. Hold the rate for a while
-         first, wait longer after a failure, and stop after the second. */
-      const patience = med < 13 ? 4 : 25 * (1 + this._tryFails[tier + 1] * 2);
-      if (this._calmT >= patience) { tier++; this._tryT = 0; }
-    }
-    if (tier === this.perfTier) return;
-    this._next = { tier, ready: this.askForTier(tier), wait: 3 };
-  }
-
   /** The tier decides how many lamps there are, whether there are shadows and
       which passes run, and all of that is written into the shaders. Ask for
       the new ones while the old are still drawing. */
@@ -1376,7 +1320,7 @@ export class Game {
     this._next = null;
     this.perfTier = tier;
     this._tierT = 2.0;
-    this._calmT = 0;
+    this._calmT = this._roughN = 0;
     try { localStorage.setItem('fourcorners.open.tier', String(tier)); } catch (e) {}
     this.applyTier();
   }
@@ -3197,6 +3141,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Folk, Fight, Bounds, Wreck, Indoors, Archive, Under, Lifts);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Under, Lifts);
 // these have getters, and `assign` would ask them for a number instead of keeping them
 for (const part of [Trade, Shops]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
