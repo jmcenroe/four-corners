@@ -876,7 +876,7 @@ const SCHOLARS = {
   herma: { ...ROBES, aged: 0.5, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.166, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x5a4a3c, browColor: 0x4c3e32 },
   // over six and a half feet, pale, and long in the face and the hands
   lorren: { ...ROBES, aged: 0.6, hipY: 1.00, torso: 0.64, neckLen: 0.205, headR: 0.142, waist: 0.158, chest: 0.186, neckR: 0.056, shoulderX: 0.190, upper: 0.34, fore: 0.335, armR: 0.060, stance: 0.094, thigh: 0.52, shin: 0.43, legR: 0.090,
-    height: 2.04, faceWide: 0.90, faceLong: 1.10, skinTone: 0xeccfb8, eyeIris: 0x6a7278, hair: 0x2a2624, browColor: 0x2a2624 },
+    height: 2.04, faceWide: 0.90, faceLong: 1.10, skinTone: 0xeccfb8, eyeIris: 0x6a7278, hair: 0x2a2624, hairStyle: 'falling', browColor: 0x2a2624 },
   hemme: { ...ROBES, aged: 0.6, height: 1.78, hipY: 0.86, torso: 0.56, thigh: 0.43, shin: 0.39, waist: 0.208, chest: 0.206, neckR: 0.072, shoulderX: 0.200, armR: 0.068, faceWide: 1.13, skinTone: 0xe6a68c, eyeIris: 0x5a6a78, hair: 0x7a5c3c, browColor: 0x64492e },
   // spectacles, white eyebrows, and a round kind face
   arwyl: { ...ROBES, aged: 1, over: (o, y) => [...mastersRobe(o, y), ...spectacles(o, y)], height: 1.60, hipY: 0.78, torso: 0.49, thigh: 0.39, shin: 0.35, waist: 0.176, faceWide: 1.10, faceLong: 0.97, skinTone: 0xe4b496, eyeIris: 0x5a7a8c, hair: 0xe6e2d8, browColor: 0xf0ece2 },
@@ -885,7 +885,7 @@ const SCHOLARS = {
     stains: [0xc08a6a, 0x4a6a9a, 0x5a8a5a, 0xa8863a, 0x7a4a7a, 0x3a5a5a, 0xa04a3a, 0xc8a03a, 0x4a4a6a] },
   brandeur: { ...ROBES, aged: 0.7, height: 1.66, waist: 0.220, chest: 0.204, neckR: 0.068, shoulderX: 0.196, armR: 0.066, faceWide: 1.07, skinTone: 0xe2b090, eyeIris: 0x3a2d22, hair: 0x6e5a46, hairStyle: 'balding', browColor: 0x5e4c3a },
   // the wicked magician out of a bad play, to look at
-  dal: { ...ROBES, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, beard: 0x151213, browColor: 0x151213 },
+  dal: { ...ROBES, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, goatee: 0x151213, browColor: 0x151213 },
   mola: { coat: 0x6e7480, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xe6b890, eyeIris: 0x4a6a5a, hair: 0xc8a868, hairStyle: 'long', browColor: 0xa88a50, pants: 0x3a3a42, cuff: 0xe4e0d4 },
   manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
   fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },

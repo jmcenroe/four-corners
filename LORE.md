@@ -51,12 +51,12 @@ the black robe but Kilvin, by J's word. In the book Elodin seldom does.
 | Master | From the book — ours |
 |---|---|
 | Herma, Chancellor and Linguist | not much past forty once his face relaxes, stern, a quick smile — brown hair |
-| Lorren, Archivist | over six and a half feet, pale, clean-shaven, long face and long hands, shows nothing — dark hair |
+| Lorren, Archivist | over six and a half feet, pale, clean-shaven, long face and long hands, shows nothing — dark hair, worn long because J pictures it so |
 | Hemme, Rhetorician | smug, something of a pig about him, goes red — the brown hair, the stoutness |
 | Arwyl, Physicker | old and grandfatherly, round face, spectacles, white eyebrows — white hair |
 | Mandrag, Alchemist | clean-shaven, smooth, all knuckle and bone, hands stained every colour — grey hair |
 | Brandeur, Arithmetician | portly and balding — the colour of what is left |
-| Elxa Dal, Sympathist | lean face, severe dark eyes, short trimmed black beard: a stage villain, and friendly — black hair |
+| Elxa Dal, Sympathist | lean face, severe dark eyes, short trimmed black beard: a stage villain, and friendly — black hair, and J's word that the beard is a manicured, pointed goatee |
 | Kilvin, Artificer | Cealdish, a bear of a man, bristling black beard, huge hands, works in his shirt with a thick leather glove — the apron and hammer |
 | Elodin, Namer | younger than the rest by a dozen years, clean-shaven, middling height and build, tanned, barefoot under the robe — brown hair, green eyes |
 
