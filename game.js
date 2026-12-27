@@ -7,7 +7,7 @@
 
 import {
   WORLD, TREBON, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
-  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, TOWNS, ROADS, BRIDGE, bridgeRise, townEdge, onCampus, docksDist,
+  reseed, snowfallAt, snowLies, snowDeep, randomSeed, bakeTerrain, TOWNS, ROADS, BRIDGE, bridgeRise, townEdge, onCampus, docksDist,
   eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
 
@@ -35,6 +35,7 @@ const facesDownhill = (() => {
 import { hydraulic, thermal, flowMap } from './erode.js';
 import { Terrain, Sea, Footprints, makeToonGradient, drawnAt } from './terrain.js';
 import { Sky, Rain, Snow } from './sky.js';
+import { Cover } from './cover.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound, View } from './flora.js';
 import {
   makePlayer, posePlayer, strideRate, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
@@ -58,7 +59,7 @@ import { Lifts } from './lifts.js';
 import { nameOf } from './warren.js';
 import { Folk } from './folk.js';
 import { Fight, WEAPONS } from './fight.js';
-import { GRAVITY, gradeSpeed, lensFor, openTo, Bounds, measureProp } from './bounds.js';
+import { GRAVITY, SNOW_SINK, snowPace, gradeSpeed, lensFor, openTo, Bounds, measureProp } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Wreck, Pieces } from './wreck.js';
 import { Score } from './audio.js';
@@ -895,6 +896,7 @@ export class Game {
       }
       this.kerbs = makeKerbs(this.scene);
       this.prints.forget();
+      if (this.cover) this.cover.stale = true;
       // the starting tier was chosen before any of this existed; push it
       // through now so a phone never renders one frame at desktop reach
       this.applyTier();
@@ -903,10 +905,11 @@ export class Game {
 
   /** One of everything the road can bring, drawn once before play. */
   rehearse() {
+    const statue = makeStatue();
     const all = [
       ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
       makeTraveller(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
-      makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), makeStatue(),
+      makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
       makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
@@ -930,6 +933,8 @@ export class Game {
       for (const o of hidden) o.visible = true;
       this.draw(this.scene);
       for (const o of hidden) o.visible = false;
+      this.cover = new Cover();
+      this.cover.update(this.renderer, this.camera.position, new Map([['', { obj: statue }]]), [], this.trees, 768);
     });
   }
 
@@ -1556,7 +1561,28 @@ export class Game {
     updateWind(this.time, this.sky.rain * 0.6 + Math.sin(this.time * 0.17) * 0.25 + 0.25,
       this.camera.position, this.p, dt);
     this.audio.setWeather(wet, 0.4 + Math.sin(this.time * 0.11) * 0.2);
+    this.lookDown();
     this.draw(this.scene);
+  }
+
+  /** How deep in snow someone is standing, 0 to 1, asked again only when he
+      has gone a metre. Nothing on a floor, a bridge or a rock. */
+  snowUnder(who) {
+    if (this.mode === 'delve' || who.scene === this.delveScene) return (who.deep = 0);
+    const k = who.deepAt || (who.deepAt = { x: Infinity, z: 0, t: 0 });
+    if (Math.abs(who.x - k.x) + Math.abs(who.z - k.z) < 1 && this.time - k.t < 4) return who.deep;
+    k.x = who.x; k.z = who.z; k.t = this.time;
+    const h = heightAt(who.x, who.z);
+    return (who.deep = this.standAt(who.x, who.z, who.y) - h > 0.15 ? 0 : snowDeep(who.x, who.z, h, this.sky.lying.at(who.x, who.z)));
+  }
+
+  /** Where the snow can get to, kept up while there is any lying or falling. */
+  lookDown() {
+    const { sky, p } = this;
+    if (sky.rain * sky.cold < 0.02 && sky.lying.at(p.x, p.z) < 0.01) return;
+    const lands = [];
+    for (const [key, m] of this.terrain.chunks) if (key.startsWith('0:')) lands.push(m);
+    this.cover.update(this.renderer, p, this.propNodes, lands, this.trees, this.perfTier < 2 ? 768 : 1024);
   }
 
   /** One place that knows whether the composer is in play. */
@@ -2110,6 +2136,7 @@ export class Game {
         p.grade = onGround ? -(dir.x * slope.nx + dir.z * slope.nz) / ny : 0;
         target = base * dir.mag
           * (onGround ? gradeSpeed(p.grade) : 1)
+          * (onGround ? snowPace(this.snowUnder(p)) : 1)
           * (onGround ? (1 - (p.brush || 0)) * (1 - 0.55 * clamp((p.wade - 0.2) / 0.9, 0, 1)) : 1);
         p.sprinting = canSprint && !house;
         if (p.sprinting) {
@@ -2123,7 +2150,7 @@ export class Game {
              modest surcharge for the climb itself. A descent costs
              less, but never nothing — holding a sprint together
              downhill is its own kind of work. */
-          const pace = gradeSpeed(p.grade);
+          const pace = gradeSpeed(p.grade) * snowPace(p.deep);
           const effort = 0.45 + 0.55 * pace;
           const climb = p.grade >= 0 ? 1 + p.grade * 0.9
                                      : Math.max(0.6, 1 + p.grade * 0.8);
@@ -2407,7 +2434,8 @@ export class Game {
       : damp(p.headYaw, 0, 4, dt);
 
     // afloat, he goes up and down with the swell
-    this.player.position.set(p.x, p.y + p.rise + (p.state === 'swim' ? this.sea.swell(p.x, p.z, p.y - gy) : 0), p.z);
+    p.sunk = damp(p.sunk || 0, p.grounded ? this.snowUnder(p) * SNOW_SINK : 0, 10, dt);
+    this.player.position.set(p.x, p.y - p.sunk + p.rise + (p.state === 'swim' ? this.sea.swell(p.x, p.z, p.y - gy) : 0), p.z);
     this.player.rotation.y = p.yaw;
     if (p.state === 'climb') this.player.position.y = p.y + 0.1;
 

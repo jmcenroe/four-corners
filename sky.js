@@ -5,7 +5,7 @@
    rig that the whole world is lit by.
    ============================================================ */
 
-import { isInk, AIR, snowOnTheGround } from './look.js';
+import { isInk, AIR, snowOnTheGround, COVER, COVER_GLSL } from './look.js';
 import { WORLD } from './world.js';
 import { yearAt, seasonOf, coldOf, SEASONS } from './season.js';
 import { Lying, systemsAt, fallAt, frontsFrom } from './weather.js';
@@ -384,12 +384,13 @@ export class Snow {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(at, 3));
     this.uniforms = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uAmount: { value: 0 },
-      uTall: { value: 800 }, uLit: { value: new THREE.Color() } };
+      uTall: { value: 800 }, uLit: { value: new THREE.Color() }, ...COVER };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false,
       vertexShader: `
         uniform float uTime, uAmount, uTall; uniform vec3 uEye;
         varying float vA;
+        ${COVER_GLSL}
         void main() {
           float own = fract(position.x * 7.31 + position.z * 3.17), b = ${SNOW_BOX.toFixed(1)};
           vec3 p = position;
@@ -398,6 +399,7 @@ export class Snow {
           p = mod(p - uEye, b) - b * 0.5;
           float d = length(p);
           vA = step(own, uAmount) * smoothstep(0.7, 2.0, d) * (1.0 - smoothstep(b * 0.36, b * 0.5, d));
+          if (topAt(p.xz + uEye.xz) > p.y + uEye.y + 0.2) vA = 0.0;      // there is a roof over it
           vec4 v = viewMatrix * vec4(p + uEye, 1.0);
           gl_Position = projectionMatrix * v;
           gl_PointSize = vA > 0.0 ? clamp(uTall * projectionMatrix[1][1] * (0.034 + own * 0.030) / -v.z, 1.6, 26.0) : 0.0;

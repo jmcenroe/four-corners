@@ -15,7 +15,7 @@ import { poseEnemy, addOutline, ENEMY_BUILDERS } from './actors.js';
 import {
   makeArrow, makeBomb, makeSlash, makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeChest, makeRuneSeed, makeDraught, makeBladeDrop, ROOM,
 } from './props.js';
-import { GRAVITY, gradeMul, girthOf, gapTo } from './bounds.js';
+import { GRAVITY, SNOW_SINK, snowPace, gradeMul, girthOf, gapTo } from './bounds.js';
 import { nearestOn } from './solids.js';
 import { soundBlow } from './folk.js';
 import * as Money from './money.js';
@@ -524,6 +524,7 @@ export const Fight = {
 
       // one sample for this mover this frame; the branches below read it
       const sl = (s.fly || e.scene === this.delveScene) ? null : slopeAt(e.x, e.z, 1.2);
+      const deep = s.fly ? 0 : this.snowUnder(e), slog = snowPace(deep);
 
       let speed = 0;
       if (e.stagger > 0) {
@@ -551,14 +552,14 @@ export const Fight = {
         } else if (dist > (s.ranged ? s.reach * 0.65 : s.reach - 0.3)) {
           speed = s.speed * (e.type === 'nightwing' ? (1 + Math.sin(this.time * 4 + e.phase) * 0.3) : 1);
           const ax = Math.sin(toPlayer), az = Math.cos(toPlayer);
-          speed *= gradeMul(sl, ax, az);
+          speed *= gradeMul(sl, ax, az) * slog;
           e.vx = damp(e.vx, ax * speed, 5, dt);
           e.vz = damp(e.vz, az * speed, 5, dt);
         } else {
           // strafe when in range but cooling down
           const sidewaysA = toPlayer + Math.PI / 2 * (e.phase > 3 ? 1 : -1);
           const ax = Math.sin(sidewaysA), az = Math.cos(sidewaysA);
-          const v = s.speed * 0.4 * gradeMul(sl, ax, az);
+          const v = s.speed * 0.4 * gradeMul(sl, ax, az) * slog;
           e.vx = damp(e.vx, ax * v, 4, dt);
           e.vz = damp(e.vz, az * v, 4, dt);
         }
@@ -570,7 +571,7 @@ export const Fight = {
         const hd = Math.hypot(hx, hz);
         const a = hd > 18 ? Math.atan2(hx, hz) : e.wander;
         const ax = Math.sin(a), az = Math.cos(a);
-        const target = (e.resting && hd < 18 ? 0 : s.speed * 0.3) * gradeMul(sl, ax, az);
+        const target = (e.resting && hd < 18 ? 0 : s.speed * 0.3) * gradeMul(sl, ax, az) * slog;
         e.vx = damp(e.vx, ax * target, 3, dt);
         e.vz = damp(e.vz, az * target, 3, dt);
         if (target > 0) e.yaw += angDiff(e.yaw, a) * Math.min(1, dt * 3);
@@ -608,7 +609,8 @@ export const Fight = {
 
       const sp = Math.hypot(e.vx, e.vz);
       e.phase += dt * (3 + sp * 1.6);
-      e.obj.position.set(e.x, e.y + (e.hop || 0), e.z);
+      e.sunk = damp(e.sunk || 0, e.grounded ? deep * SNOW_SINK * Math.min(1, s.height) : 0, 10, dt);
+      e.obj.position.set(e.x, e.y - e.sunk + (e.hop || 0), e.z);
       e.obj.rotation.y = e.yaw;
       poseEnemy(e.obj, {
         t: this.time, dt, speed: sp, phase: e.phase, alert: e.alert,

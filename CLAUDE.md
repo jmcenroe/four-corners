@@ -111,6 +111,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |
+| `cover.js` | the picture from above that tells the snow what has a roof over it |
 | `audio.js` | generative score, the lute voice, sound effects |
 | `scores.js` | how written music is read: chords, lines, ways of playing them; which town plays what |
 | `pieces.js` | the music: a piece for the orchestra for every place but the Underthing |

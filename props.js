@@ -62,7 +62,7 @@ export function basePad(obj, maxY = 1.3) {
 }
 
 // most of what stands out here is cut stone; the rest says so when it asks
-const toon = (color, o = {}) => solid(color, o.kind || 'rock', o);
+const toon = (color, o = {}) => solid(color, o.kind || 'rock', { outdoors: true, ...o });
 const glow = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
 
 /* A loose stone of about radius `r`. These were dodecahedra, which is to say
