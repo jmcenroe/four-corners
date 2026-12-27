@@ -93,6 +93,7 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   `world.js` is the edge of the halls, the Archives and the square; `unarmed` in
   `game.js` puts his sword, bow and bombs away inside it, unless something has chased
   him in. The town round it is an ordinary town: arms are sold and may be carried.
+  A townsman's walking staff is put by the same way (`u.staff`) while he is on campus.
 - **Haven is a town with nobody in it.** An entry in `TOWNS` with `still` (no
   crowd) and `lawn` (the grass comes down 3 m to the gate), at `HAVEN` in
   `world.js`, 295 m north-west of the University at the end of the last of

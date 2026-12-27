@@ -8,7 +8,7 @@
    ============================================================ */
 
 import {
-  WORLD, TREBON, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, docksDist,
+  WORLD, TREBON, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
 } from './world.js';
 import {
   poseEnemy, addOutline, makeTraveller, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeHorse, makeCart, makeCoach,
@@ -407,7 +407,7 @@ export const Folk = {
       const above = tiers && this.standAt(at.x, at.z) - node.poi.y > 40;
       const noble = town.name !== 'TREBON' && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
       const role = roleFrom(CROWDS[quay ? 'DOCKS' : above ? 'SEVEREN-HIGH' : town.name] || TOWN_ROLES);
-      const obj = role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind, false, role === 'collegefolk' && kind % 2 === 1);      // at home, so no staff
+      const obj = role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
@@ -484,6 +484,8 @@ export const Folk = {
       f.face = f.face === undefined ? face : f.face + angDiff(f.face, face) * (1 - Math.exp(-7 * dt));
       f.obj.rotation.y = f.face;
       f.wx = sx; f.wz = sz;
+      const u = f.obj.userData;            // a staff is near enough to a weapon to stay off the University's ground
+      if (u.staff) u.staff.visible = u.pole = !onCampus(sx, sz);
       poseEnemy(f.obj, {
         t: this.time, dt, speed: moving, phase: f.phase,
         yaw: 0, attack: 0, alert: false, squash: 0, haul: f.gang && port ? [this.heave, f.side, DERRICK.foot] : null,
