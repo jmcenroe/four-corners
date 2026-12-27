@@ -91,11 +91,11 @@ test('the way in is paved from the gate to the doors', () => {
 });
 
 test('the game knows every trade and every taproom', () => {
-  const game = source('game.js'), words = source('words.js'), indoors = source('indoors.js');
+  const shop = source('shops.js'), words = source('words.js'), indoors = source('indoors.js');
   const shops = words.slice(words.indexOf('const SHOPS = {'), words.indexOf('const BOOKS'));
   for (const kind of new Set(plan.shops.map(s => s.kind))) {
     assert.ok(new RegExp(`\\n  ${kind}: \\{`).test(shops), `nobody keeps a ${kind}`);
-    if (kind !== 'changer') assert.ok(game.includes(`case '${kind}':`), `a ${kind} has nothing to sell`);
+    if (kind !== 'changer') assert.ok(shop.includes(`case '${kind}':`), `a ${kind} has nothing to sell`);
   }
   for (const kind of new Set(plan.venues.map(v => v.kind))) {
     assert.ok(INN_KINDS.includes(kind), `no room is built for ${kind}`);

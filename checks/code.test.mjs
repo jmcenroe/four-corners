@@ -61,7 +61,7 @@ test('every door that opens has a room behind it, and somebody to ask', () => {
 
 test('nothing one part of the game calls itself is taken by another', () => {
   const out = Object.create(null);
-  for (const f of ['folk.js', 'fight.js', 'bounds.js', 'wreck.js', 'indoors.js', 'trade.js', 'lifts.js']) {
+  for (const f of ['folk.js', 'fight.js', 'bounds.js', 'wreck.js', 'indoors.js', 'trade.js', 'shops.js', 'lifts.js']) {
     for (const m of bare(text[f]).split(/^export const \w+ = \{$/m).pop().matchAll(/^  (?:get )?([a-zA-Z_]+)\([^)]*\) \{/gm)) {
       assert.ok(!out[m[1]], `${m[1]} is in ${out[m[1]]} and ${f}`);
       out[m[1]] = f;
