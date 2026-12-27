@@ -119,15 +119,15 @@ const colPhi = u => { const p = (u > 0.5 ? u - 1 : u) * TAU; return -(p - 0.42 *
 const step01 = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 
-function faceFeatures(skin) {
+function faceFeatures(skin, stern = 0) {
   const warm = new THREE.Color(skin).lerp(new THREE.Color(0xd06a4a), 0.42).getHex();
   const dusk = shade(skin, 0.80);
   const f = [];
   for (const s of [-1, 1]) {
     f.push({ p: [s * 0.34, 0.21, 0.80], r: 0.34, amount: 0.07, dir: [s * 0.15, 0, 1] });               // brow ridge
     f.push({ p: [s * 0.35, -0.06, 0.78], r: 0.30, amount: -0.13, dir: [0, 0, 1], tint: dusk, tintAmt: 0.55 });   // socket
-    f.push({ p: [s * 0.50, -0.30, 0.62], r: 0.34, amount: 0.055, dir: [s * 0.5, 0.1, 1], tint: warm, tintAmt: 0.30 }); // cheek
-    f.push({ p: [s * 0.52, -0.62, 0.50], r: 0.26, amount: -0.035, dir: [s, 0, 0.6] });                 // below it
+    f.push({ p: [s * 0.50, -0.30, 0.62], r: 0.34, amount: 0.055 + 0.035 * stern, dir: [s * 0.5, 0.1, 1], tint: warm, tintAmt: 0.30 }); // cheek
+    f.push({ p: [s * 0.52, -0.62, 0.50], r: 0.26 + 0.06 * stern, amount: -0.035 - 0.075 * stern, dir: [s, 0, 0.6], tint: dusk, tintAmt: 0.6 * stern });   // below it
     f.push({ p: [s * 0.115, -0.33, 0.93], r: 0.13, amount: 0.055, dir: [s * 0.7, 0, 1] });             // nostril
   }
   // the nose, bridge to tip
@@ -142,12 +142,12 @@ function faceFeatures(skin) {
 
 /** Parts for a human head, ready for buildBody. */
 function humanHead(cfg, C, at) {
-  const hr = cfg.headR, fine = cfg.fine, W = [['head', 1]], parts = [];
+  const hr = cfg.headR, fine = cfg.fine, W = [['head', 1]], parts = [], stern = cfg.stern || 0;
   const put = p => [p[0] * hr * (cfg.faceWide || 1), at + p[1] * hr * (cfg.faceLong || 1), p[2] * hr];
   const grid = (cols, rows, closed, fn, more) => parts.push({
     w: W, grid: { cols, rows, closed, at: (u, v) => { const q = fn(u, v); return [...put(q), q[3]]; } }, ...more,
   });
-  const feats = faceFeatures(C.skin);
+  const feats = faceFeatures(C.skin, cfg.stern);
   const real = feats.map(f => ({ ...f, p: put(f.p), r: f.r * hr, amount: f.amount * hr }));
   // where the finished face is, so that brows and lips can lie on it
   const face = (x, y, out = 0) => {
@@ -180,10 +180,12 @@ function humanHead(cfg, C, at) {
       const e = lerp(edge(a * s), far, q), r = eye * (row === 0 && dark ? 1.15 : 1.09);
       return [o[0] + Math.sin(a) * Math.cos(e) * r, o[1] + Math.sin(e) * r, o[2] + Math.cos(a) * Math.cos(e) * r, row < 2 && dark ? (cfg.lashColor || 0x35231b) : shade(C.skin, 0.90)];
     };
-    const n = 4, up = lid(a => 0.40 - 0.18 * a * a + 0.05 * a, 1.5, true, n), low = lid(a => -0.52 + 0.22 * a * a + 0.05 * a, -1.5, false, n);
+    const n = 4, up = lid(a => 0.40 - 0.18 * a * a + 0.05 * a + stern * (0.17 * a - 0.20), 1.5, true, n), low = lid(a => -0.52 + 0.22 * a * a + 0.05 * a + stern * 0.14, -1.5, false, n);
     grid(fine ? 12 : 8, n, false, (u, v) => up(u, 1 - v));
     grid(fine ? 12 : 8, n, false, (u, v) => low(u, v));
-    line([[s * 0.15, 0.245, 0.0, 0.7, 0.5], [s * 0.29, 0.285, 0.005, 1.0, 0.5], [s * 0.45, 0.275, 0.005, 0.8, 0.5], [s * 0.60, 0.175, 0.0, 0.3, 0.5]],
+    // stern: down hard to the nose, and up to a point over the far corner of the eye
+    const brow = (x, y, k, x1, y1, k1) => [s * lerp(x, x1, stern), lerp(y, y1, stern), 0.005, lerp(k, k1, stern), 0.5];
+    line([brow(0.15, 0.245, 0.7, 0.11, 0.125, 1.1), brow(0.29, 0.285, 1.0, 0.29, 0.245, 1.15), brow(0.45, 0.275, 0.8, 0.50, 0.385, 0.85), brow(0.60, 0.175, 0.3, 0.68, 0.285, 0.25)],
       0.050, cfg.browColor || shade(cfg.hair || 0x4a3524, 0.75), { across: [0, 0, 1] });
     // ears: a flattened cup lying back against the skull
     if (!cfg.hood) parts.push({
@@ -206,20 +208,25 @@ function humanHead(cfg, C, at) {
       line([[s * 0.19, -0.34, 0.000, 0.4], [s * 0.29, -0.45, 0.004, 1], [s * 0.335, -0.57, 0.004, 0.9], [s * 0.33, -0.68, 0.000, 0.3]], 0.017, deep, { across: [0, 0, 1] });
       line([[s * 0.17, -0.31, 0.000, 0.3], [s * 0.33, -0.365, 0.004, 0.9], [s * 0.52, -0.29, 0.000, 0.3]], 0.015, deep, { across: [0, 0, 1] });
     }
-    for (const [y, w] of [[0.36, 0.36], [0.46, 0.30]].slice(0, cfg.aged > 0.65 ? 2 : 1)) line([[-w, y - 0.02, 0, 0.3], [0, y, 0.004, 1], [w, y - 0.02, 0, 0.3]], 0.013, deep, { across: [0, 0, 1] });
+    if (stern) for (const s of [-1, 1]) line([[s * 0.055, 0.15, 0, 0.4], [s * 0.050, 0.24, 0.004, 1], [s * 0.075, 0.33, 0, 0.3]], 0.015, deep, { across: [0, 0, 1] });   // a frown that has been there for years
+    else for (const [y, w] of [[0.36, 0.36], [0.46, 0.30]].slice(0, cfg.aged > 0.65 ? 2 : 1)) line([[-w, y - 0.02, 0, 0.3], [0, y, 0.004, 1], [w, y - 0.02, 0, 0.3]], 0.013, deep, { across: [0, 0, 1] });
   }
 
   /* Hair: the skull again, lifted off it wherever hair grows and tucked
      under the skin wherever it does not, so the hairline is a clean cut. */
   if (cfg.hair && cfg.hairStyle !== 'bald') {
     const falls = cfg.hairStyle === 'falling', long = falls || cfg.hairStyle === 'long', thin = cfg.hairStyle === 'balding', H = cfg.hair, slick = !!cfg.slick, dark = shade(H, 0.68), pale = shade(H, slick ? 1.9 : 1.18);
-    grid(fine ? 40 : slick ? 36 : 24, fine ? 22 : slick ? 18 : 13, true, (u, v) => {
-      const phi = colPhi(u), a = Math.abs(phi), y = lerp(TOP, -1.0, v * v * 0.35 + v * 0.65);
+    const hairRows = fine ? 22 : slick ? 18 : 13;
+    grid(fine ? 40 : slick ? 36 : 24, hairRows, true, (u, v) => {
+      const phi = colPhi(u), a = Math.abs(phi);
       // over the brow, back round the ear, and down to the nape
       // combed back, it starts higher, comes to a peak in the middle and is bare at the temples
       const front = slick ? lerp(0.58, 0.84, step01(0, 0.42, a)) : 0.50 + 0.10 * Math.cos(phi * 2 + 0.8);
       const edge = lerp(lerp(front, slick ? 0.16 : 0.10, step01(slick ? 0.70 : 0.55, slick ? 1.25 : 1.15, a)), (long ? -0.92 : -0.62) + 0.06 * Math.sin(phi * 11), step01(1.25, 1.75, a));
-      const on = step01(edge - 0.06, edge + 0.10, y) * (thin ? 1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi)) : 1);
+      /* The last two rows are the hairline, one either side of it, so that it runs
+         along the net. Cut across the squares it was a flight of steps. */
+      const f = Math.min(1, v * hairRows / (hairRows - 1)), y = v > 1 - 0.5 / hairRows ? Math.max(edge - 0.06, -1.0) : lerp(TOP, edge + 0.10, f * f * 0.35 + f * 0.65);
+      const on = step01(edge - 0.06, edge + 0.10, y) * (thin ? (1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi))) * step01(0.80, 1.20, a) : 1);
       const across = Math.sin(phi) * skullAt(y, 1);        // the comb goes from front to back, so a strand is a line this far to one side
       const strand = slick ? (Math.sin(across * 26) * 0.55 + Math.sin(across * 47 + 1) * 0.3) * step01(-0.5, 0.3, y) : Math.sin(phi * 9 + y * 3.2) * 0.5 + Math.sin(phi * 17 - y * 5) * 0.3;
       const body = (slick ? 0.075 + 0.05 * step01(0.3, -0.6, Math.cos(phi)) : 0.13 + 0.07 * step01(0.2, 1.0, y) + (long ? 0.06 * step01(0.4, -0.6, y) : 0)) * (cfg.hairBody || 1);
@@ -324,6 +331,7 @@ function humanHead(cfg, C, at) {
      faceWide, faceLong: a round face or a long one, 1 being neither
      slick: hair combed straight back off the forehead and behind the ears
      hairFall: how far down the falling kind comes, in heads from the middle of his
+     stern: 0 to 1, brows drawn down to the nose, narrowed eyes and hollow cheeks
      aged: 0 to 1, lines in the face, and hair combed back off it
      stains: colours a hand has picked up, wrist to fingertips
      fine: the hero, who is always close to the camera
