@@ -143,3 +143,10 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   controls, so on a phone none of the buttons that dismiss it are
   reachable — `armDialogTap` makes a tap anywhere on it count, and
   ignores taps on a choice button so a choice is never a dismissal.
+- **The masters come and go (`masters.js`).** J: all of them in master's robes
+  but Kilvin, who is dressed for metalwork, and all of them about the campus
+  now and then. Four are out in each three hours of daylight, one and Elodin
+  after dark, worked out from the day and the hour, so nothing is saved. They
+  walk only on the University's own ground, and one is put there or taken away
+  only when the camera is not on the place. They are not `NAMED`, which is for
+  people who stand still, and they do not count toward the crowd.

@@ -3,10 +3,11 @@
 
    Nothing here does anything: `folk.js` decides who says which line and when.
    Every word is written for the game, and none of it is out of the books. What
-   is said indoors is in `indoors.js`, and on the lifts in `lifts.js`.
+   is said indoors is in `indoors.js`, by the masters in `masters.js`, and on the lifts in `lifts.js`.
    ============================================================ */
 
 import { INSIDE, ROOM_LINES } from './indoors.js';
+import { MASTERS } from './masters.js';
 import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar } from './actors.js';
 
 /* ---------------- named people ----------------
@@ -132,29 +133,6 @@ export const NAMED = [
     ],
   },
   {
-    key: 'kilvin', town: 'THE UNIVERSITY', plan: [-33, -19.4], turn: 0.2, build: () => makeScholar('kilvin'),
-    name: 'MASTER KILVIN',
-    note: '<b>MASTER ARTIFICER</b> · <b>KEEPS THE FISHERY</b>',
-    lines: [
-      'You have both your eyebrows. Good. That is the beginning of the craft.',
-      'I am eleven years at a lamp that will not go out. The first ten were for learning what does not work.',
-      'Do not bring me clever. Bring me a thing that is sound, and then we will see if it is clever.',
-      'There is one drench in the yard and one by my office. Know where they are before you know anything else.',
-    ],
-  },
-  {
-    key: 'elodin', town: 'THE UNIVERSITY', plan: [22.6, 3.2], turn: -0.8, build: () => makeScholar('elodin'),
-    name: 'MASTER ELODIN',
-    note: '<b>MASTER NAMER</b> · <b>HAS NO SHOES ON</b>',
-    lines: [
-      'Quick. What is the opposite of a goose? Too slow. It has flown.',
-      'I had shoes. They kept telling me where the ground was, and I already knew.',
-      'You want to be taught. The grass does not want to be taught, and look how well it is doing.',
-      'Do you hear that? Neither do I. Isn\'t it good?',
-      'I would jump off something for you, but you would only try to learn from it.',
-    ],
-  },
-  {
     key: 'mola', town: 'THE UNIVERSITY', plan: [-4, -36.8], turn: 0.1, build: () => makeScholar('mola'),
     name: 'MOLA',
     note: '<b>WORKS IN THE MEDICA</b>',
@@ -254,7 +232,7 @@ export const NAMED = [
     ],
   },
 ];
-export const NAMED_BY_KEY = { ...Object.fromEntries(NAMED.map(n => [n.key, n])), ...INSIDE };
+export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE };
 
 /* What a counter says when you walk up to it, and what it says when you
    cannot pay. The trade keys match the signs in props.js. */

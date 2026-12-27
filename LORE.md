@@ -42,6 +42,24 @@ the books talk about them, as near as can be told.
 | **The Stormwal** | The mountain wall at the edge of everything. |
 | **Newarre** | A nowhere village with an inn called the Waystone. The stone bridge it ought to have is not built. |
 
+### The nine masters
+
+What *The Name of the Wind* says each looks like (chapters 36 to 62, and
+86), and after the dash what it leaves open and is this game's guess. All wear
+the black robe but Kilvin, by J's word. In the book Elodin seldom does.
+
+| Master | From the book — ours |
+|---|---|
+| Herma, Chancellor and Linguist | not much past forty once his face relaxes, stern, a quick smile — brown hair |
+| Lorren, Archivist | over six and a half feet, pale, clean-shaven, long face and long hands, shows nothing — dark hair |
+| Hemme, Rhetorician | smug, something of a pig about him, goes red — the brown hair, the stoutness |
+| Arwyl, Physicker | old and grandfatherly, round face, spectacles, white eyebrows — white hair |
+| Mandrag, Alchemist | clean-shaven, smooth, all knuckle and bone, hands stained every colour — grey hair |
+| Brandeur, Arithmetician | portly and balding — the colour of what is left |
+| Elxa Dal, Sympathist | lean face, severe dark eyes, short trimmed black beard: a stage villain, and friendly — black hair |
+| Kilvin, Artificer | Cealdish, a bear of a man, bristling black beard, huge hands, works in his shirt with a thick leather glove — the apron and hammer |
+| Elodin, Namer | younger than the rest by a dozen years, clean-shaven, middling height and build, tanned, barefoot under the robe — brown hair, green eyes |
+
 **Money** is Cealdish everywhere: ten drabs to a jot, ten jots to a
 talent. Vintas strikes its own as well: nobles, then bits, then pennies,
 then shims, good only in Vintas. The purse holds both, each counted in its

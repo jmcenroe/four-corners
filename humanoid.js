@@ -143,7 +143,7 @@ function faceFeatures(skin) {
 /** Parts for a human head, ready for buildBody. */
 function humanHead(cfg, C, at) {
   const hr = cfg.headR, fine = cfg.fine, W = [['head', 1]], parts = [];
-  const put = p => [p[0] * hr, at + p[1] * hr, p[2] * hr];
+  const put = p => [p[0] * hr * (cfg.faceWide || 1), at + p[1] * hr * (cfg.faceLong || 1), p[2] * hr];
   const grid = (cols, rows, closed, fn, more) => parts.push({
     w: W, grid: { cols, rows, closed, at: (u, v) => { const q = fn(u, v); return [...put(q), q[3]]; } }, ...more,
   });
@@ -198,15 +198,26 @@ function humanHead(cfg, C, at) {
   line([[-w * 0.9, -0.580, 0, 0.3], [-w * 0.45, -0.620, 0.01, 0.95], [0, -0.632, 0.02, 1.05], [w * 0.45, -0.620, 0.01, 0.95], [w * 0.9, -0.580, 0, 0.3]], 0.038, lip, { across: [0, 1, 0] });
   line([[-w * 1.06, -0.553, 0.012, 0.6], [-w * 0.5, -0.566, 0.028, 1], [0, -0.572, 0.036, 1], [w * 0.5, -0.566, 0.028, 1], [w * 1.06, -0.553, 0.012, 0.6]], 0.017, 0x5a2a24, { across: [0, 1, 0] });
 
+  /* What the years do: from the nose to the corners of the mouth, under the
+     eyes, and across the forehead. */
+  if (cfg.aged) {
+    const deep = new THREE.Color(C.skin).lerp(new THREE.Color(0x4a2a20), 0.22 + 0.24 * cfg.aged).getHex();
+    for (const s of [-1, 1]) {
+      line([[s * 0.19, -0.34, 0.000, 0.4], [s * 0.29, -0.45, 0.004, 1], [s * 0.335, -0.57, 0.004, 0.9], [s * 0.33, -0.68, 0.000, 0.3]], 0.017, deep, { across: [0, 0, 1] });
+      line([[s * 0.17, -0.31, 0.000, 0.3], [s * 0.33, -0.365, 0.004, 0.9], [s * 0.52, -0.29, 0.000, 0.3]], 0.015, deep, { across: [0, 0, 1] });
+    }
+    for (const [y, w] of [[0.36, 0.36], [0.46, 0.30]].slice(0, cfg.aged > 0.65 ? 2 : 1)) line([[-w, y - 0.02, 0, 0.3], [0, y, 0.004, 1], [w, y - 0.02, 0, 0.3]], 0.013, deep, { across: [0, 0, 1] });
+  }
+
   /* Hair: the skull again, lifted off it wherever hair grows and tucked
      under the skin wherever it does not, so the hairline is a clean cut. */
   if (cfg.hair && cfg.hairStyle !== 'bald') {
-    const long = cfg.hairStyle === 'long', H = cfg.hair, dark = shade(H, 0.68), pale = shade(H, 1.18);
+    const long = cfg.hairStyle === 'long', thin = cfg.hairStyle === 'balding', H = cfg.hair, dark = shade(H, 0.68), pale = shade(H, 1.18);
     grid(fine ? 40 : 24, fine ? 22 : 13, true, (u, v) => {
       const phi = colPhi(u), a = Math.abs(phi), y = lerp(TOP, -1.0, v * v * 0.35 + v * 0.65);
       // over the brow, back round the ear, and down to the nape
       const edge = lerp(lerp(0.50 + 0.10 * Math.cos(phi * 2 + 0.8), 0.10, step01(0.55, 1.15, a)), (long ? -0.92 : -0.62) + 0.06 * Math.sin(phi * 11), step01(1.25, 1.75, a));
-      const on = step01(edge - 0.06, edge + 0.10, y);
+      const on = step01(edge - 0.06, edge + 0.10, y) * (thin ? 1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi)) : 1);
       const strand = Math.sin(phi * 9 + y * 3.2) * 0.5 + Math.sin(phi * 17 - y * 5) * 0.3;
       const body = (0.13 + 0.07 * step01(0.2, 1.0, y) + (long ? 0.06 * step01(0.4, -0.6, y) : 0)) * (cfg.hairBody || 1);
       const c = new THREE.Color(H).lerp(new THREE.Color(strand > 0 ? pale : dark), Math.min(1, Math.abs(strand) * 1.05 + (1 - step01(edge, edge + 0.5, y)) * 0.25)).getHex();
@@ -214,7 +225,7 @@ function humanHead(cfg, C, at) {
     });
     // locks: over the brow, and at the nape. They are what keeps hair from looking like a cap
     const locks = [];        // [from round, from up, to round, to up, width, lift]
-    const brow = fine ? 7 : 3, nape = long ? (fine ? 9 : 5) : 0;
+    const brow = thin || cfg.aged ? 0 : fine ? 7 : 3, nape = long ? (fine ? 9 : 5) : 0;
     for (let i = 0; i < brow; i++) {
       const t = i / (brow - 1), j = Math.sin(i * 5.3 + 1);
       locks.push([lerp(-0.75, 0.62, t), 0.62 + j * 0.05, lerp(-0.62, 1.02, t) + j * 0.05, lerp(0.20, 0.06, t) + j * 0.10, fine ? 0.10 : 0.17, 0.13]);
@@ -277,7 +288,10 @@ function humanHead(cfg, C, at) {
      shoulderX, upper, fore, armR, stance, thigh, shin, legR
      skirt: 0 none, else how far the coat hangs below the hips, in torsos
      robe: reaches the ground and hides the legs; a number stops it that far up
-     sleeve, cuff, hair, hairStyle ('short' | 'long' | 'bald'), beard
+     sleeve, cuff, hair, hairStyle ('short' | 'long' | 'balding' | 'bald'), beard
+     faceWide, faceLong: a round face or a long one, 1 being neither
+     aged: 0 to 1, lines in the face, and hair combed back off it
+     stains: colours a hand has picked up, wrist to fingertips
      fine: the hero, who is always close to the camera
      palette: { body, bodyDark, limb, skin, belt, boot, accent, trim }
      head: 'human' | 'skull' | 'none'
@@ -389,6 +403,7 @@ export function buildHumanoid(cfg) {
      The skin gives way over a short length at the elbow. Spread wider, the
      whole arm bows like a hose. */
   const te = cfg.upper / (cfg.upper + cfg.fore), aw = cfg.armR, sleeve = cfg.sleeve || C.body, cuff = cfg.cuff || sleeve;
+  let dab = 0;
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'L' : 'R', x = s * cfg.shoulderX;
     const stops = [
@@ -405,7 +420,7 @@ export function buildHumanoid(cfg) {
     });
     /* A hand: palm, a half-closed row of fingers, and a thumb across the
        front of whatever is in it. */
-    const w = [['hand' + k, 1]], h = handSize(aw), H = (px, py, pz, rx, rz) => ({ p: [x + s * px * h, yHand + py * h, pz * h], rx: rx * h, rz: rz * h, c: C.skin, w });
+    const w = [['hand' + k, 1]], h = handSize(aw), H = (px, py, pz, rx, rz) => ({ p: [x + s * px * h, yHand + py * h, pz * h], rx: rx * h, rz: rz * h, c: cfg.stains ? cfg.stains[dab++ % cfg.stains.length] : C.skin, w });
     parts.push({
       path: true, radial: fine ? 10 : 7, smooth: 2, capLift: 0.006 * h,
       rings: [H(0, 0.012, 0, 0.034, 0.036), H(0.004, -0.030, 0.002, 0.026, 0.044), H(0.002, -0.066, 0.004, 0.024, 0.046), H(-0.012, -0.096, 0.004, 0.020, 0.043), H(-0.034, -0.106, 0.002, 0.016, 0.038), H(-0.050, -0.090, 0.002, 0.012, 0.030)],
@@ -421,11 +436,12 @@ export function buildHumanoid(cfg) {
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'L' : 'R', x = s * cfg.stance;
     const seat = cfg.skirt || cfg.robe ? C.body : C.limb;       // what a high knee shows is more coat
+    const shin = cfg.robe ? C.body : C.boot, calf = cfg.robe ? C.body : C.accent || C.boot;      // and what a heel kicks up under a robe is more robe
     // the calf carries behind the shin, and the knee is the narrow place
     const stops = [
       [-0.03, 0.70, seat, 0], [0.04, 0.98, seat, 0], [0.13, 1.10, seat, 0], [0.28, 1.02, C.limb, 0.004], [tk - 0.12, 0.88, C.limb, 0.006], [tk, 0.82, C.limb, 0.010],
-      [tk + 0.09, 0.80, C.limb, 0], [tk + 0.115, 0.96, C.accent || C.boot, -0.004], [tk + 0.155, 0.94, C.accent || C.boot, -0.008], [tk + 0.17, 0.86, C.boot, -0.010],
-      [tk + 0.26, 0.82, C.boot, -0.012], [0.90, 0.62, C.boot, -0.004], [1.00, 0.62, C.boot, 0],
+      [tk + 0.09, 0.80, C.limb, 0], [tk + 0.115, 0.96, calf, -0.004], [tk + 0.155, 0.94, calf, -0.008], [tk + 0.17, 0.86, shin, -0.010],
+      [tk + 0.26, 0.82, shin, -0.012], [0.90, 0.62, C.boot, -0.004], [1.00, 0.62, C.boot, 0],
     ];
     parts.push({
       radial: fine ? 14 : 9, smooth: fine ? 2 : 1, capTop: false,
@@ -434,8 +450,8 @@ export function buildHumanoid(cfg) {
         return R(lerp(yHips, yFoot, t), lr * r * 0.95, lr * r, c, b2 > 0 ? [['knee' + k, 1 - b2], ['foot' + k, b2]] : [['hip' + k, 1 - b], ['knee' + k, b]], x - s * (cfg.stance - lr) * 0.4 * t * 0, z * lr / 0.1);
       }),
     });
-    // boot: heel, instep and toe, level along the sole
-    const b = lr / 0.1, w = [['foot' + k, 1]], sole = -yFoot + 0.004;
+    // boot: heel, instep and toe, level along the sole, which is `sole` below the ankle
+    const b = lr / 0.1, w = [['foot' + k, 1]], sole = yFoot - 0.004;
     const F = (z, rx, high) => ({ p: [x + s * 0.004 * b, yFoot + (sole + high) / 2 - sole, z * b], rx: rx * b, rz: (sole + high) / 2, c: C.boot, w });
     parts.push({
       path: true, radial: fine ? 14 : 9, smooth: 2, capLift: 0.006,
