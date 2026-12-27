@@ -131,7 +131,8 @@ Read before changing grass, trees, shrubs, stones, the Eld, the year, rain or sn
   of a wall (snow banks up, deeper out of the wind). The flakes read it too.
   Only what is marked with its layer is in it: buildings, props and the near
   ground, never leaves, glass or people. Boughs are soft discs in its colour.
-  Leaves and grass do not read it. Beyond it everything counts as open.
+  It is drawn on a stage of its own: through the world's scene it had every shadow
+  program written again. Leaves and grass do not read it. Beyond it everything counts as open.
 - **A narrow eave must not shelter the ground**, or a green stripe runs round
   every house. Each place asks at three points most of a metre apart.
 - **A pixel's noise must give one number to a corner, whichever square asks.**

@@ -43,6 +43,12 @@ export class Cover {
     this.wood = new THREE.Scene();
     this.wood.add(this.crowns);
     this.wood.matrixWorldAutoUpdate = false;
+    /* A stage of its own, that borrows what it shows and takes nothing from the
+       world. Drawn through the world's, with its lamps left out, it had every
+       shadow's program written over again for a world without lights. */
+    this.stage = new THREE.Scene();
+    this.stage.overrideMaterial = this.plain;
+    this.stage.matrixWorldAutoUpdate = false;
     this.marked = new WeakSet();
     this.stale = true;
   }
@@ -69,7 +75,7 @@ export class Cover {
 
   /** `props` are the things built, `lands` the chunks of ground, `trees` the
       wood; `size` is how many dots across the picture is. */
-  update(renderer, scene, p, props, lands, trees, size) {
+  update(renderer, p, props, lands, trees, size) {
     this._target(size);
     if (!this.stale && this.count === props.size && Math.abs(p.x - this.x) < STEP && Math.abs(p.z - this.z) < STEP
       && Math.abs(p.y - this.y) < 40) return;
@@ -89,7 +95,7 @@ export class Cover {
     this.crowns.count = Math.max(1, n);        // drawn once at boot, so that it is ready
     this.crowns.instanceMatrix.needsUpdate = true;
 
-    const { camera } = this, was = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate, back = scene.background;
+    const { camera } = this, was = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate;
     const alpha = renderer.getClearAlpha(), clear = renderer.getClearColor(this._c || (this._c = new THREE.Color())).clone();
     camera.position.set(x, p.y + UP, z);
     camera.lookAt(x, p.y, z);
@@ -97,9 +103,11 @@ export class Cover {
     renderer.setClearColor(0x000000, 1);
     renderer.autoClear = true;
     renderer.shadowMap.autoUpdate = false;
-    scene.background = null; scene.overrideMaterial = this.plain;
-    renderer.render(scene, camera);
-    scene.background = back; scene.overrideMaterial = null;
+    this.stage.children = [...lands];           // not `add`, which would take them out of the world
+    for (const node of props.values()) this.stage.children.push(node.obj);
+    for (const o of this.stage.children) o.updateMatrixWorld();
+    renderer.render(this.stage, camera);
+    this.stage.children = [];
     renderer.autoClear = false;
     camera.layers.enable(0);
     renderer.render(this.wood, camera);

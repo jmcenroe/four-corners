@@ -934,7 +934,7 @@ export class Game {
       this.draw(this.scene);
       for (const o of hidden) o.visible = false;
       this.cover = new Cover();
-      this.cover.update(this.renderer, this.scene, this.camera.position, new Map([['', { obj: statue }]]), [], this.trees, 768);
+      this.cover.update(this.renderer, this.camera.position, new Map([['', { obj: statue }]]), [], this.trees, 768);
     });
   }
 
@@ -1582,7 +1582,7 @@ export class Game {
     if (sky.rain * sky.cold < 0.02 && sky.lying.at(p.x, p.z) < 0.01) return;
     const lands = [];
     for (const [key, m] of this.terrain.chunks) if (key.startsWith('0:')) lands.push(m);
-    this.cover.update(this.renderer, this.scene, p, this.propNodes, lands, this.trees, this.perfTier < 2 ? 768 : 1024);
+    this.cover.update(this.renderer, p, this.propNodes, lands, this.trees, this.perfTier < 2 ? 768 : 1024);
   }
 
   /** One place that knows whether the composer is in play. */
