@@ -7,7 +7,7 @@
 
 import {
   WORLD, TREBON, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
-  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, TOWNS, ROADS, BRIDGE, bridgeRise, townEdge, docksDist,
+  reseed, snowfallAt, snowLies, randomSeed, bakeTerrain, TOWNS, ROADS, BRIDGE, bridgeRise, townEdge, onCampus, docksDist,
   eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
 
@@ -1931,7 +1931,7 @@ export class Game {
 
     /* Where he is asked to go, and where he goes: round whatever is in the
        way, and back onto the line he was given once he is past it. */
-    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder));
+    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder)), unarmed = !quiet && this.unarmed();
     p.skirtT = Math.max(0, (p.skirtT || 0) - dt);
     if (dir && p.state !== 'climb') {
       p.askYaw = Math.atan2(dir.x, dir.z);
@@ -2206,6 +2206,11 @@ export class Game {
       p.chargeT = 0;
       if (inp.hit('KeyJ', 'KeyZ', 'KeyG', 'KeyR')) this.ui.toast('NOT IN HERE');
       if (inp.hit('KeyF')) this.drink();
+    } else if (unarmed) {
+      p.chargeT = p.bowDraw = 0; p.aim = damp(p.aim, 0, 9, dt); p.weapon = 'sword'; p.drawn = false;
+      if (p.state === 'charge') p.state = 'idle';
+      if (!busy && inp.hit(...ATTACK, 'KeyG', 'Pad_b', 'KeyR', 'KeyX')) this.ui.toast('NO WEAPONS ON UNIVERSITY GROUND');
+      if (inp.hit('KeyF')) this.drink();
     } else if (!busy && p.state !== 'glide' && p.state !== 'climb') {
       if (bowHeld) {
         p.aim = damp(p.aim, 1, 9, dt);
@@ -2254,7 +2259,7 @@ export class Game {
       if (inp.hit('KeyF')) this.drink();
     }
     if (!p.drawn && (p.state === 'attack' || p.state === 'charge')) p.drawn = true;
-    if (!quiet && inp.hit('KeyX')) { p.drawn = !p.drawn; this.audio.sfx('menu'); }
+    if (!quiet && !unarmed && inp.hit('KeyX')) { p.drawn = !p.drawn; this.audio.sfx('menu'); }
 
     /* ----- integrate ----- */
     const wasAir = !p.grounded;
@@ -2432,7 +2437,7 @@ export class Game {
       attackT: p.state === 'dodge' ? (p.dodgeK || 0) : p.attackT,
       drawn: p.state !== 'swim' && (p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin'),
       weapon: p.aim > 0.5 || p.weapon === 'bow' ? 'bow' : 'sword',
-      hasSword: this.f.weapon > 0, ground: p.grounded, near: this.roundHisCloak(),
+      hasSword: this.f.weapon > 0 && !this.onGrounds, ground: p.grounded, near: this.roundHisCloak(),
     });
     if (this.recital) this.holdLute();
 
@@ -2696,6 +2701,15 @@ export class Game {
   /** Where he is on the map, which underground or indoors is not where he
       stands: there p.x and p.z are places in the room. */
   get here() { return this.mode === 'delve' && this.savedOverworldPos ? this.savedOverworldPos.slice(0, 2) : [this.p.x, this.p.z]; }
+  /** The University lets nobody carry a weapon on its own ground. His is put
+      away at the edge of it, and out of sight. Only something that has
+      followed him in lets him have it out again. */
+  unarmed() {
+    const [x, z] = this.here, was = this.onGrounds, p = this.p;
+    const on = this.onGrounds = onCampus(x, z) && !this.enemies.some(e => this.contends(e) && Math.hypot(e.x - p.x, e.z - p.z) < 40);
+    if (on && !was && (this.f.weapon > 0 || this.f.hasBow) && !(this.time - this._toldArms < 60)) { this._toldArms = this.time; this.ui.toast('UNIVERSITY GROUND  ·  WEAPONS PUT AWAY'); }
+    return on;
+  }
   /** Eight points, in the same handedness the minimap arrow uses. */
   compass(dx, dz) {
     const a = Math.atan2(dx, -dz);                       // 0 = north (-z)
