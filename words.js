@@ -8,6 +8,7 @@
 
 import { INSIDE, ROOM_LINES } from './indoors.js';
 import { ARTIFICERS, SHOP_LINES, MANET_IN, FELA_IN } from './artificers.js';
+import { PHYSICKERS, WARD_LINES, MOLA_IN } from './physickers.js';
 import { MASTERS } from './masters.js';
 import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar } from './actors.js';
 
@@ -134,7 +135,7 @@ export const NAMED = [
     ],
   },
   {
-    key: 'mola', town: 'THE UNIVERSITY', plan: [-4, -36.8], turn: 0.1, build: () => makeScholar('mola'),
+    key: 'mola', town: 'THE UNIVERSITY', plan: [-4, -36.8], turn: 0.1, shift: MOLA_IN, build: () => makeScholar('mola'),
     name: 'MOLA',
     note: '<b>WORKS IN THE MEDICA</b>',
     lines: [
@@ -233,7 +234,7 @@ export const NAMED = [
     ],
   },
 ];
-export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS };
+export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS };
 
 /* What a counter says when you walk up to it, and what it says when you
    cannot pay. The trade keys match the signs in props.js. */
@@ -316,7 +317,7 @@ export const BOOKS = [
    twice is not an echo. */
 export const FOLK_LINES = {
   ...ROOM_LINES,
-  artificer: SHOP_LINES,
+  artificer: SHOP_LINES, ...WARD_LINES,
   traveller: [
     'Long way yet. The stones hold, at least.',
     'Keep to the paving after dark. The verge is where things wait.',

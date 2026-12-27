@@ -143,6 +143,7 @@ export const BLANK = () => ({
   cloak: 0,             // which colour the tailor dyed it, 0 as it came
   booksRead: 0,         // second-hand books bought, so the next is another
   news: {},             // inn -> the same, for what the keeper had heard
+  medicaOwes: 0,        // what he owes the Medica for being mended, in drabs
   tonics: 0,            // Medica glass: mends you
   draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld

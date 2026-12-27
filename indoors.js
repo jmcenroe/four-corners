@@ -21,6 +21,7 @@ import {
   addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeBarkeep, makeChild, makeCup, makeMug,
 } from './actors.js';
 import { FISHERY } from './artificers.js';
+import { MEDICA } from './physickers.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -114,7 +115,7 @@ const HOSTS = {
 };
 /* A place that is not an inn says for itself who is in it and what there is to
    do: `crew`, `pose`, `tick` and `touch`, with a `mood` and how much `talk`. */
-const HOUSES = { fishery: FISHERY };
+const HOUSES = { fishery: FISHERY, medica: MEDICA };
 const hostOf = v => HOSTS[v.kind];
 /* People inside with a name. The same shape as `NAMED` in game.js, which
    takes these in as well. */

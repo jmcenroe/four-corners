@@ -64,8 +64,8 @@ const TITLES = { hammer: 'A SMITH AT THE ANVIL', stoke: 'SOMEBODY MINDING A FIRE
    Tools. Each has the end it is held by near the origin and its length up +y.
    ------------------------------------------------------------ */
 const WOOD = 0x9a7448, STEEL = 0x9aa0a8, BLACK = 0x4a4c52;
-const slab = (w, h, d, x, y, z, c) => ({ shape: new THREE.BoxGeometry(w, h, d), c, at: new THREE.Matrix4().makeTranslation(x, y, z) });
-const rod = (a, b, r, c) => ({ path: true, radial: 7, rings: [a, (a + b) / 2, b].map(y => ({ p: [0, y, 0], rx: r, rz: r, c })) });
+export const slab = (w, h, d, x, y, z, c) => ({ shape: new THREE.BoxGeometry(w, h, d), c, at: new THREE.Matrix4().makeTranslation(x, y, z) });
+export const rod = (a, b, r, c) => ({ path: true, radial: 7, rings: [a, (a + b) / 2, b].map(y => ({ p: [0, y, 0], rx: r, rz: r, c })) });
 const ball = (r, y, c) => ({ shape: new THREE.SphereGeometry(r, 10, 8), c, at: new THREE.Matrix4().makeTranslation(0, y, 0) });
 const TOOLS = {
   mallet: () => [rod(-0.05, 0.24, 0.012, WOOD), slab(0.075, 0.09, 0.13, 0, 0.24, 0, 0x7a5a38)],
@@ -91,17 +91,17 @@ const make = what => { const o = buildSolid(TOOLS[what](), MAT || (MAT = bodyMat
 const _M = new THREE.Matrix4(), pool = Array.from({ length: 24 }, () => new THREE.Vector3());
 let turn = 0, big = 1, sunk = 0;             // `sunk` is how far a seat has lowered him
 const next = () => pool[turn = (turn + 1) % pool.length];
-const at = (x, y, z) => next().set(x / big, (y - sunk) / big, z / big).applyMatrix4(_M);
-const way = (x, y, z) => next().set(x, y, z).transformDirection(_M);
+export const at = (x, y, z) => next().set(x / big, (y - sunk) / big, z / big).applyMatrix4(_M);
+export const way = (x, y, z) => next().set(x, y, z).transformDirection(_M);
 const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 /** Put `tool` so that the point `along` its length is at `p`, and close a hand
     on it there. */
-function wield(u, side, tool, p, length, fingers, o = {}) {
+export function wield(u, side, tool, p, length, fingers, o = {}) {
   const l = way(...length), q = at(...p);
   lay(tool, next().copy(q).addScaledVector(l, -(o.along || 0)), l, way(...(o.face || [0, 0.2, 1])));
   grip(u, side, q, l, way(...fingers), way(side === 'L' ? -0.8 : 0.8, -1, -0.35));
 }
-const clasp = (u, side, p, length, fingers) => grip(u, side, at(...p), way(...length), way(...fingers), way(side === 'L' ? -0.8 : 0.8, -1, -0.35));
+export const clasp = (u, side, p, length, fingers) => grip(u, side, at(...p), way(...length), way(...fingers), way(side === 'L' ? -0.8 : 0.8, -1, -0.35));
 const AHEAD = [0, -0.35, 1], UNDER = [0, -1, 0.35];
 /* Up slowly and down fast. `c` goes from 0 to 1 and the blow lands at 1. */
 const swing = c => c < 0.70 ? smooth(c / 0.70) : 1 - Math.pow((c - 0.70) / 0.30, 2);
@@ -157,19 +157,23 @@ const WORK = {
 /* How far he bends to it, and how fast the blows come. */
 const LEAN = { chisel: 0.26, hammer: 0.20, file: 0.24, etch: 0.30, blow: 0.04, stoke: 0.16, plane: 0.30, grind: 0.24, pot: 0.34 }, BLOWS = { chisel: 1.7, hammer: 0.95 };
 
-function work(game, g, dt, want) {
+/* A trade is what is done with the hands (`does`), the tools of it (`uses`,
+   `make`), how far he bends to it (`lean`), and what lands and how often
+   (`blows`, `ring`). The Medica has one of its own, in `physickers.js`. */
+const SHOP = { does: WORK, uses: USES, lean: LEAN, blows: BLOWS, make, ring };
+export function work(game, g, dt, want, trade = SHOP) {
   const u = g.obj.userData, t = game.time, { own } = g, near = g.look > 0;
-  if (!g.tools) { g.tools = USES[g.work].map(make); for (const k of g.tools) u.chest.add(k); g.beat = own; g.busy = 1; }
+  if (!g.tools) { g.tools = trade.uses[g.work].map(trade.make); for (const k of g.tools) u.chest.add(k); g.beat = own; g.busy = 1; }
   // he works for a while, stops to look at it, and goes on; and he stops for anybody who speaks to him
   const on = !near && Math.sin(t * 0.23 + own * 40) > -0.72;
   g.busy += ((on ? 1 : 0) - g.busy) * (1 - Math.exp(-5 * dt));
   g.eye = (g.eye || 0) + ((near ? clamp(want, -1.2, 1.2) : 0) - (g.eye || 0)) * (1 - Math.exp(-4 * dt));
-  if (BLOWS[g.work] && on) { g.beat += dt * BLOWS[g.work] * (0.9 + own * 0.2); if (g.beat >= 1) { g.beat %= 1; ring(game, g); } }
+  if (trade.blows[g.work] && on) { g.beat += dt * trade.blows[g.work] * (0.9 + own * 0.2); if (g.beat >= 1) { g.beat %= 1; trade.ring(game, g); } }
   const T = t + own * 31, slow = Math.sin(T * 0.9);
   g.face = g.yaw; g.wx = g.x; g.wz = g.z;
   g.obj.position.set(g.x, g.y + (g.sit ? g.drop : 0), g.z); g.obj.rotation.y = g.face;
   rest(u); u.spine.rotation.set(0, 0, 0);
-  const lean = LEAN[g.work] * (1 - 0.35 * Math.min(1, Math.abs(g.eye)));
+  const lean = trade.lean[g.work] * (1 - 0.35 * Math.min(1, Math.abs(g.eye)));
   if (g.sit) {
     for (const [leg, knee, foot, q] of [[u.legL, u.kneeL, u.footL, -1], [u.legR, u.kneeR, u.footR, 1]]) { leg.rotation.set(-1.48, 0, q * 0.42); knee.rotation.x = 1.50; foot.rotation.x = 0; }
   } else {
@@ -184,7 +188,7 @@ function work(game, g, dt, want) {
   u.chest.updateWorldMatrix(true, false);
   _M.copy(u.chest.matrixWorld).invert().multiply(g.obj.matrixWorld);
   big = g.obj.scale.y; sunk = g.sit ? g.drop : 0;
-  WORK[g.work](u, g.tools, { t: T, beat: g.beat, busy: g.busy });
+  trade.does[g.work](u, g.tools, { t: T, beat: g.beat, busy: g.busy, g });
   settle(u, 'work', 0.3, dt);
 }
 

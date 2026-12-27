@@ -16,7 +16,7 @@ const source = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 function lay() {
   let s = (101 + TOWNS.findIndex(t => t.plan === 'college') * 37) >>> 0;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  const out = { houses: [], shops: [], venues: [], haunts: [], posts: [], over: [], gates: [], paint: null };
+  const out = { houses: [], shops: [], venues: [], haunts: [], posts: [], over: [], gates: [], opened: [], paint: null };
   const nil = () => {}, stone = [24.8, 86.8, 3.6];        // the greystone at the gate
   const gap = (x, z, hw, hd) => Math.hypot(Math.max(0, Math.abs(stone[0] - x) - hw), Math.max(0, Math.abs(stone[1] - z) - hd));
   const fits = (x, z, hw, hd) => gap(x, z, hw, hd) >= stone[2];
@@ -26,6 +26,7 @@ function lay() {
     house: (x, z, yaw, w, d, S, o) => { out.houses.push([x, z, w / 2, d / 2, yaw]); if (o.gate) out.gates.push({ ...o.gate, x: x + Math.sin(yaw) * d / 2, z: z + Math.cos(yaw) * d / 2 }); return { floor: 0, eave: 6, top: 8, dx: o.doorX ?? 0 }; },
     shopfront: (x, z, yaw, kind) => { out.shops.push({ kind, x: x + Math.sin(yaw) * 5.2, z: z + Math.cos(yaw) * 5.2 }); },
     tavern: (x, z, kind, name) => { out.venues.push({ kind, name, x, z }); },
+    opens: (x, z, yaw, kind, name) => { out.opened.push({ kind, name, x, z, yaw }); },
     clutter: nil, floorOf: (r, paint) => { out.paint = paint; }, ramp: (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
     flag: nil, roof: nil, lime: nil, washing: nil, haunts: out.haunts, posts: out.posts, over: out.over,
   });
@@ -128,9 +129,18 @@ test('the Fishery stands open, on University ground, and somebody has a room for
   assert.ok(source('rooms.js').includes("kind === 'fishery' ?") && /HOUSES = \{[^}]*fishery:/.test(source('indoors.js')));
 });
 
+test('the Medica stands open, on University ground, and somebody has a room for it', () => {
+  assert.deepEqual(plan.opened.map(v => v.kind), ['medica']);
+  const [v] = plan.opened;
+  assert.ok(inCampus(v.x, v.z));
+  // the door is on the front of a house, not in the middle of a wall or out in the grass
+  assert.ok(plan.houses.some(h => inside(h, v.x, v.z - 0.6)) && !plan.houses.some(h => inside(h, v.x, v.z + 0.6)));
+  assert.ok(source('rooms.js').includes("kind === 'medica' ?") && /HOUSES = \{[^}]*medica:/.test(source('indoors.js')));
+});
+
 test('no inn is too far from the middle for its door to work', () => {
   const far = +source('indoors.js').match(/userData\.venues \|\| Math\.hypot\(.*?\) > (\d+)\)/)[1];
-  for (const v of [...plan.venues, ...plan.gates]) assert.ok(Math.hypot(v.x, v.z) + 8 < far, `${v.name} is ${Math.hypot(v.x, v.z).toFixed(0)} m out`);
+  for (const v of [...plan.venues, ...plan.gates, ...plan.opened]) assert.ok(Math.hypot(v.x, v.z) + 8 < far, `${v.name} is ${Math.hypot(v.x, v.z).toFixed(0)} m out`);
 });
 
 test('the Archives have four walls', async () => {

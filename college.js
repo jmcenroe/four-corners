@@ -129,7 +129,7 @@ const LETTERS = {
 
 export function collegePlan(K) {
   const { m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
-    shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts } = K;
+    shopfront, tavern, opens, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts } = K;
   const lots = [];                             // what stands where, as turned boxes: [x, z, half wide, half deep, yaw]
   const lot = (x, z, hw, hd, yaw = 0) => lots.push([x, z, hw, hd, yaw]);
   const apart = (a, b, gap) => {
@@ -203,6 +203,7 @@ export function collegePlan(K) {
       m.box(0, 3.12, 0.9, 4.6, 0.3, 1.9, L.ASHLAR, 0xb4b1a6);
     });
   } });
+  opens(-4, -40.7, 0, 'medica', 'THE MEDICA');
   for (const q of [-1, 1]) block(-4 + q * 1.9, -39.6, 0.22, 0.22, 0, at(-4, -40), at(-4, -40) + 3);
   grey(-14, -59, -PI / 2, 13, 10, { ...S.tin, lit: 1 }, { floors: 3, doorX: 0, gable: false, wall: GREYS[0] });
   grey(5, -59.5, 0.12, 12, 13, { ...S.hall, lit: 1 }, { floors: 3, back: 'open', gable: true, wall: GREYS[1] });

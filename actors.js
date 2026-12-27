@@ -906,7 +906,8 @@ const SCHOLARS = {
   brandeur: { ...ROBES, aged: 0.7, height: 1.66, waist: 0.220, chest: 0.204, neckR: 0.068, shoulderX: 0.196, armR: 0.066, faceWide: 1.07, skinTone: 0xe2b090, eyeIris: 0x3a2d22, hair: 0x6e5a46, hairStyle: 'balding', browColor: 0x5e4c3a },
   // the wicked magician out of a bad play, to look at
   dal: { ...ROBES, stern: 1, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, hairStyle: 'falling', hairFall: -1.75, slick: true, goatee: 0x151213, browColor: 0x151213 },
-  mola: { coat: 0x6e7480, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xe6b890, eyeIris: 0x4a6a5a, hair: 0xc8a868, hairStyle: 'long', browColor: 0xa88a50, pants: 0x3a3a42, cuff: 0xe4e0d4 },
+  // close-cropped and very fair, with green eyes, in the dark that everybody at the Medica wears
+  mola: { coat: 0x2b3036, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xf0cdb2, eyeIris: 0x3f9a5a, hair: 0xe0c684, browColor: 0xb89a5c, pants: 0x24272c, cuff: 0xe4e0d4, belt: 0x1c1e22, trim: 0x3c434a },
   manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
   fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
   // the same woman at her table in the Fishery: a thin linen shirt cuffed at the elbow, and light trousers
@@ -928,6 +929,41 @@ export function makeScholar(who) {
   const { over, ...of } = SCHOLARS[who], o = { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of };
   if (over) o.extra = y => over(o, y);
   return enemyBody(o.coat, o);
+}
+
+/** Anybody else at the Medica: a long dark coat, and clean cuffs. */
+export function makeGiller(kind = 0) {
+  const hair = HAIRS[(kind * 2 + 1) % 5];
+  return enemyBody([0x2b3036, 0x2e2c34, 0x283230][kind % 3], {
+    ...FOLK_FRAME, height: 1.58 + (kind * 3 % 5) * 0.04, waist: [0.146, 0.158, 0.140, 0.164][kind % 4], skirt: [0.92, 0.60, 0.80][kind % 3], skinTone: [0xe2b188, 0x9a6a48, 0xe6b890, 0xc68d66, 0xd3a07a][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
+    pants: 0x24272c, belt: 0x1c1e22, boot: 0x1e1a18, trim: 0x3c434a, cuff: 0xe4e0d4, hair, hairStyle: ['short', 'long', 'short', 'balding'][kind % 4], beard: kind % 5 === 3 ? hair : 0,
+  });
+}
+
+/** Somebody in a bed there, in a linen shirt, with clean bandage on whatever
+    is wrong: 1 the head, 2 a forearm, 4 a whole arm in splints, 8 both hands. */
+export function makePatient(kind = 0, hurt = [1, 2, 4, 0, 3, 8, 2, 5][kind % 8], abed = false) {
+  const CLEAN = 0xf4f0e2, FOLD = 0xd6d0bc, skin = [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5], hair = HAIRS[(kind * 3 + 2) % 5];
+  const o = {
+    ...FOLK_FRAME, height: 1.60 + (kind % 4) * 0.03, waist: [0.150, 0.166, 0.140, 0.176][kind % 4], skirt: abed ? 0.04 : 0.5, skinTone: skin, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3], hair, hairStyle: kind % 3 === 1 ? 'long' : 'short', beard: kind % 5 === 2 ? hair : 0,
+    pants: 0xd8d0bc, belt: 0xe4dcc8, boot: skin, trim: 0xe4dcc8, sleeve: hurt & 14 ? skin : 0xe4dcc8, cuff: hurt & 14 ? skin : 0xe4dcc8,
+  };
+  o.extra = y => {
+    const parts = [], wound = (s, t0, t1, thick) => {              // turns of it round an arm, from one place on it to another
+      const k = s < 0 ? 'L' : 'R', te = o.upper / (o.upper + o.fore), n = Math.round((t1 - t0) * 34), rings = [];
+      for (let i = 0; i <= n; i++) { const t = lerp(t0, t1, i / n), below = t > te, r = o.armR * lerp(1.02, 0.80, t) * thick * (i % 2 ? 1.04 : 1); rings.push({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: r, rz: r, c: i % 2 ? CLEAN : FOLD, w: [[(below ? 'elbow' : 'shoulder') + k, 1]] }); }
+      parts.push({ radial: 12, smooth: 1, capTop: false, capBottom: false, rings });
+    };
+    if (hurt & 1) parts.push({ w: [['head', 1]], grid: { cols: 30, rows: 8, closed: true, at: (u, v) => {
+      const phi = -((u > 0.5 ? u - 1 : u) * Math.PI * 2), h = lerp(0.86, 0.20, v) + 0.16 * Math.sin(phi + 0.6) * (1 - v * 0.6), q = onSkull(phi, h, 0.17 + (v === 0 || v === 1 ? -0.09 : 0) + 0.012 * (Math.round(v * 8) % 2));
+      return [q[0] * y.hr, y.yHead + q[1] * y.hr, q[2] * y.hr, Math.round(v * 8) % 3 ? CLEAN : FOLD];
+    } } });
+    if (hurt & 2) wound(1, 0.60, 0.94, 1.22);
+    if (hurt & 4) wound(-1, 0.18, 0.95, 1.34);
+    if (hurt & 8) { wound(1, 0.80, 1.02, 1.28); wound(-1, 0.80, 1.02, 1.28); }
+    return parts;
+  };
+  return enemyBody(0xe4dcc8, o);
 }
 
 /** Haven's men: big, clean and dressed alike, with keys. 0 has the door, the

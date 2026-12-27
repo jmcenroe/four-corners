@@ -110,6 +110,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `warren.js` | the plan of the Underthing as numbers: rooms, passages, stairs, floors |
 | `under.js` | the Underthing built from that plan, Auri, and going in and out |
 | `undermap.js` | the map of the Underthing, drawn from that plan as he walks it |
+| `medica.js` | the inside of the Medica: the hall, the ward, the theatre, the dispensary, the linen room and Arwyl's study |
+| `physickers.js` | who works and who lies in the Medica, and when; their lines, being mended, and paying for it |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |

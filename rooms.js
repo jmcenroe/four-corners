@@ -22,6 +22,7 @@ import { Hull } from './solids.js';
 import { makeFire } from './fire.js';
 import { COLLEGE_ROOMS, hangs } from './inns.js';
 import { makeFishery } from './fishery.js';
+import { makeMedica } from './medica.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -780,5 +781,5 @@ export function makeTaproom(kind, seed = 1) {
 
 /** The room behind a door, by the kind the town gave it. */
 export function makeRoom(kind, seed) {
-  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : makeTaproom(kind, seed);
+  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : makeTaproom(kind, seed);
 }

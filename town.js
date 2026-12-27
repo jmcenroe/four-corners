@@ -1481,7 +1481,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   } else if (plan === 'college') {
     collegePlan({ m, at, stand, house, block, some, span, pick, mix, clear, fits, light, lantern, lamp, barrel, crate, sack, logs, cart, trough, bench,
-      shopfront, tavern, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts, over });
+      shopfront, tavern, opens, clutter, floorOf, ramp, flag, roof, lime, washing, haunts, posts, over });
 
   } else if (plan === 'wayside') {
     /* AN INN ON THE ROAD, by itself, with a stable lean-to at one end: stone
