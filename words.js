@@ -198,17 +198,17 @@ export const NAMED = [
       'It is quiet work. I read. If you have finished with a book, I would give it a home.',
     ],
   },
-  /* Haven. Its door is locked, and the grounds are empty. */
+  /* Haven. The grounds are empty; everybody else is in `asylum.js`. */
   {
     key: 'haven-door', town: 'HAVEN', plan: [3, -3.4], turn: 0, build: () => makePorter(0),
     name: 'JEREMY',
-    note: '<b>HAS THE DOOR OF HAVEN</b> · <b>NOBODY GOES IN TODAY</b>',
+    note: '<b>HAS THE DOOR OF HAVEN</b> · <b>VISITORS MAY GO IN</b>',
     lines: [
-      'Not without one of the masters. It is locked for them, not against you.',
+      'You can go in. It is open while I am standing by it, and locked when I am not. Speak to Emmie at the desk first.',
       'We do not say cells. We say rooms, and we say guests. You would be surprised how much it helps.',
       'They were all somebody\'s cleverest child. You think about that, at night, with the lamps down.',
       'Quiet, is it not? The walls are as thick as I am tall. Somebody asked for them to be.',
-      'There is a wall on the east side that is newer than the rest. I was here when it needed to be. I do not tell that one.',
+      'There is a wall on the west side that is newer than the rest. I was here when it needed to be. I do not tell that one.',
     ],
   },
   {

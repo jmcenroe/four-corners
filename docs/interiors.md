@@ -112,3 +112,20 @@ Read before changing an inn, the Eolian, the Archives, the Underthing, a delve, 
   were clamped inside the room's walls, undrawn, and killed him unseen.
 - **A delve opens with room behind him.** You come in at `ROOM.start`, not
   at the door: 6.8 m of boom behind a man at the door was behind the wall.
+- **Haven's inside is in `asylum.js`, and most of it is the book's.** Theirs: a
+  marble hall with a wide stair and coloured glass, a desk with a ledger, white
+  halls, 247 with quilted walls and Whin on the floor, straps on a bed, and a room
+  with copper in its door, its window frames and its walls, where a thrown chair
+  breaks and the glass does not. Ours: the plan, the other numbers, the sock that
+  holds the copper door, faces, and every line. The door is open because J's rule is
+  that an open door can be gone into; in the book it is kept shut.
+- **The people in Haven are ill, not a show.** Behind the numbered doors there are
+  only voices. Whin has a blanket and is left his say, and asks you not to run.
+- **A polished floor is the room again, upside down**, under marble thin enough to
+  see through (`mirror`). It doubles the triangles, so only the hall and the halls
+  upstairs have it; the dearest view in there is about 110,000.
+- **White walls must read one clean spot of the plaster sheet.** Its damp is right on
+  a house and looks like dirt on a white ceiling. `asylum.js` pins `aTile` for them,
+  and does the same for copper, which the iron sheet covered in rust.
+- **A door opens away from whoever pushes it.** Whin's opened into the hall at first
+  and swept Kvothe into the corner behind Timothy.
