@@ -227,7 +227,7 @@ function humanHead(cfg, C, at) {
        goes with the head at the top and lies on the back at the bottom, over
        whatever is on his shoulders. */
     if (falls) {
-      const hem = -2.55, down = v => lerp(0.30, hem, v);
+      const hem = cfg.hairFall || -2.55, down = v => lerp(0.30, hem, v);
       for (const side of [1, -1]) parts.push({             // and the inside of it, which shows either side of his neck
         w: (u, v) => { const on = step01(-0.75, -1.65, down(v)); return [['head', 1 - on], ['chest', on]].filter(e => e[1] > 0); },
         grid: { cols: 22, rows: 11, closed: false, at: (u, v) => {
@@ -319,6 +319,7 @@ function humanHead(cfg, C, at) {
      robe: reaches the ground and hides the legs; a number stops it that far up
      sleeve, cuff, hair, hairStyle ('short' | 'long' | 'falling' | 'balding' | 'bald'), beard, goatee
      faceWide, faceLong: a round face or a long one, 1 being neither
+     hairFall: how far down the falling kind comes, in heads from the middle of his
      aged: 0 to 1, lines in the face, and hair combed back off it
      stains: colours a hand has picked up, wrist to fingertips
      fine: the hero, who is always close to the camera
