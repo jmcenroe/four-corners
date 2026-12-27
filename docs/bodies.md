@@ -40,6 +40,8 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   anything that moves.
 - **Things are held at the palm.** The `hand` bone is the wrist; put what a
   hand holds at `palmOf(armR, side)`, which grows with the hand.
+  `userData.palm` is the right hand's: turn its x over for the left, or the
+  thing lies on the back of the hand, as Timothy's book did.
 - **Outline shells show only in the ink look.** They used to draw black
   edges round everyone in the natural one.
 - **`poseEnemy` is given `yaw: 0`.** The object is already turned; the
