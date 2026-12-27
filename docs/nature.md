@@ -118,11 +118,29 @@ Read before changing grass, trees, shrubs, stones, the Eld, the year, rain or sn
   country. `snowfallAt` is the share of the fall that is snow.
 - **Lying snow is one coarse map**, 128 by 88 for the whole sheet (`Lying`),
   stepped 48 times a day and rebuilt from the last seven days when a file
-  opens. `addSnow` in `look.js` reads it per vertex and whitens what looks up.
+  opens. `addSnow` in `look.js` reads it per vertex and whitens what looks up
+  and has nothing over it.
   It goes in at `emissivemap_fragment` because every other hook is done with
   the colour by then. It covers `ground`, `rock` and `foliage`; anything else
   that stands out of doors asks with `outdoors`. `snowOutside(false)`
   underground, or the delves are white: they share the stone.
+- **Where snow can lie is one picture from above** (`cover.js`): the height of the
+  topmost thing for 64 m round, taken again every 12 m he walks and only while
+  there is snow. From it a pixel knows whether it has a roof over it, whether
+  it is the edge of something (snow hangs over it) and whether it is the foot
+  of a wall (snow banks up, deeper out of the wind). The flakes read it too.
+  Only what is marked with its layer is in it: buildings, props and the near
+  ground, never leaves, glass or people. Boughs are soft discs in its colour.
+  Leaves and grass do not read it. Beyond it everything counts as open.
+- **A narrow eave must not shelter the ground**, or a green stripe runs round
+  every house. Each place asks at three points most of a metre apart.
+- **A pixel's noise must give one number to a corner, whichever square asks.**
+  A `sin` hash of large coordinates does not, and drew squares on the streets.
+- **Deep snow slows whoever walks in it**, by up to 28% (J's wish), he and the
+  enemies alike: `snowDeep` in `world.js`, `snowUnder` in `game.js`. Nothing on a
+  road, in a town, on a floor, or for a dusting. The land is not raised for
+  it: the body is drawn up to 17 cm lower, which looks the same and moves
+  nothing else.
 - **Snow's own colour is a mid grey**, 0.7. The sun and the grade bring it to
   white; painted white it burns out and the ground has no shape.
 - **Falling snow is one draw.** Flakes

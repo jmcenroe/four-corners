@@ -998,6 +998,16 @@ export const snowLies = (x, z, h = heightAt(x, z), lying = 0) => {
   return steep < 0.46 && (biomeAt(x, z, h, steep) === BIOME.SNOW || (lying > 0.4 && h > WORLD.seaLevel + 1)) && roadDist(x, z) > 5;
 };
 
+/** How deep it is there to wade through, 0 to 1. None on a road or in a town,
+    where it is trodden or swept, and none where it is still a dusting. */
+export function snowDeep(x, z, h, lying) {
+  if (h < WORLD.seaLevel + 1 || (lying < 0.3 && h < 150)) return 0;
+  const { steep } = slopeAt(x, z);
+  if (steep > 0.46 || roadDist(x, z) < 5 || TOWNS.some(t => townEdge(t, x, z) < 0) || docksDist(x, z) < 0) return 0;
+  const old = biomeAt(x, z, h, steep) === BIOME.SNOW ? 0.7 : 0;       // the tops never lose it
+  return Math.max(old, Math.min(1, (lying - 0.3) / 0.6)) * (1 - ramp(0.30, 0.46, steep));
+}
+
 export function biomeAt(x, z, h, steep) {
   if (h === undefined) h = heightAt(x, z);
   // one waterline, the same one the water sheet and the swim test use

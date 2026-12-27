@@ -82,6 +82,19 @@ export function checkLand(seed) {
       for (const q of [...W.TOWNS, W.UNIVERSITY]) assert.ok(W.snowfallAt(q.x, q.z) < 0.5, `snow at ${q.name}`);
     });
 
+    await t.test('deep snow slows a man in the open, and nobody on a road or in a town', () => {
+      let open = 0, deep = 0;
+      for (let x = -halfX; x <= halfX; x += 97) for (let z = -halfZ; z <= halfZ; z += 97) {
+        const h = W.heightAt(x, z), d = W.snowDeep(x, z, h, 1);
+        assert.ok(d >= 0 && d <= 1, `${d} deep at ${x}, ${z}`);
+        if (h < 150) assert.equal(W.snowDeep(x, z, h, 0.2), 0, `a dusting is deep at ${x}, ${z}`);
+        if (W.roadDist(x, z) < 5) assert.equal(d, 0, `deep on the road at ${x}, ${z}`);
+        else if (h > W.WORLD.seaLevel + 2) { open++; if (d > 0.5) deep++; }
+      }
+      assert.ok(deep / open > 0.6, `only ${(deep / open * 100).toFixed(0)}% of open ground gets deep`);
+      for (const q of W.TOWNS) assert.equal(W.snowDeep(q.x, q.z, W.heightAt(q.x, q.z), 1), 0, `deep in ${q.name}`);
+    });
+
     await t.test('every greystone stands, in the order saves and regions rely on', () => {
       assert.deepEqual(of(W.POI.WAYSTONE).map(p => p.name), STONES);
       of(W.POI.WAYSTONE).forEach((p, i) => assert.equal(p.region, i));

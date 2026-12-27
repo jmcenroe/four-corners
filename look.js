@@ -204,12 +204,29 @@ function addLeafLight(mat) {
   mat.customProgramCacheKey = () => 'leaf' + (key ? key.call(mat) : '');
 }
 
-/* Snow on whatever is out of doors and looks up. How much has settled where
-   is a coarse map of the whole land from `weather.js`, read a corner at a
-   time; the pixel only decides which of its own lumps are still bare. It
-   goes on last, and in at the emissive step, because every other hook has
-   finished with the colour by then. */
-const SNOW = { uSnowMap: { value: null }, uSnowOut: { value: 0 } };
+/* Snow on whatever is out of doors. How much has settled where is a coarse
+   map of the whole land from `weather.js`, read a corner at a time. What the
+   pixel decides is whether it could have got there: `cover.js` has looked
+   down from above, so nothing lies under a roof, a ledge wears it over its
+   edge, and it banks up at the foot of a wall. Leaves and grass only ask which
+   way they face, being too many to ask more. It goes on last, and in at the
+   emissive step, because every other hook has finished with the colour by then. */
+const SNOW = {
+  uSnowMap: { value: null }, uSnowOut: { value: 0 },
+  uCover: { value: null }, uBoughs: { value: null },
+  uCoverAt: { value: new THREE.Vector4() },        // its middle, one over its width, how deep it sees
+  uCoverTop: { value: 0 },
+};
+/** For anything else that must not come through a roof. */
+export const COVER = { uCover: SNOW.uCover, uCoverAt: SNOW.uCoverAt, uCoverTop: SNOW.uCoverTop };
+export const COVER_GLSL = `
+        uniform highp sampler2D uCover; uniform vec4 uCoverAt; uniform float uCoverTop;
+        // the height of the topmost thing here, or far below when it is not known
+        float topAt(vec2 at) {
+          vec2 uv = (at - uCoverAt.xy) * uCoverAt.z * vec2(1.0, -1.0) + 0.5;
+          if (uCoverAt.w < 1.0 || uv.x < 0.004 || uv.y < 0.004 || uv.x > 0.996 || uv.y > 0.996) return -1e4;
+          return uCoverTop - textureLod(uCover, uv, 0.0).r * uCoverAt.w;
+        }`;
 let snowOut = true;
 export function snowOnTheGround(sheet) {
   let t = SNOW.uSnowMap.value;
@@ -222,6 +239,11 @@ export function snowOnTheGround(sheet) {
   SNOW.any = sheet.any;
   snowOutside(snowOut);
 }
+export function snowCover(depth, boughs, x, z, wide, top, deep) {
+  SNOW.uCover.value = depth; SNOW.uBoughs.value = boughs;
+  SNOW.uCoverAt.value.set(x, z, 1 / wide, deep);
+  SNOW.uCoverTop.value = top;
+}
 /** Under the ground there is none, though the rooms down there share the stone. */
 export function snowOutside(yes) { snowOut = yes; SNOW.uSnowOut.value = yes && SNOW.any ? 1 : 0; }
 
@@ -231,9 +253,11 @@ function addSnow(mat, { kind, sinks, trodden }) {
   mat.onBeforeCompile = shader => {
     if (prev) prev(shader);
     Object.assign(shader.uniforms, { uSnowMap: SNOW.uSnowMap, uSnowOut: SNOW.uSnowOut });
+    if (!leaves) Object.assign(shader.uniforms, COVER, { uBoughs: SNOW.uBoughs });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D uSnowMap; uniform float uSnowOut; varying float vSnow;
+        ${leaves ? '' : 'varying vec3 vSnowAt, vSnowUp;'}
         float snowOn(vec2 at) {
           return textureLod(uSnowMap, at / vec2(${(WORLD.halfX * 2).toFixed(1)}, ${(WORLD.halfZ * 2).toFixed(1)}) + 0.5, 0.0).r;
         }`)
@@ -244,6 +268,7 @@ function addSnow(mat, { kind, sinks, trodden }) {
         #endif` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         vSnow = 0.0;
+        ${leaves ? '' : 'vSnowAt = vec3(0.0); vSnowUp = vec3(0.0, 1.0, 0.0);'}
         if (uSnowOut > 0.0) {
           vec4 at = vec4(transformed, 1.0); vec3 out_ = objectNormal;
           #ifdef USE_INSTANCING
@@ -253,19 +278,73 @@ function addSnow(mat, { kind, sinks, trodden }) {
           float lies = snowOn(at.xz);
           // it does not come or go everywhere at once
           float lee = sin(at.x * 0.11 + sin(at.z * 0.07) * 2.0) * sin(at.z * 0.13 + sin(at.x * 0.05) * 2.0);
-          vSnow = lies * (1.0 + 0.35 * lee * (1.0 - lies)) * ${sinks ? '1.0' : leaves ? 'smoothstep(-0.25, 0.75, out_.y)' : 'smoothstep(0.52, 0.80, out_.y)'};
+          vSnow = lies * (1.0 + 0.35 * lee * (1.0 - lies))${sinks || !leaves ? '' : ' * smoothstep(-0.25, 0.75, out_.y)'};
+          ${leaves ? '' : 'vSnowAt = at.xyz; vSnowUp = out_;'}
         }`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSnow;')
-      .replace('#include <emissivemap_fragment>', `
+      .replace('#include <common>', `#include <common>
+        varying float vSnow;${leaves ? '' : `
+        varying vec3 vSnowAt, vSnowUp; uniform sampler2D uBoughs;
+        ${COVER_GLSL}
+        float flurry(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          // each corner from its own numbers, or two squares disagree about the one they share
+          vec4 x = fract(vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 0.1031), y = fract(vec4(i.y, i.y, i.y + 1.0, i.y + 1.0) * 0.1031);
+          vec4 k = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33);
+          vec4 h = fract((x + y + k * 2.0) * (x + k));
+          return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+        }`}`)
+      .replace('#include <emissivemap_fragment>', leaves ? `
         if (vSnow > 0.004) {
           float lump = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
           float white = smoothstep(0.12, 0.55, vSnow + (lump - 0.35) * 0.5 * (1.0 - vSnow));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.685, 0.715, 0.755) * (0.88 + 0.26 * lump), white * ${sinks ? '0.94' : '0.82'});
+        }
+        #include <emissivemap_fragment>` : `
+        if (vSnow > 0.004) {
+          vec3 at = vSnowAt, up = normalize(vSnowUp);
+          float fray = flurry(at.xz * 1.7) * 0.6 + flurry(at.xz * 5.3 + at.y * 3.0) * 0.4;
+          vec2 wind = vec2(0.91, 0.42);        // as the weather goes
+          // it slides off what is steep, sooner on the side the wind comes to
+          float lies = vSnow * smoothstep(0.40, 0.70, up.y + 0.10 * dot(up.xz, wind) + (fray - 0.5) * 0.16);
+          // and does not get in under things, but blows in a little at the edge
+          if (lies > 0.0) {
+            vec2 in_ = vec2(fray - 0.5, 0.5 - fray) * 0.7;
+            float y = at.y + 0.6;
+            lies *= min(1.0, (step(topAt(at.xz + in_ + vec2(0.85, 0.3)), y) + step(topAt(at.xz + in_ + vec2(-0.7, 0.6)), y) + step(topAt(at.xz + in_ - vec2(0.15, 0.9)), y)) * 0.5);
+            ${ground ? `vec2 uv = (at.xz - uCoverAt.xy) * uCoverAt.z * vec2(1.0, -1.0) + 0.5;
+            vec2 rim = min(uv, 1.0 - uv);
+            if (uCoverAt.w > 1.0) lies *= 1.0 - 0.75 * textureLod(uBoughs, uv, 0.0).r * smoothstep(0.0, 0.08, min(rim.x, rim.y));` : ''}
+          }
+          float heaped = 0.0;
+          ${ground || trodden ? '' : `if (up.y < 0.5) {
+            float flat_ = max(length(up.xz), 0.001), near = 1.0 - smoothstep(40.0, 56.0, distance(at.xz, uCoverAt.xy));
+            vec2 off = up.xz / flat_;
+            /* Hanging over the edge of whatever this is the side of. The picture
+               is in dots, and a wall runs across them at a slant, so each of
+               these asks twice or the edge comes out as battlements. */
+            float over = max(topAt(at.xz - off * 0.13), topAt(at.xz - off * 0.30)) - at.y;
+            float lip = step(-0.3, over) * (1.0 - smoothstep(0.10, 0.20, over + fray * 0.10)) * step(-0.2, up.y);
+            // banked against the foot of it, deeper out of the wind
+            float bank = (0.10 + 0.34 * fray) * (0.75 + 0.5 * dot(off, wind)) * vSnow;
+            float above = at.y - min(topAt(at.xz + off * 0.32), topAt(at.xz + off * 0.62));
+            float foot = step(-0.4, above) * (1.0 - smoothstep(bank * 0.7, bank, above));
+            heaped = max(lip, foot) * near * smoothstep(0.35, 0.8, vSnow);
+            lies = max(lies, heaped);
+          }`}
+          float lump = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
+          float white = smoothstep(0.12, 0.55, lies + (lump - 0.35) * 0.5 * (1.0 - lies));
+          // once it is deep it has filled the joints, and what is under it does not show
+          float deep = smoothstep(0.45, 0.95, lies);
+          lump = mix(lump, 0.36 + fray * 0.16, deep);
+          ${ground || trodden ? 'float walked = smoothstep(0.26, 0.52, flurry(at.xz * 0.23) * 0.65 + fray * 0.35);' : ''}
           ${ground ? `// trodden to slush on the road, and washed off the edge of the sea
-          white *= mix(0.42, 1.0, smoothstep(2.6, 5.4, roadDistance(vTriPos.xz)))
-            * smoothstep(${(WORLD.seaLevel + 0.3).toFixed(2)}, ${(WORLD.seaLevel + 1.2).toFixed(2)}, vTriPos.y);` : ''}
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.685, 0.715, 0.755) * (0.88 + 0.26 * lump), white * ${trodden ? '0.55' : leaves && !sinks ? '0.82' : '0.94'});
-          ${ground ? 'normal = normalize(mix(normal, nonPerturbedNormal, white * 0.8));' : ''}
+          white *= mix(0.25 + 0.6 * walked, 1.0, smoothstep(2.6, 5.4, roadDistance(vTriPos.xz)))
+            * smoothstep(${(WORLD.seaLevel + 0.3).toFixed(2)}, ${(WORLD.seaLevel + 1.2).toFixed(2)}, vTriPos.y);` : trodden ? 'white *= 0.38 + 0.56 * walked;' : ''}
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.685, 0.715, 0.755) * (0.88 + 0.26 * lump), white * 0.94);
+          normal = normalize(mix(normal, nonPerturbedNormal, white * ${ground ? '0.8' : '(0.35 + 0.5 * deep)'}));
+          ${ground || trodden ? '' : 'if (heaped > 0.0) normal = normalize(mix(normal, (viewMatrix * vec4(up.x * 0.6, 0.8, up.z * 0.6, 0.0)).xyz, heaped * white));'}
         }
         #include <emissivemap_fragment>`);
   };

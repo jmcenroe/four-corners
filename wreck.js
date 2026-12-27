@@ -59,7 +59,7 @@ const BITS = {
 };
 export class Pieces {
   constructor(scene, max = 160) {
-    const m = this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), surface({ color: 0xffffff, kind: 'default', grain: 0 }), max);
+    const m = this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), surface({ color: 0xffffff, kind: 'default', grain: 0, outdoors: true }), max);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
     m.frustumCulled = false; m.receiveShadow = true;
@@ -139,7 +139,7 @@ export const Wreck = {
 
   makeWreck() {
     this.pieces = new Pieces(this.scene);
-    const m = this.stumps = new THREE.InstancedMesh(stumpGeometry(), surface({ vertexColors: true, kind: 'wood', side: THREE.DoubleSide }), STUMPS);
+    const m = this.stumps = new THREE.InstancedMesh(stumpGeometry(), surface({ vertexColors: true, kind: 'wood', side: THREE.DoubleSide, outdoors: true }), STUMPS);
     m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true;
     this.scene.add(m);
     this.falling = []; this.blows = new Map(); this._mendT = 0;

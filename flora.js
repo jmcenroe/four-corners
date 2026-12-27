@@ -1533,8 +1533,8 @@ export function makeTrees(scene, gradient) {
 
   return {
     scatters,
-    /** The trees within `r` of a place, as fn(tree, species number). */
-    each(x, z, r, fn) { SPECIES.forEach((sp, k) => scatters[k * 2].each(x, z, r, it => { if (!isFelled(it)) fn(it, k); })); },
+    /** The trees within `r` of a place, as fn(tree, species number, whether it is green all year). */
+    each(x, z, r, fn) { SPECIES.forEach((sp, k) => scatters[k * 2].each(x, z, r, it => { if (!isFelled(it)) fn(it, k, !!(sp.year && sp.year.green)); })); },
     /** Draw one kind again, near and far. */
     refill(k, px, pz) { scatters[k * 2].refill(px, pz); scatters[k * 2 + 1].refill(px, pz); },
     /** One tree by itself, to be tipped over: the same shape and the same

@@ -23,6 +23,10 @@ const PI = Math.PI;
 
 export const GRAVITY = 26;
 
+/** How far into deep snow a foot goes, and what is left of a pace in it. */
+export const SNOW_SINK = 0.17;
+export const snowPace = deep => 1 - 0.28 * (deep || 0);
+
 /* How fast you can take a grade, as a multiple of your speed on the
    flat. Positive is uphill. Downhill is quicker, with the gain tailing
    off — you cannot keep accelerating down a mountainside — and uphill
