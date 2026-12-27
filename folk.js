@@ -45,14 +45,15 @@ const TOWN_ROLES = ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk',
 /* Imre lives by its players, so a third of the people in it are carrying
    something to play. */
 const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musician', 'musician', 'musician', 'student', 'changer'],
-  // nobody comes to Trebon who does not live there, bar a tinker
-  'THE UNIVERSITY': ['student', 'student', 'student', 'student', 'student', 'collegefolk', 'collegefolk', 'collegefolk', 'musician', 'tinker'],
+  // a place for the sciences: whoever plays on this side of the river does it in an inn
+  'THE UNIVERSITY': ['student', 'student', 'student', 'student', 'student', 'collegefolk', 'collegefolk', 'collegefolk', 'tinker'],
   // down on the quay, and a few of them up in the town
   DOCKS: ['docker', 'docker', 'docker', 'docker', 'docker', 'docker', 'townsfolk', 'changer', 'tinker'],
   TARBEAN: ['townsfolk', 'townsfolk', 'townsfolk', 'townsfolk', 'townsfolk', 'docker', 'docker', 'student', 'trouper', 'tinker', 'changer'],
   // everybody's business at the bottom, and the few it is all for at the top
   SEVEREN: ['severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'musician', 'tinker', 'changer'],
   'SEVEREN-HIGH': ['courtier', 'courtier', 'courtier', 'courtier', 'servant', 'servant', 'servant'],
+  // nobody comes to Trebon who does not live there, bar a tinker
   TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'] };
 /* Who stands where on the quay, and what the gang on the rope call out. */
 const PORT_POSTS = { haul: 'docker', bosun: 'foreman', tally: 'tally', fishwife: 'fishwife', skipper: 'shipmaster' };
@@ -406,7 +407,7 @@ export const Folk = {
       const above = tiers && this.standAt(at.x, at.z) - node.poi.y > 40;
       const noble = town.name !== 'TREBON' && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
       const role = roleFrom(CROWDS[quay ? 'DOCKS' : above ? 'SEVEREN-HIGH' : town.name] || TOWN_ROLES);
-      const obj = role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
+      const obj = role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind, false, role === 'collegefolk' && kind % 2 === 1);      // at home, so no staff
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
