@@ -11,13 +11,14 @@ import {
   WORLD, TREBON, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
 } from './world.js';
 import {
-  poseEnemy, addOutline, makeTraveller, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeHorse, makeCart, makeCoach,
+  poseEnemy, addOutline, makeTraveller, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
 import { gradeMul } from './bounds.js';
 import { FARES } from './lifts.js';
 import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES } from './words.js';
+import { MASTERS_DOORS, mastersOut } from './masters.js';
 import * as Money from './money.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -261,10 +262,10 @@ export const Folk = {
       if (live[i].thief || (Math.hypot(live[i].x - p.x, live[i].z - p.z) < 78 && !(tiers && Math.abs(live[i].y - p.y) > 45))) continue;
       this.clearAway(live[i].obj); live.splice(i, 1);
     }
-    const haunt = from => {
+    const haunt = (from, among = haunts) => {
       let last = null;
       for (let k = 0; k < 10; k++) {
-        const q = haunts[(Math.random() * haunts.length) | 0], slack = q[2] ?? 1.5, x = q[0] + rnd(-slack, slack), z = q[1] + rnd(-slack, slack);
+        const q = among[(Math.random() * among.length) | 0], slack = q[2] ?? 1.5, x = q[0] + rnd(-slack, slack), z = q[1] + rnd(-slack, slack);
         const d = from ? Math.hypot(x - from.x, z - from.z) : Math.hypot(x - p.x, z - p.z);
         if (d < (from ? 4 : 14) || d > (from ? 48 : 60) || !this.pushOutOfSolids(x, z, 0.46, pp) || Math.hypot(pp[0] - x, pp[1] - z) > 0.02 || !this.dryAt(x, z)) continue;
         if (tiers && Math.abs(this.standAt(x, z) - (from ? from.y : p.y)) > 14) continue;       // nobody walks off the Sheer to see a friend
@@ -294,6 +295,9 @@ export const Folk = {
       }
       return { x: town.x, z: town.z };
     };
+
+    // a master keeps to the University's own ground
+    const next = f => f.master ? haunt(f, this.yardOf(home, haunts)) : pick(f);
 
     /* ---- the people who stand still ----
        Shopkeepers and named figures are the same shape as everyone
@@ -378,6 +382,29 @@ export const Folk = {
         { spot: n.key, named: n.key });
     }
 
+    /* The masters: out for a while, then in again (masters.js). Nobody sees
+       one arrive or go: he is there when you look round, as people are. */
+    if (home && town.plan === 'college') {
+      const out = town.still ? [] : mastersOut(this.sky.day, this.sky.hour);
+      const seen = (x, z) => {
+        const c = this.camera.position, dx = x - c.x, dz = z - c.z;
+        return Math.hypot(dx, dz) < 52 && dx * Math.sin(this.cam.yaw) + dz * Math.cos(this.cam.yaw) < 2;
+      };
+      for (let i = live.length - 1; i >= 0; i--) {
+        const f = live[i];
+        if (!f.master || out.some(o => o.master.key === f.named) || seen(f.x, f.z)) continue;
+        this.clearAway(f.obj); live.splice(i, 1);
+      }
+      const a = home.poi.gateYaw || 0, s = Math.sin(a), c = Math.cos(a);
+      for (const { master, from: [px, pz] } of out) {
+        const x = town.x + px * c + pz * s, z = town.z - px * s + pz * c, had = live.length;
+        if (live.some(f => f.named === master.key) || seen(x, z)) continue;
+        planted(master.key, x, z, Math.random() * TAU, () => makeScholar(master.key),
+          { spot: master.key, named: master.key, master: true, fixed: false, speed: master.key === 'elodin' ? 1.7 : rnd(1.0, 1.3), wait: rnd(3, 9) });
+        if (live.length > had) break;
+      }
+    }
+
     /* Bast keeps the inn's yard in Newarre and does not go anywhere.
        He is the only person in the Four Corners who will trade you
        something for a thing you saw rather than a thing you own. */
@@ -399,7 +426,7 @@ export const Folk = {
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    const crowd = wide ? live.reduce((n, f) => n + (f.fixed ? 0 : 1), 0) : live.length;
+    const crowd = wide ? live.reduce((n, f) => n + (f.fixed || f.master ? 0 : 1), 0) : live.length;
     const at = !arrived && !town.still && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
     if (at) {
       const kind = (Math.random() * 5) | 0;
@@ -447,8 +474,8 @@ export const Folk = {
       } else if (f.wait > 0 && f.spook <= 0) {
         f.wait -= dt;                       // standing and talking
       } else if (d < 1.2) {
-        f.target = pick(f);
-        f.wait = f.spook > 0 ? 0 : 1.5 + Math.random() * 5;   // a reason to stop
+        f.target = next(f);
+        f.wait = f.spook > 0 ? 0 : (f.master ? 4 : 0) + 1.5 + Math.random() * 5;   // a reason to stop
       } else {
         // the hill slows them the way it slows you
         const ax = dx / d, az = dz / d;
@@ -466,7 +493,7 @@ export const Folk = {
            them somewhere else to be rather than grinding on a corner. */
         const went = Math.hypot(tx - f.x, tz - f.z);
         f.stuck = went < step * 0.3 ? (f.stuck || 0) + dt : 0;
-        if (f.stuck > 0.8) { f.target = pick(f); f.stuck = 0; }
+        if (f.stuck > 0.8) { f.target = next(f); f.stuck = 0; }
 
         f.x = tx; f.z = tz;
         f.yaw = Math.atan2(dx, dz);
@@ -503,6 +530,12 @@ export const Folk = {
     if (home.haunts && home.hauntsWith === port) return home.haunts;
     home.hauntsWith = port;
     return (home.haunts = [home, port].flatMap(n => n ? n.obj.userData.haunts.map(q => [n.poi.x + q[0], n.poi.z + q[1], q[2]]) : []));
+  },
+  /** The part of that which is the University's own, and the masters' doors. */
+  yardOf(home, haunts) {
+    if (home.yard) return home.yard;
+    const a = home.poi.gateYaw || 0, s = Math.sin(a), c = Math.cos(a);
+    return (home.yard = [...haunts.filter(q => onCampus(q[0], q[1])), ...MASTERS_DOORS.map(([x, z]) => [home.poi.x + x * c + z * s, home.poi.z - x * s + z * c])]);
   },
   /** Is there something here to stand on, or only water? */
   dryAt(x, z) { return this.standAt(x, z) > WORLD.seaLevel - 0.3; },
@@ -801,6 +834,7 @@ export const Folk = {
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
     this.audio.sfx('text');
+    if (rec.master) { rec.wait = Math.max(rec.wait, 7); rec.look = 7; }      // he stops, and turns to see who it is
     // a bubble over their head, not a panel over the world
     this.ui.speech(rec, this.folkName(rec), this.pickLine(rec, 'talk'), this.folkNote(rec));
   },
@@ -990,7 +1024,7 @@ export const Folk = {
        Hit them and they drop it; let them reach the wall and it is
        gone. This is the one event that used to only take from you. */
     if (roll < 0.17 && this.localPurse > 20) {
-      const thief = this._anyFolk(f => !f.fixed && !f.thief);
+      const thief = this._anyFolk(f => !f.fixed && !f.master && !f.thief);
       // nothing to chase, or no room in your head to chase it
       if (!thief || this.lockTarget || this.p.state === 'attack') return;
       const took = Math.max(4, Math.round(this.localPurse * (0.04 + Math.random() * 0.08)));

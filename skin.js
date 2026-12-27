@@ -179,13 +179,14 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
 /* ---------------- a surface over a grid ----------------
    grid: { cols, rows, closed, at(u, v) -> [x, y, z, hex] }, all on the bones
    in `w`. For what a tube cannot be: a skull, a head of hair, an eyelid.
+   `w` may be a function of (u, v), for cloth that lies over several bones.
    Seen from outside, u runs to the left and v runs down.              */
 function sweepGrid(part, boneIndex, out) {
   const { cols, rows, closed, at } = part.grid;
   const base = out.pos.length / 3, col = new THREE.Color();
-  const wts = normWeights(part.w, boneIndex), n = closed ? cols : cols + 1;
+  const even = typeof part.w !== 'function' && normWeights(part.w, boneIndex), n = closed ? cols : cols + 1;
   for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) {
-    const [x, y, z, hex] = at(j / cols, i / rows);
+    const [x, y, z, hex] = at(j / cols, i / rows), wts = even || normWeights(part.w(j / cols, i / rows), boneIndex);
     col.setHex(hex);
     out.pos.push(x, y, z); out.nor.push(0, 1, 0); out.col.push(col.r, col.g, col.b);
     out.si.push(...wts.i); out.sw.push(...wts.w);

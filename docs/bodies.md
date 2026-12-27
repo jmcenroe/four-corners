@@ -114,3 +114,11 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   when it chases. Off `phase` as well as the time it hopped 5 to 8 a second.
 - **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`
   the boxes and posts beside him and the floor at nine points.
+- **Clothes over a body lie on `onTrunk` and `onSkirt`** (actors.js), which do
+  the body's own sums and use its own bones, flat side by flat side. A strip
+  laid on the smooth round instead sinks into the cloth between two corners,
+  and one hung off the hips alone lets the knees through. `worn` makes the
+  sheet; the masters' robes and Kilvin's apron are made of it.
+- **A foot is measured down from the ankle.** `sole` in `buildHumanoid` had its
+  sign the wrong way, and every boot in the game was a flat blade with a spike
+  for a heel. Look at feet from the side.

@@ -741,21 +741,159 @@ export function makeStudent(kind = 0) {
   });
 }
 
-/* The people the book puts at the University, as it describes them. The
-   masters wear black, and one of them wears no shoes. */
+/* ---- things worn over a body, lying where its own cloth lies ----
+   `phi` goes round from the front, + toward R; `out` is how proud it is. */
+/** On the trunk: `k` is how far up from the hips, in torsos. */
+const TRUNK = ((rows, on = (r, d) => rows[Math.max(0, Math.min(rows.length - 1, r + d))]) =>
+  // a row between every two, on the curve `refine` in skin.js puts through them
+  rows.flatMap((a, i) => i === rows.length - 1 ? [a] : [a, a.map((v, j) => (v + on(i, 1)[j]) / 2 + (on(i, 1)[j] - on(i, -1)[j] - on(i, 2)[j] + v) / 16)]))([
+  // up, waist and chest across, the same deep in front, behind, on hips, spine, chest
+  [-0.18, 0.94, 0, 0.76, 0, 0.90, 0, 1, 0, 0], [-0.03, 1.06, 0, 0.80, 0, 0.92, 0, 1, 0, 0], [0.06, 1.03, 0, 0.80, 0, 0.84, 0, 0.9, 0.1, 0], [0.13, 1.01, 0, 0.79, 0, 0.79, 0, 0.7, 0.3, 0], [0.24, 1.02, 0, 0.80, 0, 0.76, 0, 0.3, 0.7, 0],
+  [0.44, 0.45, 0.55, 0.40, 0.40, 0.40, 0.40, 0, 0.85, 0.15], [0.64, 0, 0.99, 0, 0.80, 0, 0.80, 0, 0.3, 0.7], [0.80, 0, 1.09, 0, 0.78, 0, 0.80, 0, 0, 1],
+  [0.90, 0, 0.99, 0, 0.62, 0, 0.68, 0, 0, 1], [0.965, 0, 0.60, 0, 0.48, 0, 0.54, 0, 0, 1],
+]);
+/* The cloth under them is a tube with so many flat sides, so a place on it is
+   on a line between two corners. A strip laid on the round goes in and out. */
+function onSide(phi, sides, corner) {
+  const f = (((Math.PI / 2 - phi) / (Math.PI * 2)) % 1 + 1) % 1 * sides, i = Math.floor(f);
+  const a = corner(i / sides * Math.PI * 2), b = corner((i + 1) / sides * Math.PI * 2);
+  return a.map((v, k) => lerp(v, b[k], f - i));
+}
+function onTrunk(o, y, phi, k, out = 0) {
+  let i = 0;
+  while (i < TRUNK.length - 2 && k > TRUNK[i + 1][0]) i++;
+  const a = TRUNK[i], b = TRUNK[i + 1], t = Math.max(0, Math.min(1, (k - a[0]) / (b[0] - a[0]))), q = a.map((v, j) => lerp(v, b[j], t));
+  const [x, z] = onSide(phi, 14, g => { const d = Math.sin(g) >= 0 ? 3 : 5; return [Math.cos(g) * (q[1] * o.waist + q[2] * o.chest), Math.sin(g) * (q[d] * o.waist + q[d + 1] * o.chest)]; });
+  return {
+    p: [x + Math.sin(phi) * out, y.yHips + o.torso * k, z + Math.cos(phi) * out],
+    w: [['hips', q[7]], ['spine', q[8]], ['chest', q[9]]].filter(e => e[1] > 0),
+  };
+}
+/** On what hangs from the hips: `t` is how far down it, 0 to 1, and `drop` how
+    long it is. The same sums as the skirt in `buildHumanoid`, and the same
+    bones, so the two swing as one. */
+function onSkirt(o, y, phi, t, out = 0, drop = y.yHips - o.robe) {
+  const hipW = Math.max(o.waist * 1.08, o.stance + o.legR * 1.13 + 0.006), flare = (o.robe ? 1.55 : 1.18) * hipW, top = o.torso * 0.05;
+  const row = Math.min(5, Math.floor(t * 6)) / 6;
+  const at = t => {
+    const r = lerp(o.waist * 1.08, hipW, Math.min(1, t * 6)) + (flare - hipW) * Math.pow(t, 0.8);
+    return onSide(phi, 16, g => { const q = r * (o.robe ? 1 + 0.055 * t * Math.sin(7 * g + 0.7) : 1); return [Math.cos(g) * q, Math.sin(g) * q * lerp(0.84, 0.90, t)]; });
+  };
+  const [a, b] = [at(row), at(row + 1 / 6)], f = (t - row) * 6;
+  const free = Math.min(o.robe ? 0.55 : 0.97, t * (o.robe ? 1.7 : 2.4)), low = o.robe ? smooth01((t - 0.45) / 0.55) * 0.55 : 0, right = 0.5 + 0.5 * Math.max(-1, Math.min(1, Math.sin(phi) * 1.5));
+  return {
+    p: [lerp(a[0], b[0], f) + Math.sin(phi) * out, y.yHips + lerp(top, -drop, t), lerp(a[1], b[1], f) + Math.cos(phi) * out - 0.004],
+    w: [['hips', 1 - free], ['hipR', free * right * (1 - low)], ['hipL', free * (1 - right) * (1 - low)], [right > 0.5 ? 'kneeR' : 'kneeL', free * low]].filter(e => e[1] > 0),
+  };
+}
+/** A sheet of cloth: `on(u, v)` gives a place on one of those, `c(u, v)` its colour. */
+const worn = (cols, rows, on, c) => ({ w: (u, v) => on(u, v).w, grid: { cols, rows, closed: false, at: (u, v) => [...on(u, v).p, c(u, v)] } });
+
+/** What every master wears but Kilvin: a black robe to the ankle, faced down
+    the front, wide in the sleeve, with its hood lying down the back. */
+const ROBES = { over: mastersRobe, coat: 0x1e1b1c, robe: 0.10, belt: 0x1e1b1c, trim: 0x3d3838 };
+function mastersRobe(o, y) {
+  const FACE = 0x3d3838, LINING = 0x352f30, HOOD = 0x262223, parts = [];
+  for (const s of [-1, 1]) {
+    // u runs from his right to his left on either side of the opening
+    const round = (u, v) => s * lerp(0.17, 0.05, s > 0 ? u : 1 - u) * lerp(1.5, 1, v);
+    parts.push(worn(2, 10, (u, v) => onTrunk(o, y, round(u, v), lerp(0.93, 0.0, v), 0.006), () => FACE));
+    parts.push(worn(2, 12, (u, v) => onSkirt(o, y, round(u, 1), lerp(0.04, 1, v), 0.007), () => FACE));
+    // the sleeve hangs open from the elbow, and is paler inside
+    const k = s < 0 ? 'L' : 'R', x = s * o.shoulderX, te = o.upper / (o.upper + o.fore), r = o.armR;
+    const ring = ([t, wide, c]) => {
+      const b = smooth01((t - te + 0.085) / 0.17);
+      return { y: lerp(y.yShoulder, y.yHand, t), sx: x, sz: -r * (wide - 1) * 0.35, rx: r * wide * 0.86, rz: r * wide, c, w: [['shoulder' + k, 1 - b], ['elbow' + k, b]].filter(e => e[1] > 0) };
+    };
+    parts.push({ radial: 14, capTop: false, capBottom: false, rings: [[te - 0.22, 1.02, o.coat], [te - 0.08, 1.20, o.coat], [te + 0.10, 1.42, o.coat], [0.80, 1.86, o.coat], [0.88, 1.96, FACE], [0.92, 2.0, FACE], [0.91, 1.86, LINING], [0.78, 1.50, LINING], [te + 0.16, 1.02, LINING]].map(ring) });
+  }
+  // the hood: a roll round the neck that deepens behind into a fold of cloth
+  const T = o.torso, n = o.neckR, W = [['chest', 1]];
+  parts.push(along([[0.45, 0.92, 0.018], [0.95, 0.985, 0.030], [1.6, 1.01, 0.036], [2.4, 0.99, 0.042], [Math.PI, 0.975, 0.046], [-2.4, 0.99, 0.042], [-1.6, 1.01, 0.036], [-0.95, 0.985, 0.030], [-0.45, 0.92, 0.018]]
+    .map(([a, up, r]) => [Math.sin(a) * n * 1.45, y.yHips + T * up, Math.cos(a) * n * 1.45 - 0.006, r, r, HOOD, W]), 8, { across: [0, 1, 0] }));
+  parts.push(along([[0.99, 1.15, 0.6, 0.030], [0.92, 1.5, 1.35, 0.044], [0.78, 1.45, 1.4, 0.046], [0.64, 0.95, 1.36, 0.034], [0.54, 0.25, 1.32, 0.012]]
+    .map(([up, wide, back, deep]) => [0, y.yHips + T * up, -Math.max(n * back, up < 0.9 ? o.chest * 0.80 : 0) - 0.008, n * wide, deep, HOOD, W]), 12));
+  return parts;
+}
+
+/** Two rounds of glass in wire, and the arms back to his ears. */
+function spectacles(o, y) {
+  const hr = y.hr, W = [['head', 1]], WIRE = 0x4a4238, wide = o.faceWide || 1, parts = [];
+  const at = (x, h, z, r) => [x * hr * wide, y.yHead + h * hr, z * hr, r * hr, r * hr, WIRE, W];
+  for (const s of [-1, 1]) {
+    parts.push(along(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2; return at(s * 0.36 + Math.sin(a) * 0.255, -0.07 + Math.cos(a) * 0.235, 0.99 - Math.abs(s * 0.36 + Math.sin(a) * 0.255) * 0.20, 0.022); }), 5, { across: [0, 0, 1] }));
+    parts.push(along([at(s * 0.61, -0.04, 0.86, 0.020), at(s * 0.84, -0.03, 0.40, 0.020), at(s * 0.86, -0.02, -0.08, 0.020)], 5));
+  }
+  parts.push(along([at(-0.11, -0.02, 0.98, 0.022), at(0, 0.02, 1.06, 0.022), at(0.11, -0.02, 0.98, 0.022)], 5, { across: [0, 1, 0] }));
+  return parts;
+}
+
+/** Kilvin at his work: a leather apron over a shirt with the sleeves rolled,
+    and his hammer and gloves hung from the belt. */
+function forgeApron(o, y) {
+  const HIDE = 0x6a4329, WORN = 0x7d5436, BURNT = 0x3a261a, STRAP = 0x3c281b, T = o.torso, parts = [], drop = o.thigh * 1.02;
+  // scorched low down and in spots, rubbed pale where he leans on the bench
+  const hide = (u, v) => {
+    const spot = Math.sin(u * 23 + v * 9) * Math.sin(v * 17 - u * 5);
+    return new THREE.Color(HIDE).lerp(new THREE.Color(spot > 0 ? WORN : BURNT), Math.min(0.7, Math.abs(spot) * 0.5 + v * 0.12)).getHex();
+  };
+  parts.push(worn(12, 9, (u, v) => onTrunk(o, y, (1 - 2 * u) * lerp(0.62, 1.12, smooth01(v * 1.3)), lerp(0.85, 0.02, v), 0.016), (u, v) => v < 0.06 ? STRAP : hide(u, v * 0.5)));
+  parts.push(worn(14, 10, (u, v) => onSkirt(o, y, (1 - 2 * u) * 1.28, v, 0.030, drop), (u, v) => v > 0.96 || u < 0.03 || u > 0.97 ? BURNT : hide(u, 0.4 + v)));
+  // the belt that holds it to him, all the way round
+  parts.push({ w: [['hips', 0.8], ['spine', 0.2]], grid: { cols: 26, rows: 3, closed: true, at: (u, v) => {
+    const q = onTrunk(o, y, -u * Math.PI * 2, lerp(0.155, 0.055, v), v === 0 || v === 1 ? 0.012 : 0.028).p; return [...q, STRAP];
+  } } });
+  const at = (phi, k, out) => { const q = onTrunk(o, y, phi, k, out); return [...q.p, q.w]; };
+  for (const s of [-1, 1]) {
+    // braces: over the shoulders, and crossed behind
+    parts.push(along([[0.56, 0.80], [0.66, 0.87], [0.95, 0.94], [1.57, 0.985], [2.2, 0.945], [2.55, 0.84], [2.95, 0.60], [3.35, 0.36], [3.70, 0.14]].map(([phi, k]) => {
+      const [x, h, z, w] = at(s * phi, k, 0.014); return [x, h, z, 0.007, 0.021, STRAP, w];
+    }), 6, { across: [0, 1, 0.001] }));
+    // the roll of the sleeve, above the elbow
+    const te = o.upper / (o.upper + o.fore), k = s < 0 ? 'L' : 'R', w = [['shoulder' + k, 1]];
+    const roll = (t, r) => ({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: o.armR * r, rz: o.armR * r, c: 0x8d8370, w });
+    parts.push({ radial: 12, smooth: 2, capTop: false, capBottom: false, rings: [roll(te - 0.15, 1.0), roll(te - 0.14, 1.20), roll(te - 0.10, 1.25), roll(te - 0.06, 1.20), roll(te - 0.05, 0.94)] });
+  }
+  // a hammer through a loop behind one hip, head up, and gloves over the belt behind the other
+  const hung = (phi, up, out, rx, rz, c) => { const q = onTrunk(o, y, phi, 0.10, out).p; return [q[0], y.yHips + up, q[2], rx, rz, c, [['hips', 1]]]; };
+  parts.push(along([hung(2.0, 0.16, 0.036, 0.014, 0.014, 0x7b5a34), hung(2.0, -0.04, 0.036, 0.014, 0.015, 0x7b5a34), hung(2.0, -0.24, 0.046, 0.017, 0.018, 0x6a4c2c)], 8));
+  const [hx, hy, hz] = hung(2.0, 0.17, 0.036);
+  parts.push({ w: [['hips', 1]], c: 0x63666c, shape: new THREE.BoxGeometry(0.15, 0.062, 0.058), at: new THREE.Matrix4().makeRotationY(2.0).setPosition(hx, hy, hz) });
+  for (const [phi, d] of [[-1.85, 0], [-2.2, 0.03]]) parts.push(along([[0.10, 0.026, 0.8], [0.03, 0.044, 1], [-0.09 - d, 0.046, 0.95], [-0.18 - d, 0.050, 0.6]].map(([up, out, w]) => hung(phi, up, out, 0.022 * w, 0.044 * w, 0x8a6a44)), 8));
+  return parts;
+}
+
+/* The people the book puts at the University. J: every master is in his robes
+   but Kilvin, who is dressed for the forge. One of them wears no shoes. */
 const SCHOLARS = {
   simmon: { coat: 0x55708a, height: 1.63, waist: 0.150, skirt: 0.40, skinTone: 0xeabb96, eyeIris: 0x5a7fa0, hair: 0xb08a4e, browColor: 0x94713e, pants: 0x4a3f38, cuff: 0xc9bfa4 },
   wilem: { coat: 0x40464e, height: 1.66, waist: 0.186, chest: 0.206, shoulderX: 0.200, armR: 0.068, skirt: 0.34, skinTone: 0xb47a52, eyeIris: 0x2e2620, hair: 0x1e1814, browColor: 0x1e1814, pants: 0x33363e, cuff: 0x8a8272 },
-  kilvin: { ...TALL, coat: 0x23222a, hipY: 0.95, torso: 0.68, neckLen: 0.20, headR: 0.154, waist: 0.206, chest: 0.258, neckR: 0.084, shoulderX: 0.250, upper: 0.33, fore: 0.31, armR: 0.090, stance: 0.114, thigh: 0.49, shin: 0.42, legR: 0.114,
-    height: 2.06, skirt: 0.52, skinTone: 0xa87048, eyeIris: 0x2e2620, hair: 0x3a322c, beard: 0x4a4038, beardLong: true, browColor: 0x2e2620, sleeve: 0xa87048, cuff: 0x23222a, pants: 0x2c2a2e },
-  elodin: { coat: 0x5c6a54, height: 1.68, waist: 0.146, skirt: 0.30, skinTone: 0xe0ae88, eyeIris: 0x4c7a4a, hair: 0x33241a, browColor: 0x33241a, sleeve: 0xe4dcc6, cuff: 0xe4dcc6, pants: 0x6a5f4c, boot: 0xe0ae88 },
+  kilvin: { ...TALL, over: forgeApron, coat: 0x756b59, hipY: 0.95, torso: 0.68, neckLen: 0.20, headR: 0.154, waist: 0.206, chest: 0.258, neckR: 0.084, shoulderX: 0.250, upper: 0.33, fore: 0.31, armR: 0.090, stance: 0.114, thigh: 0.49, shin: 0.42, legR: 0.114,
+    height: 2.06, skinTone: 0xa87048, eyeIris: 0x2e2620, hair: 0x1c1815, beard: 0x1f1b18, beardLong: true, browColor: 0x1c1815, sleeve: 0xa87048, cuff: 0xa87048, pants: 0x35302c, belt: 0x3c281b, boot: 0x241a14, trim: 0x8d8370, aged: 0.5 },
+  // younger than the rest by a dozen years, brown from being out of doors, and nothing else to remark on
+  elodin: { ...ROBES, height: 1.68, waist: 0.152, skinTone: 0xcf9a72, eyeIris: 0x4c7a4a, hair: 0x33241a, browColor: 0x33241a, sleeve: 0xe4dcc6, cuff: 0xe4dcc6, boot: 0xcf9a72 },
+  // not much past forty, whatever his face is doing
+  herma: { ...ROBES, aged: 0.5, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.166, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x5a4a3c, browColor: 0x4c3e32 },
+  // over six and a half feet, pale, and long in the face and the hands
+  lorren: { ...ROBES, aged: 0.6, hipY: 1.00, torso: 0.64, neckLen: 0.205, headR: 0.142, waist: 0.158, chest: 0.186, neckR: 0.056, shoulderX: 0.190, upper: 0.34, fore: 0.335, armR: 0.060, stance: 0.094, thigh: 0.52, shin: 0.43, legR: 0.090,
+    height: 2.04, faceWide: 0.90, faceLong: 1.10, skinTone: 0xeccfb8, eyeIris: 0x6a7278, hair: 0x2a2624, hairStyle: 'falling', browColor: 0x2a2624 },
+  hemme: { ...ROBES, aged: 0.6, height: 1.78, hipY: 0.86, torso: 0.56, thigh: 0.43, shin: 0.39, waist: 0.208, chest: 0.206, neckR: 0.072, shoulderX: 0.200, armR: 0.068, faceWide: 1.13, skinTone: 0xe6a68c, eyeIris: 0x5a6a78, hair: 0x7a5c3c, browColor: 0x64492e },
+  // spectacles, white eyebrows, and a round kind face
+  arwyl: { ...ROBES, aged: 1, over: (o, y) => [...mastersRobe(o, y), ...spectacles(o, y)], height: 1.60, hipY: 0.78, torso: 0.49, thigh: 0.39, shin: 0.35, waist: 0.176, faceWide: 1.10, faceLong: 0.97, skinTone: 0xe4b496, eyeIris: 0x5a7a8c, hair: 0xe6e2d8, browColor: 0xf0ece2 },
+  // all knuckle and bone, and his hands every colour there is
+  mandrag: { ...ROBES, aged: 0.9, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.140, chest: 0.166, neckR: 0.050, shoulderX: 0.172, armR: 0.054, faceWide: 0.93, skinTone: 0xdfb292, eyeIris: 0x4a5a34, hair: 0x8f8a80, browColor: 0x7c776e,
+    stains: [0xc08a6a, 0x4a6a9a, 0x5a8a5a, 0xa8863a, 0x7a4a7a, 0x3a5a5a, 0xa04a3a, 0xc8a03a, 0x4a4a6a] },
+  brandeur: { ...ROBES, aged: 0.7, height: 1.66, waist: 0.220, chest: 0.204, neckR: 0.068, shoulderX: 0.196, armR: 0.066, faceWide: 1.07, skinTone: 0xe2b090, eyeIris: 0x3a2d22, hair: 0x6e5a46, hairStyle: 'balding', browColor: 0x5e4c3a },
+  // the wicked magician out of a bad play, to look at
+  dal: { ...ROBES, stern: 1, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, hairStyle: 'falling', hairFall: -1.75, slick: true, goatee: 0x151213, browColor: 0x151213 },
   mola: { coat: 0x6e7480, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xe6b890, eyeIris: 0x4a6a5a, hair: 0xc8a868, hairStyle: 'long', browColor: 0xa88a50, pants: 0x3a3a42, cuff: 0xe4e0d4 },
   manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
   fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
 };
 export function makeScholar(who) {
-  const { coat, ...of } = SCHOLARS[who];
-  return enemyBody(coat, { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of });
+  const { over, ...of } = SCHOLARS[who], o = { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of };
+  if (over) o.extra = y => over(o, y);
+  return enemyBody(o.coat, o);
 }
 
 /** Haven's men: big, clean and dressed alike, with keys. 0 has the door, the
