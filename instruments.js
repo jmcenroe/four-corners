@@ -165,7 +165,7 @@ const _at = V(), _to = V(), _way = V(), _pole = V();
 
 /** Stand a thing up on its own two directions: which way its length goes,
     and which way its face does. */
-function lay(k, at, length, face) {
+export function lay(k, at, length, face) {
   _y.copy(length).normalize(); _z.copy(face).addScaledVector(_y, -face.dot(_y)).normalize(); _x.crossVectors(_y, _z);
   k.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); k.position.copy(at);
 }
@@ -175,7 +175,7 @@ const on = (k, x, y, z) => _to.set(x, y, z).applyQuaternion(k.quaternion).add(k.
 /** Close a hand on something at `at`. `shaft` is the way that runs through
     the fist and `fingers` the way the fingers set off round it. The wrist
     goes wherever that puts it, so the thing is in the hand and not near it. */
-function grip(u, side, at, shaft, fingers, pole) {
+export function grip(u, side, at, shaft, fingers, pole) {
   const palm = u.palm || (u.palm = palmOf(0.062, 1)), arm = u['arm' + side], elbow = u['elbow' + side], hand = u['hand' + side];
   _z.copy(shaft).normalize(); _y.copy(fingers).addScaledVector(_z, -fingers.dot(_z)).normalize().negate(); _x.crossVectors(_y, _z);
   _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));

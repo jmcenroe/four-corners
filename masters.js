@@ -91,7 +91,7 @@ export const MASTERS = [
       'You have both your eyebrows. Good. That is the beginning of the craft.',
       'I am eleven years at a lamp that will not go out. The first ten were for learning what does not work.',
       'Do not bring me clever. Bring me a thing that is sound, and then we will see if it is clever.',
-      'There is one drench in the yard and one by my office. Know where they are before you know anything else.',
+      'There is a drench by the hoods, one by the forge, one in the middle and one by my office. Know where they are before you know anything else.',
     ],
   },
   {

@@ -100,6 +100,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
 | `inns.js` | what is in each of the twelve inns round the University that are not Anker's |
+| `fishery.js` | the inside of the Fishery: benches, forges, kilns, drenches, fifty lamps, the stair and walkways |
+| `artificers.js` | who works in the Fishery, at what, and when; their lines, and everything in there that can be tried or read |
 | `indoors.js` | going in and out, who is in there, what is on, the bar, playing for the pipes |
 | `instruments.js` | the fiddle, lute and flute, and how a body holds each |
 | `fire.js` | the fires in hearths and camps: flames, burnt logs, coals, sparks, smoke |

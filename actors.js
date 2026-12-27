@@ -854,6 +854,7 @@ function forgeApron(o, y) {
     const roll = (t, r) => ({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: o.armR * r, rz: o.armR * r, c: 0x8d8370, w });
     parts.push({ radial: 12, smooth: 2, capTop: false, capBottom: false, rings: [roll(te - 0.15, 1.0), roll(te - 0.14, 1.20), roll(te - 0.10, 1.25), roll(te - 0.06, 1.20), roll(te - 0.05, 0.94)] });
   }
+  if (o.belted === false) return parts;
   // a hammer through a loop behind one hip, head up, and gloves over the belt behind the other
   const hung = (phi, up, out, rx, rz, c) => { const q = onTrunk(o, y, phi, 0.10, out).p; return [q[0], y.yHips + up, q[2], rx, rz, c, [['hips', 1]]]; };
   parts.push(along([hung(2.0, 0.16, 0.036, 0.014, 0.014, 0x7b5a34), hung(2.0, -0.04, 0.036, 0.014, 0.015, 0x7b5a34), hung(2.0, -0.24, 0.046, 0.017, 0.018, 0x6a4c2c)], 8));
@@ -861,6 +862,25 @@ function forgeApron(o, y) {
   parts.push({ w: [['hips', 1]], c: 0x63666c, shape: new THREE.BoxGeometry(0.15, 0.062, 0.058), at: new THREE.Matrix4().makeRotationY(2.0).setPosition(hx, hy, hz) });
   for (const [phi, d] of [[-1.85, 0], [-2.2, 0.03]]) parts.push(along([[0.10, 0.026, 0.8], [0.03, 0.044, 1], [-0.09 - d, 0.046, 0.95], [-0.18 - d, 0.050, 0.6]].map(([up, out, w]) => hung(phi, up, out, 0.022 * w, 0.044 * w, 0x8a6a44)), 8));
   return parts;
+}
+
+/** A patch on the left eye and its strap, a web of scars down that side of the
+    face, and the strips over the ear where nothing grows any more. */
+function burntSide(o, y) {
+  const hr = y.hr, W = [['head', 1]], HIDE = 0x241c18, SCAR = 0xe0a890, parts = [];
+  const at = (x, h, z, rx, rz, c) => [x * hr, y.yHead + h * hr, z * hr, rx * hr, rz * hr, c, W];
+  parts.push(along([at(0.37, 0.27, 0.90, 0.03, 0.01, HIDE), at(0.37, 0.19, 0.96, 0.22, 0.05, HIDE), at(0.37, 0.02, 1.00, 0.29, 0.07, HIDE), at(0.37, -0.15, 0.985, 0.23, 0.05, HIDE), at(0.37, -0.25, 0.95, 0.04, 0.01, HIDE)], 12, { across: [1, 0, 0] }));
+  for (const way of [[[0.52, 0.12, 0.90], [0.74, 0.18, 0.64], [0.88, 0.22, 0.30]], [[0.24, 0.17, 1.00], [-0.10, 0.36, 0.99], [-0.45, 0.50, 0.82], [-0.70, 0.58, 0.52]]]) parts.push(along(way.map(([x, h, z]) => at(x, h, z, 0.022, 0.045, HIDE)), 5, { across: [0, 1, 0] }));
+  // each one a line of [round from the front, up], in radians and heads
+  for (const line of [[[0.42, -0.36], [0.62, -0.50], [0.78, -0.72]], [[0.66, -0.26], [0.80, -0.44], [1.02, -0.52]], [[0.62, -0.50], [0.86, -0.44]], [[0.74, 0.06], [0.95, -0.10], [1.10, -0.32]], [[0.50, 0.36], [0.72, 0.22], [0.96, 0.24]], [[0.40, -0.60], [0.58, -0.76]]])
+    parts.push(along(line.map(([a, h]) => { const k = Math.sqrt(Math.max(0.1, 1 - h * h * 0.62)) * 0.955; return at(Math.sin(a) * k * 0.93, h, Math.cos(a) * k, 0.024, 0.024, SCAR); }), 5));
+  for (const a of [1.18, 1.62, 2.06]) parts.push(along([0.20, 0.42, 0.64, 0.84].map(h => { const k = Math.sqrt(1 - h * h * 0.80) * 1.055; return at(Math.sin(a) * k * 0.98, h, Math.cos(a) * k, 0.06, 0.035, 0xc88e72); }), 6));
+  return parts;
+}
+/** Long hair tied behind for work, so that none of it gets into anything. */
+function tail(o, y) {
+  const hr = y.hr, H = o.hair, W = [['head', 1]], N = [['head', 0.35], ['chest', 0.65]];
+  return [along([[0.20, 0.98, 0.20], [0.10, 1.22, 0.19], [-0.25, 1.36, 0.24], [-0.85, 1.32, 0.27], [-1.5, 1.22, 0.23], [-2.1, 1.16, 0.13], [-2.35, 1.14, 0.03]].map(([h, z, r], i) => [0, y.yHead + h * hr, -z * hr, r * hr, r * hr * 0.72, i === 1 ? 0x6a2f3c : H, i < 3 ? W : N]), 10, { across: [1, 0, 0] })];
 }
 
 /* The people the book puts at the University. J: every master is in his robes
@@ -889,7 +909,21 @@ const SCHOLARS = {
   mola: { coat: 0x6e7480, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xe6b890, eyeIris: 0x4a6a5a, hair: 0xc8a868, hairStyle: 'long', browColor: 0xa88a50, pants: 0x3a3a42, cuff: 0xe4e0d4 },
   manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
   fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
+  // the same woman at her table in the Fishery: a thin linen shirt cuffed at the elbow, and light trousers
+  felaAtWork: { over: tail, coat: 0xe2d9c6, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 0.16, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, browColor: 0x241812, pants: 0xa8987c, sleeve: 0xd8a27c, cuff: 0xd8a27c, belt: 0x4a3626 },
+  // Kilvin's second, and a warning to everybody
+  cammar: { ...TALL, over: (o, y) => [...forgeApron(o, y), ...burntSide(o, y)], belted: false, coat: 0x5a5f58, height: 1.92, waist: 0.172, chest: 0.216, neckR: 0.070, shoulderX: 0.212, armR: 0.074, skinTone: 0xd29a76, eyeIris: 0x3a2d22, hair: 0x1a1614, beard: 0x1c1816, browColor: 0x1a1614, sleeve: 0xd29a76, cuff: 0xd29a76, pants: 0x35302c, belt: 0x3c281b, trim: 0x74796f, aged: 0.4 },
+  jaxim: { over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
 };
+/** Anybody else in the Fishery: shirt sleeves and a leather apron. */
+export function makeArtificer(kind = 0) {
+  const o = { ...FOLK_FRAME, over: forgeApron, belted: false, height: 1.56 + (kind * 7 % 5) * 0.045, waist: [0.150, 0.162, 0.144, 0.170][kind % 4], belt: 0x3c281b, boot: 0x2c211a, trim: 0xb8ac94, pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3],
+    hair: HAIRS[(kind * 3 + 1) % 5], hairStyle: kind % 4 === 2 ? 'long' : 'short', beard: kind % 5 === 3 ? HAIRS[(kind * 3 + 1) % 5] : 0, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
+    skinTone: [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5] };
+  o.sleeve = o.cuff = o.skinTone;
+  o.extra = y => forgeApron(o, y);
+  return enemyBody([0xb0a284, 0x7a8a8c, 0x9a7a5c, 0x6a7a62, 0xc0b498, 0x86708a, 0x8c6a58][kind % 7], o);
+}
 export function makeScholar(who) {
   const { over, ...of } = SCHOLARS[who], o = { ...FOLK_FRAME, hairStyle: 'short', belt: 0x2a2018, boot: 0x2c211a, trim: 0xd0c6ae, ...of };
   if (over) o.extra = y => over(o, y);

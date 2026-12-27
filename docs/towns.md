@@ -115,6 +115,10 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   Archives' porch. Plants and grass read it, so move it there and nowhere else.
 - **A tavern in a town takes a house that was there** (`tavern` in `town.js`),
   the nearest to where it is wanted whose door is clear, and rolls no dice.
+- **`gate` on a `house` is a hole wide enough for a cart**, with two leaves
+  standing open and a view of what is inside. It lists the venue by itself. The
+  leaves' collision is the pair of `block`s in the plan beside it. It takes no
+  dice, so no house after it changes. The Fishery has the only one.
 - **An open door is a place you can go into, and a shut one is not.** J's word, for
   every building there is but one: the Archives' stone doors are shut until he
   opens them and close behind him, his word again (`entry` in `props.js`).

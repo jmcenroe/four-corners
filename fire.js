@@ -292,23 +292,24 @@ function heap() {
 }
 
 /** A fire laid and lit. `where` is 'hearth', logs across a pair of irons
-    with the wall behind it, or 'camp', logs leant together in the open.
+    with the wall behind it, 'camp', logs leant together in the open, or
+    'forge', a deep bed of coals with hardly a flame.
     `wide` is how far it goes from side to side. What burns is
     `userData.lit`: hide that, and there is a dead fire left. */
 export function makeFire(where = 'hearth', wide = 1, seed = 1) {
-  const g = new THREE.Group(), rnd = dice(seed + 3), M = materials(where), camp = where === 'camp', h = heap(), W = wide / 2;
+  const g = new THREE.Group(), rnd = dice(seed + 3), M = materials(where === 'forge' ? 'hearth' : where), camp = where === 'camp', bed = where === 'forge', h = heap(), W = wide / 2;
   const jit = k => (rnd() - 0.5) * 2 * k;
-  h.ash(W * 1.15, camp ? W * 1.15 : 0.30, 0.07, rnd, camp ? 0.24 : 0.03);        // out of doors its edge goes down into the slope
-  for (let i = 0; i < 46; i++) {
+  h.ash(W * 1.15, camp ? W * 1.15 : bed ? 0.52 : 0.30, bed ? 0.10 : 0.07, rnd, camp ? 0.24 : 0.03);        // out of doors its edge goes down into the slope
+  for (let i = 0; i < (bed ? 120 : 46); i++) {
     const a = rnd() * TAU, r = Math.sqrt(rnd());
-    h.coal(Math.cos(a) * r * W * 0.86, 0.06 + rnd() * 0.05 * (1 - r) + 0.01, Math.sin(a) * r * (camp ? W * 0.86 : 0.21), 0.026 + rnd() * 0.032, rnd, 1.15 - r * 0.75);
+    h.coal(Math.cos(a) * r * W * 0.86, 0.06 + (bed ? 0.06 * (1 - r) : 0) + rnd() * 0.05 * (1 - r) + 0.01, Math.sin(a) * r * (camp ? W * 0.86 : bed ? 0.42 : 0.21), 0.026 + rnd() * 0.032, rnd, 1.15 - r * 0.75);
   }
   if (camp) {
     for (let i = 0; i < 6; i++) {
       const a = (i + jit(0.22)) / 6 * TAU, s = Math.sin(a), c = Math.cos(a), k = W * (0.98 + rnd() * 0.2);
       h.log([s * k, 0.05, c * k], [-s * 0.10 + jit(0.05), 0.42 + rnd() * 0.16, -c * 0.10 + jit(0.05)], 0.065 + rnd() * 0.025, rnd, 1);
     }
-  } else {
+  } else if (!bed) {
     h.log([-W * 0.98, 0.21, -0.13 + jit(0.02)], [W * 0.94, 0.20, -0.11], 0.095, rnd, 1);
     h.log([-W * 0.90, 0.19, 0.13], [W * 1.0, 0.21, 0.11 + jit(0.02)], 0.080, rnd, 1);
     h.log([-W * 0.74, 0.33, 0.07], [W * 0.70, 0.37, -0.09], 0.078, rnd, 0.95);
@@ -324,7 +325,7 @@ export function makeFire(where = 'hearth', wide = 1, seed = 1) {
   add(new THREE.Mesh(burnt, M.coal), 2);
   /* A low broad sheet at the back, tongues among the logs, and small ones
      that lick round the front. [x, z, half width, height, own number, pace] */
-  const licks = [], tall = camp ? 1.5 : 1.12;
+  const licks = [], tall = camp ? 1.5 : bed ? 0.62 : 1.12;
   for (const [x, z, w, y] of camp
     ? [[0, 0, 0.62, 0.62], [0.02, -0.04, 0.34, 1], [-0.16, 0.08, 0.26, 0.76], [0.17, 0.05, 0.25, 0.70], [0.02, 0.18, 0.22, 0.55], [-0.04, -0.2, 0.24, 0.62]]
     : [[0, -0.17, 0.80, 0.56], [0.04, -0.14, 0.36, 1], [-0.30, -0.10, 0.27, 0.80], [0.34, -0.12, 0.25, 0.72], [-0.12, 0.01, 0.25, 0.74], [0.17, 0.03, 0.22, 0.62], [-0.45, 0.02, 0.16, 0.42], [0.43, 0.0, 0.15, 0.40], [-0.02, 0.22, 0.16, 0.34]])

@@ -175,6 +175,24 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     fn(-side * w / 2, h / 2 + 0.07, 0);
     m.as('fine', () => { for (const f of [0.18, 0.78]) m.box(-side * w * 0.46, h * f + 0.06, 0, w * 0.8, 0.07, 0.11, L.IRON, IRON); m.box(-side * w * 0.86, h * 0.48, 0, 0.06, 0.14, 0.2, L.IRON, 0x8a7a50); });
   });
+  /* A pair of doors a cart can go through, both standing open. */
+  const gateway = ({ x, w, h, deep }, tint) => {
+    // a workshop, as much of it as can be seen from the street: a forge at the back, a bench, and lamps on chains
+    m.at(x, 0, -deep, 0, () => {
+      const W = w / 2 + 1.0, D = -4.6, T = h + 0.7, F = 0.135, dim = { glow: -0.10 };
+      m.quad([-W, F, 0], [W, F, 0], [W, F, D], [-W, F, D], L.FLAG, 0xa8957c, { glow: -0.16 });
+      m.quad([-W, F, D], [W, F, D], [W, T, D], [-W, T, D], L.RUBBLE, 0xb09a7c, { glow: -0.20, sh: [1, 1, 0.6, 0.6] });
+      m.quad([-W, F, 0], [-W, F, D], [-W, T, D], [-W, T, 0], L.RUBBLE, 0x8c7a64, dim); m.quad([W, F, D], [W, F, 0], [W, T, 0], [W, T, D], L.RUBBLE, 0x8c7a64, dim);
+      m.quad([-W, T, D], [W, T, D], [W, T, 0], [-W, T, 0], L.PLANK, 0x4a3828, { sh: 0.7 });
+      m.box(0.9, 0.75, D + 0.6, 1.8, 1.24, 1.2, L.BRICK, 0x94604e, { skip: 'bd', glow: -0.12 }); m.box(0.9, 2.9, D + 0.55, 1.9, 1.1, 1.1, L.IRON, 0x5a5c62, { skip: 'b', taper: 0.45 }); m.box(0.9, 3.9, D + 0.3, 0.6, 1.2, 0.6, L.BRICK, 0x94604e, { skip: 'bud' });
+      m.quad([0.15, 1.38, D + 0.1], [1.65, 1.38, D + 0.1], [1.65, 2.3, D + 0.1], [0.15, 2.3, D + 0.1], L.EARTH, 0xff7a30, { glow: -1.4, sh: [1.3, 1.3, 0.4, 0.4] }); m.quad([0.15, 1.38, D + 1.1], [1.65, 1.38, D + 1.1], [1.65, 1.38, D + 0.1], [0.15, 1.38, D + 0.1], L.EARTH, 0xffa050, { glow: -2.6 });
+      m.as('trim', () => {
+        m.box(-1.3, 0.96, D + 1.3, 1.9, 0.12, 0.9, L.PLANK, 0x8a6a4c, { glow: -0.12 }); for (const q of [-1, 1]) m.box(-1.3 + q * 0.8, 0.5, D + 1.3, 0.14, 0.8, 0.7, L.BEAM, DARK_OAK, { skip: 'ud' });
+        for (const [a, b, r] of [[-1.5, 2.9, 0.12], [-0.3, 3.2, 0.09], [1.9, 3.05, 0.11]]) { m.turned(a, b, D + 1.9, [[0.02, -r], [r * 0.8, -r * 0.6], [r, 0], [r * 0.8, r * 0.6], [0.02, r]], 9, L.PLASTER, 0xffe0a0, { glow: -1.8 }); m.box(a, (b + T) / 2, D + 1.9, 0.02, T - b, 0.02, L.IRON, IRON, { skip: 'ud' }); }
+      });
+    });
+    for (const e of [-1, 1]) swung(x + e * w / 2, e, w / 2, h, (a, b, c) => { m.box(a, b, c, w / 2 - 0.06, h - 0.18, 0.09, L.PLANK, tint); m.as('trim', () => { for (const q of [-1, 1]) m.box(a, b + q * h * 0.32, c, w / 2 - 0.1, 0.16, 0.14, L.BEAM, DARK_OAK); }); });
+  };
   const SILL = 0.15;                      // sills, shutters and doorsteps stand proud of a wall
 
   /* Is this plot free? `way` is a second road through the town, a ray from
@@ -533,7 +551,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
           const holes = [];
           if (what === 'front' && first && !o.shop) {
             const dw = S.quoin ? 1.15 : 1.02, arch = S.arch && some(0.75);
-            holes.push({ x: dx, y: 0, w: dw, h: arch ? 1.95 : 2.05, deep: 0.2, door: true, arch });
+            holes.push(o.gate ? { x: dx, y: 0, w: o.gate.w, h: o.gate.h, deep: 0.3, gate: true } : { x: dx, y: 0, w: dw, h: arch ? 1.95 : 2.05, deep: 0.2, door: true, arch });
           }
           if (what !== 'wall') {
             const pane = S.glaze || 1, ww = (S.quoin ? 0.95 : 0.86) * pane, wh = (S.stone ? 1.75 : S.quoin ? 1.3 : 1.05) * pane, arch = S.arch && (S.stone ? f === 1 : some(0.15));
@@ -552,7 +570,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
           if (framed && what !== 'wall') framing(S, len, h, holes, S.frame === 'full');
           for (const q of holes) {
             if (q.dark) m.quad([q.x - q.w / 2, q.y, -0.5], [q.x + q.w / 2, q.y, -0.5], [q.x + q.w / 2, q.y + q.h, -0.5], [q.x - q.w / 2, q.y + q.h, -0.5], L.PLANK, 0x4a3826, { glow: 0, sh: 0.5 });
-            else if (q.door) door = doorAt(S, q, tone); else windowAt(S, q, tone);
+            else if (q.door) door = doorAt(S, q, tone); else if (q.gate) gateway(q, o.gate.tint); else windowAt(S, q, tone);
           }
           if (what !== 'wall' && (S.stone || (S.quoin && lay !== L.ASHLAR))) quoins(len, h, 0, S.quoin);
           if (what === 'front' && first && !o.shop && !framed && o.ivy) ivy(len, eave * span(0.5, 0.95));
@@ -623,7 +641,8 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       if (o.extra) o.extra({ S, eave, top, wall, tint, dx });
     });
     block(x, z, w / 2 + SILL, d / 2 + SILL, face, lo - 1, floor + eave + (top - eave) * 0.5);
-    if (!o.shop) homes.push({ x, z, face, floor, dx, w, front: d / 2, jet, up: fh[0], eave, door });
+    if (o.gate) venues.push({ x: x + dx * c + (d / 2 + 0.3) * si, z: z - dx * si + (d / 2 + 0.3) * c, yaw: face, wide: o.gate.w / 2, kind: o.gate.kind, name: o.gate.name });
+    if (!o.shop && !o.gate) homes.push({ x, z, face, floor, dx, w, front: d / 2, jet, up: fh[0], eave, door });
     return { x, z, floor, eave, top, dx };
   };
 

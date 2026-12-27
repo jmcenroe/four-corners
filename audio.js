@@ -901,6 +901,15 @@ export class Score {
         this._voice(2610, t, 0.3, { type: 'square', vol: 0.035 * v, attack: 0.001, release: 0.28 });
         this._noiseHit(t, 0.12, { vol: 0.14 * v, hp: 2600 });
         break;
+      case 'anvil':              // hot iron on an anvil: a thud, and the ring of it after
+        this._voice(1180, t, 0.5, { type: 'sine', vol: 0.05 * v, attack: 0.001, release: 0.48 });
+        this._voice(3130, t, 0.3, { type: 'sine', vol: 0.02 * v, attack: 0.001, release: 0.28 });
+        this._noiseHit(t, 0.07, { vol: 0.10 * v, hp: 500, lp: 4200 });
+        break;
+      case 'chisel':             // a mallet on a chisel on stone
+        this._noiseHit(t, 0.025, { vol: 0.09 * v, hp: 1100, lp: 5200 });
+        this._voice(2300 + Math.random() * 500, t, 0.05, { type: 'triangle', vol: 0.014 * v, attack: 0.001, release: 0.045 });
+        break;
       case 'parry':
         this._voice(1320, t, 0.5, { type: 'sine', vol: 0.12 * v, attack: 0.001, release: 0.48 });
         this._voice(1980, t, 0.42, { type: 'sine', vol: 0.08 * v, attack: 0.001, release: 0.4 });
