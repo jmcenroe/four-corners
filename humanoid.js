@@ -212,16 +212,19 @@ function humanHead(cfg, C, at) {
   /* Hair: the skull again, lifted off it wherever hair grows and tucked
      under the skin wherever it does not, so the hairline is a clean cut. */
   if (cfg.hair && cfg.hairStyle !== 'bald') {
-    const falls = cfg.hairStyle === 'falling', long = falls || cfg.hairStyle === 'long', thin = cfg.hairStyle === 'balding', H = cfg.hair, dark = shade(H, 0.68), pale = shade(H, 1.18);
-    grid(fine ? 40 : 24, fine ? 22 : 13, true, (u, v) => {
+    const falls = cfg.hairStyle === 'falling', long = falls || cfg.hairStyle === 'long', thin = cfg.hairStyle === 'balding', H = cfg.hair, slick = !!cfg.slick, dark = shade(H, 0.68), pale = shade(H, slick ? 1.9 : 1.18);
+    grid(fine ? 40 : slick ? 36 : 24, fine ? 22 : slick ? 18 : 13, true, (u, v) => {
       const phi = colPhi(u), a = Math.abs(phi), y = lerp(TOP, -1.0, v * v * 0.35 + v * 0.65);
       // over the brow, back round the ear, and down to the nape
-      const edge = lerp(lerp(0.50 + 0.10 * Math.cos(phi * 2 + 0.8), 0.10, step01(0.55, 1.15, a)), (long ? -0.92 : -0.62) + 0.06 * Math.sin(phi * 11), step01(1.25, 1.75, a));
+      // combed back, it starts higher, comes to a peak in the middle and is bare at the temples
+      const front = slick ? lerp(0.58, 0.84, step01(0, 0.42, a)) : 0.50 + 0.10 * Math.cos(phi * 2 + 0.8);
+      const edge = lerp(lerp(front, slick ? 0.16 : 0.10, step01(slick ? 0.70 : 0.55, slick ? 1.25 : 1.15, a)), (long ? -0.92 : -0.62) + 0.06 * Math.sin(phi * 11), step01(1.25, 1.75, a));
       const on = step01(edge - 0.06, edge + 0.10, y) * (thin ? 1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi)) : 1);
-      const strand = Math.sin(phi * 9 + y * 3.2) * 0.5 + Math.sin(phi * 17 - y * 5) * 0.3;
-      const body = (0.13 + 0.07 * step01(0.2, 1.0, y) + (long ? 0.06 * step01(0.4, -0.6, y) : 0)) * (cfg.hairBody || 1);
+      const across = Math.sin(phi) * skullAt(y, 1);        // the comb goes from front to back, so a strand is a line this far to one side
+      const strand = slick ? (Math.sin(across * 26) * 0.55 + Math.sin(across * 47 + 1) * 0.3) * step01(-0.5, 0.3, y) : Math.sin(phi * 9 + y * 3.2) * 0.5 + Math.sin(phi * 17 - y * 5) * 0.3;
+      const body = (slick ? 0.075 + 0.05 * step01(0.3, -0.6, Math.cos(phi)) : 0.13 + 0.07 * step01(0.2, 1.0, y) + (long ? 0.06 * step01(0.4, -0.6, y) : 0)) * (cfg.hairBody || 1);
       const c = new THREE.Color(H).lerp(new THREE.Color(strand > 0 ? pale : dark), Math.min(1, Math.abs(strand) * 1.05 + (1 - step01(edge, edge + 0.5, y)) * 0.25)).getHex();
-      return [...onSkull(phi, Math.max(y, CHIN + 0.02), lerp(-0.10, body + strand * 0.050, on)), c];
+      return [...onSkull(phi, Math.max(y, CHIN + 0.02), lerp(-0.10, body + strand * (slick ? 0.016 : 0.050), on)), c];
     });
     /* Straight, and down past the shoulders: a sheet from behind the ears that
        goes with the head at the top and lies on the back at the bottom, over
@@ -232,15 +235,15 @@ function humanHead(cfg, C, at) {
         w: (u, v) => { const on = step01(-0.75, -1.65, down(v)); return [['head', 1 - on], ['chest', on]].filter(e => e[1] > 0); },
         grid: { cols: 22, rows: 11, closed: false, at: (u, v) => {
           const e = Math.abs(u - 0.5) * 2, y = down(v), low = step01(-0.6, -1.7, y), strand = Math.sin((u - 0.5) * side * 41 + v * 1.5) * 0.6 + Math.sin((u - 0.5) * side * 23 - v) * 0.4;
-          const a = Math.PI - side * (u - 0.5) * 2 * lerp(1.72, 1.20, low), tuck = 1 - 0.16 * step01(0.80, 1, e), r = tuck * (1 + 0.022 * strand) * (side > 0 ? 1 : 0.98);
-          return [...put([Math.sin(a) * lerp(0.97, 1.06, low) * r, y - v * v * (0.10 * strand - 0.12 * (1 - e)), Math.cos(a) * lerp(1.10, 1.62, low) * r - 0.05]),
+          const a = Math.PI - side * (u - 0.5) * 2 * lerp(slick ? 1.36 : 1.72, slick ? 0.90 : 1.20, low), tuck = 1 - 0.16 * step01(0.80, 1, e), r = tuck * (1 + 0.022 * strand) * (side > 0 ? 1 : 0.98);
+          return [...put([Math.sin(a) * lerp(slick ? 0.93 : 0.97, slick ? 0.92 : 1.06, low) * r, y - v * v * (0.10 * strand - 0.12 * (1 - e)), Math.cos(a) * lerp(slick ? 1.06 : 1.10, slick ? 1.52 : 1.62, low) * r - 0.05]),
             side < 0 ? dark : new THREE.Color(H).lerp(new THREE.Color(strand > 0 ? pale : dark), Math.min(1, Math.abs(strand))).getHex()];
         } },
       });
     }
     // locks: over the brow, and at the nape. They are what keeps hair from looking like a cap
     const locks = [];        // [from round, from up, to round, to up, width, lift]
-    const brow = thin || cfg.aged ? 0 : fine ? 7 : 3, nape = long && !falls ? (fine ? 9 : 5) : 0;
+    const brow = thin || slick || cfg.aged ? 0 : fine ? 7 : 3, nape = long && !falls ? (fine ? 9 : 5) : 0;
     for (let i = 0; i < brow; i++) {
       const t = i / (brow - 1), j = Math.sin(i * 5.3 + 1);
       locks.push([lerp(-0.75, 0.62, t), 0.62 + j * 0.05, lerp(-0.62, 1.02, t) + j * 0.05, lerp(0.20, 0.06, t) + j * 0.10, fine ? 0.10 : 0.17, 0.13]);
@@ -319,6 +322,7 @@ function humanHead(cfg, C, at) {
      robe: reaches the ground and hides the legs; a number stops it that far up
      sleeve, cuff, hair, hairStyle ('short' | 'long' | 'falling' | 'balding' | 'bald'), beard, goatee
      faceWide, faceLong: a round face or a long one, 1 being neither
+     slick: hair combed straight back off the forehead and behind the ears
      hairFall: how far down the falling kind comes, in heads from the middle of his
      aged: 0 to 1, lines in the face, and hair combed back off it
      stains: colours a hand has picked up, wrist to fingertips

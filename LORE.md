@@ -56,7 +56,7 @@ the black robe but Kilvin, by J's word. In the book Elodin seldom does.
 | Arwyl, Physicker | old and grandfatherly, round face, spectacles, white eyebrows — white hair |
 | Mandrag, Alchemist | clean-shaven, smooth, all knuckle and bone, hands stained every colour — grey hair |
 | Brandeur, Arithmetician | portly and balding — the colour of what is left |
-| Elxa Dal, Sympathist | lean face, severe dark eyes, short trimmed black beard: a stage villain, and friendly — black hair, and by J's word a manicured, pointed goatee and hair to the shoulder |
+| Elxa Dal, Sympathist | lean face, severe dark eyes, short trimmed black beard: a stage villain, and friendly — black hair, and by J's word a manicured, pointed goatee and longer hair slicked back |
 | Kilvin, Artificer | Cealdish, a bear of a man, bristling black beard, huge hands, works in his shirt with a thick leather glove — the apron and hammer |
 | Elodin, Namer | younger than the rest by a dozen years, clean-shaven, middling height and build, tanned, barefoot under the robe — brown hair, green eyes |
 
