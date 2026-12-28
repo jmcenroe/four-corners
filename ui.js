@@ -26,7 +26,13 @@ const MARK = {
   // walls seen from above, with the square in the middle
   town: `<g stroke="#3a2b1e" stroke-width="1.5" fill="#e8dcc0"><rect x="-5.5" y="-5.5" width="11" height="11"/>
     <rect x="-2" y="-2" width="4" height="4" fill="#3a2b1e" stroke="none"/></g>`,
-  wheel: `<circle r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`,
+  /* An iron wheel, drawn as one: rim, hub and six spokes. It was a plain
+     filled dot, which on a sheet that already marks places with dots said
+     only "something here". The spokes are what name it, so the rim is a
+     little wider than the dot was to give them room to read. */
+  wheel: `<g stroke="#3a2b1e" fill="none"><circle r="5.4" fill="#e3c789" stroke-width="1.3"/>
+    <path d="M0 -5.4V5.4M-4.68 -2.7L4.68 2.7M-4.68 2.7L4.68 -2.7" stroke-width="1"/>
+    <circle r="1.6" fill="#3a2b1e" stroke="none"/></g>`,
   university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
   bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
   farm: `<path d="M-5 5 V-1 L0 -5.5 L5 -1 V5 Z" fill="#57483a" stroke="#3a2b1e" stroke-width="1.3"/>`,
