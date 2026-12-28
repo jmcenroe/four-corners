@@ -694,6 +694,46 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
   return rig;
 }
 
+/** An Adem mercenary: bright blood red from neck to boot, bound close to the
+    body with soft red straps, a plain narrow sword at the hip, and the look of
+    their people, which is sandy hair and pale eyes. */
+export function makeAdem(kind = 0) {
+  const RED = [0xc4080e, 0xb8060c, 0xcc0c10][kind % 3], sandy = [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58][kind % 5];
+  const o = {
+    ...TALL, height: 1.74, waist: [0.142, 0.134, 0.146, 0.136, 0.140][kind % 5], chest: [0.174, 0.164, 0.178, 0.166, 0.172][kind % 5], shoulderX: 0.182, armR: 0.052, stance: 0.080, legR: 0.070, skirt: 0.30, flare: 1.02,
+    skinTone: [0xe2b188, 0xdaa67c, 0xe6b890][kind % 3], eyeIris: 0xa9b4bb, hair: sandy, hairStyle: kind % 2 ? 'long' : 'short',
+    pants: RED, belt: 0x6e0a0e, boot: 0x3c2b1e, trim: 0x8a0a0e,
+  };
+  o.extra = y => ademBindings(o, y);
+  return enemyBody(RED, o);
+}
+/* Five straps round the trunk and four round each arm, and the sword. */
+function ademBindings(o, y) {
+  const STRAP = 0x7c080c, EDGE = 0x5c0609, HIDE = 0x4a3020, STEEL = 0x8a8e94, HILT = 0x2a2420, parts = [];
+  [0.22, 0.35, 0.48, 0.61, 0.74].forEach((k, i) => {
+    const lean = (i % 2 ? 1 : -1) * 0.022;
+    parts.push(worn(28, 4, (u, v) => {
+      const phi = Math.PI * (1 - 2 * u);
+      return onTrunk(o, y, phi, k + lean * Math.sin(phi) + (0.5 - v) * 0.050, 0.002 + 0.006 * Math.sin(Math.PI * v));
+    }, (u, v) => v < 0.1 || v > 0.9 ? EDGE : STRAP));
+  });
+  const te = o.upper / (o.upper + o.fore), aw = o.armR;
+  for (const s of [-1, 1]) for (const [t, r] of [[0.15, 1.16], [0.30, 1.08], [te + 0.12, 1.00], [te + 0.25, 0.92]]) {
+    const side = s < 0 ? 'L' : 'R', half = 0.018;
+    parts.push({ radial: 14, capTop: false, capBottom: false, rings: [[-1, 0.001, EDGE], [-0.6, 0.005, STRAP], [0.6, 0.005, STRAP], [1, 0.001, EDGE]].map(([d, out, c]) => {
+      const at = t + d * half, b = smooth01((at - te + 0.085) / 0.17), R = aw * r + out;
+      return { y: lerp(y.yShoulder, y.yHand, at), sx: s * o.shoulderX - s * aw * 0.1 * (1 - at), sz: 0, rx: R, rz: R, c, w: [['shoulder' + side, 1 - b], ['elbow' + side, b]].filter(e => e[1] > 0) };
+    }) });
+  }
+  // the sword in its sheath, hung back so that the hand goes by in front of it
+  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5, 0, 0.06)).setPosition(0.158, y.yHips, -0.075), W = [['hips', 1]];
+  parts.push(along([
+    [-0.66, 0.009, 0.010, STEEL], [-0.62, 0.012, 0.021, STEEL], [-0.60, 0.013, 0.023, HIDE], [-0.03, 0.015, 0.028, HIDE], [0.02, 0.016, 0.029, STEEL],
+    [0.03, 0.012, 0.014, HILT], [0.045, 0.014, 0.052, STEEL], [0.06, 0.012, 0.014, HILT], [0.20, 0.013, 0.015, HILT], [0.225, 0.017, 0.019, STEEL], [0.24, 0.008, 0.008, STEEL],
+  ].map(([up, thick, wide, c]) => { const p = new THREE.Vector3(0, up, 0).applyMatrix4(lean); return [p.x, p.y, p.z, thick, wide, c, W]; }), 8));
+  return parts;
+}
+
 /** A cap of cloth, cut to the skull it is on and proud of the hair, with its
     edge turned in. A hat made as a ball has the hair come out of the top. */
 const headgear = (y, C) => ({ is: 'hat', w: [['head', 1]], grid: { cols: 28, rows: 11, closed: true, at: (u, v) => {

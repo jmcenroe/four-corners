@@ -11,7 +11,7 @@ import {
   WORLD, TREBON, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
 } from './world.js';
 import {
-  poseEnemy, addOutline, makeTraveller, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeHorse, makeCart, makeCoach,
+  poseEnemy, addOutline, makeTraveller, makeAdem, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
@@ -669,11 +669,13 @@ export const Folk = {
       base.foot = true;
       base.speed = going('foot');
       base.load = 1.0;                       // on foot, like you
-      base.parts.push(add(makeTraveller(kind), 0, 0,
-        { pose: true, ...FOLK(roleFrom(ROAD_ROLES)) }));
+      const walker = (k, along, lat, more) => {
+        const role = roleFrom(ROAD_ROLES);
+        base.parts.push(add(role === 'adem' ? makeAdem(k) : makeTraveller(k), along, lat, { pose: true, ...more, ...FOLK(role) }));
+      };
+      walker(kind, 0, 0);
       if (Math.random() < 0.35) {
-        base.parts.push(add(makeTraveller((kind + 2) % 5), -1.3, 0.7,
-          { pose: true, phase: 1.7, ...FOLK(roleFrom(ROAD_ROLES)) }));
+        walker((kind + 2) % 5, -1.3, 0.7, { phase: 1.7 });
       }
     } else if (roll < 0.60) {
       // a nobleman riding
@@ -943,7 +945,7 @@ export const Folk = {
           this.f.box = 1;
           this.audio.sfx('chest');
           this.ui.bigTitle('THE LACKLESS BOX',
-            'ROAH WOOD. NO HINGE, NO LID, AND SOMETHING INSIDE IT');
+            'DARK WOOD, RED IN THE GRAIN. NO LID, AND SOMETHING INSIDE IT');
           this.save();
         },
       },
