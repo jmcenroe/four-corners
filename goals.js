@@ -12,14 +12,13 @@
    and how many greystones the world has.
    ============================================================ */
 
-import { TOWNS, POI } from './world.js';
+import { POI } from './world.js';
 import { ENOUGH, heardOf, readyForRank } from './student.js';
 
 /** How often he has to have seen the world go wrong before Bast will trade. */
 export const SIGNS_FOR_BAST = 3;
 
 const woken = f => Object.keys(f.waystones || {}).length;
-const NEWARRE = TOWNS.find(t => t.name === 'NEWARRE');
 const nextStone = game => { const w = game.nearestWaystone(); return w && [w.x, w.z]; };
 
 const sat = f => (f.student ? f.student.sat : 0), terms = f => (f.student ? f.student.terms : 0), ranked = f => !!(f.student && f.student.rank);
@@ -38,8 +37,8 @@ export const PATHS = {
       { id: 'signs', title: 'WATCH FOR THE SIGNS',
         line: f => `Waking a stone lets something through. Stay out on the road and see what goes wrong. ${Math.min(f.signsSeen || 0, SIGNS_FOR_BAST)} of ${SIGNS_FOR_BAST} seen`,
         done: f => !!f.box || (f.signsSeen || 0) >= SIGNS_FOR_BAST },
-      { id: 'box', title: 'TELL BAST WHAT YOU SAW', at: () => [NEWARRE.x, NEWARRE.z],
-        line: () => 'He is at Newarre, and he has kept something of yours',
+      { id: 'box', title: 'TELL BAST WHAT YOU SAW', at: game => game.bastAt(),
+        line: () => 'By day he is at the lightning tree, south of Newarre. After dark he is in the yard of the inn. He has kept something of yours',
         done: f => !!f.box },
       { id: 'stones', title: 'WAKE EVERY GREYSTONE', at: nextStone,
         line: (f, stones) => `${woken(f)} of ${stones} are awake`,

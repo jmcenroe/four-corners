@@ -42,7 +42,7 @@ import {
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
-  makeCamp, makeUniversity, makeBridge, makeFaeRing, makeDelveRoom, makeArrow, makeBomb, makeSlash,
+  makeCamp, makeUniversity, makeBridge, makeFaeRing, makeLightningTree, makeDelveRoom, makeArrow, makeBomb, makeSlash,
   makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
@@ -918,7 +918,7 @@ export class Game {
       ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
       makeTraveller(0), makeAdem(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
-      makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
+      makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r), makeLightningTree(),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
     ];
@@ -1180,6 +1180,7 @@ export class Game {
         || makeUniversity(UNIVERSITY.tall, Math.atan2(BRIDGE.x - poi.x, BRIDGE.z - poi.z) - this.yawOf(poi)); break;
       case POI.BRIDGE: obj = makeBridge(BRIDGE, bridgeRise); break;
       case POI.FAERING: obj = makeFaeRing(FAE_RING.r); break;
+      case POI.TREE: obj = makeLightningTree(); break;
       case POI.TOWN: {
         /* The plan asks for the ground in its own space and is turned to
            face the road afterwards, so the question is turned here by the
@@ -2693,6 +2694,7 @@ export class Game {
           if (u.wasBlue !== blue) { u.wasBlue = blue; u.light.color.setHex(blue ? 0x6fa8ff : 0xffae5a); }
         }
       }
+      if (poi.kind === POI.TREE) node.obj.userData.flow.value = this.time;
       if (poi.kind === POI.FAERING) {
         const u = node.obj.userData;
         if (u.lights && u.lights[0]) {

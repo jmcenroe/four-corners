@@ -113,8 +113,25 @@ export function checkLand(seed) {
       assert.deepEqual(of(W.POI.TOWN).map(p => p.name), W.TOWNS.map(q => q.name));
       assert.equal(of(W.POI.UNIVERSITY).length, 1);
       assert.equal(of(W.POI.FAERING).length, 1);
+      assert.equal(of(W.POI.TREE).length, 1);
       const named = pois.filter(p => p.title).map(p => p.title);
       assert.equal(new Set(named).size, named.length, 'two places share a name');
+    });
+
+    await t.test('the lightning tree stands on its hill, over a stone and a brook that runs', () => {
+      const T = W.LIGHTNING, h = (u, v) => W.heightAt(T.x + u, T.z + v), top = h(0, 0);
+      assert.ok(top > T.level + 4 && top < T.level + 6, `the hill is ${(top - T.level).toFixed(1)} m`);
+      assert.ok(top - h(...T.stone) > 3.5, 'the stone is not at the foot of it');
+      let last = Infinity;
+      for (let u = -T.reach + 4; u <= T.reach - 4; u += 1) {
+        const v = W.brookLine(u), water = W.brookTop(u);
+        assert.ok(water < last, 'the brook runs uphill'); last = water;
+        assert.ok(h(u, v) < water - 0.1, `the bed is dry ${u} m along: ${(h(u, v) - water).toFixed(2)}`);
+        for (const side of [-1, 1]) assert.ok(h(u, v + side * 5.5) > water + 0.15, `no bank ${u} m along`);
+      }
+      for (const u of [-T.reach - 3, T.reach + 3]) assert.ok(h(u, W.brookLine(u)) > W.brookTop(u), 'the water ends in the air');
+      for (let a = 0; a < 6.2; a += 0.3) assert.equal(W.treeDensity(T.x + Math.cos(a) * 20, T.z + Math.sin(a) * 20, 20, W.BIOME.FOREST), 0);
+      assert.ok(W.townDist(T.x, T.z) > 45, 'it is in the village');
     });
 
     await t.test('a place is called what the map calls it', () => {

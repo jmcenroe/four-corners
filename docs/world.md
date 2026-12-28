@@ -143,3 +143,8 @@ Read before changing the shape of the land, water, the road, the bridge, greysto
 - **The Fae ring raises its own ground.** Anything under 3 m is dropped
   by `buildPOIs`, and the sea had taken the ring on one seed in twelve.
   `carveLandmarks` lifts a low hollow to 5 m there and nowhere else.
+- **The lightning tree makes its own hill, clearing and brook.** `raiseTree`
+  runs after the roads are graded, so nothing later cuts through them, and
+  `LIGHTNING`, `brookLine` and `brookTop` in `world.js` say where all of it is.
+  The bed is
+  dug and the water drawn from the same two lines, so change those, not one side.

@@ -31,6 +31,7 @@ const MARK = {
   wheel: `<circle r="5.8" fill="#efe2c2" stroke="#3a2b1e" stroke-width="1.8"/><path d="M0 -5.8V5.8M-5 -2.9L5 2.9M-5 2.9L5 -2.9" stroke="#3a2b1e" stroke-width="1.1"/><circle r="1.7" fill="#3a2b1e"/>`,
   university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
   bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
+  tree: `<path d="M-2.4 5.5 L-1.4 -3.5 L-0.5 -1.6 L0.5 -6 L1.4 -2.2 L2.4 5.5 Z" fill="#efe2c2" stroke="#3a2b1e" stroke-width="1.2"/>`,
   farm: `<path d="M-5 5 V-1 L0 -5.5 L5 -1 V5 Z" fill="#57483a" stroke="#3a2b1e" stroke-width="1.3"/>`,
   // a flag, planted at its foot
   // the same flag in gold: what he is after, where the red one is what he is paid for
@@ -68,6 +69,7 @@ const MAP_KEY = [
   ['university', 'The University'],
   ['bridge', 'Great Stone Bridge'],
   ['farm', 'Burnt farm'],
+  ['tree', 'Lightning tree'],
   ['place', 'Named place'],
   ['road', 'Great Stone Road'],
   ['route', 'Your route'],
@@ -96,6 +98,7 @@ function mapNote(poi, f) {
     case POI.INN: return 'Inn. Sleep, heal and save';
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.FARM: return 'A burnt farm on Barrow Hill. Nobody in Trebon will take you there';
+    case POI.TREE: return 'A dead tree on a hill. The children of Newarre come here by day to trade with Bast';
     case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. The door is open to visitors. Ask at the desk, and keep your voice down' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
     case POI.UNIVERSITY: return 'A town of inns and booksellers round the Archives. The four-plate door is under them, through the doors that face the road. Behind Mains is a courtyard nobody uses';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
@@ -1165,6 +1168,7 @@ export class UI {
       else if (poi.kind === POI.DELVE) col = game.f.delves[poi.id] ? '#ffb44a' : '#9a8f7a';
       else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) col = '#e8465a';
       else if (poi.kind === POI.INN) col = '#d8bd72';
+      else if (poi.kind === POI.TREE) col = '#e6dcc4';
       else if (poi.kind === POI.UNIVERSITY) { col = '#c86a3a'; r = 7; }
       else if (poi.kind === POI.TOWN) { col = '#e8c06a'; r = 6; }
       if (!col) continue;
@@ -1891,8 +1895,8 @@ export class UI {
         put('university', 10);
         built.push([mx, my, 'THE UNIVERSITY', LABEL.univ, 10]);
       } else if (poi.kind === POI.BRIDGE) put('bridge', 6);
-      else if (poi.kind === POI.FARM) {
-        put('farm', 5);
+      else if (poi.kind === POI.FARM || poi.kind === POI.TREE) {
+        put(poi.kind, 5);
         built.push([mx, my, poi.name, LABEL.spot, 5]);
       }
     }

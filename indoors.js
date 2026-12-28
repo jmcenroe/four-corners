@@ -110,7 +110,7 @@ const HOSTS = {
   tabard: { who: 'THE KEEPER OF THE TABARD', hi: 'Every coat on that wall was left for a bill. Yours would look well by the door. What will you have?' },
   nosympathy: { who: 'THE KEEPER OF THE COLD CANDLE', hi: 'You read the sign. Beer goes from the jug to the cup by way of my hand, and in no other way whatever. What are you having?' },
   trebon: { who: 'THE INNKEEPER AT TREBON', hi: 'If you are buying, sit. If you are asking about the farm, there is the door. What will you have?' },
-  newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out in the yard, and would tell you to help yourself.' },
+  newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out, as he mostly is, and would tell you to help yourself.' },
   eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
   playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
 };

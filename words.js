@@ -423,6 +423,17 @@ export const FOLK_LINES = {
     'Iron is dear this year. Ask yourself why that would be.',
     'Nothing I carry is cursed. Nothing I carry is free, either.',
   ],
+  // the children who go out to the lightning tree. All of it is ours
+  treechild: [
+    'You have to be shorter than the stone. You are not. I would go home.',
+    'I came on my own. You are meant to come on your own. She came on her own as well.',
+    'I am not telling you what I asked him for. That is most of the rule.',
+    'He knows where everything is. He knew where our cat was.',
+    'I have a good secret. It is worth two favours, or one and a bun.',
+    'Do not tell my mother I am here. Do not tell her I have her good spoon.',
+    'If you lie to him he knows. He just looks sorry for you.',
+    'There are fish in the brook as long as my hand. My other hand.',
+  ],
   adem: [
     'You are loud. Not your mouth. Your walking.',
     'I am paid to go to Severen. Speaking to you is not in it.',
@@ -647,6 +658,7 @@ export const BUMP_LINES = {
   tally: ['Thirty-seven, thirty- now look.', 'You have made me lose my place.'],
   foreman: ['Off the rope side, you!', 'Not there. Nobody stands there twice.'],
   fishwife: ['Mind the table! That is a day\'s catch.', 'Push the fish about, not me.'],
+  treechild: ['Not on the stone! I am on the stone.', 'You are too big for this game.', 'Mind the frog. I have a frog.'],
   child: ['Ow! That is my hand.', 'There is no room. Look. No room.', 'Sit down, then!'],
   shipmaster: ['Steady, now. You are not at sea yet.', 'My deck, my elbows.'],
   trebonfolk: [

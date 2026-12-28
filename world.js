@@ -375,6 +375,27 @@ function carveLandmarks(x, z, h, d) {
   return d > 0 ? Math.max(h, WORLD.seaLevel + 0.35 + Math.min(0.5, d * 0.03)) : Math.min(h, seabed(-d));
 }
 
+/* The lightning tree's hill and the brook cut into the far side of it. After the
+   rain, like the docks, so that the rest of the world is where it was. The field
+   has a cell every four metres, so the bed is wider than the water in it. */
+function raiseTree(f) {
+  const T = LIGHTNING, R = 52;
+  let sum = 0;
+  for (let i = 0; i < 24; i++) sum += sampleField(f, T.x + Math.cos(i * TAU / 24) * (i & 1 ? 30 : 14), T.z + Math.sin(i * TAU / 24) * (i & 1 ? 30 : 14));
+  T.level = Math.max(4, sum / 24);
+  for (let j = Math.floor((T.z - R - Z0) / GRID_STEP); j <= (T.z + R - Z0) / GRID_STEP; j++) {
+    for (let i = Math.floor((T.x - R - X0) / GRID_STEP); i <= (T.x + R - X0) / GRID_STEP; i++) {
+      const u = X0 + i * GRID_STEP - T.x, v = Z0 + j * GRID_STEP - T.z, d = Math.hypot(u, v), k = j * GRID_W + i, flat = smooth(R, 36, d);
+      if (!flat) continue;
+      let h = T.level + T.high * smooth(24, 3, d);
+      const cut = smooth(6.4, 2.6, Math.abs(v - brookLine(u))) * smooth(T.reach + 4, T.reach - 3, Math.abs(u));
+      h += (brookTop(u) - 0.6 - h) * cut;
+      f[k] += (h - f[k]) * flat;
+      ROADW[k] = Math.max(ROADW[k], flat * 200 | 0);
+    }
+  }
+}
+
 /* The docks go in after the rain, and not before it: one more metre of dry land
    and every drop in the world would fall somewhere else. Gives the cells
    that were made up, and how much. */
@@ -474,6 +495,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
 
   tick('cutting the road through');
   gradeRoads(f);
+  raiseTree(f);
   for (const [k, w] of quay) ROADW[k] = Math.max(ROADW[k], w * 255 | 0);     // laid level, like a road
   await breathe();
 
@@ -1037,7 +1059,7 @@ export function biomeAt(x, z, h, steep) {
      forest only existed on seeds whose noise happened to put forest
      there. */
   if (h < 150 && eldDepth(x, z) > 0.22) return BIOME.FOREST;
-  if (havenLawn(x, z)) return BIOME.FIELD;
+  if (havenLawn(x, z) || fromTree(x, z) < LIGHTNING.open) return BIOME.FIELD;
   if (universityWood(x, z) > 0.3) return BIOME.FOREST;
   if (offCampus(x, z) < 112) return BIOME.FIELD;               // lawns, between the houses
   if (h < 112 && trebonWood(x, z) > 0.4) return wheatAt(x, z) > 0.5 ? BIOME.FIELD : BIOME.FOREST;
@@ -1146,7 +1168,7 @@ function mixHex(a, b, t) {
 export const POI = {
   WAYSTONE: 'waystone', DELVE: 'delve', CAMP: 'camp', CHEST: 'chest',
   RUNE: 'rune', BRIDGE: 'bridge', STATUE: 'statue', INN: 'inn', UNIVERSITY: 'university', TOWN: 'town',
-  FAERING: 'faering', FARM: 'farm', DOCKS: 'docks',
+  FAERING: 'faering', TREE: 'tree', FARM: 'farm', DOCKS: 'docks',
 };
 
 /* Waystones stand at the old crossroads of the Four Corners. Each one you
@@ -1497,6 +1519,20 @@ export function townEdge(t, x, z) {
    pad is set square to the compass and the plan is turned to the road, so
    at Atur the corners of the city stand on ground the pad never covers. */
 /** How far a plan is built out from its middle, across and along, in radii. */
+/** Where the children of Newarre go to trade with Bast, a short walk south of the
+    houses: a dead tree on a small hill `high` metres up, a greystone half fallen
+    over at the foot of it on the village side, and a brook on the other that
+    runs `reach` metres each way. `u` and `v` are metres from the tree. */
+export const LIGHTNING = (() => {
+  const { x, z } = TOWNS.find(t => t.name === 'NEWARRE');
+  return { x: x + 30, z: z + 128, high: 5.2, stone: [-3, -25], reach: 31, open: 38, level: 0 };
+})();
+export const brookLine = u => 16 + Math.sin(u * 0.11) * 2.4 + Math.sin(u * 0.27 + 1) * 0.7;
+/** How high the water stands there. It runs toward +u. */
+export const brookTop = u => LIGHTNING.level - 0.95 - (u + LIGHTNING.reach) * 0.007;
+const fromTree = (x, z) => Math.hypot(x - LIGHTNING.x, z - LIGHTNING.z);
+const inBrook = (x, z) => { const u = x - LIGHTNING.x; return Math.abs(u) < LIGHTNING.reach + 2 && Math.abs(z - LIGHTNING.z - brookLine(u)) < 2.9; };
+
 const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75], bowl: [0.92, 0.92], haven: [0.94, 0.86] };
 export function townDist(x, z) {
   let best = docksDist(x, z);
@@ -1607,6 +1643,7 @@ export function buildPOIs() {
   push(POI.UNIVERSITY, UNIVERSITY.x, UNIVERSITY.z, { name: 'THE FOUR CORNERS UNIVERSITY' });
   // unmarked on any map: you find it by walking into it
   push(POI.FAERING, FAE_RING.x, FAE_RING.z, { name: 'A RING OF GREYSTONES' });
+  push(POI.TREE, LIGHTNING.x, LIGHTNING.z, { name: 'THE LIGHTNING TREE', yaw: 0 });
 
   // the road has to run between somewhere and somewhere else
   /* A town is built with its gate on the plan's +z side, so the whole
@@ -1680,6 +1717,7 @@ export function buildPOIs() {
         if (heightAt(kx, kz) < 2) continue;
         if (roadDist(kx, kz) < 9 || trackDist(kx, kz) < 5) continue;     // nobody hides a thing in the road
         if (Math.hypot(kx - TREBON.farm.x, kz - TREBON.farm.z) < 26 || Math.hypot(kx - HAVEN.x, kz - HAVEN.z) < 72) continue;
+        if (fromTree(kx, kz) < LIGHTNING.open) continue;
         push(POI.RUNE, kx, kz, { style: Math.floor(hash2(cx + k, cz + k, 61) * 3) });
       }
     }
@@ -1760,8 +1798,8 @@ export function wheatAt(x, z) {
 }
 /** Ground nothing at all grows on round there, and ground kept clear of
     boulders and shrubs. */
-export const trodden = (x, z) => Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 15 || offTrack(x, z) < 0.55;
-export const tended = (x, z) => trackDist(x, z) < 4 || wheatAt(x, z) > 0 || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 25;
+export const trodden = (x, z) => Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 15 || offTrack(x, z) < 0.55 || fromTree(x, z) < 2.6 || inBrook(x, z);
+export const tended = (x, z) => trackDist(x, z) < 4 || wheatAt(x, z) > 0 || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 25 || fromTree(x, z) < LIGHTNING.open - 4;
 
 /** What is kept clear there: the tracks, the fields, the top of Barrow Hill
     and the bald knoll, which has a ring of trees round it. */
@@ -1814,6 +1852,9 @@ export function treeDensity(x, z, h, b) {
   if (eld > 0) d = Math.min(1, d + eld * 1.1);
   const wood = trebonWood(x, z);
   if (havenLawn(x, z)) return 0;
+  // a clearing is only a clearing if there are trees round it
+  const out = fromTree(x, z);
+  if (out < LIGHTNING.open + 24) return out < LIGHTNING.open ? 0 : Math.max(d, 0.7);
   if (wood > 0) d = d * (1 - wood) + trebonTrees(x, z) * wood;
   if (trackDist(x, z) < 4) return 0;
   return Math.max(d, universityWood(x, z)) * outsideDoors(x, z);

@@ -4,9 +4,9 @@
    and the small effects that sell a hit.
    ============================================================ */
 
-import { solid } from './look.js';
+import { solid, surface, surfaceRaw } from './look.js';
 import { boulderGeometry, courtyardGreen } from './flora.js';
-import { COURT } from './world.js';
+import { COURT, LIGHTNING, brookLine, brookTop } from './world.js';
 import { makeFire } from './fire.js';
 import { fuse } from './skin.js';
 import { Mason, L } from './masonry.js';
@@ -462,6 +462,96 @@ export function makeFaeRing(radius = 11) {
   l.position.set(0, 1.2, 0);
   g.add(l); lights.push(l);
   g.userData = { faering: true, lights, collide: 0, blockers, radius };
+  return g;
+}
+
+/* A sheet of points, `cols` round by `rows` up, joined where it meets itself. */
+function tube(cols, rows, at, mat) {
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) {
+    const q = at(i / cols * Math.PI * 2, j / rows);
+    pos.push(q[0], q[1], q[2]); c.setHex(q[3]); col.push(c.r, c.g, c.b);
+    if (j < rows) { const a = j * cols + i, b = j * cols + (i + 1) % cols; idx.push(a, a + cols, b, b, a + cols, b + cols); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const mixed = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t))).getHex();
+
+/* The brook: brown and clear at the edges, and the light on it broken up by
+   ripples that go the way it runs. */
+function brookWater() {
+  const flow = { value: 0 }, m = surfaceRaw({ color: 0x2c3a2e, roughness: 0.2, transparent: true, opacity: 0.80, grain: 0, envIntensity: 0.55 }, mat => { mat.onBeforeCompile = s => {
+    s.uniforms.uFlow = flow;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRun;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRun = position.xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRun; uniform float uFlow;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 r = vec2(vRun.x - uFlow * 0.9, vRun.y);
+        vec2 tip = vec2(cos(r.x * 3.1 + sin(r.y * 2.3) * 1.4) + 0.6 * cos(r.x * 7.3 - r.y * 4.1), sin(r.y * 5.2 + sin(r.x * 1.9) * 1.8) + 0.6 * sin(r.y * 9.1 + r.x * 3.7));
+        normal = normalize(normal + (viewMatrix * vec4(tip.x, 0.0, tip.y, 0.0)).xyz * 0.10);`);
+  }; });
+  return { m, flow };
+}
+
+/** The lightning tree: a dead trunk split at the top and bleached by years of
+    weather, with no branch on it. The stone at the foot of its hill and the brook
+    behind are part of it. Its own height is the top of the hill. */
+export function makeLightningTree() {
+  const g = new THREE.Group(), T = LIGHTNING, foot = -T.high, PALE = 0xf4ecdb, GREY = 0xc4b9a4, BURNT = 0x3a332c, HEART = 0x574b3d;
+  const crest = a => 5.6 + Math.sin(a + 0.6) * 1.25 + Math.abs(((a * 11 / (Math.PI * 2)) % 1) - 0.5) * 1.5 + Math.sin(a * 5 + 2) * 0.35;
+  const wide = (a, y) => 0.62 + 0.30 * Math.exp(-y * 0.55) + (0.05 + 0.26 * Math.exp(-Math.max(0, y + 0.3) * 1.5)) * Math.sin(a * 5 + y * 0.35) + 0.03 * Math.sin(a * 13 - y * 0.8);
+  const bark = surface({ vertexColors: true, kind: 'wood', outdoors: true });
+  const trunk = tube(44, 30, (a, v) => {
+    const top = crest(a), k = Math.min(1, v / 0.8), y = v <= 0.8 ? -1.2 + (top + 1.2) * k : top - (v - 0.8) / 0.2 * 1.9;
+    const r = v <= 0.8 ? wide(a, y) * (1 - 0.10 * Math.pow(k, 6)) : wide(a, y) * lerp(0.86, 0.02, Math.pow((v - 0.8) / 0.2, 1.6));
+    // the bolt went down one side of it, turning with the grain
+    const scar = Math.exp(-Math.pow(Math.sin((a - 2.2 - y * 0.22) / 2) * 7, 2)), grain = 0.5 + 0.5 * Math.sin(a * 23 + y * 0.5 + Math.sin(a * 7) * 2);
+    const c = v > 0.8 ? mixed(BURNT, HEART, 1 - (v - 0.8) * 5) : mixed(mixed(PALE, GREY, grain * 0.7 + Math.max(0, 0.5 - y) * 0.6), BURNT, scar * 0.85 + Math.max(0, y - top + 0.35) * 0.9);
+    return [Math.sin(a) * r * (1 - scar * 0.12 * (v <= 0.8 ? 1 : 0)) + y * 0.035, y, Math.cos(a) * r * (1 - scar * 0.12 * (v <= 0.8 ? 1 : 0)), c];
+  }, bark);
+  // the wood grain is painted dark, for houses; this has had the colour washed out of it
+  for (let c = trunk.geometry.attributes.color.array, i = 0; i < c.length; i++) c[i] *= 1 + 0.35 * Math.min(1, c[i] * 1.6);
+  trunk.castShadow = trunk.receiveShadow = true; g.add(trunk);
+
+  // the stone: bigger than a cart, and it has been falling over for a very long time
+  const [sx, sz] = T.stone, long = 7.2, lean = 0.98, slab = new THREE.BoxGeometry(2.7, long, 1.35, 5, 12, 3), p = slab.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = y / long + 0.5, n = q => Math.sin(x * 2.1 + q) * Math.sin(y * 1.3 + q * 2) + 0.6 * Math.sin(z * 3.3 + y * 2.7 + q);
+    p.setXYZ(i, x * (1 - 0.30 * Math.pow(up, 3)) + n(1) * 0.09, y + n(3) * 0.09 - Math.abs(x) * 0.22 * up, z * (1 - 0.22 * up) + n(5) * 0.08);
+  }
+  slab.computeVertexNormals();
+  const stone = mesh(g, slab, toon(0x86827a), sx, foot + 0.75, sz);
+  stone.rotation.set(lean, 0.5, 0, 'YXZ');
+  // solid in three pieces, each as high as it is there
+  const along = [Math.sin(0.5), Math.cos(0.5)], blockers = [];
+  for (const q of [-0.6, 0.9, 2.3]) {
+    const y = foot + 0.75 + Math.cos(lean) * q;
+    blockers.push({ x: sx + along[0] * Math.sin(lean) * q, z: sz + along[1] * Math.sin(lean) * q, hw: 1.2, hd: 0.72, rot: 0.5, lo: foot - 1, hi: y + 0.75 });
+  }
+
+  // the water, a little wider than its bed: the banks trim it
+  const N = 40, half = 3.6, wet = new Float32Array((N + 1) * 6), idx = [];
+  for (let i = 0; i <= N; i++) {
+    const u = (i / N * 2 - 1) * (T.reach + 3), v = brookLine(u), y = brookTop(u) - T.level - T.high;
+    wet.set([u, y, v - half, u, y, v + half], i * 6);
+    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  }
+  const sheet = new THREE.BufferGeometry(), { m, flow } = brookWater();
+  sheet.setAttribute('position', new THREE.BufferAttribute(wet, 3)); sheet.setIndex(idx); sheet.computeVertexNormals();
+  const water = new THREE.Mesh(sheet, m); water.receiveShadow = true;
+  g.add(water);
+  // stones where it comes up and where it goes under, and a few along the bank
+  const loose = [];
+  for (const [u, side, r] of [[-33, 0, 1.25], [-31.5, 2.3, 0.8], [-32, -2.4, 0.9], [33, 0.3, 1.2], [31.8, -2.2, 0.75], [32, 2.4, 0.9], [-24, 2.9, 0.5], [-17, -2.7, 0.42], [-12, 2.8, 0.55], [-5, 2.9, 0.4], [-1, -2.8, 0.5], [6, 2.8, 0.45], [9, 3.0, 0.62], [15, -2.8, 0.45], [19, 2.8, 0.5], [25, -2.8, 0.55]]) {
+    const s = mesh(g, stoneGeometry(r), toon(0x7c786f), u, foot, brookLine(u) + side);
+    s.position.y = 0; s.rotation.y = u; s.userData.bed = r; loose.push(s);
+  }
+  g.userData = { flow, water, blockers, loose, collide: 0, rounds: [[0, 0, 0.95], ...loose.slice(0, 6).map(s => [s.position.x, s.position.z, s.userData.bed * 1.1])] };
   return g;
 }
 

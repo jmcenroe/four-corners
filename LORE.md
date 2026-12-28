@@ -167,6 +167,12 @@ no sword because you begin with hands and a discipline.
 *The Lightning Tree* gives Newarre its own small economy: a fae creature
 who grants children's wishes out of boredom and loneliness, and takes his
 payment in secrets, favours and bargains at a trading rock. In this game
+the tree stands a little way south of the houses: a bleached, broken trunk on
+its own hill, a great stone half fallen at the foot, a brook behind. From the
+book: those four things, and children who come by day to bargain and are too old
+for it once they are taller than the stone. Ours: exactly where it is, how big,
+his hours, and what the children say.
+
 Newarre is the one settlement where nothing attacks you and every
 conversation is a transaction.
 
