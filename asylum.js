@@ -613,7 +613,7 @@ export function makeAsylum() {
   };
   person(makeEmmie(), DESK.x, 0, DESK.z - 1.0, 0, 'desk');
   const tim = person(makePorter(3), 12.5, UP, -63.0, -PI / 2, 'timothy');
-  { const cover = solid(0x5a2a2a, 'cloth'), leaf = solid(0xe8dfc8, 'cloth'), b = new THREE.Group(); part(b, cube(0.05, 0.27, 0.2), cover, 0, 0, 0); part(b, cube(0.036, 0.25, 0.2), leaf, 0, 0, 0.008); const h = tim.obj.userData; b.position.copy(h.palm); b.position.y -= 0.06; h.handL.add(b); }
+  giveBook(tim.obj.userData);
   person(makePorter(1), 0.8, UP, -40, 0, 'rounds', { walk: [-30, -58], way: 1 });
   person(makeWhin(), WHIN_AT.x, UP + 0.05, WHIN_AT.z, 0, 'whin', { floor: true });
 
@@ -624,6 +624,22 @@ export function makeAsylum() {
     fixed: o => !!o.userData.solid || (!!o.geometry.attributes.aTile && !o.userData.noOutline && o.userData.grade !== 'fine'),
   };
   return g;
+}
+
+/** A shut book in the left hand: the cover on the palm, the fingertips round the
+    spine and the thumb over the top edge. `palm` is the right hand's, and the
+    left is its mirror; used as it stood, the book lay on the back of his hand. */
+function giveBook(u) {
+  const W = 0.19, H = 0.27, T = 0.046, C = 0.006, k = u.palm.y / -0.066, b = new THREE.Group();
+  const boards = new THREE.Shape([[0, 0], [T, 0], [T, W], [T - C, W], [T - C, C], [C, C], [C, W], [0, W]].map(q => new THREE.Vector2(...q)));
+  part(b, new THREE.ExtrudeGeometry(boards, { depth: H, bevelEnabled: false }), solid(0x5a2a2a, 'cloth'), 0, 0, 0);
+  part(b, cube(T - C * 2, W - C * 2, H - 0.014), solid(0xe8dfc8, 'cloth'), T / 2, W / 2, H / 2);
+  b.position.set(-u.palm.x * 0.9, -0.080 * k, 0.036 * k - H);
+  u.handL.add(b);
+}
+/** And the arm that has it, across his chest. */
+export function holdBook(u) {
+  u.armL.rotation.set(-0.42, 0, -0.10); u.elbowL.rotation.set(-1.45, 0, 0.95); u.handL.rotation.set(0, 0, 0);
 }
 
 /** A high-backed chair, as boxes: fn(x, y, z, w, h, d, what). */
@@ -729,7 +745,7 @@ export const Asylum = {
       rec.face += turn * (1 - Math.exp(-6 * dt));
       rec.obj.position.set(rec.wx, rec.y, rec.wz); rec.obj.rotation.y = rec.face;
       poseEnemy(rec.obj, { t: t + rec.seed, dt, speed: rec.pace, phase: rec.phase, yaw: 0, attack: 0, alert: false, squash: 0 });
-      if (rec.role === 'timothy') { const q = rec.obj.userData; q.armL.rotation.set(-0.35, 0, -0.08); q.elbowL.rotation.x = -1.25; }
+      if (rec.role === 'timothy') holdBook(rec.obj.userData);
     }
     const here = havenRoom(p.x, p.z);
     if (here && here.name !== this._havenRoom) {
