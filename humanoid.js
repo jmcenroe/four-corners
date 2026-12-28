@@ -327,6 +327,7 @@ function humanHead(cfg, C, at) {
      hipY, torso, neckLen, headR, waist, chest, neckR
      shoulderX, upper, fore, armR, stance, thigh, shin, legR
      skirt: 0 none, else how far the coat hangs below the hips, in torsos
+     flare: how much wider that is at its hem than at the hips (1.18)
      robe: reaches the ground and hides the legs; a number stops it that far up
      sleeve, cuff, hair, hairStyle ('short' | 'long' | 'falling' | 'balding' | 'bald'), beard, goatee
      faceWide, faceLong: a round face or a long one, 1 being neither
@@ -427,7 +428,7 @@ export function buildHumanoid(cfg) {
      the knees come through it. */
   if (cfg.skirt || cfg.robe) {
     const hem = cfg.robe ? yHips - (cfg.robe === true ? 0.03 : cfg.robe) : T * cfg.skirt, top = yHips + T * 0.05;
-    const hipW = Math.max(wa * 1.08, cfg.stance + cfg.legR * 1.13 + 0.006), flare = (cfg.robe ? 1.55 : 1.18) * hipW, rows = 6, rings = [];
+    const hipW = Math.max(wa * 1.08, cfg.stance + cfg.legR * 1.13 + 0.006), flare = (cfg.robe ? 1.55 : cfg.flare || 1.18) * hipW, rows = 6, rings = [];
     for (let i = 0; i <= rows; i++) {
       const t = i / rows, y = lerp(top, yHips - hem, t);
       // the top of it stays at his waist, or sitting down folds it up through the belt

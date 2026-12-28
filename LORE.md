@@ -131,7 +131,7 @@ no sword because you begin with hands and a discipline.
 | **Skin dancer** | Wears people. The hardest thing in the open world, and it does not stay dead where you killed it. |
 | **Shamble-man** | Folklore made real at the edges of the map. |
 | **Sympathist** | A ranged caster. Binds heat out of you from across a field. |
-| **Adem mercenary** | In red, with sandy hair, pale grey eyes and a face that gives nothing away. Fast, patient, and better than you. Not hostile unless you make them so. |
+| **Adem mercenary** | In bright blood red, bound close with soft red straps, with sandy hair, pale grey eyes and a face that gives nothing away. Fast, patient, and better than you. Not hostile unless you make them so. |
 | **Tehlin enforcer** | Iron wheel on the surcoat. The Church's reach, out where nobody is watching. |
 
 ### Bast's village
