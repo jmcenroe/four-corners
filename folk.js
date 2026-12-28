@@ -8,10 +8,10 @@
    ============================================================ */
 
 import {
-  WORLD, TREBON, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
+  WORLD, TREBON, HAERT, LEVINSHIR, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
 } from './world.js';
 import {
-  poseEnemy, addOutline, makeTraveller, makeAdem, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
+  poseEnemy, addOutline, makeTraveller, makeAdem, makeAdemPlain, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
@@ -51,7 +51,7 @@ function turnOf(tr) {
    swing at is a monster is not a world — you can raise a hand against
    them, which is its own kind of answer. */
 const FOLK = (role = 'traveller') => ({
-  person: role, hp: role === 'adem' ? 34 : 12, bulk: 0.46,
+  person: role, hp: role === 'adem' || role === 'ademhome' || role === 'haertfolk' ? 34 : 12, bulk: 0.46,
 });
 const BEAST = () => ({ beast: true, hp: 20, bulk: 0.95, box: [0.34, -1.0, 1.25] });
 
@@ -73,7 +73,11 @@ const CROWDS = { IMRE: ['imrefolk', 'imrefolk', 'imrefolk', 'imrefolk', 'musicia
   SEVEREN: ['severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'severenfolk', 'musician', 'tinker', 'changer'],
   'SEVEREN-HIGH': ['courtier', 'courtier', 'courtier', 'courtier', 'servant', 'servant', 'servant'],
   // nobody comes to Trebon who does not live there, bar a tinker
-  TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'] };
+  TREBON: ['trebonfolk', 'trebonfolk', 'trebonfolk', 'miner', 'miner', 'miner', 'tinker'],
+  LEVINSHIR: ['levinfolk', 'levinfolk', 'levinfolk', 'levinfolk', 'levinfolk', 'tinker'],
+  // two in three at home in grey, and the rest back from being paid
+  HAERT: ['haertfolk', 'haertfolk', 'ademhome'] };
+const PLAIN = new Set(['TREBON', 'LEVINSHIR', 'HAERT']);      // nobody dresses up here
 /* Who stands where on the quay, and what the gang on the rope call out. */
 const PORT_POSTS = { haul: 'docker', bosun: 'foreman', tally: 'tally', fishwife: 'fishwife', skipper: 'shipmaster' };
 /* And who has a post in Severen. */
@@ -401,7 +405,7 @@ export const Folk = {
         const sh = shops[i];
         const x = node.obj.position.x + sh.x, z = node.obj.position.z + sh.z;
         planted('keeper', x, z, sh.yaw,
-          () => makeTraveller((i + 2) % 5),
+          () => town.name === 'HAERT' ? makeAdemPlain(2) : makeTraveller((i + 2) % 5),
           { spot: town.name + ':' + i, trade: sh.kind });
       }
     }
@@ -511,9 +515,9 @@ export const Folk = {
       const kind = (Math.random() * 5) | 0;
       const quay = port && docksDist(at.x, at.z) < 0;
       const above = tiers && this.standAt(at.x, at.z) - node.poi.y > 40;
-      const noble = town.name !== 'TREBON' && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
+      const noble = !PLAIN.has(town.name) && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
       const role = roleFrom(CROWDS[quay ? 'DOCKS' : above ? 'SEVEREN-HIGH' : town.name] || TOWN_ROLES);
-      const obj = role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
+      const obj = role === 'haertfolk' ? makeAdemPlain((Math.random() * 60) | 0) : role === 'ademhome' ? makeAdem(kind) : role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
@@ -852,6 +856,9 @@ export const Folk = {
       townsfolk: 'A TOWNSFOLK',
       imrefolk: 'A TOWNSFOLK',
       trebonfolk: 'A TOWNSFOLK',
+      levinfolk: 'A TOWNSFOLK',
+      haertfolk: 'AN ADEM, AT HOME',
+      ademhome: 'AN ADEM MERCENARY',
       collegefolk: 'A TOWNSFOLK',
       severenfolk: 'A TOWNSFOLK',
       courtier: 'SOMEBODY AT COURT',
@@ -920,6 +927,12 @@ export const Folk = {
       }
       case 'trebonfolk':                       // they will not say where it is, but they look
         bits.push(place('BARROW HILL', TREBON.farm.x, TREBON.farm.z));
+        break;
+      case 'haertfolk': case 'ademhome':
+        bits.push(place('THE SWORD TREE', HAERT.x + HAERT.tree.u, HAERT.z + HAERT.tree.v));
+        break;
+      case 'levinfolk':
+        bits.push(place('WAYSTONE', LEVINSHIR.stone.x, LEVINSHIR.stone.z));
         break;
       case 'miner':
         bits.push(place('GREYSTONES', TREBON.stone.x, TREBON.stone.z));

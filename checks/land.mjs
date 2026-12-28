@@ -54,7 +54,8 @@ export function checkLand(seed) {
         }
         assert.ok(under / all < 0.65, `${under} of ${all} places under it on day ${d}`);
       }
-      W.TOWNS.forEach((q, i) => assert.ok(wet[i] / n > 0.08 && wet[i] / n < 0.4, `${q.name} wet ${(wet[i] / n * 100).toFixed(0)}% of the time`));
+      // Haert is hard against the eastern edge, and most of it goes by to the west
+      W.TOWNS.forEach((q, i) => assert.ok(wet[i] / n > (q.name === 'HAERT' ? 0.05 : 0.08) && wet[i] / n < 0.4, `${q.name} wet ${(wet[i] / n * 100).toFixed(0)}% of the time`));
     });
 
     await t.test('snow settles in winter, goes in spring, and is the same for a file opened again', () => {
@@ -132,6 +133,25 @@ export function checkLand(seed) {
       for (const u of [-T.reach - 3, T.reach + 3]) assert.ok(h(u, W.brookLine(u)) > W.brookTop(u), 'the water ends in the air');
       for (let a = 0; a < 6.2; a += 0.3) assert.equal(W.treeDensity(T.x + Math.cos(a) * 20, T.z + Math.sin(a) * 20, 20, W.BIOME.FOREST), 0);
       assert.ok(W.townDist(T.x, T.z) > 45, 'it is in the village');
+    });
+
+    await t.test('Haert and Levinshir stand on ground that will take them', () => {
+      for (const [name, P] of [['HAERT', W.HAERT], ['LEVINSHIR', W.LEVINSHIR]]) {
+        const T = W.TOWNS.find(q => q.name === name);
+        for (let u = -T.r; u <= T.r; u += 4) for (let v = -T.r; v <= T.r; v += 4) assert.ok(W.heightAt(T.x + u, T.z + v) > W.WORLD.seaLevel + 1.5, `${name} is wet at ${u}, ${v}`);
+        const stone = of(W.POI.WAYSTONE).find(p => p.name === name);
+        assert.ok(Math.hypot(stone.x - P.stone.x, stone.z - P.stone.z) < 1, 'the greystone has moved');
+        for (const p of pois) if (p.kind !== W.POI.TOWN && p !== stone) assert.ok(Math.hypot(p.x - T.x, p.z - T.z) > T.r * (p.kind === W.POI.RUNE ? 0.6 : 1), `${p.id} is in ${name}`);
+      }
+      const H = W.HAERT, h = (u, v) => W.heightAt(H.x + u, H.z + v), Q = H.tree;
+      for (const q of H.homes) {                          // level from the door out, and earth to the eaves behind
+        const s = Math.sin(q.yaw), c = Math.cos(q.yaw), on = (a, b) => h(q.u + a * c + b * s, q.v - a * s + b * c), sill = on(0, q.d / 2 + 0.5);
+        for (const a of [-1.5, 0, 1.5]) assert.ok(Math.abs(on(a, q.d / 2 + 2) - sill) < 0.5, `the step at ${q.u}, ${q.v} is ${(on(a, q.d / 2 + 2) - sill).toFixed(2)} m out`);
+        if (q.bank) assert.ok(on(0, -q.d / 2 - 4) > sill + 1.2, `the house at ${q.u}, ${q.v} is not dug in`);
+      }
+      for (let a = 0; a < 6.28; a += 0.2) if (Math.cos(a - Q.way) < 0) assert.ok(h(Q.u + Math.sin(a) * (Q.r + 5), Q.v + Math.cos(a) * (Q.r + 5)) > h(Q.u, Q.v) + 2.5, `the hollow is open at ${a.toFixed(1)}`);
+      for (let r = 0; r < Q.r + 14; r++) assert.ok(W.slopeAt(H.x + Q.u + Math.sin(Q.way) * r, H.z + Q.v + Math.cos(Q.way) * r).steep < 0.15, `the way in to the tree is steep ${r} m out`);
+      for (let x = -70; x < 70; x += 7) for (let z = -70; z < 70; z += 7) assert.equal(W.treeDensity(H.x + x, H.z + z, h(x, z), W.BIOME.FOREST), 0, 'a wood has grown in Haert');
     });
 
     await t.test('a place is called what the map calls it', () => {

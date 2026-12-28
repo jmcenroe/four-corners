@@ -10,7 +10,7 @@ import { INSIDE, ROOM_LINES } from './indoors.js';
 import { ARTIFICERS, SHOP_LINES, MANET_IN, FELA_IN } from './artificers.js';
 import { PHYSICKERS, WARD_LINES, MOLA_IN } from './physickers.js';
 import { MASTERS } from './masters.js';
-import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar } from './actors.js';
+import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar, makeAdem, makeShehyn } from './actors.js';
 
 /* ---------------- named people ----------------
    Figures the books put somewhere specific, standing where they
@@ -67,6 +67,50 @@ export const NAMED = [
   },
   /* Trebon, the week after the wedding. The pages it comes from are the
      books'; none of what anybody says is. */
+  {
+    key: 'levmayor', town: 'LEVINSHIR', post: 'mayor', build: () => makeElder(1),
+    name: 'THE MAYOR OF LEVINSHIR',
+    note: '<b>THE LAST HOUSE ON THE ROAD</b>',
+    lines: [
+      'It is the biggest house because it has the big table. When there is something to settle, the whole town has to sit at it.',
+      'We have one road. I have been asked to name it, and I have asked what for.',
+      'There are more of us than you would think. Half the town is out in the fields until dark.',
+      'If you want a bed, ask at the tavern. If you want an argument, I am here most evenings.',
+    ],
+  },
+  {
+    key: 'levgran', town: 'LEVINSHIR', post: 'gran', build: () => makeHouseholder(0),
+    name: 'GRAN',
+    note: '<b>SEES TO THE SICK IN LEVINSHIR</b>',
+    lines: [
+      'Everybody calls me Gran. I am only four of theirs, but I was there when most of the rest were born.',
+      'I set bones, I bring down fevers, and I tell people to rest. The last one is the hardest to get anybody to take.',
+      'You have been sleeping on the ground. I can see it in how you stand. Eat something hot tonight.',
+      'The University sent a young man here once, to teach me about willow bark. I gave him tea made of it. He said it was very good tea.',
+    ],
+  },
+  {
+    key: 'shehyn', town: 'HAERT', post: 'shehyn', build: makeShehyn,
+    name: 'SHEHYN',
+    note: '<b>LEADS THE SCHOOL AT HAERT</b>',
+    lines: [
+      'You may walk where you like. If you should not be somewhere, a person will come and stand in front of you.',
+      'I made this hat. It is warm, and it is yellow. Those are both good reasons.',
+      'You look at my face to see what I think. Look at my hands. That is where I put it.',
+      'There is a tree in the hollow behind the houses to the west. Sit and watch it in the wind for a while. Do not walk under it.',
+    ],
+  },
+  {
+    key: 'vashet', town: 'HAERT', post: 'vashet', build: () => makeAdem(1),
+    name: 'VASHET',
+    note: '<b>TEACHES AT THE SCHOOL</b>',
+    lines: [
+      'You hold your sword as if it were somebody else\'s dinner. Put it away and stand up straight. We begin with standing.',
+      'I have taught worse. I will not tell you how that ended, because he still writes to me.',
+      'The youngest in this yard is ten. She would like to know why you fall over so much. I told her it is a custom of yours.',
+      'Go to the baths. I mean that kindly, and I also mean it.',
+    ],
+  },
   {
     key: 'nina', town: 'TREBON', plan: [3.4, -10.2], yaw: 0.35, build: makeNina,
     name: 'VERAINIA GREYFLOCK',
@@ -479,6 +523,33 @@ export const FOLK_LINES = {
     'Junpui, then Anilin if the wind is kind. It is not a kind wind.',
     'Come aboard and look, by all means. Mind the hatch. Everybody says they will mind the hatch.',
   ],
+  levinfolk: [
+    'One road in, and it is the same road out. You will not get lost.',
+    'We do not see many strangers. You will have been talked about in every kitchen by supper.',
+    'The barley is standing well this year. Say it quietly, or it will hear.',
+    'My cousin lives two miles north. We think of him as a traveller.',
+    'The tavern brews its own. If you do not like it, say it is unusual. That is what we all say.',
+    'If you have cut yourself, go to Gran. If you have only cut your thumb, go to Gran and be laughed at.',
+    'Everybody here has a porch. It saves going round to people\'s houses to find out what they are doing.',
+    'I went to Severen once. It was very tall. I came home.',
+  ],
+  haertfolk: [
+    'You smile a great deal. Are you unwell?',
+    'The houses are low because the wind is not. You will understand in the winter.',
+    'We have no walls. Nobody has ever wanted to climb one to get at us.',
+    'The baths are down the hill, on the west side. They never close. Please use them.',
+    'My sister fights for a merchant in Tarbean. Every house in this town is built on somebody\'s pay.',
+    'There is no inn. Why would we have an inn? Everybody who comes here has a mother here.',
+    'You play music for strangers, with your face showing? I will not tell anybody.',
+    'No chimneys. We burn wood in iron, and the wall keeps the heat. A fire you can see is a fire you are wasting.',
+  ],
+  ademhome: [
+    'I am home for one month. I have slept for half of it.',
+    'Red is for work. It saves washing, and it saves explaining.',
+    'I have been paid to stand behind a great many frightened men. It is quieter here.',
+    'The young ones practise in the yard by the school. Watch their feet, and never mind the swords.',
+    'You carry a sword to the shops. We carry ours when we are paid to.',
+  ],
   trebonfolk: [
     'We do not get many through. The road stops short of us, and so does everybody on it.',
     'If it is about the wedding, I was not there. Nobody was there. Ask anybody.',
@@ -664,6 +735,9 @@ export const BUMP_LINES = {
   treechild: ['Not on the stone! I am on the stone.', 'You are too big for this game.', 'Mind the frog. I have a frog.'],
   child: ['Ow! That is my hand.', 'There is no room. Look. No room.', 'Sit down, then!'],
   shipmaster: ['Steady, now. You are not at sea yet.', 'My deck, my elbows.'],
+  levinfolk: ['Oh! I thought you were my brother.', 'There is a whole road to walk on.', 'No harm done. Mind the ruts.'],
+  haertfolk: ['You fell into me. I will assume that you fell.', 'Watch your feet. They are not watching themselves.', 'A child here would have stepped round me.'],
+  ademhome: ['No. Again, and this time go round.', 'I let you do that. I will not let you do it twice.'],
   trebonfolk: [
     'Watch it. We are none of us at our best.',
     'You will wake the neighbours, and they only just got off.',

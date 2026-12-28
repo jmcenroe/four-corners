@@ -642,6 +642,7 @@ const INNS = {
   // Anker's, by the University; the other twelve there are in `inns.js`
   anker: { w: 12.5, d: 10, wall: [L.PLANK, 0xa8764e], low: [L.PLANK, 0x6e4a32], floor: [L.PLANK, 0x8a6a4a], hearth: [L.RUBBLE, 0x948a7c], bar: MAHOGANY, boards: 2, tables: 3, music: true },
   trebon: { w: 13, d: 10.5, wall: [L.PLASTER, 0xe2d6bc], low: [L.PLANK, 0x6a523c], floor: [L.PLANK, 0x86694c], hearth: [L.RUBBLE, 0x7c7872], bar: 0x6a4e36, boards: 2, tables: 4 },
+  levinshir: { w: 11.5, d: 9.5, wall: [L.PLASTER, 0xe8dcc0], low: [L.PLANK, 0x806448], floor: [L.PLANK, 0x9a7e5e], hearth: [L.RUBBLE, 0x9a9282], bar: 0x7a5c40, boards: 1, tables: 4 },
   ...COLLEGE_ROOMS,
 };
 /* The roads have thirty inns on them. Which of these one is goes by where it stands. */

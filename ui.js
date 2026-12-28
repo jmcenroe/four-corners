@@ -99,7 +99,7 @@ function mapNote(poi, f) {
     case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
     case POI.FARM: return 'A burnt farm on Barrow Hill. Nobody in Trebon will take you there';
     case POI.TREE: return 'A dead tree on a hill. The children of Newarre come here by day to trade with Bast';
-    case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. The door is open to visitors. Ask at the desk, and keep your voice down' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
+    case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. The door is open to visitors. Ask at the desk, and keep your voice down' : poi.plan === 'haert' ? 'A town of the Adem, low against the hill. The school is in the middle and the sword tree is in a hollow to the south-west' : poi.plan === 'lane' ? 'Village. One dirt road, a tavern, a smith and a shop' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
     case POI.UNIVERSITY: return 'A town of inns and booksellers round the Archives. The four-plate door is under them, through the doors that face the road. Behind Mains is a courtyard nobody uses';
     case POI.BRIDGE: return 'The road\'s end, and the way to the University';
   }
