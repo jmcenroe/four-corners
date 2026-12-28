@@ -13,6 +13,7 @@
    ============================================================ */
 
 import { TOWNS, POI } from './world.js';
+import { ENOUGH, heardOf, readyForRank } from './student.js';
 
 /** How often he has to have seen the world go wrong before Bast will trade. */
 export const SIGNS_FOR_BAST = 3;
@@ -21,9 +22,14 @@ const woken = f => Object.keys(f.waystones || {}).length;
 const NEWARRE = TOWNS.find(t => t.name === 'NEWARRE');
 const nextStone = game => { const w = game.nearestWaystone(); return w && [w.x, w.z]; };
 
+const sat = f => (f.student ? f.student.sat : 0), terms = f => (f.student ? f.student.terms : 0), ranked = f => !!(f.student && f.student.rank);
+const hollows = game => game.doorAt('hollows'), lectures = game => game.doorAt(game.enrolled ? 'mains' : 'hollows');
+const LAPSED = 'This term is not paid for. See the masters at Hollows, and then the bursar';
+
 export const PATHS = {
   story: {
     name: 'THE DOORS',
+    pick: 'FOLLOW THE OLD STONES',
     ending: 'The Four-Plate Door is open',
     goals: [
       { id: 'wake', title: 'WAKE A GREYSTONE', at: nextStone,
@@ -41,6 +47,30 @@ export const PATHS = {
       { id: 'door', title: 'OPEN THE FOUR-PLATE DOOR', at: game => game.archivesAt(),
         line: () => 'It is deep in the Stacks, under the Archives. Take the box with you',
         done: f => !!f.doorOpened },
+    ],
+  },
+  /* `now` is whether this term is paid for: whoever lets one lapse is sent
+     back to Hollows, whichever goal he had come to. */
+  student: {
+    name: 'THE ARCANUM',
+    ending: 'You have a place in the Arcanum, and a second term paid for',
+    pick: 'STUDY AT THE UNIVERSITY',
+    goals: [
+      { id: 'admit', title: 'SIT YOUR ADMISSIONS', at: hollows,
+        line: () => 'The masters are at Hollows, on the University grounds, by day. Listen at the back first if you like',
+        done: f => sat(f) > 0 },
+      { id: 'tuition', title: 'PAY THE BURSAR', at: hollows,
+        line: () => 'He is in the basement of Hollows. If you are short, Devi lends, over the butcher\'s in Imre',
+        done: f => terms(f) > 0 },
+      { id: 'lectures', title: 'LEARN ENOUGH FOR THE ARCANUM', at: lectures,
+        line: (f, stones, now) => now === false ? LAPSED : `Lectures are in Mains, the Crucible and the Fishery. ${Math.min(heardOf(f.student), ENOUGH)} of ${ENOUGH} heard, and both on sympathy have to be among them`,
+        done: f => ranked(f) || readyForRank(f.student) },
+      { id: 'elir', title: 'ASK FOR A PLACE', at: hollows,
+        line: (f, stones, now) => now === false ? LAPSED : 'You know enough. Ask at Hollows for a place in the Arcanum',
+        done: ranked },
+      { id: 'again', title: 'PAY FOR ANOTHER TERM', at: hollows,
+        line: () => 'The masters sit again on the last day of the season. The Fishery pays best for deck lamps, now that you are E\'lir',
+        done: f => terms(f) > 1 },
     ],
   },
 };
@@ -63,7 +93,15 @@ export const Goals = {
   goalCard() {
     const path = pathOf(this.f), stones = this.stoneCount, goal = goalOf(this.f, stones), all = path.goals.length;
     const did = path.goals.filter(g => g.done(this.f, stones)).length;
-    return { title: goal ? goal.title : path.name, line: goal ? goal.line(this.f, stones) : path.ending, did, all, over: !goal };
+    return { title: goal ? goal.title : path.name, line: goal ? goal.line(this.f, stones, this.enrolled) : path.ending, did, all, over: !goal };
+  },
+
+  /** Which path. It locks nothing: it is only what the flag points at. */
+  askPath() {
+    const now = this.f.path;
+    this.ui.choice('WHAT ARE YOU AFTER?',
+      'The old stones by the road have started to wake, and something is coming through. Or there is the University, if you can pay for it.\n\nNothing is closed to you either way. You can choose again from the menu.',
+      Object.keys(PATHS).map(id => ({ label: PATHS[id].pick + (id === now ? '  ·  AS YOU ARE' : ''), run: () => { this.f.path = id; this.startGoals(); this.save(false, true); } })));
   },
 
   /** A file has been opened: say what it is after once the screen is clear. */

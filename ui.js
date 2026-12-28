@@ -6,6 +6,7 @@ import { WORLD, BIOME, POI, PLACES } from './world.js';
 import { WEAPONS } from './fight.js';
 import * as Money from './money.js';
 import { GOODS, COATS, loadsIn } from './trade.js';
+import { RANKS } from './student.js';
 import { recallUnder, underKnown, underPaper, underTitle, underNote, underMarks, makePaper, drawUnder, dialUnder } from './undermap.js';
 
 const $ = id => document.getElementById(id);
@@ -303,6 +304,7 @@ export class UI {
     this.game = game;
     $('btnResume').onclick = () => game.closePause();
     $('btnSave').onclick = () => game.save();
+    $('btnPath').onclick = () => { game.closePause(); game.askPath(); };
     $('btnQuit').onclick = async () => { await game.save(); this.toTitle(); };
     // a click, not a press: the map would open under a finger still down
     $('minimapBox').onclick = () => { if (game.state === 'play') game.openMap(); };
@@ -1287,6 +1289,7 @@ export class UI {
     const camps = game.pois.filter(p => p.kind === POI.CAMP).length;
     renderCards($('pauseJourney'), [
       { icon: 'map', name: 'YOUR WORK', val: f.jobsDone || 0, dim: !f.job, desc: game.jobLine() },
+      { icon: 'map', name: 'THE UNIVERSITY', val: f.student ? RANKS[f.student.rank] : '—', dim: !f.student, desc: game.studentLine() },
       { icon: 'delve', name: 'DELVES', val: `${Object.keys(f.delves).length}<small>/${delves}</small>`,
         desc: 'Each one holds a trial and gives up a Spirit Orb' },
       { icon: 'waystone', name: 'WAYSTONES', val: `${Object.keys(f.waystones).length}<small>/${waystones}</small>`,

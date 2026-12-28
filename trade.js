@@ -47,7 +47,7 @@ const km = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / 1000;
 export const MARKETS = TOWNS.filter(t => !t.still);
 
 /** 0 to 1, always the same for the same words. */
-function chance(...what) {
+export function chance(...what) {
   let h = 2166136261;
   for (const c of what.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   h = Math.imul(h ^ (h >>> 15), 2246822519);

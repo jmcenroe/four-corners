@@ -1,0 +1,392 @@
+/* ============================================================
+   STUDENT — being at the University, a term at a time
+
+   A term is a season. The masters ask five questions at Hollows, and what he
+   gets right sets his tuition; the bursar takes it in the basement there; and
+   until it is paid there are no lectures and no work in the Fishery. Every
+   question is the matter of some lecture, so whoever goes to them knows the
+   answers. Devi lends to whoever is short.
+
+   All of it is `f.student`, null for a man who has never sat admissions, and
+   it is open to him whatever path he is on. A lecture is a row in `LECTURES`
+   and gives him nothing but what it says. Bindings and Alar are not in here.
+   What the books say of this, and what they leave open, is in LORE.md.
+
+   Money is in drabs: a talent is a hundred.
+   ============================================================ */
+
+import { SEASON_DAYS, SEASONS, FIRST_SEASON } from './season.js';
+import { chance } from './trade.js';
+import * as Money from './money.js';
+
+/* Who asks, and what the course is called on the board in Mains. */
+export const COURSES = {
+  dal: { who: 'MASTER ELXA DAL', name: 'PRINCIPLES OF SYMPATHY', at: 'mains' },
+  herma: { who: 'MASTER HERMA', name: 'LANGUAGES', at: 'mains' },
+  lorren: { who: 'MASTER LORREN', name: 'THE USE OF THE ARCHIVES', at: 'mains' },
+  hemme: { who: 'MASTER HEMME', name: 'RHETORIC', at: 'mains' },
+  brandeur: { who: 'MASTER BRANDEUR', name: 'ARITHMETIC', at: 'mains' },
+  arwyl: { who: 'MASTER ARWYL', name: 'PHYSIC', at: 'mains' },
+  elodin: { who: 'MASTER ELODIN', name: 'NAMING, PERHAPS', at: 'mains' },
+  mandrag: { who: 'MASTER MANDRAG', name: 'ALCHEMY', at: 'crucible' },
+  kilvin: { who: 'MASTER KILVIN', name: 'BASIC ARTIFICING', at: 'fishery' },
+};
+
+/* `says` is the lecture. `asks` is the question that comes of it, `right` the
+   answer and `wrong` two that are not. */
+export const LECTURES = [
+  { id: 'dal1', by: 'dal',
+    says: 'Two things that are alike can be made to act as one. The more alike they are, the better the link, and the less you lose. A coin will lift a coin. It will hardly stir a candle.',
+    asks: 'I have a drab in my hand. What would I link it to, if I wanted the best link?', right: 'ANOTHER DRAB', wrong: ['A CANDLE', 'A LARGER STONE'] },
+  { id: 'dal2', by: 'dal',
+    says: 'You never get more out of a link than you put in. You always get less. What goes missing is called slippage, and it goes into you. That is why a careless sympathist is cold, or on fire.',
+    asks: 'What is slippage?', right: 'WHAT A LINK LOSES', wrong: ['A LINK THAT BREAKS', 'HEAT FROM NOWHERE'] },
+  { id: 'herma1', by: 'herma',
+    says: 'The Cealdish speak Siaru, and they gave us our coin. So when you count money you are using their words, whether or not you have ever seen the Shalda.',
+    asks: 'Whose language is Siaru?', right: 'THE CEALDISH', wrong: ['THE YLLISH', 'THE ADEM'] },
+  { id: 'herma2', by: 'herma',
+    says: 'There was writing in Yll before there was ink there. They told their stories in knots, on cord, and a person who knew how could read one with their fingers in the dark.',
+    asks: 'How did the old Yllish write down a story?', right: 'IN KNOTS', wrong: ['ON CLAY', 'THEY DID NOT'] },
+  { id: 'lorren1', by: 'lorren',
+    says: 'Be quiet. Respect the books. Do as the scrivs tell you. Bring no food, no water and no fire. I will not say this again, and I will ask you about it.',
+    asks: 'What may you carry into the Archives to read by?', right: 'NO FLAME OF ANY KIND', wrong: ['ONE CANDLE', 'A SHUTTERED LANTERN'] },
+  { id: 'lorren2', by: 'lorren',
+    says: 'Each master sets out books in Tomes before admissions. Those are the books you will be asked about. You would be surprised how many students have to be told this.',
+    asks: 'Where are the books a student should read before admissions?', right: 'IN TOMES', wrong: ['IN THE DEEP STACKS', 'WITH THE BURSAR'] },
+  { id: 'hemme1', by: 'hemme',
+    says: 'If you cannot answer an argument, you may be tempted to attack whoever made it. That is a fault in reasoning. It is also, I am told, very satisfying.',
+    asks: 'A man says the bridge is unsafe. You reply that he is a drunk. What have you shown?', right: 'NOTHING ABOUT THE BRIDGE', wrong: ['THAT IT IS SAFE', 'THAT HE IS WRONG'] },
+  { id: 'hemme2', by: 'hemme',
+    says: 'Rain makes the road wet. The road is wet. Has it rained? You cannot know. A cart may have lost its water barrel. Most of what you believe is a wet road.',
+    asks: 'When it rains the road is wet. The road is wet. What follows?', right: 'NOTHING FOR CERTAIN', wrong: ['IT HAS RAINED', 'IT HAS NOT RAINED'] },
+  { id: 'brandeur1', by: 'brandeur',
+    says: 'Ten drabs to a jot. Ten jots to a talent. If the changer keeps four in the hundred, you walk away with ninety-six. Do it in your head before you do it at his table.',
+    asks: 'You change a talent. The changer keeps four in the hundred. How many drabs do you have?', right: 'NINETY-SIX', wrong: ['NINETY-FOUR', 'NINE AND A HALF'] },
+  { id: 'brandeur2', by: 'brandeur',
+    says: 'Borrow four talents at half as much again each term. After one term you owe six. After two you owe eight. In two terms the interest is as large as the loan. I advise you to remember that when you are in Imre.',
+    asks: 'Four talents are lent at half as much again each term. What is owed after two terms?', right: 'EIGHT TALENTS', wrong: ['SIX TALENTS', 'FIVE TALENTS'] },
+  { id: 'arwyl1', by: 'arwyl',
+    says: 'You will want to say what is wrong with a patient. Do not. Look, write down what you see, and fetch somebody of a higher rank. More people are hurt by a quick guess than by a slow walk down the hall.',
+    asks: 'You are new in the Medica. A patient is feverish and short of breath. What do you do first?', right: 'FETCH SOMEBODY SENIOR', wrong: ['NAME THE SICKNESS', 'GIVE THEM A TONIC'] },
+  { id: 'arwyl2', by: 'arwyl',
+    says: 'Hot metal gives off fumes, and the fumes will make you ill. It looks like any other fever: chills, a dry mouth, a sweet taste. So always ask what a patient does all day.',
+    asks: 'A student has chills and a sweet taste in the mouth. Where do you guess they work?', right: 'IN THE FISHERY', wrong: ['IN THE ARCHIVES', 'IN THE KITCHENS'] },
+  { id: 'elodin1', by: 'elodin',
+    says: 'You are all looking at me. Stop it. Looking is easy. Goats look. E\'lir is an old word, and it means somebody who sees. Go outside until you have seen something.',
+    asks: 'What does the word E\'lir mean?', right: 'ONE WHO SEES', wrong: ['ONE WHO SERVES', 'ONE WHO BEGINS'] },
+  { id: 'elodin2', by: 'elodin',
+    says: 'Here is a stone. I can tell you what it weighs and where it came from, and you will know a good deal about a stone. That is not its name. Its name is all of it at once, and it will not fit in your ear.',
+    asks: 'I have told you a stone\'s weight and where it was dug up. Do you know its name?', right: 'NO', wrong: ['YES', 'ONLY IF IT IS A SMALL STONE'] },
+  { id: 'mandrag1', by: 'mandrag',
+    says: 'Chemistry takes a thing apart to see what it is made of. Alchemy takes out what a thing does and puts it somewhere else. They use the same glass. They are not the same art, and that mistake has killed people.',
+    asks: 'Is alchemy a kind of chemistry?', right: 'NO, A DIFFERENT ART', wrong: ['YES, THE HARD PART', 'YES, WITH MORE HEAT'] },
+  { id: 'mandrag2', by: 'mandrag',
+    says: 'Pour the acid into the water, slowly. Never the water into the acid, or it boils where it lands and comes up to meet you. Say it on the stairs. Say it in your sleep.',
+    asks: 'You have a flask of acid and a flask of water. Which do you pour?', right: 'ACID INTO WATER', wrong: ['WATER INTO ACID', 'EITHER, IF YOU ARE QUICK'] },
+  { id: 'kilvin1', by: 'kilvin',
+    says: 'A rune is a word. Sygaldry is the sentence. Scratch one word out of a sentence and it may mean nothing. Or it may mean something else, and that is worse. So we check the work, and then we check it.',
+    asks: 'One rune on a heat funnel is scratched through. What will it do?', right: 'YOU CANNOT TRUST IT', wrong: ['THE SAME, BUT WEAKER', 'THE SAME AS BEFORE'] },
+  { id: 'kilvin2', by: 'kilvin',
+    says: 'Before you know anything else in my shop, know where the drenches are. When there is fire on your sleeve you will not have time to look.',
+    asks: 'What should you know in my shop before anything else?', right: 'WHERE THE DRENCHES ARE', wrong: ['WHAT A LAMP SELLS FOR', 'HOW TO LIGHT A FORGE'] },
+];
+const lecture = id => LECTURES.find(l => l.id === id);
+const of = by => LECTURES.filter(l => l.by === by);
+
+/* ---------------- the year ---------------- */
+export const termOf = day => Math.floor((day || 0) / SEASON_DAYS);
+export const lastDay = day => (day || 0) % SEASON_DAYS === SEASON_DAYS - 1;
+const termName = n => SEASONS[(FIRST_SEASON + n) % SEASONS.length].toLowerCase();
+
+/* ---------------- admissions ---------------- */
+export const QUESTIONS = 5;
+/* What so many right answers cost, none first. The first time he sits it, all
+   five is less than nothing, as it was in the book. */
+const TUITION = [1200, 1000, 800, 650, 500, 397], FIRST = [700, 600, 500, 400, 250, -300];
+const HIGHER = 1.35;           // they ask more of the Arcanum
+export function tuitionFor(right, { first = false, rank = 0 } = {}) {
+  return first ? FIRST[right] : Math.round(TUITION[right] * (rank ? HIGHER : 1));
+}
+/** The five questions of a term. The same however often he comes back. */
+export function paperFor(seed, term) {
+  const roll = (...k) => chance(seed, term, 'admissions', ...k);
+  return Object.keys(COURSES).sort((a, b) => roll(a) - roll(b)).slice(0, QUESTIONS).map(by => {
+    const all = of(by), l = all[Math.floor(roll(by, 'which') * all.length)];
+    return { ...l, answers: [l.right, ...l.wrong].sort((a, b) => roll(l.id, a) - roll(l.id, b)) };
+  });
+}
+
+/* ---------------- lectures ---------------- */
+const HOURS = 2, BOARD = 4;    // how long one takes; how many are on the board in Mains
+/** What is given at a place on a day. Sympathy is every day, the rest in turn. */
+export function boardFor(place, day) {
+  const all = Object.keys(COURSES).filter(k => COURSES[k].at === place);
+  if (all.length <= BOARD) return all;
+  const rest = all.slice(1), n = BOARD - 1;
+  return [all[0], ...Array.from({ length: n }, (_, i) => rest[(day * n + i) % rest.length])];
+}
+/** The next lecture of a course he has not heard, or undefined. */
+export const nextOf = (st, by) => of(by).find(l => !st.heard[l.id]);
+
+/* ---------------- rank ---------------- */
+export const RANKS = ['A STUDENT', 'E\'LIR'];
+export const ENOUGH = 5;       // lectures before the masters will consider it, both of Dal's among them
+export const heardOf = st => Object.keys((st && st.heard) || {}).length;
+const sympathy = st => of('dal').filter(l => st && st.heard[l.id]).length;
+export const readyForRank = st => !!st && !st.rank && heardOf(st) >= ENOUGH && sympathy(st) === of('dal').length;
+
+/* ---------------- Devi ---------------- */
+export const LOANS = [400, 600];
+/** What it takes to be quit of her, and how much of that is only interest:
+    half as much again for every term, and never less than one. */
+export function owedOn(debt, term) {
+  if (!debt) return { all: 0, interest: 0 };
+  const interest = Math.max(0, Math.max(1, term - debt.term) * debt.sum / 2 - debt.paid);
+  return { all: debt.sum + interest, interest };
+}
+
+/* ---------------- piecework ---------------- */
+export const A_DAY = 2;        // pieces of work he can finish in a day
+export const PIECES = [
+  { id: 'plain', name: 'HEAT FUNNELS AND SIPHONS', size: 1, hours: 3, pays: 45, done: 'Four heat funnels, sound, and nobody will ever thank you for one.' },
+  { id: 'rune', name: 'THE SAME, WITH A RUNE YOU FOUND', size: 1, hours: 3, pays: 75, rune: 1, done: 'It is an old rune, cut deeper than anybody cuts one now. It holds its heat better for it.' },
+  { id: 'lamp', name: 'A DECK LAMP', size: 2, hours: 10, pays: 238, rank: 1, done: 'It burns steady, and it will burn steady on a ship in a gale. Stores says there is a caravan asking for them.' },
+];
+
+/* ---------------- where ----------------
+   Doors in the plans of the University and Imre, in the plan's metres. */
+export const DOORS = {
+  hollows: { town: 'THE UNIVERSITY', at: [-31, 13.4], label: 'HOLLOWS', open: [7, 20] },
+  mains: { town: 'THE UNIVERSITY', at: [22.2, 0], label: 'THE LECTURE HALLS  ·  MAINS', open: [7, 19] },
+  crucible: { town: 'THE UNIVERSITY', at: [-39, -58], label: 'THE CRUCIBLE', open: [7, 19] },
+  devi: { town: 'IMRE', at: [-17.05, -24.6], label: 'GO UP THE STAIR  ·  OVER THE BUTCHER\'S' },
+};
+const REACH = 2.5;
+
+const blank = () => ({ rank: 0, terms: 0, paid: -1, set: -1, owes: 0, sat: 0, paper: null, heard: {}, went: {}, made: null, debt: null });
+const say = n => Money.long(Math.abs(n), Money.CEALD).toLowerCase();
+const short = n => Money.short(n, Money.CEALD);
+/** An answer off a button, said in a sentence. */
+const plain = s => s.toLowerCase().replace(/\b(cealdish|yllish|adem|tomes|fishery)\b/g, w => w[0].toUpperCase() + w.slice(1));
+const LATER = { label: 'LATER', run: () => {} };
+
+export const Student = {
+  get term() { return termOf(this.sky.day); },
+  /** Is this term paid for? */
+  get enrolled() { return !!this.f.student && this.f.student.paid >= this.term; },
+  /** The term the masters will see him about today, or null. */
+  get sitsFor() {
+    const st = this.f.student, t = this.enrolled ? (lastDay(this.sky.day) ? this.term + 1 : null) : this.term;
+    return t === null || (st && (st.set >= t || st.paid >= t)) ? null : t;
+  },
+  /** Has a tuition been set that he can still pay? */
+  get billed() { const st = this.f.student; return !!st && st.set > st.paid && st.set >= this.term; },
+
+  /** One of `DOORS`, in the world. */
+  doorAt(key) {
+    const D = DOORS[key], poi = this.pois.find(q => q.kind === 'town' && q.name === D.town);
+    if (!poi) return null;
+    const yaw = this.yawOf(poi), c = Math.cos(yaw), s = Math.sin(yaw), [x, z] = D.at;
+    return [poi.x + x * c + z * s, poi.z - x * s + z * c];
+  },
+
+  /** At one of the doors? True if he is. */
+  studentInteraction() {
+    const p = this.p, town = this.nearestTown();
+    if (!town) return false;
+    for (const key of Object.keys(DOORS)) {
+      if (DOORS[key].town !== town.name) continue;
+      const at = this.doorAt(key);
+      if (!at || Math.hypot(at[0] - p.x, at[1] - p.z) > REACH || Math.abs(p.y - this.standAt(at[0], at[1], p.y)) > 1.6) continue;
+      const open = DOORS[key].open, h = this.sky.hour, shut = open && (h < open[0] || h >= open[1]);
+      this.ui.setPrompt(shut ? 'SHUT UNTIL MORNING' : DOORS[key].label, 'KeyE');
+      if (!shut && this.input.hit('KeyE', 'Pad_a')) { this.audio.sfx('text'); this[key === 'crucible' ? 'mains' : key](key); }
+      return true;
+    }
+    return false;
+  },
+
+  /** So many hours gone. False if that would take him past midnight. */
+  spendHours(n) {
+    if (this.sky.time + n / 24 >= 1) { this.audio.sfx('error'); this.ui.toast('IT IS TOO LATE IN THE DAY'); return false; }
+    this.sky.wakeAt(this.sky.time + n / 24);
+    this.ui.flash('#000000', 0.9);
+    return true;
+  },
+  tooPoor() { this.audio.sfx('error'); this.ui.toast('NOT WITH WHAT YOU ARE CARRYING'); },
+
+  /* ---------------- Hollows ---------------- */
+  hollows() {
+    const f = this.f, st = f.student, sits = this.sitsFor, opts = [];
+    let text;
+    if (sits !== null) {
+      text = (st && st.paper ? 'Your name is still on the table. The masters are waiting to finish with you.'
+        : 'The masters are sitting at a long table with two horns, and there is a line at the door. They will ask you ' + QUESTIONS + ' questions. The better you answer, the less you pay for ' + (sits > this.term ? 'next term.' : 'the term.'));
+      opts.push({ label: st && st.paper ? 'GO BACK IN' : 'SIT YOUR ADMISSIONS', run: () => this.sitAdmissions(sits) });
+      if (!st || !st.sat) opts.push({ label: 'LISTEN AT THE BACK FIRST', run: () => this.listen(sits) });
+    } else if (this.billed) {
+      text = st.owes < 0 ? 'They have set your tuition at less than nothing. The bursar has it in writing, and he has read it twice.'
+        : 'Your tuition is ' + say(st.owes) + '. The bursar is in the basement, and he does not give credit.\n\nYou are carrying ' + Money.carrying(f.purse, Money.CEALD).toLowerCase() + '.'
+          + (Money.amount(f.purse, Money.CEALD) < st.owes && !st.debt ? ' There is a woman in Imre who lends to students, over the butcher\'s shop.' : '');
+    } else text = 'You are paid up until the end of ' + termName(st.paid) + '. The masters sit again on the last day of the season.';
+    if (this.billed) opts.push({ label: st.owes < 0 ? 'SEE THE BURSAR  ·  HE OWES YOU ' + short(-st.owes) : 'PAY THE BURSAR  ·  ' + short(st.owes), run: () => this.payBursar() });
+    if (readyForRank(st) && this.enrolled) opts.unshift({ label: 'ASK FOR A PLACE IN THE ARCANUM', run: () => this.raise() });
+    if (heardOf(st)) opts.push({ label: 'READ OVER YOUR NOTES', run: () => this.notes() });
+    opts.push(LATER);
+    this.ui.choice('HOLLOWS', text, opts);
+  },
+
+  /** He sits where he is not seen, and hears three of what he will be asked. */
+  listen(term) {
+    const heard = paperFor(this.f.seed, term).slice(0, 3);
+    this.ui.choice('AT THE BACK OF THE HALL', 'Nobody looks up here. You hear three people questioned, one after another.\n\n'
+      + heard.map(q => COURSES[q.by].who[0] + COURSES[q.by].who.slice(1).toLowerCase().replace(/ (\w)/g, (_, c) => ' ' + c.toUpperCase()) + ' asks: ' + q.asks + ' The answer is: ' + plain(q.right) + '.').join('\n\n'),
+      [{ label: 'THAT IS ENOUGH', run: () => this.hollows() }]);
+  },
+
+  sitAdmissions(term) {
+    const f = this.f, st = f.student || (f.student = blank());
+    if (!st.paper || st.paper.term !== term) st.paper = { term, n: 0, right: 0 };
+    const paper = paperFor(f.seed, term), q = paper[st.paper.n];
+    if (!q) { this.setTuition(); return; }
+    this.ui.choice(COURSES[q.by].who, `Question ${st.paper.n + 1} of ${QUESTIONS}.\n\n${q.asks}`, q.answers.map(a => ({ label: a, run: () => {
+      const good = a === q.right;
+      st.paper.n++; st.paper.right += good ? 1 : 0;
+      this.audio.sfx(good ? 'talent' : 'error');
+      this.ui.toast(good ? 'THAT IS RIGHT' : 'NO  ·  ' + q.right);
+      this.save(false, true);
+      this.sitAdmissions(term);
+    } })));
+  },
+
+  setTuition() {
+    const f = this.f, st = f.student, { term, right } = st.paper, first = !st.sat;
+    st.owes = tuitionFor(right, { first, rank: st.rank });
+    st.set = term; st.sat++; st.paper = null;
+    this.audio.sfx('discover');
+    this.save(false, true);
+    this.ui.choice('MASTER HERMA', `${right} of ${QUESTIONS}. ` + (st.owes < 0
+      ? 'We have talked it over, and some of us talked loudly. Your tuition is set at less ' + say(st.owes) + '. Yes, less. Go and see the bursar, and be kind to him.'
+      : 'Your tuition is set at ' + say(st.owes) + '. ' + (term > this.term ? 'Pay the bursar before the new term, or during it.' : 'Pay the bursar, and the lecture halls are open to you.')),
+      [{ label: 'SEE THE BURSAR', run: () => this.hollows() }, LATER]);
+  },
+
+  payBursar() {
+    const f = this.f, st = f.student, less = st.owes < 0;
+    if (less) Money.add(f.purse, Money.CEALD, -st.owes);
+    else if (!Money.pay(f.purse, Money.CEALD, st.owes)) { this.tooPoor(); return; }
+    const n = st.owes;
+    st.paid = st.set; st.owes = 0; st.terms++;
+    this.audio.sfx('talent');
+    this.ui.bigTitle(less ? 'PAID TO STUDY' : 'TUITION PAID', less ? 'THE BURSAR COUNTS OUT ' + short(-n) + ', SLOWLY' : 'UNTIL THE END OF ' + termName(st.paid).toUpperCase());
+    this.save(false, true);
+  },
+
+  raise() {
+    const st = this.f.student;
+    st.rank = 1;
+    this.audio.sfx('discover');
+    this.ui.bigTitle('E\'LIR', 'YOU ARE OF THE ARCANUM');
+    this.save(false, true);
+  },
+
+  notes() {
+    const st = this.f.student, mine = LECTURES.filter(l => st.heard[l.id]);
+    const page = i => this.ui.choice(COURSES[mine[i].by].name, mine[i].says, [
+      ...(i + 1 < mine.length ? [{ label: `TURN THE PAGE  ·  ${i + 1} OF ${mine.length}`, run: () => page(i + 1) }] : []),
+      { label: 'CLOSE THE BOOK', run: () => {} }]);
+    page(0);
+  },
+
+  /* ---------------- lectures ---------------- */
+  /** What there is to hear at a place today, as choices. */
+  lecturesAt(place) {
+    const st = this.f.student, day = this.sky.day;
+    return boardFor(place, day).filter(by => nextOf(st, by) && st.went[by] !== day + 1).map(by => ({
+      label: `${COURSES[by].name}  ·  ${HOURS} HOURS`, run: () => {
+        const l = nextOf(st, by);
+        if (!this.spendHours(HOURS)) return;
+        st.heard[l.id] = 1; st.went[by] = day + 1;
+        this.save(false, true);
+        this.ui.dialog(COURSES[by].who, l.says);
+      } }));
+  },
+  notEnrolled(who) {
+    this.ui.dialog(who, this.billed ? 'Your name is on the list, and there is no mark beside it. Pay the bursar at Hollows first.'
+      : 'Your name is not on the list for this term. The masters are sitting at Hollows. See them first.');
+  },
+  mains(key) {
+    const who = key === 'crucible' ? 'THE CRUCIBLE' : 'MAINS';
+    if (!this.enrolled) { this.notEnrolled(who); return; }
+    const opts = this.lecturesAt(key);
+    if (!opts.length) {
+      const done = Object.keys(COURSES).every(by => COURSES[by].at !== key || !nextOf(this.f.student, by));
+      this.ui.dialog(who, done ? 'There is nothing on the board you have not heard.' : 'That is all there is for you today. There will be more tomorrow.');
+      return;
+    }
+    this.ui.choice(who, key === 'crucible' ? 'It smells of vinegar and burnt sugar in here. There are stools round a long stone table.' : 'The day\'s lectures are chalked on a board inside the door.', [...opts, LATER]);
+  },
+
+  /* ---------------- the Fishery ---------------- */
+  /** At the stores ledger: Basic Artificing, and work by the piece. */
+  storesLedger(it) {
+    const f = this.f, st = f.student, look = () => this.ui.dialog(it.title, it.text);
+    if (!this.enrolled) {
+      this.ui.choice(it.title, 'Materials go to students, and only while their tuition is paid.' + (st ? '' : ' Admissions are at Hollows.'), [{ label: 'READ THE LEDGER', run: look }, LATER]);
+      return;
+    }
+    const day = this.sky.day, made = st.made && st.made.day === day ? st.made.n : 0;
+    const work = PIECES.filter(w => (w.rank || 0) <= st.rank && w.size <= A_DAY - made && (!w.rune || f.rune > 0));
+    const gone = run => () => { if (run() !== false) this.newFaces(); };
+    const opts = [...this.lecturesAt('fishery').map(o => ({ ...o, run: gone(o.run) })), ...work.map(w => ({
+      label: `${w.name}  ·  ${w.hours} HOURS  ·  FOR ${short(w.pays)}`, run: gone(() => {
+        if (!this.spendHours(w.hours)) return false;
+        st.made = { day, n: made + w.size };
+        if (w.rune) f.rune -= w.rune;
+        Money.add(f.purse, Money.CEALD, w.pays);
+        this.audio.sfx('talent');
+        this.save(false, true);
+        this.ui.dialog(it.title, w.done + '\n\nYour share is ' + say(w.pays) + '.');
+      }) }))];
+    opts.push({ label: 'READ THE LEDGER', run: look }, LATER);
+    this.ui.choice(it.title, work.length ? 'You sign for tin, wire and a bench. What you make goes back to Stores, and your share of the price comes to you.'
+      : 'You have done a day\'s work here already. Your hands say so.', opts);
+  },
+
+  /* ---------------- Devi ---------------- */
+  devi() {
+    const f = this.f, st = f.student, debt = st && st.debt, purse = Money.amount(f.purse, Money.CEALD);
+    if (!st || !st.sat) {
+      this.ui.dialog('DEVI', 'You have the wrong stair, I think. I do business with students. Come back when the masters have told you what you cost.');
+      return;
+    }
+    if (!debt) {
+      this.ui.choice('DEVI', 'Come in, and let me bolt the door. It is four talents at the least, and half as much again each term. I do not want your name on anything. I want three drops of your blood, in a bottle, until we are even.\n\nYou are carrying ' + Money.carrying(f.purse, Money.CEALD).toLowerCase() + '.', [
+        ...LOANS.map(n => ({ label: 'BORROW ' + short(n), run: () => {
+          st.debt = { sum: n, term: this.term, paid: 0 };
+          Money.add(f.purse, Money.CEALD, n);
+          this.audio.sfx('talent');
+          this.ui.bigTitle(Money.long(n, Money.CEALD), 'AND DEVI HAS THREE DROPS OF YOUR BLOOD');
+          this.save(false, true);
+        } })), { label: 'NOT TODAY', run: () => {} }]);
+      return;
+    }
+    const { all, interest } = owedOn(debt, this.term), pay = (n, run) => () => {
+      if (!Money.pay(f.purse, Money.CEALD, n)) { this.tooPoor(); return; }
+      run(); this.audio.sfx('talent'); this.save(false, true);
+    };
+    const opts = [{ label: 'PAY ALL OF IT  ·  ' + short(all), run: pay(all, () => { st.debt = null; this.ui.bigTitle('YOU OWE DEVI NOTHING', 'SHE GIVES YOU BACK THE BOTTLE'); }) }];
+    if (interest) opts.push({ label: 'PAY THE INTEREST  ·  ' + short(interest), run: pay(interest, () => { debt.paid += interest; this.ui.toast('THE DEBT STANDS AT ' + short(debt.sum)); }) });
+    opts.push(LATER);
+    this.ui.choice('DEVI', (this.term - debt.term > 1 && interest ? 'I was starting to wonder about you. I would not have had to wonder for long. I still have the bottle. ' : 'You look tired. Sit down. ')
+      + 'You owe me ' + say(all) + (interest ? ', and ' + say(interest) + ' of that is interest.' : '. The interest is paid until the term turns.') + '\n\nYou are carrying ' + Money.long(purse, Money.CEALD).toLowerCase() + '.', opts);
+  },
+
+  /** For the menu: how he stands with the University. */
+  studentLine() {
+    const st = this.f.student;
+    if (!st) return 'Not a student. The masters sit at Hollows, on the University grounds';
+    const debt = st.debt ? `. You owe Devi ${short(owedOn(st.debt, this.term).all)}` : '';
+    return (this.enrolled ? `Paid until the end of ${termName(st.paid)}` : this.billed ? `Tuition is ${st.owes < 0 ? 'less ' : ''}${short(Math.abs(st.owes))}, and not paid` : 'Not paid for this term. The masters are sitting at Hollows') + debt;
+  },
+};

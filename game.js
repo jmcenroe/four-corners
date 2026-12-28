@@ -71,6 +71,7 @@ import { tickFire, flicker, burnBlue } from './fire.js';
 import * as Money from './money.js';
 import { Trade } from './trade.js';
 import { Goals } from './goals.js';
+import { Student } from './student.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
 import { SaveStore, BLANK, LAND, ownerHere, resettle } from './save.js';
@@ -1013,6 +1014,7 @@ export class Game {
     this.save();
     this.ui.toast(moved ? 'THE MAP HAS BEEN DRAWN AGAIN, ' + this.f.name + '. YOUR WAYSTONES CAME WITH IT'
       : 'THE ROAD IS OPEN, ' + this.f.name);
+    if (!this.f.path) this.askPath();
   }
 
   /** `dying` keeps the last safe place on file, since that is where you
@@ -2722,7 +2724,7 @@ export class Game {
       }
     }
 
-    if (!this.venueInteraction() && !this.liftInteraction()) this.folkInteraction();
+    if (!this.venueInteraction() && !this.liftInteraction() && !this.studentInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -3187,4 +3189,4 @@ export class Game {
 
 Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Shops, Goals]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

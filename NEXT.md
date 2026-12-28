@@ -52,8 +52,9 @@ for: bigger packs, a coat under the cloak from the smith, a keen edge for a day.
 - **The numbers are worked out, not played.** A full pack of four clears
   2 jots to a talent next door, and half a talent to four and a half across the map.
 - **The coat and the pack are not seen on him.**
-- University tuition, and somebody to borrow it from, would be the book's own
-  reason to need money. Not built.
+- University tuition, and Devi to borrow it from, are in `student.js`. After the first
+  term there is a rank of E'lir and dearer terms, and nothing beyond: no sponsor for
+  Re'lar, no Ambrose, no Mews, and Hollows, Mains and the Crucible have no insides.
 
 ---
 
