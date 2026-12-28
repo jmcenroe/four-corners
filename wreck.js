@@ -335,6 +335,8 @@ export const Wreck = {
     }
     part.gone = true;
     this.clearAway(part.obj);
+    // a man leading loose horses goes at a man's pace
+    tr.foot = true; tr.speed = Math.min(tr.speed, 3.2);
     tr.load = 1; tr.spook = 16;
     const box = { x: part.wx, z: part.wz };
     this.throwBits('plank', K.n, K.tints, box.x, y + 0.4, box.z, y, { spread: 1.1, high: coach ? 1.4 : 0.8, force: 3.4, fx, fz });

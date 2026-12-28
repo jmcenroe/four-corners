@@ -45,7 +45,8 @@ export function gradeMul(sl, ax, az, load = 1) {
   if (!sl) return 1;
   const g = -(ax * sl.nx + az * sl.nz) / (sl.ny || 1);
   /* `load` is how much more of the hill a thing feels than a walker
-     does. A loaded cart labours up a rise a man would barely notice,
+     does. Nothing on the road is above 1, or a man outruns it on a hill:
+     a loaded cart would labour up a rise a man would barely notice,
      and coming down it is held back rather than let run — a ton of
      oak and turnips on a slope is a problem, not a free ride. */
   if (g > 0) return gradeSpeed(g * load);
@@ -58,6 +59,16 @@ export function gradeMul(sl, ax, az, load = 1) {
     of what the width has lost: all of it, and he is a speck between sky and paving. */
 export const lensFor = (fov, aspect) => Math.atan(Math.tan(fov * PI / 360) * openTo(aspect)) * 360 / PI;
 export const openTo = aspect => clamp(Math.sqrt(1 / aspect), 1, 1.5);
+
+/* ---------------- who is faster than whom ----------------
+   How fast he goes on the flat, m/s. The game's owner has the long legs;
+   everybody else is a man on foot, and nothing with a horse to it is ever
+   slower than he can sprint. The two tables are one decision: a change to
+   either has to keep TRAFFIC's lowest above VISITOR.sprint. */
+export const OWNER = { run: 7.6, sprint: 12.4, winded: 5.4 };
+export const VISITOR = { run: 5.4, sprint: 6.8, winded: 4.2 };
+/** [slowest, how much more the quickest does], by what is on the road. */
+export const TRAFFIC = { foot: [1.5, 1.0], rider: [8.4, 1.4], cart: [7.4, 0.6], coach: [7.8, 0.8] };
 
 /** Bring c[k] to `to` as a spring with no bounce in it does, so that it neither
     starts nor stops with a jerk. Its speed is kept beside it, as c[k + 'V']. */

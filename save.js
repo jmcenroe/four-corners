@@ -159,6 +159,16 @@ export const BLANK = () => ({
   updated: 0,
 });
 
+/** Whether whoever is playing owns the page the game is published on, which
+    is claude.ai's word and not something a file can say. Anywhere else, and
+    for anybody signed out, no. Never kept: the next player may be another. */
+export async function ownerHere() {
+  try {
+    const user = await window.claude.use('user');
+    return (await user.isOwner()) === true;
+  } catch (e) { return false; }
+}
+
 export class SaveStore {
   constructor() {
     this.db = null;
