@@ -28,6 +28,21 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
+/* ---------------- the ends of the road ----------------
+   Traffic goes round at either end and comes back on the other side. They
+   used to stand there until nobody was looking, and whoever came next stood
+   behind them: six carts in a row outside the University, not moving.
+   A party measures its way from the end it is coming from, whichever that
+   is, and the turn is more of the same way: out to its own side a little,
+   right round, and in again, no tighter than a coach can follow a pair. */
+const NEAR_END = 14, FAR_END = ROAD_LENGTH - 14, TURN = 4.5;
+const along = (dir, on) => dir > 0 ? on : ROAD_LENGTH - on;       // and the same sum back again
+const travelled = tr => along(tr.dir, tr.s);
+function turnOf(tr) {
+  const keep = tr.lane * tr.dir, swing = Math.acos(Math.min(1, (keep + TURN) / (2 * TURN)));
+  return { keep, swing, first: swing * TURN, out: 2 * TURN * Math.sin(swing), long: (Math.PI + 4 * swing) * TURN };
+}
+
 /* ---------------- the people on the road ----------------
    Travellers and townsfolk are not scenery. You can walk into them, you
    can speak to them, and — because a world where the only thing you can
@@ -107,8 +122,8 @@ export const Folk = {
     for (const a of live) {
       a.hold = 1;
       for (const b of live) {
-        if (a === b || a.dir !== b.dir || (b.s - a.s) * a.dir <= 0) continue;
-        const gap = this.roadGap(a, b);
+        if (a === b) continue;
+        const gap = this.roomBehind(a, b);
         if (gap < 7) a.hold = Math.min(a.hold, clamp((gap - 1.2) / 5.8, 0, 1));
       }
     }
@@ -120,27 +135,22 @@ export const Folk = {
       if (tr.spook > 0) tr.spook -= dt;
       /* Even a graded road has grades on it, and a loaded cart feels
          them. The whole party takes the pace of the line it is on. */
-      const here = roadPointAt(tr.s);
+      const here = this.placeOf(tr);
       // on the bridge it is the paving that counts, not the bed of the river
       const up = bridgeGrade(tr.s);
       const sl = up ? bridgeSlope(tr.s) : slopeAt(here.x, here.z, 1.2);
-      const grade = gradeMul(sl, here.dx * tr.dir, here.dz * tr.dir, tr.load || 1);
-      const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * tr.hold * grade;
+      const grade = gradeMul(sl, here.dx, here.dz, tr.load || 1);
+      // nobody takes the turn at a trot: they slow for it, and gather way after it
+      const clear = Math.max(0, Math.min(FAR_END - travelled(tr) - tr.fore, travelled(tr) + tr.aft - NEAR_END));
+      const pace = Math.min(tr.speed * (tr.spook > 0 ? 2.1 : 1), 2.4 + clear * 0.35) * tr.hold * grade;
       // what the road is doing underfoot, for the pitch below
-      tr.pitch = Math.atan(up ? up * tr.dir : -(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
+      tr.pitch = Math.atan(up ? up * tr.dir : -(here.dx * sl.nx + here.dz * sl.nz) / (sl.ny || 1));
       tr.s += tr.dir * pace * dt;
-      /* The road runs out at a town. They stand there until nobody is
-         looking and the other side is clear, and then they are on their
-         way back: a coach cannot turn round in its own length. */
-      const end = clamp(tr.s, 14, ROAD_LENGTH - 14);
-      if (tr.s !== end) {
-        tr.s = end;
-        const c = this.camera.position, at = roadPointAt(end), dx = at.x - c.x, dz = at.z - c.z;
-        const seen = Math.hypot(dx, dz) < 90 && dx * Math.sin(this.cam.yaw) + dz * Math.cos(this.cam.yaw) < 14;
-        if (!seen) {
-          tr.dir *= -1; tr.lane *= -1;
-          if (live.some(b => b !== tr && b.dir === tr.dir && this.roadGap(tr, b) < 1.5)) { tr.dir *= -1; tr.lane *= -1; }
-        }
+      // round the end and all of them clear of the turn: now they are going the other way
+      const over = travelled(tr) - FAR_END - turnOf(tr).long;
+      if (over + tr.aft > 0) {
+        tr.dir *= -1; tr.lane *= -1; tr.s = tr.dir > 0 ? NEAR_END + over : FAR_END - over;
+        for (const part of tr.parts) if (part.lat) part.lat *= -1;
       }
       tr.phase += pace * dt * 2.6;
 
@@ -161,16 +171,17 @@ export const Folk = {
         }
         // every member is placed by its own offset along the road, so a
         // team stays in front of the shafts however the road bends
-        const pt = roadPointAt(tr.s + part.offs * tr.dir);
-        const nx = -pt.dz, nz = pt.dx;
+        const pt = this.placeOf(tr, part.offs, part.lat);
+        // what is drawn points at what draws it
+        const to = part.reach ? this.placeOf(tr, part.offs + part.reach, part.lat) : null;
         // a shoulder knocks them off their line, and they drift back
-        const x = pt.x + nx * (tr.lane + part.lat) + (part.shoveX || 0);
-        const z = pt.z + nz * (tr.lane + part.lat) + (part.shoveZ || 0);
+        const x = pt.x + (part.shoveX || 0);
+        const z = pt.z + (part.shoveZ || 0);
         const y = this.standAt(x, z);
         part.obj.position.set(x, y + (part.lift || 0), z);
         const heading = part.look > 0 && part.person
           ? Math.atan2(p.x - x, p.z - z)          // turned to see who that was
-          : Math.atan2(pt.dx * tr.dir, pt.dz * tr.dir);
+          : to ? Math.atan2(to.x - pt.x, to.z - pt.z) : Math.atan2(pt.dx, pt.dz);
         /* People stay upright; a horse or a vehicle noses up the rise
            and down the fall, or a cart on a grade has one axle buried
            and the other in the air. */
@@ -208,11 +219,37 @@ export const Folk = {
     return Math.max(b0 - a1, a0 - b1);
   },
 
+  /** Clear road from the front of `a` to the back of `b`, the way `a` is
+      going, and on round the turn if that is where it leads. */
+  roomBehind(a, b) {
+    const on = travelled(b) + (a.dir === b.dir ? 0 : FAR_END + turnOf(a).long - NEAR_END);
+    return on > travelled(a) ? on + b.aft - travelled(a) - a.fore : Infinity;
+  },
+
+  /** Where somebody in a party is who goes `offs` in front of the middle of it
+      and `lat` to the side, and which way that part of it is heading. */
+  placeOf(tr, offs = 0, lat = 0) {
+    const { sin, cos } = Math, on = travelled(tr) + offs - FAR_END, side = tr.dir * (tr.lane + lat);
+    const turn = on > 0 ? turnOf(tr) : null, back = turn && on > turn.long;
+    const pt = roadPointAt(turn && !back ? along(tr.dir, FAR_END) : along(tr.dir, FAR_END + (back ? turn.long - on : on)));
+    const fx = pt.dx * tr.dir, fz = pt.dz * tr.dir;             // forward, the way they came
+    let f = 0, u = side, h = 0;                                 // forward and out to their own side; h turns toward it
+    if (back) { u = -side; h = Math.PI; }
+    else if (turn) {
+      const { swing, first, long, keep, out } = turn, wide = side - keep;
+      if (on < first) { h = on / TURN; f = TURN * sin(h); u = keep + TURN * (1 - cos(h)); }
+      else if (on > long - first) { const a = (long - on) / TURN; h = Math.PI - a; f = TURN * sin(a); u = -keep - TURN * (1 - cos(a)); }
+      else { h = swing - (on - first) / TURN; f = out - TURN * sin(h); u = TURN * cos(h); }
+      f -= wide * sin(h); u += wide * cos(h);
+    }
+    const c = cos(h), s = sin(h);
+    return { x: pt.x + fx * f - fz * u, z: pt.z + fz * f + fx * u, dx: fx * c - fz * s, dz: fz * c + fx * s };
+  },
+
   /** Is anybody standing in the road in front of them? They pull up, rather
       than push him along it or go through him. Says who. */
   inTheWay(tr) {
-    const at = roadPointAt(tr.s + tr.fore * tr.dir), fx = at.dx * tr.dir, fz = at.dz * tr.dir;
-    const x = at.x - at.dz * tr.lane, z = at.z + at.dx * tr.lane;
+    const { x, z, dx: fx, dz: fz } = this.placeOf(tr, tr.fore);
     const by = (px, pz) => {
       const dx = px - x, dz = pz - z, ahead = dx * fx + dz * fz;
       return ahead > -0.6 && ahead < 2.4 && Math.abs(dx * fz - dz * fx) < tr.wide + 0.5;
@@ -628,7 +665,7 @@ export const Folk = {
       base.speed = 2.1 + Math.random() * 0.7;
       base.load = 2.1;                       // one horse, and a full bed
       const cart = makeCart(kind);
-      base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels, bulk: 1.5, box: [0.9, -1.1, 2.4] }));
+      base.parts.push(add(cart, 0, 0, { reach: 3.3, wheels: cart.userData.wheels, bulk: 1.5, box: [0.9, -1.1, 2.4] }));
       base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true, ...BEAST() }));
       const farmer = makeTraveller((kind + 3) % 5);
       farmer.position.set(0, 0.38, 0.70);       // hips on the plank
@@ -639,7 +676,7 @@ export const Folk = {
       base.speed = 3.4 + Math.random() * 1.0;
       base.load = 1.7;                       // heavier, but a pair to pull it
       const coach = makeCoach(kind);
-      base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels, bulk: 1.9, box: [0.98, -1.6, 3.4] }));
+      base.parts.push(add(coach, 0, 0, { reach: 4.4, wheels: coach.userData.wheels, bulk: 1.9, box: [0.98, -1.6, 3.4] }));
       base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true, ...BEAST() }));
       base.parts.push(add(makeHorse((kind + 2) % 5), 4.4, 0.55, { pose: true, phase: 2.1, ...BEAST() }));
       const driver = makeTraveller((kind + 1) % 5);
