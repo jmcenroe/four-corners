@@ -188,6 +188,13 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   three guarded gates below. Above there is only a garden wall. The streets, the houses, where the lifts
   stand and all the talk are ours; the four horses on the walk are the ones of the
   twenty that fit.
+- **Severen's gates shut at sundown** (18:00) and open at sunrise (6:00), as the
+  second book has it. `gates.js` swings them. Out is free, in is a penny or a wait until
+  morning, so a shut gate never ends an evening: keep a way through for a man with no
+  money. A leaf waits for anybody in its way, except that one opening moves him back,
+  since it opens on whoever asked from inside. `gate` lays its two boxes as it always did
+  and `hangLeaves` borrows them, so the streets are not dealt again. The guards stand
+  further in than a leaf is wide. No road or traffic comes to Severen, so none waits.
 - **`aboard` is a ride.** While it is set the lift moves him and `updatePlayer`
   does nothing. A pause, the map or a word with somebody holds it; dying, opening a
   file or being carried 14 m off ends it. A lift's car has `noOutline`, which keeps it out of the hull the

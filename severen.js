@@ -431,9 +431,10 @@ export function severenPlan(K) {
   CW(-6.5, GATE, -HALF + CORNER, GATE); CW(-HALF + CORNER, GATE, -HALF, GATE - CORNER); CW(-HALF, GATE - CORNER, -HALF, W[1] + G); CW(-HALF, W[1] - G, -HALF, end);
   CW(HALF, end, HALF, E[1] - G); CW(HALF, E[1] + G, HALF, GATE - CORNER); CW(HALF, GATE - CORNER, HALF - CORNER, GATE); CW(HALF - CORNER, GATE, 6.5, GATE);
   for (const q of [-1, 1]) { tower(q * (HALF - CORNER), GATE, 1.9, 7.4, M, { round: true, cone: 4.2 }); tower(q * HALF, GATE - CORNER, 1.9, 7.4, M, { round: true }); tower(q * HALF, 12, 1.8, 7.4, M, { round: true, cone: 4 }); }
-  gate(0, GATE, 0, 7, M, { round: true, cone: 5, h: 9.6, r: 1.9, flag: SAPPHIRE });
-  gate(...W, -PI / 2, 5.4, M, { round: true, cone: 4.4, h: 8.6, r: 1.6, top: 6.8, spring: 2.8 }); gate(...E, PI / 2, 5.4, M, { round: true, cone: 4.4, h: 8.6, r: 1.6, top: 6.8, spring: 2.8 });
-  for (const [x, z, yaw] of [[-2.8, GATE - 3.6, PI / 2], [2.8, GATE - 3.6, -PI / 2], [W[0] + 4, W[1] + 2.3, PI], [E[0] - 4, E[1] - 2.2, 0]]) posts.push({ name: 'gateman', x, z, yaw });
+  gate(0, GATE, 0, 7, M, { round: true, cone: 5, h: 9.6, r: 1.9, flag: SAPPHIRE, swing: true });
+  gate(...W, -PI / 2, 5.4, M, { round: true, cone: 4.4, h: 8.6, r: 1.6, top: 6.8, spring: 2.8, swing: true }); gate(...E, PI / 2, 5.4, M, { round: true, cone: 4.4, h: 8.6, r: 1.6, top: 6.8, spring: 2.8, swing: true });
+  // clear of the leaves, which come round as far as they are wide
+  for (const [x, z, yaw] of [[-2.8, GATE - 6, PI / 2], [2.8, GATE - 6, -PI / 2], [W[0] + 5.4, W[1] + 2.3, PI], [E[0] - 5.4, E[1] - 2.2, 0]]) posts.push({ name: 'gateman', x, z, yaw });
 
   /* What stands at the side of a street: `f` of the way along piece `i` of it,
      with its front `off` metres back. */

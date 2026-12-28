@@ -56,6 +56,7 @@ import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
 import { Under } from './under.js';
 import { hiddenShelves } from './severen.js';
 import { Lifts } from './lifts.js';
+import { Gates } from './gates.js';
 import { nameOf } from './warren.js';
 import { Folk } from './folk.js';
 import { Fight, WEAPONS } from './fight.js';
@@ -1487,7 +1488,7 @@ export class Game {
     this.ui.clearPrompt();
     if (this.recital) this.watchRecital(dt); else this.updateCamera(dt);
     if (this.mode === 'delve') this.updateDelve(sdt);
-    if (this.mode !== 'delve') this.runLifts(sdt);
+    if (this.mode !== 'delve') { this.runLifts(sdt); this.runGates(sdt); }
     this.updatePlayer(sdt);
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
@@ -2736,7 +2737,7 @@ export class Game {
       }
     }
 
-    if (!this.venueInteraction() && !this.liftInteraction() && !this.studentInteraction()) this.folkInteraction();
+    if (!this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.studentInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -3199,6 +3200,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Sympathy);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Gates, Sympathy);
 // these have getters, and `assign` would ask them for a number instead of keeping them
 for (const part of [Trade, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

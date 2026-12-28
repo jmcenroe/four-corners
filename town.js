@@ -29,6 +29,7 @@ import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
 import { havenPlan } from './haven.js';
 import { severenPlan } from './severen.js';
+import { leafAt } from './gates.js';
 import { docksPlan, fromQuay, waterside, watersideFloor } from './docks.js';
 
 const THREE = window.THREE;
@@ -783,10 +784,10 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
         if (o.banner) for (const q of [-1, 1]) banner(q * (R + r), H - 1.4, 1.2, 3.4, o.banner[0], o.banner[1]);
       }));
       m.quad([-R - 0.1, top, T], [R + 0.1, top, T], [R + 0.1, top, -T], [-R - 0.1, top, -T], L.FLAG, tint, { sh: 0.85 });
-      // the leaves, folded back inside the arch
+      // the leaves, folded back inside the arch, unless they are hung to swing
       for (const q of [-1, 1]) {
-        m.box(q * (R - 0.16), 1.95, -T - 1.0, 0.16, 3.9, 2.0, L.PLANK, 0x6a4e34);
-        m.as('fine', () => { for (const yy of [0.7, 2.0, 3.3]) m.box(q * (R - 0.27), yy, -T - 1.0, 0.05, 0.14, 1.9, L.IRON, IRON, { skip: 'du' }); });
+        if (!o.swing) m.box(q * (R - 0.16), 1.95, -T - 1.0, 0.16, 3.9, 2.0, L.PLANK, 0x6a4e34);
+        if (!o.swing) m.as('fine', () => { for (const yy of [0.7, 2.0, 3.3]) m.box(q * (R - 0.27), yy, -T - 1.0, 0.05, 0.14, 1.9, L.IRON, IRON, { skip: 'du' }); });
         lantern(q * (R + 0.35), 3.2, T + 0.35, true);
       }
     });
@@ -795,7 +796,32 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       block(x + c * lx + si * lz, z - si * lx + c * lz, 0.12, 1.02, face, at(x, z), at(x, z) + 3.9);
     }
     const gy = at(x, z);
+    if (o.swing) hangLeaves({ x, z, face, wide, deep: T, y: gy, high: (o.spring ?? 3.0) + wide / 2 * (o.flat ?? 0.8) + 0.15 });
     light(x + si * 2.2, gy + 3.4, z + c * 2.2, 1.6, 26);
+  };
+
+  /* The two leaves of a gate that shuts, tall enough to fill the arch from behind
+     it. `gates.js` swings them, and moves the last two boxes given to `block` with
+     them: those are laid as they always were, so the town round them is too. */
+  const hangLeaves = q => {
+    const R = q.wide / 2, H = q.high, first = blockers.length - 2;
+    // a round tower curves away from the arch: a jamb fills what a shut leaf would leave open beside it
+    stand(q.x, q.z, q.face, () => { for (const e of [-1, 1]) m.box(e * (R + 0.56), H / 2, 0.35 - q.deep, 1.1, H + 0.4, 0.9, L.ASHLAR, 0xd8d2c4, { skip: 'd' }); });
+    const leaves = [-1, 1].map((side, i) => {
+      const h = new Mason(999), was = new THREE.Group(), obj = new THREE.Group(), { hx, hz, rot } = leafAt(q, side, 0), mid = -side * R / 2;
+      h.box(mid, H / 2 + 0.03, 0, R - 0.02, H - 0.06, 0.14, L.PLANK, 0x6a4e34);
+      for (const f of [-1, 1]) {
+        for (const y of [0.55, H * 0.36, H * 0.66, H - 0.45]) h.box(mid, y, f * 0.075, R - 0.06, 0.17, 0.03, L.IRON, IRON);
+        h.box(-side * (R - 0.12), H / 2, f * 0.08, 0.2, H - 0.1, 0.03, L.BEAM, 0x503a26); h.box(-side * 0.12, H / 2, f * 0.08, 0.2, H - 0.1, 0.03, L.BEAM, 0x503a26);
+        h.box(-side * (R - 0.42), 1.25, f * 0.1, 0.1, 0.26, 0.04, L.IRON, IRON);
+      }
+      h.finish(was);
+      for (const c of [...was.children]) { c.userData.noOutline = true; c.castShadow = c.receiveShadow = true; obj.add(c); }
+      obj.position.set(hx, q.y, hz); obj.rotation.y = rot; obj.userData.shelf = 'low';
+      g.add(obj);
+      return { obj, side, box: first + i };
+    });
+    (over.gates || (over.gates = [])).push({ ...q, leaves });
   };
 
   /* ============================================================
@@ -1768,6 +1794,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
   g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, posts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
   if (over.lifts) g.userData.lifts = over.lifts;
+  if (over.gates) g.userData.gates = over.gates;
   if (plan === 'docks') Object.assign(g.userData, { span: true, level: true, rig: over.rig, rounds: [over.rig.round] });
   return g;
 }
