@@ -2,6 +2,7 @@
    UI — heads-up display, map, pause, dialogue
    ============================================================ */
 
+import { PRACTICE } from './sympathy.js';
 import { WORLD, BIOME, POI, PLACES } from './world.js';
 import { WEAPONS } from './fight.js';
 import * as Money from './money.js';
@@ -204,6 +205,7 @@ const CONTROLS = [
       { act: 'Dodge', keys: ['Space'], pad: 'A', touch: 'JUMP', note: 'While locked on, with a direction. Time it and the world slows' },
       { act: 'Bow', keys: ['R'], pad: 'RT', touch: 'Hold BOW', note: 'Hold to aim, let go to loose. Headshots hit for 2.4×' },
       { act: 'Bomb', keys: ['G'], pad: 'B', touch: 'BOMB', note: 'The only thing that opens a cracked wall' },
+      { act: 'Bind heat into it', keys: ['V'], pad: 'X', touch: 'BIND', note: 'Costs Alar, and less through a closer link. Hands leave you a hair, a blade leaves you blood' },
       { act: 'Sheathe or draw', keys: ['X'] },
     ],
   },
@@ -936,6 +938,7 @@ export class UI {
       // a button for something you cannot do is a button in the way
       $('tbBow').hidden = !(f.hasBow && f.arrows > 0);
       $('tbBomb').hidden = !f.bombs;
+      $('tbBind').hidden = !game.boundFor();
       $('tbDrink').hidden = !drinks;
     }
     /* What you can pay where you stand, said in the coin prices are in. */
@@ -1263,7 +1266,11 @@ export class UI {
         desc: 'Each one is four quarters of life' },
       { icon: 'alar', name: f.nameLost ? 'ALAR  ·  NAME LOST' : 'ALAR',
         val: game.alarCap.toFixed(1) + '×', dim: !!f.nameLost,
-        desc: 'The will you spend climbing, running and calling the wind; it returns when you stand still' },
+        desc: 'The will you spend climbing, running, binding and calling the wind; it returns when you stand still' },
+      { icon: 'rune', name: 'HEART OF STONE', val: f.stoneHeart ? '−33%' : `${Math.min(PRACTICE, f.closeBinds || 0)}<small>/${PRACTICE}</small>`, dim: !f.stoneHeart,
+        desc: f.stoneHeart ? 'You keep hold of it in a fight now. Every binding takes a third less Alar'
+          : (f.closeBinds || 0) >= PRACTICE ? 'Master Elxa Dal will teach you to hold it in a fight. He walks the University grounds'
+          : `${touch ? 'BIND' : 'V'} sends heat into an enemy. Do it by iron, a hair or blood ten times, then find Master Elxa Dal at the University` },
       { icon: 'coat', name: 'UNDER THE CLOAK', val: f.coat ? '−' + Math.round((1 - COATS[f.coat].takes) * 100) + '%' : '—', dim: !f.coat,
         desc: f.coat ? COATS[f.coat].name[0] + COATS[f.coat].name.slice(1).toLowerCase() + '. Every blow does that much less' : 'A shirt. A smith sells better' },
       { icon: 'pack', name: 'YOUR PACK', val: `${loadsIn(f.goods)}<small>/${game.packHolds}</small>`, dim: !loadsIn(f.goods),

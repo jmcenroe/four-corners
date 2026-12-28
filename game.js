@@ -71,6 +71,7 @@ import { tickFire, flicker, burnBlue } from './fire.js';
 import * as Money from './money.js';
 import { Trade } from './trade.js';
 import { Goals } from './goals.js';
+import { Sympathy } from './sympathy.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
 import { SaveStore, BLANK, LAND, ownerHere, resettle } from './save.js';
@@ -521,6 +522,7 @@ class Input {
       tbUse:   { code: 'KeyE' },
       tbDrink: { code: 'KeyF', tray: true },
       tbBomb:  { code: 'KeyG', tray: true },
+      tbBind:  { code: 'KeyV', tray: true },
       tbBow:   { code: 'KeyR', hold: true, tray: true },
       tbLock:  { code: 'KeyQ', tray: true },
       tbMenu:  { code: 'Escape' },
@@ -1889,8 +1891,8 @@ export class Game {
     this.camera.updateProjectionMatrix();
   }
 
-  toggleLock() {
-    if (this.lockTarget) { this.lockTarget = null; this.audio.sfx('lock_off'); return; }
+  /** The enemy he is most likely looking at, no further off than `reach`. */
+  enemyAhead(reach) {
     const p = this.p;
     let best = null, bestScore = Infinity;
     const fx = Math.sin(this.cam.yaw + Math.PI), fz = Math.cos(this.cam.yaw + Math.PI);
@@ -1898,12 +1900,18 @@ export class Game {
       if (!e.alive) continue;
       const dx = e.x - p.x, dz = e.z - p.z;
       const d = Math.hypot(dx, dz);
-      if (d > 38) continue;
+      if (d > reach) continue;
       const dot = (dx * fx + dz * fz) / (d || 1);
       if (dot < 0.1) continue;
       const score = d * (1.6 - dot);
       if (score < bestScore) { bestScore = score; best = e; }
     }
+    return best;
+  }
+
+  toggleLock() {
+    if (this.lockTarget) { this.lockTarget = null; this.audio.sfx('lock_off'); return; }
+    const best = this.enemyAhead(38);
     if (best) { this.lockTarget = best; this.audio.sfx('lock_on'); }
     else this.audio.sfx('error');
   }
@@ -2238,12 +2246,12 @@ export class Game {
     /* ----- attacks ----- */
     if (quiet) {
       p.chargeT = 0;
-      if (inp.hit('KeyJ', 'KeyZ', 'KeyG', 'KeyR')) this.ui.toast('NOT IN HERE');
+      if (inp.hit('KeyJ', 'KeyZ', 'KeyG', 'KeyR', 'KeyV')) this.ui.toast('NOT IN HERE');
       if (inp.hit('KeyF')) this.drink();
     } else if (unarmed) {
       p.chargeT = p.bowDraw = 0; p.aim = damp(p.aim, 0, 9, dt); p.weapon = 'sword'; p.drawn = false;
       if (p.state === 'charge') p.state = 'idle';
-      if (!busy && inp.hit(...ATTACK, 'KeyG', 'Pad_b', 'KeyR', 'KeyX')) this.ui.toast('NO WEAPONS ON UNIVERSITY GROUND');
+      if (!busy && inp.hit(...ATTACK, 'KeyG', 'Pad_b', 'KeyR', 'KeyV', 'Pad_x', 'KeyX')) this.ui.toast('NO WEAPONS ON UNIVERSITY GROUND');
       if (inp.hit('KeyF')) this.drink();
     } else if (!busy && p.state !== 'glide' && p.state !== 'climb') {
       if (bowHeld) {
@@ -2290,6 +2298,7 @@ export class Game {
       }
 
       if (inp.hit('KeyG', 'Pad_b') && this.f.bombs > 0) this.throwBomb();
+      if (inp.hit('KeyV', 'Pad_x')) this.bindHeat();
       if (inp.hit('KeyF')) this.drink();
     }
     if (!p.drawn && (p.state === 'attack' || p.state === 'charge')) p.drawn = true;
@@ -2387,6 +2396,7 @@ export class Game {
     const cap = this.alarCap;
     if (!spending) this.f.alar = Math.min(cap, this.f.alar + STAM_REGEN * dt);
     this.f.alar = clamp(this.f.alar, 0, cap);
+    p.bindT = Math.max(0, (p.bindT || 0) - dt);
     if (p.winded && this.f.alar >= Math.min(cap, SECOND_WIND)) p.winded = false;
     if (this.f.alar >= cap) p.ranOut = false;
 
@@ -2464,7 +2474,7 @@ export class Game {
     p.goS = lerp(p.goS || 0, vf[0] * cy - vf[1] * sy, near);
 
     posePlayer(this.player, {
-      fwd: p.goF, side: p.goS, vy: p.vy, draw: p.bowDraw,
+      fwd: p.goF, side: p.goS, vy: p.vy, draw: p.bowDraw, binding: p.bindT > 0,
       lift, plant, bank: p.bank, crouch: p.grounded ? p.land * 0.24 : 0,
       pitch: plant ? (lift(0, 0.25) - lift(0, -0.25)) / 0.5 : 0,
       t: this.time, dt, speed: p.speed, state: p.state, phase: p.phase,
@@ -3185,6 +3195,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Sympathy);
 // these have getters, and `assign` would ask them for a number instead of keeping them
 for (const part of [Trade, Shops, Goals]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

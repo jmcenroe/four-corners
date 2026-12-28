@@ -569,9 +569,9 @@
   /* closed, the tray takes no room at all and cannot be tapped */
   #tbTray { max-height: 0; opacity: 0; overflow: hidden; pointer-events: none;
     transition: max-height .18s ease, opacity .14s; }
-  #touchBtns.open #tbTray { max-height: 280px; opacity: 1; }
-  /* Four in a column want 420 px of height with the cluster under them.
-     Shorter than that and they stand two by two; on its side a phone has
+  #touchBtns.open #tbTray { max-height: 320px; opacity: 1; }
+  /* Five in a column want 484 px of height with the cluster under them.
+     Shorter than that and they stand in pairs; on its side a phone has
      no room above at all, so they go beside. */
   @media (max-height: 720px) {
     #tbTray { display: grid; grid-template-columns: 56px 56px; direction: rtl; }
@@ -825,6 +825,7 @@
     <div id="tbTray">
       <button class="tbtn ghost" id="tbDrink">DRINK</button>
       <button class="tbtn ghost" id="tbBomb">BOMB</button>
+      <button class="tbtn ghost" id="tbBind">BIND</button>
       <button class="tbtn ghost" id="tbBow">BOW</button>
       <button class="tbtn ghost" id="tbLock">LOCK</button>
     </div>
