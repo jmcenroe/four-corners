@@ -138,6 +138,9 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   when it chases. Off `phase` as well as the time it hopped 5 to 8 a second.
 - **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`
   the boxes and posts beside him and the floor at nine points.
+  A box he is inside of is left out: it pushed the cloth out of its far side,
+  metres away. On a lift (`aboard`) there is the car's floor and no walls, and
+  the cloth is carried up and down with him.
 - **Clothes over a body lie on `onTrunk` and `onSkirt`** (actors.js), which do
   the body's own sums and use its own bones, flat side by flat side. A strip
   laid on the smooth round instead sinks into the cloth between two corners,
