@@ -15,7 +15,7 @@ import {
 } from './actors.js';
 import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
-import { gradeMul } from './bounds.js';
+import { gradeMul, TRAFFIC } from './bounds.js';
 import { FARES } from './lifts.js';
 import { SIGNS_FOR_BAST } from './goals.js';
 import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES } from './words.js';
@@ -26,6 +26,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
+const going = kind => TRAFFIC[kind][0] + Math.random() * TRAFFIC[kind][1];
+const KERB = 2.7;          // clear of the widest coach, where people stand to let it by
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
 /* ---------------- the people on the road ----------------
@@ -103,19 +105,31 @@ export const Folk = {
 
     /* Whoever is behind on the same side falls in behind, at the pace of
        the one in front, and never closer than a stride. The two sides of
-       the road have room for each other, so nobody has to swerve. */
+       the road have room for each other, so nobody has to swerve. Only
+       people on foot give way: they hear horses, step over to the kerb and
+       are passed, or every cart on the road would go at a walk. There is no
+       kerb to step to on the bridge. */
+    for (const b of live) {
+      if (!b.foot) continue;
+      const heard = !bridgeGrade(b.s) && live.some(a => !a.foot && a.dir === b.dir
+        && (b.s - a.s) * a.dir > -8 && this.roadGap(a, b) < 26);
+      b.aside = clamp((b.aside || 0) + (heard ? dt : -dt) / 1.4, 0, 1);
+      b.lane = lerp(b.keeps, b.dir * (KERB + b.wide), b.aside);
+    }
     for (const a of live) {
       a.hold = 1;
       for (const b of live) {
         if (a === b || a.dir !== b.dir || (b.s - a.s) * a.dir <= 0) continue;
+        if (!a.foot && b.aside === 1) continue;
         const gap = this.roadGap(a, b);
-        if (gap < 7) a.hold = Math.min(a.hold, clamp((gap - 1.2) / 5.8, 0, 1));
+        const room = a.foot ? 7 : 12;       // horses want longer to pull up in
+        if (gap < room) a.hold = Math.min(a.hold, clamp((gap - 1.2) / (room - 1.2), 0, 1));
       }
     }
 
     for (const tr of live) {
-      const folk = this.inTheWay(tr);
-      if (folk) { tr.hold = 0; if (folk.target && !folk.fixed) { folk.wait = 0; folk.speed = Math.max(folk.speed, 1.6); } }
+      const ahead = {}, folk = this.inTheWay(tr, ahead);
+      if (folk) { tr.hold = Math.min(tr.hold, tr.foot ? 0 : clamp((ahead.by - 2.4) / 6, 0, 1)); if (folk.target && !folk.fixed) { folk.wait = 0; folk.speed = Math.max(folk.speed, 1.6); } }
       // frightened parties put their heads down and make distance
       if (tr.spook > 0) tr.spook -= dt;
       /* Even a graded road has grades on it, and a loaded cart feels
@@ -125,7 +139,11 @@ export const Folk = {
       const up = bridgeGrade(tr.s);
       const sl = up ? bridgeSlope(tr.s) : slopeAt(here.x, here.z, 1.2);
       const grade = gradeMul(sl, here.dx * tr.dir, here.dz * tr.dir, tr.load || 1);
-      const pace = tr.speed * (tr.spook > 0 ? 2.1 : 1) * tr.hold * grade;
+      // a team slows for the end of the road, but gets there
+      const left = tr.foot ? 1 : clamp((tr.dir > 0 ? ROAD_LENGTH - 14 - tr.s : tr.s - 14) / 14, 0.08, 1);
+      const want = tr.speed * (tr.spook > 0 ? (tr.foot ? 2.1 : 1.5) : 1) * tr.hold * left * grade;
+      // and gathers way again, rather than starting at a canter
+      const pace = tr.pace = tr.foot || tr.pace === undefined ? want : Math.min(want, tr.pace + 3.5 * dt);
       // what the road is doing underfoot, for the pitch below
       tr.pitch = Math.atan(up ? up * tr.dir : -(here.dx * tr.dir * sl.nx + here.dz * tr.dir * sl.nz) / (sl.ny || 1));
       tr.s += tr.dir * pace * dt;
@@ -138,8 +156,8 @@ export const Folk = {
         const c = this.camera.position, at = roadPointAt(end), dx = at.x - c.x, dz = at.z - c.z;
         const seen = Math.hypot(dx, dz) < 90 && dx * Math.sin(this.cam.yaw) + dz * Math.cos(this.cam.yaw) < 14;
         if (!seen) {
-          tr.dir *= -1; tr.lane *= -1;
-          if (live.some(b => b !== tr && b.dir === tr.dir && this.roadGap(tr, b) < 1.5)) { tr.dir *= -1; tr.lane *= -1; }
+          this.turnBack(tr);
+          if (live.some(b => b !== tr && b.dir === tr.dir && this.roadGap(tr, b) < 1.5)) this.turnBack(tr);
         }
       }
       tr.phase += pace * dt * 2.6;
@@ -208,14 +226,22 @@ export const Folk = {
     return Math.max(b0 - a1, a0 - b1);
   },
 
+  /** About, to go back the way they came, on the other side of the road. */
+  turnBack(tr) {
+    tr.dir *= -1; tr.lane *= -1; tr.keeps *= -1; tr.pace = 0;
+  },
+
   /** Is anybody standing in the road in front of them? They pull up, rather
-      than push him along it or go through him. Says who. */
-  inTheWay(tr) {
+      than push him along it or go through him. Says who, and in `out` how far
+      off: horses look further ahead, being quicker and slower to stop. */
+  inTheWay(tr, out = {}) {
+    const far = tr.foot ? 2.4 : 8.4;
     const at = roadPointAt(tr.s + tr.fore * tr.dir), fx = at.dx * tr.dir, fz = at.dz * tr.dir;
     const x = at.x - at.dz * tr.lane, z = at.z + at.dx * tr.lane;
     const by = (px, pz) => {
       const dx = px - x, dz = pz - z, ahead = dx * fx + dz * fz;
-      return ahead > -0.6 && ahead < 2.4 && Math.abs(dx * fz - dz * fx) < tr.wide + 0.5;
+      out.by = ahead;
+      return ahead > -0.6 && ahead < far && Math.abs(dx * fz - dz * fx) < tr.wide + 0.5;
     };
     const p = this.p;
     if (by(p.x, p.z)) return p;
@@ -602,7 +628,8 @@ export const Folk = {
 
     if (roll < 0.40) {
       // on foot
-      base.speed = 1.5 + Math.random() * 1.0;
+      base.foot = true;
+      base.speed = going('foot');
       base.load = 1.0;                       // on foot, like you
       base.parts.push(add(makeTraveller(kind), 0, 0,
         { pose: true, ...FOLK(roleFrom(ROAD_ROLES)) }));
@@ -612,7 +639,7 @@ export const Folk = {
       }
     } else if (roll < 0.60) {
       // a nobleman riding
-      base.speed = 3.8 + Math.random() * 1.4;
+      base.speed = going('rider');
       base.load = 0.85;                      // a horse takes a rise well
       const horse = makeHorse(kind);
       base.parts.push(add(horse, 0, 0, { pose: true, ...BEAST() }));
@@ -625,8 +652,8 @@ export const Folk = {
       base.parts.push({ obj: rider, rides: true, mounted: true, astride: true, ...FOLK('noble') });
     } else if (roll < 0.80) {
       // a farm cart behind a single horse
-      base.speed = 2.1 + Math.random() * 0.7;
-      base.load = 2.1;                       // one horse, and a full bed
+      base.speed = going('cart');
+      base.load = 1.0;                       // never above it: see gradeMul
       const cart = makeCart(kind);
       base.parts.push(add(cart, 0, 0, { wheels: cart.userData.wheels, bulk: 1.5, box: [0.9, -1.1, 2.4] }));
       base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true, ...BEAST() }));
@@ -636,8 +663,8 @@ export const Folk = {
       base.parts.push({ obj: farmer, rides: true, mounted: true, ...FOLK('farmer') });
     } else {
       // a coach and pair
-      base.speed = 3.4 + Math.random() * 1.0;
-      base.load = 1.7;                       // heavier, but a pair to pull it
+      base.speed = going('coach');
+      base.load = 1.0;
       const coach = makeCoach(kind);
       base.parts.push(add(coach, 0, 0, { wheels: coach.userData.wheels, bulk: 1.9, box: [0.98, -1.6, 3.4] }));
       base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true, ...BEAST() }));
@@ -655,7 +682,7 @@ export const Folk = {
       base.fore = Math.max(base.fore, q.offs + front); base.aft = Math.min(base.aft, q.offs + back);
       base.wide = Math.max(base.wide, Math.abs(q.lat) + hw);
     }
-    base.lane = dir * (base.wide + 0.25 + Math.random() * 0.35);
+    base.lane = base.keeps = dir * (base.wide + 0.25 + Math.random() * 0.35);
     return base;
   },
 
@@ -1040,7 +1067,8 @@ export const Folk = {
       thief.thief = 1;
       thief.stole = took;
       thief.stoleCoinage = coinage;
-      thief.speed = 3.6;              // faster than a walk, slower than a sprint
+      // just over his run and under his sprint, once the loop has more than doubled it
+      thief.speed = this.gait.run * 1.09 / 2.3;
       thief.wait = 0;
       thief.spook = 1e9;              // the loop doubles pace while this is up
       this.fleeTown(thief, town);

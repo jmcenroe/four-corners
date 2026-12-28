@@ -59,7 +59,7 @@ import { Lifts } from './lifts.js';
 import { nameOf } from './warren.js';
 import { Folk } from './folk.js';
 import { Fight, WEAPONS } from './fight.js';
-import { GRAVITY, SNOW_SINK, snowPace, gradeSpeed, lensFor, openTo, Bounds, measureProp } from './bounds.js';
+import { GRAVITY, SNOW_SINK, snowPace, gradeSpeed, lensFor, openTo, OWNER, VISITOR, Bounds, measureProp } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Wreck, Pieces } from './wreck.js';
 import { Score } from './audio.js';
@@ -73,7 +73,7 @@ import { Trade } from './trade.js';
 import { Goals } from './goals.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
-import { SaveStore, BLANK, LAND, resettle } from './save.js';
+import { SaveStore, BLANK, LAND, ownerHere, resettle } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
 const THREE = window.THREE;
@@ -105,11 +105,13 @@ const SIGNS = [
 ];
 
 /* ---------------- tuning ---------------- */
-const WALK = 4.4, RUN = 7.6, SPRINT = 12.4;
+const WALK = 4.4;
+// how fast he goes is `this.gait`; these only judge how fast that looks
+const { run: RUN, sprint: SPRINT } = OWNER;
 /* Out of breath: slower than a run, so that it is felt, until this much Alar
    is back. A set amount and not a share, or a bigger wheel would mean a
    longer wait. */
-const WINDED = 5.4, SECOND_WIND = 0.8;
+const SECOND_WIND = 0.8;
 
 const LAMP_LAYER = 30;     // lamps waiting to be lent a light; no camera draws it
 /* Weight. Metres per second gained or lost each second on foot: getting
@@ -612,6 +614,7 @@ export class Game {
     this.input.bindTouch(document.getElementById('touch'));
     this.audio = new Score();
     this.store = new SaveStore();
+    this.gait = VISITOR;           // until the page says he is its owner
     this.f = BLANK();
     this.slot = 0;
     this.state = 'title';
@@ -785,6 +788,7 @@ export class Game {
     await step('gathering the company', () => this.rehearse());
 
     this.store.onStatus = s => this.ui.setSyncStatus(s);
+    ownerHere().then(yes => { if (yes) this.gait = OWNER; });
     this.store.connect().then(() => this.ui.setFiles(this.store.files));
     onProgress && onProgress('ready');
     this.ui.setFiles(this.store.files);
@@ -1802,7 +1806,7 @@ export class Game {
     if (mode > 0 && !this.lockTarget) {
       const ease = clamp((cam.manualT - 0.5) / 0.9, 0, 1);
       const gain = mode === 2 ? 1 : 0.5;
-      const moving = clamp((p.speed - 1.0) / (RUN - 1.0), 0, 1);
+      const moving = clamp((p.speed - 1.0) / (this.gait.run - 1.0), 0, 1);
 
       /* Drift round behind the hero as he runs, and only that. The keys mean
          directions on the screen, so every turn the camera makes turns the
@@ -1880,7 +1884,7 @@ export class Game {
     this.camera.lookAt(look);
     this.camera.near = cam.near;
     cam.fov = damp(cam.fov,
-      62 + (p.speed > RUN ? 7 : 0) + cam.combat * 3 - (p.aim > 0.5 ? 16 : 0), 5, dt);
+      62 + (p.speed > this.gait.run ? 7 : 0) + cam.combat * 3 - (p.aim > 0.5 ? 16 : 0), 5, dt);
     this.camera.fov = lensFor(cam.fov, this.camera.aspect);
     this.camera.updateProjectionMatrix();
   }
@@ -2130,8 +2134,8 @@ export class Game {
 
       let target = 0;
       if (dir) {
-        const canSprint = wantSprint && !p.winded && this.f.alar > 0 && p.aim < 0.5;
-        const base = p.aim > 0.5 ? WALK * 0.5 : p.winded ? WINDED : house ? (canSprint ? RUN * 0.8 : RUN * 0.55) : canSprint ? SPRINT : RUN;   // nobody runs in a taproom
+        const gait = this.gait, canSprint = wantSprint && !p.winded && this.f.alar > 0 && p.aim < 0.5;
+        const base = p.aim > 0.5 ? WALK * 0.5 : p.winded ? gait.winded : house ? (canSprint ? gait.run * 0.8 : gait.run * 0.55) : canSprint ? gait.sprint : gait.run;   // nobody runs in a taproom
         /* The land has a say in how fast you cross it. slope.nx/nz point
            downhill, so the rise over the run in the direction you are
            actually travelling is -(dir . nh) / ny. */
@@ -2165,7 +2169,7 @@ export class Game {
           // 1 while carrying straight on, falling away as he turns off it
           const along = p.speed > 0.5
             ? (p.vx * dir.x + p.vz * dir.z) / (p.speed * (dir.mag || 1)) : 1;
-          let rate = p.speed > target ? BRAKE : p.speed > RUN ? ACCEL_SPRINT : ACCEL;
+          let rate = p.speed > target ? BRAKE : p.speed > gait.run ? ACCEL_SPRINT : ACCEL;
           rate += (TURN - rate) * clamp((0.95 - along) / 0.6, 0, 1);
           // a fight is footwork: keep it as sharp as it was
           if (this.lockTarget || p.aim > 0.5) rate = Math.max(rate, 60);

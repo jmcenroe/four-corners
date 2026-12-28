@@ -103,7 +103,7 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   cost per metre runs 1.0 flat, 1.8 at grade 0.35, 3.9 at 0.77, and
   0.6 downhill.
 - **An empty wheel costs you your legs.** Sprinting to nothing sets
-  `p.winded`: 5.4 m/s, under a run, until 0.8 Alar is back (1.9 s, whatever
+  `p.winded`: 5.4 m/s (4.2 for anybody but J), under a run, until 0.8 Alar is back (1.9 s, whatever
   the size of the wheel), and the wheel stays orange. `p.ranOut` then keeps
   him at a run until the wheel is full, when a sprint still held resumes by
   itself (J's choice); pressing again need not wait. Testing `alar > 0`
@@ -120,8 +120,8 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   produces an airborne arc, and jumping is untouched.
 - **NPCs run the same rules.** `gradeMul` takes one `slopeAt` for a
   mover, a direction, and a `load` — how much more of the hill that
-  thing feels than a walker does (on foot 1.0, horseback 0.85, coach
-  1.7, farm cart 2.1). Uphill the grade is multiplied by the load;
+  thing feels than a walker does (on foot, cart and coach 1.0, horseback
+  0.85; they were 1.7 and 2.1, and a man outran them on every rise). Uphill the grade is multiplied by the load;
   downhill the *gain* is divided by it, because a loaded cart is held
   back on a descent rather than let run. Enemies (chase, strafe and
   wander), townsfolk and road parties all go through it.
