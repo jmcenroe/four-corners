@@ -153,8 +153,11 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   local +z onto `(sin yaw, cos yaw)`. Adding π/2 lays every length
   across the wall line instead of along it, which is what it used to do.
 - **Newarre is safe.** `t.safe` keeps wanderers and hostile POIs out
-  within 80–90 m. Bast stands in the inn yard and trades the Lackless
-  box for what you have seen.
+  within 80–90 m. Bast trades the Lackless box for what you have seen,
+  at the lightning tree from 8:00 to 18:30 and in the inn yard after; ask
+  `game.bastAt()`, never the town. He changes place only when nobody is near
+  enough to see it. Three children (`plays`) are by the stone on dry days, and
+  a blow does nothing to them.
 - **A town is one material and a few merged meshes.** `Mason` in
   `masonry.js` lays every wall, roof and beam straight into shared buffers;
   each vertex carries the number of its layer in one array texture (15

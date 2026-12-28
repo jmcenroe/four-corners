@@ -8,10 +8,10 @@
    ============================================================ */
 
 import {
-  WORLD, TREBON, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
+  WORLD, TREBON, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
 } from './world.js';
 import {
-  poseEnemy, addOutline, makeTraveller, makeAdem, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeHorse, makeCart, makeCoach,
+  poseEnemy, addOutline, makeTraveller, makeAdem, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
@@ -362,7 +362,7 @@ export const Folk = {
     };
 
     // a master keeps to the University's own ground
-    const next = f => f.master ? haunt(f, this.yardOf(home, haunts)) : pick(f);
+    const next = f => f.plays ? this.byTheStone(f.plays) : f.master ? haunt(f, this.yardOf(home, haunts)) : pick(f);
 
     /* ---- the people who stand still ----
        Shopkeepers and named figures are the same shape as everyone
@@ -475,8 +475,9 @@ export const Folk = {
       }
     }
 
-    /* Bast keeps the inn's yard in Newarre and does not go anywhere.
-       He is the only person in the Four Corners who will trade you
+    /* Bast is at the lightning tree by day, where the children come to
+       trade with him, and in the inn's yard after dark. He goes from one to
+       the other when nobody is near enough to see it. He is the only person in the Four Corners who will trade you
        something for a thing you saw rather than a thing you own. */
     if (town.safe && node && !arrived && !live.some(f => f.person === 'bast')) {
       arrived = true;
@@ -484,19 +485,27 @@ export const Folk = {
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
-      const bx = town.x + 7, bz = town.z - 30;
+      const [bx, bz, byaw] = this.bastPost();
       live.push({
         obj, x: bx, z: bz, target: { x: bx, z: bz }, fixed: true,
-        speed: 0, phase: 0, wait: 1e9, yaw: 2.4,
+        speed: 0, phase: 0, wait: 1e9, yaw: byaw,
         spook: 0, person: 'bast', hp: 999, bulk: 0.46,
       });
+    }
+
+    if (town.safe) {
+      const [bx, bz, byaw] = this.bastPost(), him = live.find(f => f.person === 'bast');
+      if (him && Math.hypot(him.x - bx, him.z - bz) > 1 && Math.hypot(him.x - p.x, him.z - p.z) > 55 && Math.hypot(bx - p.x, bz - p.z) > 55) {
+        him.x = him.target.x = bx; him.z = him.target.z = bz; him.yaw = byaw; him.y = this.standAt(bx, bz);
+      }
+      this.treeChildren(live, arrived);
     }
 
     // anyone who ran off the edge of the map is not in the crowd any more
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
 
     // a town where blood has been spilt does not refill itself
-    const crowd = wide ? live.reduce((n, f) => n + (f.fixed || f.master ? 0 : 1), 0) : live.length;
+    const crowd = wide ? live.reduce((n, f) => n + (f.fixed || f.master ? 0 : 1), 0) : live.reduce((n, f) => n + (f.plays || f.person === 'bast' ? 0 : 1), 0);
     const at = !arrived && !town.still && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
     if (at) {
       const kind = (Math.random() * 5) | 0;
@@ -588,6 +597,40 @@ export const Folk = {
         yaw: 0, attack: 0, alert: false, squash: 0, haul: f.gang && port ? [this.heave, f.side, DERRICK.foot] : null,
       });
     }
+  },
+
+  /** Where Bast is to be found at this hour: x, z and the way he faces. */
+  bastPost() {
+    const T = LIGHTNING, inn = TOWNS.find(t => t.name === 'NEWARRE');
+    return this.treeHours() ? [T.x - 1.3, T.z - 2.0, Math.PI] : [inn.x + 7, inn.z - 30, 2.4];
+  },
+  treeHours() { return this.sky.hour >= 8 && this.sky.hour < 18.5; },
+  /** Where he is, for the flag: himself if he is about, or where he would be. */
+  bastAt() {
+    const him = this.townsfolk.find(f => f.person === 'bast');
+    return him ? [him.x, him.z] : this.bastPost().slice(0, 2);
+  },
+  /** A place to run to round the greystone, or on the grass below the tree. */
+  byTheStone(k) {
+    const T = LIGHTNING, a = k * 2.4 + Math.random() * 3.2, r = 4.6 + Math.random() * 3;
+    return { x: T.x + T.stone[0] + Math.sin(a) * r, z: T.z + T.stone[1] + 1.4 + Math.cos(a) * r };
+  },
+  /* Three at a time, by day and in the dry. They go home when nobody is
+     looking, and nothing anybody does out there can hurt them. */
+  treeChildren(live, busy) {
+    const p = this.p, T = LIGHTNING, out = this.treeHours() && this.sky.rain < 0.3, d = Math.hypot(p.x - T.x, p.z - T.z);
+    const own = live.filter(f => f.plays);
+    if (!out) {
+      for (const f of own) if (Math.hypot(f.x - p.x, f.z - p.z) > 45) { this.clearAway(f.obj); live.splice(live.indexOf(f), 1); }
+      return;
+    }
+    if (busy || own.length >= 3 || (d < 30 && own.length)) return;
+    const k = [1, 2, 3].find(i => !own.some(f => f.plays === i)), at = this.byTheStone(k), obj = makeChild([1, 5, 9][k - 1] + Math.floor(this.sky.day || 0) % 3);
+    addOutline(obj, 0.024);
+    obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    this.scene.add(obj);
+    live.push({ obj, ...at, y: this.standAt(at.x, at.z), target: this.byTheStone(k), speed: 1.5 + k * 0.25, phase: k, wait: k * 1.5, yaw: k * 2,
+      spook: 0, ...FOLK('treechild'), bulk: 0.26, plays: k });
   },
 
   /** The docks of Tarbean, when they are near enough to be standing. */
@@ -801,7 +844,7 @@ export const Folk = {
   folkName(rec) {
     if (rec.named) return NAMED_BY_KEY[rec.named].name;
     if (rec.trade) return SHOPS[rec.trade].who;
-    if (rec.person === 'child') return 'A CHILD';
+    if (rec.person === 'child' || rec.person === 'treechild') return 'A CHILD';
     if (rec.title) return rec.title;
     if (rec.room) return rec.sit ? 'SOMEBODY AT A TABLE' : 'SOMEBODY AT THE RAIL';
     return ({
@@ -930,7 +973,8 @@ export const Folk = {
     const seen = this.f.signsSeen || 0;
     if (seen < SIGNS_FOR_BAST) {
       this.ui.dialog('BAST',
-        'You want something from me. Everyone does.\n\nI trade, I do not '
+        (this.treeHours() ? 'You are taller than the stone, so by rights I should send you home. I will let it pass.\n\n' : '')
+        + 'You want something from me. Everyone does.\n\nI trade, I do not '
         + 'give. Bring me something true that nobody else has told me — '
         + 'something you saw go wrong out there — and we will talk.');
       return;
@@ -990,6 +1034,7 @@ export const Folk = {
      fight back — they bleed, they run, and the road remembers. */
   hurtPerson(rec, host, dmg, fx, fz) {
     if (!rec || rec.gone || rec.hp <= 0 || !soundBlow(dmg)) return;
+    if (rec.plays) return;                 // not the children, whatever he swings at
     const y0 = heightAt(rec.wx, rec.wz);
     /* Catching a cutpurse is one hit, not a killing. The purse falls
        before the damage is even applied, so a swing that happens to
