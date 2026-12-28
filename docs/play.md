@@ -150,3 +150,8 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   walk only on the University's own ground, and one is put there or taken away
   only when the camera is not on the place. They are not `NAMED`, which is for
   people who stand still, and they do not count toward the crowd.
+- **A goal is read from the file, never ticked off** (`goals.js`). `done` asks what
+  the save already holds, so old files open at the right goal and what was done early
+  is skipped. A new path is a new list in `PATHS`; `f.path` says which, and '' is a
+  file nobody has asked. The gold flag on both maps is the goal, the red one is paid
+  work. A new goal is announced only when no other title or toast is up.

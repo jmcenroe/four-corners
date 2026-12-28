@@ -148,6 +148,7 @@ export const BLANK = () => ({
   draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld
   faeOpen: 0,
+  path: '',             // which path he is on, in goals.js; '' was never asked
   land: 0,              // which layout of the world this was last open on
   seed: 0,              // filled on the first start; the land is this number
   pos: null,

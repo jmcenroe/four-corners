@@ -70,6 +70,7 @@ import { setTextureAniso } from './textures.js';
 import { tickFire, flicker, burnBlue } from './fire.js';
 import * as Money from './money.js';
 import { Trade } from './trade.js';
+import { Goals } from './goals.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
 import { SaveStore, BLANK, LAND, resettle } from './save.js';
@@ -981,6 +982,7 @@ export class Game {
     for (const f of this.townsfolk) this.clearAway(f.obj);
     this.townsfolk.length = 0;
     this.loadWreck();
+    this.startGoals();
     this.terrain.prime(this.p.x, this.p.z);
     this.grass.update(this.p.x, this.p.z, 999);
     this.trees.update(this.p.x, this.p.z, 999);
@@ -1483,6 +1485,7 @@ export class Game {
     this.updateTownsfolk(sdt);
     this.tickDayClock();
     this.updateTownEvents(sdt);
+    this.tickGoals(dt);
     this.updateFolkReactions(sdt);
     this.updateSigns(sdt);
     this.updateProjectiles(sdt);
@@ -3180,4 +3183,4 @@ export class Game {
 
 Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Shops]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Shops, Goals]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

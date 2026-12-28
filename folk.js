@@ -17,6 +17,7 @@ import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
 import { gradeMul } from './bounds.js';
 import { FARES } from './lifts.js';
+import { SIGNS_FOR_BAST } from './goals.js';
 import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES } from './words.js';
 import { MASTERS_DOORS, mastersOut } from './masters.js';
 import * as Money from './money.js';
@@ -859,7 +860,7 @@ export const Folk = {
       return;
     }
     const seen = this.f.signsSeen || 0;
-    if (seen < 3) {
+    if (seen < SIGNS_FOR_BAST) {
       this.ui.dialog('BAST',
         'You want something from me. Everyone does.\n\nI trade, I do not '
         + 'give. Bring me something true that nobody else has told me — '
