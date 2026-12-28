@@ -66,6 +66,11 @@ export function kit(seed) {
       for (let i = 0; i < 3; i++) { const [a, , b] = at(0.12, i * TAU / 3 + x); m.box(x + a, y + SEAT / 2 - 0.02, z + b, 0.045, SEAT, 0.045, L.BEAM, DARK, { skip: 'ud' }); } });
     k.post(x, z, 0.16, y - 1, y + 0.5);
   };
+  /* One the height of a bar, with a rail for the feet. */
+  k.tall = (x, z, tint = OAK) => {
+    k.stool(x, z, TALL - SEAT, tint);
+    m.as('fine', () => { for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2; m.box(x + Math.cos(a) * 0.13, (TALL - SEAT) / 2, z + Math.sin(a) * 0.13, 0.05, TALL - SEAT, 0.05, L.BEAM, DARK, { skip: 'd' }); m.box(x + Math.cos(a - PI / 4) * 0.13, 0.24, z + Math.sin(a - PI / 4) * 0.13, i & 1 ? 0.22 : 0.04, 0.04, i & 1 ? 0.04 : 0.22, L.BEAM, DARK); } });
+  };
   /* A round table with its stools, and a place at each for somebody to sit.
      Whoever sits there turns toward `see` if there is anything to look at. */
   k.table = (x, z, y = 0, r = 0.5, n = 3, turn = k.rnd() * 6, o = {}) => {
@@ -75,9 +80,9 @@ export function kit(seed) {
     k.post(x, z, r, y - 1, y + 0.8);
     k.candle(x, y + 0.755, z);
     for (let i = 0; i < n; i++) {
-      const a = turn + i * TAU / n, [sx, , sz] = at(r + 0.33, a), [mx, , mz] = at(r - 0.15, a + 0.25);
+      const a = turn + i * TAU / n, [sx, , sz] = at(r + 0.33, a), [mx, , mz] = at(r - 0.22, a + 0.25);
       k.stool(x + sx, z + sz, y, o.stool);
-      k.spot(x + sx, z + sz, a + PI, { y, sit: SEAT, table: true });
+      k.spot(x + sx, z + sz, a + PI, { y, sit: SEAT, table: [o.cloth ? 0.76 : 0.755, 0.33] });
       if (rnd() < 0.8) k.mug(x + mx, y + 0.755, z + mz);
     }
   };
@@ -91,7 +96,7 @@ export function kit(seed) {
       m.as('trim', () => { m.box(0, SEAT - 0.03, q * 0.72, len, 0.06, 0.3, L.PLANK, o.tint || OAK); for (const e of [-1, 1]) m.box(e * (len / 2 - 0.2), 0.21, q * 0.72, 0.07, 0.42, 0.26, L.BEAM, DARK, { skip: 'ud' }); });
       if (o.backs) m.as('trim', () => { m.box(0, 0.72, q * 0.9, len + 0.06, 1.44, 0.07, L.PLANK, o.tint || OAK); m.box(0, 1.0, q * 0.855, len - 0.12, 0.74, 0.04, L.CLOTH, o.backs); m.box(0, SEAT + 0.02, q * 0.71, len - 0.08, 0.05, 0.3, L.CLOTH, o.backs); });
       k.solid(...P(0, q * (o.backs ? 0.76 : 0.72)), len / 2, o.backs ? 0.19 : 0.15, yaw, -1, o.backs ? 1.45 : 0.5);
-      for (let i = 0, n = Math.floor(len / 0.72); i < n; i++) { const e = (i + 0.5 - n / 2) * 0.74, [sx, sz] = P(e, q * 0.72); k.spot(sx, sz, yaw + (q > 0 ? PI : 0), { sit: SEAT, table: true }); if (rnd() < 0.75) k.mug(e + 0.15, 0.755, q * 0.24); }
+      for (let i = 0, n = Math.floor(len / 0.72); i < n; i++) { const e = (i + 0.5 - n / 2) * 0.74, [sx, sz] = P(e, q * 0.72); k.spot(sx, sz, yaw + (q > 0 ? PI : 0), { sit: SEAT, table: [0.755, 0.33] }); if (rnd() < 0.75) k.mug(e + 0.15, 0.755, q * 0.16); }
     }
   });
   k.barrel = (x, y, z, r = 0.3, h = 0.85) => { const t = k.pick([0x8a6a48, 0x7a5c40, 0x94744e]); m.turned(x, y, z, [[r * 0.8, 0], [r, h / 2], [r * 0.8, h]], 12, L.PLANK, t, { sh: [0.7, 1, 0.95], lid: L.PLANK }); for (const f of [0.16, 0.78]) m.turned(x, y + h * f, z, [[r * 0.95, 0], [r * 0.96, 0.06]], 12, L.IRON, IRON); };
@@ -505,9 +510,9 @@ export function makeEolian() {
   for (const [e, x] of [[b0, -1], [b1, 1]]) { const p = [at(RB, e, 0), at(RB + 0.62, e, 0), at(RB + 0.62, e, 1.1), at(RB, e, 1.1)]; m.quad(...(x > 0 ? p : [p[1], p[0], p[3], p[2]]), L.PLANK, MAHOGANY, { sh: 0.85 }); }
   for (const i of [3, 4, 5, 6, 7]) H.side(i, 0, () => { k.shelves(5.4, 1.35, 4); m.at(0, 0, 0.42, 0, () => k.casks(0, 0.2, 0, 7)); });
   for (const q of [90, 120, 150, 180, 210]) { const [x, , z] = at(11.5, g(q)); k.solid(x, z, 3, 0.5, g(q), -1, 3); }
-  for (const q of [73, 82, 91, 101, 113, 157, 166, 175, 186, 195, 211, 220]) { const [x, , z] = at(7.95, g(q)); k.stool(x, z, 0, MAHOGANY); k.spot(x, z, g(q), { sit: SEAT + 0.02, bar: true }); }
+  for (const q of [73, 82, 91, 101, 113, 157, 166, 175, 186, 195, 211, 220]) { const [x, , z] = at(8.05, g(q)); k.tall(x, z, MAHOGANY); k.spot(x, z, g(q), { sit: TALL + 0.02, table: [1.13, 0.38], bar: true }); }
 
-  { const [x, , z] = at(7.95, g(238)); k.stool(x, z, 0, MAHOGANY); }                // Stanchion's own, at the stage end
+  { const [x, , z] = at(8.05, g(238)); k.tall(x, z, MAHOGANY); }                // Stanchion's own, at the stage end
 
   // tables on the floor, and benches let into the wall of the first gallery
   for (const [x, z, c] of [[-2.9, -2.6, 3], [-2.7, 2.7, 4], [-0.2, 0.2, 4], [-0.3, -4.9, 4], [0.5, 4.4, 3], [3.1, -2.0, 3], [3.4, 2.1, 4], [-3.5, -4.9, 3], [6.1, 0.4, 3]]) k.table(x, z, 0, 0.5, c);
@@ -706,7 +711,7 @@ export function makeTaproom(kind, seed = 1) {
     k.candle(-BL * 0.8, 1.12, 0, 0.14); k.candle(BL * 0.75, 1.12, 0.05, 0.14); for (let i = 0; i < 5; i++) k.mug((k.rnd() - 0.5) * BL * 1.4, 1.12, 0.05 + k.rnd() * 0.15);
   });
   k.solid(X(bx), 0, 0.36, BL + 0.05, 0, -1, 1.15);
-  for (const z of S.teller ? [-0.87, 0.87] : [-0.62, 0.1, 0.72]) { const e = [X(bx - 0.78), z * BL]; k.stool(...e, 0, S.bar); k.spot(...e, X(1) * PI / 2, { sit: SEAT + 0.02, bar: true }); }
+  for (const z of S.teller ? [-0.87, 0.87] : [-0.62, 0.1, 0.72]) { const e = [X(bx - 0.78), z * BL]; k.tall(...e, S.bar); k.spot(...e, X(1) * PI / 2, { sit: TALL + 0.02, table: [1.12, 0.36], bar: true }); }
 
   // the stair to the beds, boxed in, across the far corner on the bar side
   const n = 10, rise = 2.3 / n, zs = -D + 0.55;
@@ -745,8 +750,7 @@ export function makeTaproom(kind, seed = 1) {
   let tale = null;
   if (S.teller) {
     const x = bx - 0.72, z = 0.1, circle = [];
-    k.stool(X(x), z, TALL - SEAT, S.bar);
-    m.as('fine', () => { for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2; m.box(X(x + Math.cos(a) * 0.13), (TALL - SEAT) / 2, z + Math.sin(a) * 0.13, 0.05, TALL - SEAT, 0.05, L.BEAM, DARK, { skip: 'd' }); m.box(X(x + Math.cos(a - PI / 4) * 0.13), 0.24, z + Math.sin(a - PI / 4) * 0.13, i & 1 ? 0.22 : 0.04, 0.04, i & 1 ? 0.04 : 0.22, L.BEAM, DARK); } });
+    k.tall(X(x), z, S.bar);
     for (const [r, n] of [[1.2, 5], [1.75, 7], [2.3, 8]]) for (let i = 0; i < n; i++) {
       const a = lerp(-1.42, 0.85, (i + 0.5) / n) + (k.rnd() - 0.5) * 0.08, q = r + (k.rnd() - 0.5) * 0.14, cx = X(x - Math.cos(a) * q), cz = z + Math.sin(a) * q;
       circle.push([cx, cz, Math.atan2(X(x) - cx, z - cz)]);

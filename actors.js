@@ -4,8 +4,8 @@
    rather than rendered.
    ============================================================ */
 
-import { buildHumanoid, palmOf, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
-import { buildBody, skinnedOutline, inked, fuse } from './skin.js';
+import { buildHumanoid, palmOf, inHand, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
+import { buildBody, skinnedOutline, inked, fuse, buildSolid } from './skin.js';
 import { makeCloak, moveCloak } from './cloth.js';
 import { makeLute } from './instruments.js';
 import { solid, isInk } from './look.js';
@@ -203,14 +203,12 @@ export function makePlayer(dye = 0) {
 
   const sword = new THREE.Group();
   sword.visible = false;
-  sword.position.copy(palmOf(0.062, 1));
-  b.handR.add(sword);
+  inHand(b, 'R', sword, undefined, 0.062);
   buildSword(sword);
 
   const bow = new THREE.Group();
   bow.visible = false;
-  bow.position.copy(palmOf(0.062, -1));
-  b.handL.add(bow);
+  inHand(b, 'L', bow, undefined, 0.062);
   buildBow(bow);
 
   const glider = new THREE.Group();
@@ -224,7 +222,7 @@ export function makePlayer(dye = 0) {
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    sword, bow, glider, sheath, cloak, dye,
+    sword, bow, glider, sheath, cloak, dye, wrist: 0.062,
   };
   return root;
 }
@@ -491,23 +489,17 @@ const smooth01 = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 *
     by now mostly patches. */
 export function makeTrapis() {
   const SKIN_T = 0xd8a884, ROBE = 0x7d7263, w = 0.150, PATCH = [0x8f7a58, 0x5f6468, 0x94867a, 0x6a5546, 0x7e8570];
-  return enemyBody(ROBE, {
+  const o = {
     ...FOLK_FRAME, waist: w, chest: 0.176, torso: 0.52, robe: 0.13, height: 1.64,
     skinTone: SKIN_T, eyeIris: 0x5a6a70, hair: 0x9a968e, hairStyle: 'short', beard: 0x8d8880, browColor: 0x7a766e,
     pants: ROBE, belt: 0x4a4034, boot: SKIN_T, trim: 0x675d50,
-    extra: y => [[0.35, 0.55, 0], [-0.5, 0.30, 1], [0.9, 0.18, 2], [-1.1, 0.62, 3], [0.1, 0.10, 4], [2.4, 0.45, 1], [-2.6, 0.22, 0], [3.0, 0.68, 2]].map(([phi, up, k]) => {
-      // on the skirt of the robe, a little proud of it
-      const h = 0.085 + (k % 3) * 0.02, t = 1 - up, r = 0.198 + 0.108 * Math.pow(t, 0.8) + 0.018;
-      const mid = lerp(y.yHips, 0.05, t);
-      // and carried by the same bones as the cloth under it
-      const free = Math.min(0.55, t * 1.7), low = 0.55 * smooth01((t - 0.45) / 0.55), right = 0.5 + 0.5 * Math.max(-1, Math.min(1, Math.sin(phi) * 1.5));
-      const on = [['hips', 1 - free], ['hipR', free * right * (1 - low)], ['hipL', free * (1 - right) * (1 - low)], [right > 0.5 ? 'kneeR' : 'kneeL', free * low]].filter(e => e[1] > 0);
-      return { w: on, grid: { cols: 4, rows: 3, closed: false, at: (u, v) => {
-        const a = phi + (0.5 - u) * (h * 2.4) / r + (v - 0.5) * 0.08, q = r + (v - 0.5) * h * 0.22;
-        return [Math.sin(a) * q, mid + (0.5 - v) * h * 2, Math.cos(a) * q * 0.89, PATCH[k]];
-      } } };
+    // sewn to the skirt of it, and as long as they are they stop short of the hem
+    extra: y => [[0.35, 0.55, 0], [-0.80, 0.30, 1], [0.95, 0.18, 2], [-1.1, 0.66, 3], [0.06, 0.16, 4], [2.4, 0.45, 1], [-2.6, 0.22, 0], [3.0, 0.68, 2]].map(([phi, up, k]) => {
+      const h = 0.085 + (k % 3) * 0.02, drop = y.yHips - o.robe, wide = h * 1.2 / (0.198 + 0.108 * Math.pow(1 - up, 0.8));
+      return worn(4, 4, (u, v) => onSkirt(o, y, phi + (1 - 2 * u) * wide + (v - 0.5) * 0.08, Math.min(0.96, 1 - up + (v - 0.5) * 2 * h / drop), 0.010), () => PATCH[k]);
     }),
-  });
+  };
+  return enemyBody(ROBE, o);
 }
 
 /** Deoch: six and a half feet, sun-browned and built like a door, under a
@@ -516,7 +508,7 @@ export function makeDeoch() {
   const rig = enemyBody(0x6b3f2c, {
     ...TALL, hipY: 0.93, torso: 0.64, neckLen: 0.20, headR: 0.148, waist: 0.176, chest: 0.236, neckR: 0.076,
     shoulderX: 0.232, upper: 0.32, fore: 0.30, armR: 0.082, stance: 0.108, thigh: 0.48, shin: 0.41, legR: 0.108, height: 1.98,
-    skinTone: 0xb0764c, eyeIris: 0x3a2d22, hair: 0x2a1c14, hairStyle: 'short',
+    skinTone: 0xb0764c, eyeIris: 0x3a2d22, hair: 0x2a1c14, hairStyle: 'short', hairBody: 0.5,
     sleeve: 0xb0764c, cuff: 0x4a3220, pants: 0x3b342e, belt: 0x2a1f16, boot: 0x2c211a, trim: 0xd8ccb0, skirt: 0.16,
   });
   const felt = toon(0x3a2c22, 'cloth'), { crown } = rig.userData;
@@ -587,19 +579,19 @@ export function makeSkarpi() {
 
 /** Whoever minds the Half-Mast: bald, broad and aproned. */
 export function makeBarkeep() {
-  return enemyBody(0x8a7a62, {
+  const o = {
     ...FOLK_FRAME, height: 1.66, waist: 0.200, chest: 0.206, shoulderX: 0.200, armR: 0.070, skinTone: 0xd29a78, eyeIris: 0x3a2d22, hair: 0x4a3a2c, hairStyle: 'bald', browColor: 0x4a3a2c,
     pants: 0x3c362e, belt: 0xb8b09c, boot: 0x2c221a, trim: 0x8a7a62, sleeve: 0xd29a78, cuff: 0xd29a78,
-    // the apron: a bib, and a skirt that hangs to the knee
+    // the apron: a bib, and a skirt that hangs to the knee and goes with it
     extra: y => {
-      const T = FOLK_FRAME.torso, C = 0xc8c0ac, W = [['hips', 0.4], ['spine', 0.6]];
-      const sheet = (w, half, rows) => ({ w, grid: { cols: 7, rows: 3, closed: false, at: (u, v) => { const a = (0.5 - u) * 2 * half, [h, rx, rz] = rows(v); return [Math.sin(a) * rx, h, Math.cos(a) * rz, C]; } } });
+      const C = 0xc8c0ac, HEM = 0xb0a890;
       return [
-        sheet([['spine', 0.45], ['chest', 0.55]], 0.75, v => [y.yHips + T * lerp(0.80, 0.14, v), 0.222, 0.182]),
-        sheet(W, 1.15, v => [y.yHips + T * lerp(0.16, -0.62, v), lerp(0.222, 0.246, v), lerp(0.182, 0.222, v)]),
+        worn(9, 7, (u, v) => onTrunk(o, y, (1 - 2 * u) * 0.75, lerp(0.80, 0.02, v), 0.014), () => C),
+        ...lined(12, 8, (u, v, out) => onSkirt(o, y, (1 - 2 * u) * 1.15, v, 0.026 + out, o.thigh * 0.9), (u, v) => v > 0.96 ? HEM : C),
       ];
     },
-  });
+  };
+  return enemyBody(0x8a7a62, o);
 }
 
 /* A child of eight or so. `scale` on the object makes them older or younger. */
@@ -631,10 +623,20 @@ export function makeCup() {
   g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 18), clay)); return g;
 }
 
-/** Something to drink out of. */
-export function makeMug() {
-  const g = new THREE.Group(), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.04, 0.11, 12), toon(0x8a6a48, 'wood'));
-  g.add(cup); return g;
+/** Something to drink out of, with something in it. It is held by the handle,
+    which is at the origin, and stands up along +z, as a fist does. */
+export function giveMug(u) {
+  const WOOD_M = 0x8a6a48, HOOP = 0x4a4540, ALE = 0x4a2408;
+  const side = [[-0.055, 0.041, HOOP], [-0.043, 0.0415, HOOP], [-0.042, 0.040, WOOD_M], [0.030, 0.0435, WOOD_M], [0.031, 0.045, HOOP], [0.042, 0.0455, HOOP], [0.043, 0.044, WOOD_M], [0.056, 0.0445, WOOD_M], [0.056, 0.038, WOOD_M], [0.041, 0.037, ALE], [0.040, 0.034, ALE]];
+  const mug = buildSolid([
+    { radial: 14, rings: side.map(([y, r, c]) => ring0(y, r, r, c)) },
+    { path: true, across: [0, 0, 1], radial: 6, smooth: 2, rings: [[0.040, 0.034], [0.062, 0.036], [0.074, 0.020], [0.074, -0.020], [0.062, -0.036], [0.040, -0.034]].map(([x, h]) => ({ p: [x, h, 0], rx: 0.0075, rz: 0.0075, c: WOOD_M })) },
+  ], bodyMaterial({ kind: 'wood' }));
+  mug.rotation.set(Math.PI / 2, 0, 0); mug.castShadow = false;
+  u.mug = new THREE.Group(); u.mug.add(mug);
+  u.mug.userData.rim = new THREE.Vector3(-0.066, 0.040, 0.056);      // the edge he drinks from, out of his palm
+  inHand(u, 'R', u.mug, [-0.066, 0, 0]);
+  return u.mug;
 }
 
 /* The same lute slung across the back, bowl outward, neck up over the shoulder. */
@@ -655,7 +657,7 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
     pants: [0x4c4436, 0x5a5348, 0x3a352e, 0x4a3f38, 0x55503f][kind % 5], belt: 0x3a2a1c, boot: 0x3c2b1e, trim: 0xcfc4a8,
     hair: HAIRS[kind % 5], hairStyle: kind % 5 === 3 ? 'long' : 'short',
     beard: kind % 5 === 0 || kind % 5 === 2 ? HAIRS[kind % 5] : 0, beardLong: kind % 5 === 2,
-    hood: kind % 5 === 4 && !indoors ? 0x5a5442 : 0,
+    hood: kind % 5 === 4 && !indoors ? 0x5a5442 : 0, hairBody: kind % 5 === 0 && !indoors ? 0.5 : 1,
   });
   const u = rig.userData;
   const cloth = TRAVEL_CLOTH[kind % TRAVEL_CLOTH.length];
@@ -685,13 +687,19 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
     u.chest.add(roll);
   } else {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 1.5, 10), toon(0x6b5536, 'wood'));
-    staff.position.copy(palmOf(FOLK_FRAME.armR, 1));
     u.staff = new THREE.Group();         // so that it can be put by, outline and all
-    u.staff.add(staff); u.handR.add(u.staff);
+    u.staff.add(staff); inHand(u, 'R', u.staff);
     u.pole = true;
   }
   return rig;
 }
+
+/** A cap of cloth, cut to the skull it is on and proud of the hair, with its
+    edge turned in. A hat made as a ball has the hair come out of the top. */
+const headgear = (y, C) => ({ is: 'hat', w: [['head', 1]], grid: { cols: 28, rows: 11, closed: true, at: (u, v) => {
+  const phi = -((u > 0.5 ? u - 1 : u) * Math.PI * 2), edge = 0.34 + 0.16 * Math.cos(phi), k = Math.min(1, v * 1.1), h = lerp(1.22, edge, k), q = onSkull(phi, h, v > 0.95 ? 0.06 : 0.25 + 0.05 * Math.sin(k * Math.PI));
+  return [q[0] * y.hr, y.yHead + q[1] * y.hr, q[2] * y.hr, v > 0.75 ? new THREE.Color(C).multiplyScalar(0.72).getHex() : C];
+} } });
 
 /** A docker: shirt sleeves, a cap, bare forearms, and one in two with a sack
     on the shoulder. */
@@ -701,17 +709,14 @@ export function makeDocker(kind = 0, loaded = kind % 2 === 1) {
     ...FOLK_FRAME, height: 1.66, waist: 0.176, chest: 0.204, shoulderX: 0.200, armR: 0.068, skirt: 0.26,
     skinTone: skin, sleeve: kind % 3 ? 0xcabfa4 : skin, cuff: 0x6a5a48, eyeIris: 0x3a2d22,
     pants: [0x4a4a4c, 0x4c4436, 0x3a3f48][kind % 3], belt: 0x2f241a, boot: 0x2c211a, trim: 0x9a8a6c,
-    hair, hairStyle: 'short', beard: kind % 3 === 1 ? hair : 0,
+    hair, hairStyle: 'short', beard: kind % 3 === 1 ? hair : 0, bound: kind % 5 !== 3,
+    extra: y => kind % 5 === 3 ? [] : [headgear(y, [0x5a3a34, 0x3a4650, 0x4a4a3a][kind % 3])],
   });
   const u = rig.userData;
-  if (kind % 5 !== 3) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.172, 22, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), toon([0x5a3a34, 0x3a4650, 0x4a4a3a][kind % 3], 'cloth'));
-    cap.position.y = 0.075; cap.scale.set(1, 0.78, 1.08); u.crown.add(cap);
-  }
   if (loaded) {
     const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.34, 6, 14), toon([0xbfa880, 0xa89878][kind % 2], 'cloth'));
     sack.rotation.x = Math.PI / 2 - 0.12; sack.scale.set(1.1, 1, 0.82);
-    sack.position.copy(u.armR.position).add(new THREE.Vector3(-0.01, 0.17, -0.05));
+    sack.position.copy(u.armR.position).add(new THREE.Vector3(0.075, 0.165, -0.05));
     u.chest.add(sack); u.load = true;
   }
   return rig;
@@ -724,11 +729,11 @@ const GOWNS = [0x3f4a44, 0x4a3b30, 0x39425a, 0x5a4a3a, 0x54343a, 0x3a3a40, 0x5c5
 export function makeGuard(kind = 0) {
   const skin = [0xd3a07a, 0xe2b188, 0xb47a52, 0xd9a47c][kind % 4], rig = enemyBody(0x34508f, {
     ...TALL, hipY: 0.92, torso: 0.60, neckLen: 0.17, headR: 0.150, waist: 0.196, chest: 0.232, neckR: 0.074, shoulderX: 0.228, upper: 0.31, fore: 0.29, armR: 0.076, stance: 0.106,
-    thigh: 0.47, shin: 0.41, legR: 0.100, height: 1.88, skirt: 0.44, weapon: 'spear', skinTone: skin, eyeIris: 0x3a3a42, hair: HAIRS[kind % 5], hairStyle: 'short', beard: kind % 2 ? HAIRS[kind % 5] : 0,
+    thigh: 0.47, shin: 0.41, legR: 0.100, height: 1.88, skirt: 0.44, weapon: 'spear', holds: 0.56, bound: true, skinTone: skin, eyeIris: 0x3a3a42, hair: HAIRS[kind % 5], hairStyle: 'short', beard: kind % 2 ? HAIRS[kind % 5] : 0,
     sleeve: 0xf0e6cc, cuff: 0x34508f, pants: 0x3f3c3a, belt: 0x4a3220, boot: 0x2a201a, trim: 0xf0e6cc,
   });
-  const hat = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.17], [0.09, 0.15], [0.15, 0.08], [0.17, 0.0], [0.27, -0.045], [0.272, -0.06], [0.16, -0.02]].map(q => new THREE.Vector2(...q)), 22), toon(0x7c828c, 'metal'));
-  hat.position.y = 0.105; hat.scale.setScalar(1.12); rig.userData.crown.add(hat);
+  const hat = new THREE.Mesh(new THREE.LatheGeometry([[0.16, -0.02], [0.272, -0.06], [0.27, -0.045], [0.17, 0.0], [0.15, 0.08], [0.09, 0.15], [0, 0.17]].map(q => new THREE.Vector2(...q)), 22), toon(0x7c828c, 'metal', { side: THREE.DoubleSide }));
+  hat.position.set(0, 0.112, -0.012); hat.scale.setScalar(1.19); rig.userData.crown.add(hat);
   return rig;
 }
 export function makeStudent(kind = 0) {
@@ -789,6 +794,10 @@ function onSkirt(o, y, phi, t, out = 0, drop = y.yHips - o.robe) {
 /** A sheet of cloth: `on(u, v)` gives a place on one of those, `c(u, v)` its colour. */
 const worn = (cols, rows, on, c) => ({ w: (u, v) => on(u, v).w, grid: { cols, rows, closed: false, at: (u, v) => [...on(u, v).p, c(u, v)] } });
 
+/** The same with an inside to it, for what can be seen from behind: one side of
+    a sheet is not drawn from the other. */
+const lined = (cols, rows, on, c) => [worn(cols, rows, (u, v) => on(u, v, 0), c), worn(cols, rows, (u, v) => on(1 - u, v, -0.004), (u, v) => new THREE.Color(c(1 - u, v)).multiplyScalar(0.6).getHex())];
+
 /** What every master wears but Kilvin: a black robe to the ankle, faced down
     the front, wide in the sleeve, with its hood lying down the back. */
 const ROBES = { over: mastersRobe, coat: 0x1e1b1c, robe: 0.10, belt: 0x1e1b1c, trim: 0x3d3838 };
@@ -838,7 +847,7 @@ function forgeApron(o, y) {
     return new THREE.Color(HIDE).lerp(new THREE.Color(spot > 0 ? WORN : BURNT), Math.min(0.7, Math.abs(spot) * 0.5 + v * 0.12)).getHex();
   };
   parts.push(worn(12, 9, (u, v) => onTrunk(o, y, (1 - 2 * u) * lerp(0.62, 1.12, smooth01(v * 1.3)), lerp(0.85, 0.02, v), 0.016), (u, v) => v < 0.06 ? STRAP : hide(u, v * 0.5)));
-  parts.push(worn(14, 10, (u, v) => onSkirt(o, y, (1 - 2 * u) * 1.28, v, 0.030, drop), (u, v) => v > 0.96 || u < 0.03 || u > 0.97 ? BURNT : hide(u, 0.4 + v)));
+  parts.push(...lined(14, 10, (u, v, out) => onSkirt(o, y, (1 - 2 * u) * 1.28, v, 0.030 + out, drop), (u, v) => v > 0.96 || u < 0.03 || u > 0.97 ? BURNT : hide(u, 0.4 + v)));
   // the belt that holds it to him, all the way round
   parts.push({ w: [['hips', 0.8], ['spine', 0.2]], grid: { cols: 26, rows: 3, closed: true, at: (u, v) => {
     const q = onTrunk(o, y, -u * Math.PI * 2, lerp(0.155, 0.055, v), v === 0 || v === 1 ? 0.012 : 0.028).p; return [...q, STRAP];
@@ -916,6 +925,7 @@ const SCHOLARS = {
   cammar: { ...TALL, over: (o, y) => [...forgeApron(o, y), ...burntSide(o, y)], belted: false, coat: 0x5a5f58, height: 1.92, waist: 0.172, chest: 0.216, neckR: 0.070, shoulderX: 0.212, armR: 0.074, skinTone: 0xd29a76, eyeIris: 0x3a2d22, hair: 0x1a1614, beard: 0x1c1816, browColor: 0x1a1614, sleeve: 0xd29a76, cuff: 0xd29a76, pants: 0x35302c, belt: 0x3c281b, trim: 0x74796f, aged: 0.4 },
   jaxim: { over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
 };
+export const SCHOLAR_KEYS = Object.keys(SCHOLARS);
 /** Anybody else in the Fishery: shirt sleeves and a leather apron. */
 export function makeArtificer(kind = 0) {
   const o = { ...FOLK_FRAME, over: forgeApron, belted: false, height: 1.56 + (kind * 7 % 5) * 0.045, waist: [0.150, 0.162, 0.144, 0.170][kind % 4], belt: 0x3c281b, boot: 0x2c211a, trim: 0xb8ac94, pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3],
@@ -946,7 +956,7 @@ export function makePatient(kind = 0, hurt = [1, 2, 4, 0, 3, 8, 2, 5][kind % 8],
   const CLEAN = 0xf4f0e2, FOLD = 0xd6d0bc, skin = [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5], hair = HAIRS[(kind * 3 + 2) % 5];
   const o = {
     ...FOLK_FRAME, height: 1.60 + (kind % 4) * 0.03, waist: [0.150, 0.166, 0.140, 0.176][kind % 4], skirt: abed ? 0.04 : 0.5, skinTone: skin, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3], hair, hairStyle: kind % 3 === 1 ? 'long' : 'short', beard: kind % 5 === 2 ? hair : 0,
-    pants: 0xd8d0bc, belt: 0xe4dcc8, boot: skin, trim: 0xe4dcc8, sleeve: hurt & 14 ? skin : 0xe4dcc8, cuff: hurt & 14 ? skin : 0xe4dcc8,
+    pants: 0xd8d0bc, belt: 0xe4dcc8, boot: skin, trim: 0xe4dcc8, sleeve: hurt & 14 ? skin : 0xe4dcc8, cuff: hurt & 14 ? skin : 0xe4dcc8, bound: hurt & 1,
   };
   o.extra = y => {
     const parts = [], wound = (s, t0, t1, thick) => {              // turns of it round an arm, from one place on it to another
@@ -954,8 +964,8 @@ export function makePatient(kind = 0, hurt = [1, 2, 4, 0, 3, 8, 2, 5][kind % 8],
       for (let i = 0; i <= n; i++) { const t = lerp(t0, t1, i / n), below = t > te, r = o.armR * lerp(1.02, 0.80, t) * thick * (i % 2 ? 1.04 : 1); rings.push({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: r, rz: r, c: i % 2 ? CLEAN : FOLD, w: [[(below ? 'elbow' : 'shoulder') + k, 1]] }); }
       parts.push({ radial: 12, smooth: 1, capTop: false, capBottom: false, rings });
     };
-    if (hurt & 1) parts.push({ w: [['head', 1]], grid: { cols: 30, rows: 8, closed: true, at: (u, v) => {
-      const phi = -((u > 0.5 ? u - 1 : u) * Math.PI * 2), h = lerp(0.86, 0.20, v) + 0.16 * Math.sin(phi + 0.6) * (1 - v * 0.6), q = onSkull(phi, h, 0.17 + (v === 0 || v === 1 ? -0.09 : 0) + 0.012 * (Math.round(v * 8) % 2));
+    if (hurt & 1) parts.push({ is: 'hat', w: [['head', 1]], grid: { cols: 30, rows: 8, closed: true, at: (u, v) => {
+      const phi = -((u > 0.5 ? u - 1 : u) * Math.PI * 2), h = lerp(0.86, 0.20, v) + 0.16 * Math.sin(phi + 0.6) * (1 - v * 0.6), q = onSkull(phi, h, 0.205 + (v === 0 || v === 1 ? -0.09 : 0) + 0.012 * (Math.round(v * 8) % 2));
       return [q[0] * y.hr, y.yHead + q[1] * y.hr, q[2] * y.hr, Math.round(v * 8) % 3 ? CLEAN : FOLD];
     } } });
     if (hurt & 2) wound(1, 0.60, 0.94, 1.22);
@@ -992,7 +1002,7 @@ export function makeEmmie() {
 export function makeWhin() {
   const SKIN_W = 0xc4967a;
   const rig = enemyBody(SKIN_W, {
-    ...FOLK_FRAME, height: 1.66, waist: 0.116, chest: 0.148, shoulderX: 0.160, armR: 0.040, legR: 0.064, neckR: 0.044, headR: 0.138, skirt: 0.02, skinTone: SKIN_W, eyeIris: 0x6a7a84,
+    ...FOLK_FRAME, height: 1.66, waist: 0.116, chest: 0.148, shoulderX: 0.160, armR: 0.040, legR: 0.064, neckR: 0.044, headR: 0.138, skinTone: SKIN_W, eyeIris: 0x6a7a84,
     hair: 0x6e563e, hairStyle: 'short', browColor: 0x5a4632, sleeve: SKIN_W, cuff: SKIN_W, belt: 0xd8d2c2, trim: SKIN_W, pants: 0xd8d2c2, boot: SKIN_W,
   });
   const u = rig.userData, lead = toon(0x9a9ea4), cord = toon(0x6a5a48);
@@ -1334,8 +1344,7 @@ function enemyBody(skin, o) {
   let weapon = null;
   if (o.weapon) {
     weapon = new THREE.Group();
-    weapon.position.copy(palmOf(o.armR, 1));
-    b.handR.add(weapon);
+    inHand(b, 'R', weapon, [0, o.holds || 0, 0], o.armR);
     weapon.add(o.weapon === 'club' ? buildClub() : o.weapon === 'spear' ? buildSpear() : buildEnemyBlade());
     if (o.weapon !== 'club' && o.weapon !== 'spear') {
       weapon.rotation.x = Math.PI;      // it is built point up; hold it by the other end
@@ -1349,7 +1358,7 @@ function enemyBody(skin, o) {
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    crown, weapon, palm: palmOf(o.armR, 1), grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
+    crown, weapon, palm: palmOf(o.armR, 1), wrist: o.armR, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
   };
   return root;
 }
@@ -1363,7 +1372,7 @@ export function makeMercenary(tier = 0) {
   return enemyBody(skin, {
     hipY: 1.24, torso: 0.80, neckLen: 0.27, headR: 0.205, waist: 0.285, chest: 0.345, neckR: 0.105,
     shoulderX: 0.345, upper: 0.42, fore: 0.40, armR: 0.108, stance: 0.165, thigh: 0.62, shin: 0.56, legR: 0.142,
-    head: 'human', ink: 0.024, height: 2.6, weapon: 'spear', skirt: 0.46,
+    head: 'human', ink: 0.024, height: 2.6, weapon: 'spear', holds: 0.30, skirt: 0.46,
     skinTone: 0xd9a67c, eyeIris: 0x3a3a42, pants: 0x3f3a34, boot: 0x2e2620, belt: 0x4a3220, trim: dark,
     sleeve: 0x6a4a3a, cuff: IRON_DK, hair: 0x33261c, hairStyle: 'bald', beard: 0x3d2c1e, beardLong: true,
     extra: y => {
@@ -1498,8 +1507,7 @@ export function makeSympathist(tier = 0) {
   });
   const u = rig.userData;
   const wand = new THREE.Group();
-  wand.position.copy(palmOf(FOLK_FRAME.armR, 1));
-  u.handR.add(wand);
+  inHand(u, 'R', wand);
   const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.24, 10), toon(0xe8e0cc));
   taper.position.y = -0.08;
   wand.add(taper);

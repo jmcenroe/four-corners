@@ -47,6 +47,8 @@ export function buildSkeleton(defs) {
    `path: true` turns each ring square to the way the tube is going, for
    anything that bends in its own shape: a neck, a finger, a horse.
 
+   `inside: true` shows the inside of the tube and not the outside.
+
    `w` may be a function of the angle round the ring, for cloth that hangs
    over two legs at once.                                              */
 const weightsAt = (w, a) => typeof w === 'function' ? w(a) : w;
@@ -133,7 +135,7 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
   // A ring in the XY plane winds the opposite way round its own axis to one in
   // the XZ plane, so a z-stacked sweep needs the inverse winding rule. One
   // square to its own path always winds the same way.
-  const flipWind = opts.path || (opts.axis === 'z' ? !descending : descending);
+  const flipWind = (opts.path || (opts.axis === 'z' ? !descending : descending)) !== !!opts.inside;
 
   for (let i = 0; i < rings.length - 1; i++) {
     for (let j = 0; j < radial; j++) {
@@ -217,11 +219,14 @@ function sweepShape(part, boneIndex, out) {
   g.dispose();
 }
 
-/* Everything a body is made of, gathered into one surface. */
+/* Everything a body is made of, gathered into one surface. `is` on a part says
+   what it is ('leg', 'skirt', 'hair', 'hat', 'worn', 'foot', 'hand'), so that
+   the checks can tell when one of them comes through another. */
 function gather(parts, boneIndex) {
-  const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [], keep: [] };
+  const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [], keep: [], made: [] };
   for (const part of parts) {
     const from = out.pos.length / 3;
+    out.made.push([part.is, out.idx.length]);
     if (part.grid) sweepGrid(part, boneIndex, out);
     else if (part.shape) sweepShape(part, boneIndex, out);
     else sweepRings(part.rings, part.radial || 12, boneIndex, out, part);
@@ -243,6 +248,7 @@ function finish(out, skinned) {
   const n = geo.attributes.normal.array;
   for (const [from, count] of out.keep) for (let i = from * 3; i < (from + count) * 3; i++) n[i] = out.nor[i];
   geo.computeBoundingSphere();
+  geo.userData.made = out.made;          // [what it is, where its triangles start], for `checks/figures.mjs`
   if (skinned) shadowList(geo);
   return geo;
 }

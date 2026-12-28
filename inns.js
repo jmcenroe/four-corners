@@ -225,7 +225,7 @@ export const COLLEGE_ROOMS = {
       m.as('trim', () => { m.box(tx, up + 0.72, 0.6, 0.86, 0.08, 5.4, L.PLANK, 0x5a3440); m.box(tx, up + 0.766, 0.6, 0.5, 0.015, 5.5, L.CLOTH, 0x4c3a76); for (const q of [-2.3, 0, 2.3]) m.box(tx, up + 0.35, 0.6 + q, 0.6, 0.7, 0.12, L.BEAM, DARK); });
       k.solid(tx, 0.6, 0.43, 2.7, 0, 0, up + 0.8);
       for (const q of [-1.9, 1.9]) k.candle(tx, up + 0.77, 0.6 + q, 0.2);
-      for (const q of [-2.0, -1.0, 1.0, 2.0]) { k.stool(R.X(x - 0.62), 0.6 + q, up, 0x5a3440); k.spot(R.X(x - 0.62), 0.6 + q, R.X(1) * PI / 2, { y: up, sit: 0.46, table: true }); if (rnd() < 0.8) k.mug(tx, up + 0.77, 0.6 + q); }
+      for (const q of [-2.0, -1.0, 1.0, 2.0]) { k.stool(R.X(x - 0.59), 0.6 + q, up, 0x5a3440); k.spot(R.X(x - 0.59), 0.6 + q, R.X(1) * PI / 2, { y: up, sit: 0.46, table: [0.775, 0.36] }); if (rnd() < 0.8) k.mug(tx, up + 0.77, 0.6 + q); }
       m.at(R.X(x - 0.7), up, 0.6, R.X(1) * PI / 2, () => { m.box(0, 0.24, 0, 0.7, 0.48, 0.56, L.PLANK, 0x5a3440); m.box(0, 1.05, -0.27, 0.74, 1.9, 0.1, L.PLANK, 0x5a3440); m.box(0, 1.2, -0.21, 0.54, 1.2, 0.04, L.CLOTH, 0x4c3a76); for (const q of [-1, 1]) { m.box(q * 0.34, 0.66, 0.02, 0.08, 0.08, 0.5, L.BEAM, GILT); m.turned(q * 0.33, 2.0, -0.27, [[0.05, 0], [0.09, 0.08], [0.05, 0.17], [0.005, 0.24]], 8, L.IRON, GILT); } });
       k.solid(R.X(x - 0.7), 0.6, 0.3, 0.36, 0, 0, 2);
       // over it a cloth of state
@@ -270,7 +270,7 @@ export const COLLEGE_ROOMS = {
       // a seat all down the windows, with red cushions on it
       R.left(() => { m.box(0, 0.23, 0.26, 8.4, 0.46, 0.5, L.PLANK, 0x35603f, { skip: 'bd' }); for (const q of [-2.8, 0, 2.8]) m.box(q, 0.5, 0.27, 2.5, 0.09, 0.46, L.CLOTH, 0xa03038, { skip: 'bd' }); });
       k.solid(R.X(-R.W + 0.26), 0, 0.26, 4.2, 0, -1, 0.5);
-      for (const z of [-2.6, 0, 2.7]) k.spot(R.X(-R.W + 0.42), z, R.X(1) * PI / 2, { sit: 0.52, table: true });
+      for (const z of [-2.6, 0, 2.7]) k.spot(R.X(-R.W + 0.42), z, R.X(1) * PI / 2, { sit: 0.52, cup: true });
       for (const [x, z] of [[1.9, R.D - 0.6], [-1.9, R.D - 0.6], [-R.W + 0.6, R.D - 0.6]]) tub(k, R.X(x), z, 1.7, true);
     },
   },

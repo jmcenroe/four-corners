@@ -14,11 +14,11 @@
 import { makeRoom, makeShade } from './rooms.js';
 import { TOWNLIGHT } from './masonry.js';
 import { lengthOf } from './audio.js';
-import { settle } from './motion.js';
+import { settle, reachHand } from './motion.js';
 import { HELD, hold, reachOut, makePin, makeLute, makeFiddle, makePipe } from './instruments.js';
 import { tickFire, flicker } from './fire.js';
 import {
-  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeBarkeep, makeChild, makeCup, makeMug,
+  addOutline, poseEnemy, rest, makeTraveller, makeNoble, makeThrepe, makeStanchion, makeSkarpi, makeBarkeep, makeChild, makeCup, giveMug,
 } from './actors.js';
 import { FISHERY } from './artificers.js';
 import { MEDICA } from './physickers.js';
@@ -29,6 +29,7 @@ const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const _lip = new THREE.Vector3(), _at = new THREE.Vector3(), _hold = new THREE.Vector3(), _out = new THREE.Vector3(), _h = new THREE.Quaternion(), _c = new THREE.Quaternion();
 const wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
 const pick = a => a[(Math.random() * a.length) | 0];
 const smooth = k => k * k * (3 - 2 * k);
@@ -169,8 +170,12 @@ const LOST = [
 /* ------------------------------------------------------------
    How people hold themselves indoors
    ------------------------------------------------------------ */
-/** Sit, lean, drink, clap, or watch. Every joint is written every frame. */
-function poseGuest(rig, s) {
+/** Sit, lean, drink, clap, or watch. Every joint is written every frame.
+    `table` is what his hands are on: how high the top of it is off the floor he
+    is on, and how far in front of him the edge is. `floor` and `yaw` are where
+    that floor is and which way the table lies, because he may have turned on
+    his stool. */
+export function poseGuest(rig, s) {
   const u = rig.userData, { t, own } = s, slow = Math.sin(t * 0.9 + own * 7), sway = Math.sin(t * 0.43 + own * 5);
   rest(u); if (u.spine) u.spine.rotation.set(0, 0, 0);
   const look = clamp(s.look, -1.5, 1.5);
@@ -180,9 +185,8 @@ function poseGuest(rig, s) {
     const tuck = own > 0.6 ? 0.28 : own > 0.3 ? -0.12 : 0.05;
     u.kneeL.rotation.x = PI / 2 - drop + tuck; u.kneeR.rotation.x = PI / 2 - drop + tuck * 0.4; u.footL.rotation.x = -tuck * 0.8; u.footR.rotation.x = -tuck * 0.3;
     u.chest.rotation.set((s.table ? 0.13 : 0.05) + slow * 0.015, look * 0.32, sway * 0.03); u.hips.rotation.set(0.04, 0, 0);
-    // forearms on the table, or on the knees
-    const f = s.table ? 0 : 1;
-    u.armL.rotation.set(-0.50 - f * 0.05, 0.15, -0.16); u.elbowL.rotation.x = -1.18 + f * 0.45; u.armR.rotation.set(-0.44 + 0.05 * sway, -0.2, 0.18); u.elbowR.rotation.x = -1.22 + f * 0.45;
+    // forearms on the knees, for anybody with no table
+    u.armL.rotation.set(-0.55, 0.15, -0.16); u.elbowL.rotation.x = -0.73; u.armR.rotation.set(-0.44 + 0.05 * sway, -0.2, 0.18); u.elbowR.rotation.x = -0.77;
   } else {
     // at a rail: elbows on it, weight on one leg
     const b = 0.10;
@@ -191,12 +195,25 @@ function poseGuest(rig, s) {
     u.armL.rotation.set(-0.70, 0.2, -0.20); u.elbowL.rotation.x = -1.30; u.armR.rotation.set(-0.72, -0.2, 0.22); u.elbowR.rotation.x = -1.26;
   }
   u.neck.rotation.set(-u.chest.rotation.x * 0.8 - 0.02 - (s.up || 0), look * 0.55, sway * 0.04);
-  if (s.clap > 0) {
-    const k = 0.5 + 0.5 * Math.sin(t * (17 + own * 5) + own * 9), g = s.clap;
-    for (const [arm, elbow, q] of [[u.armL, u.elbowL, -1], [u.armR, u.elbowR, 1]]) { arm.rotation.set(lerp(arm.rotation.x, -0.72, g), lerp(arm.rotation.y, -q * (0.38 - k * 0.24), g), lerp(arm.rotation.z, q * 0.02, g)); elbow.rotation.x = lerp(elbow.rotation.x, -1.35, g); }
-  } else if (s.drink > 0) {
-    const g = Math.sin(clamp(s.drink, 0, 1) * PI), e = g * g * (3 - 2 * g);
-    u.armR.rotation.x = lerp(u.armR.rotation.x, -1.02, e); u.armR.rotation.y = lerp(u.armR.rotation.y, -0.50, e); u.elbowR.rotation.x = lerp(u.elbowR.rotation.x, -2.02, e); u.handR.rotation.x = -0.5 * e; u.neck.rotation.x -= 0.14 * e;
+  const on = s.table || (u.mug && s.sit ? [s.sit + 0.17, 0.20] : null);          // a mug with no table is stood on his knee
+  const beat = 0.5 + 0.5 * Math.sin(t * (17 + own * 5) + own * 9), loud = s.clap || 0;
+  if (loud && !u.mug) for (const [arm, elbow, q] of [[u.armL, u.elbowL, -1], [u.armR, u.elbowR, 1]]) { arm.rotation.set(lerp(arm.rotation.x, -0.72, loud), lerp(arm.rotation.y, -q * (0.38 - beat * 0.24), loud), lerp(arm.rotation.z, q * 0.02, loud)); elbow.rotation.x = lerp(elbow.rotation.x, -1.35, loud); }
+  else if (on) {
+    const g = s.drink > 0 ? Math.sin(clamp(s.drink, 0, 1) * PI) : 0, e = g * g * (3 - 2 * g), size = rig.scale.y, yaw = s.yaw === undefined ? rig.rotation.y : s.yaw;
+    u.neck.rotation.x -= 0.14 * e;
+    u.chest.updateWorldMatrix(true, false);
+    _c.setFromRotationMatrix(u.chest.matrixWorld).invert();
+    for (const q of [-1, 1]) {
+      const R = q > 0, arm = R ? u.armR : u.armL, elbow = R ? u.elbowR : u.elbowL, hand = R ? u.handR : u.handL, mug = R && u.mug, out = on[1] + (mug ? 0.095 : 0.075), side = q * 0.17;
+      // thumb uppermost and fingers forward, which is also how a mug is level
+      _q.copy(_c).multiply(rig.quaternion).multiply(_h.setFromEuler(_e.set(-PI / 2 - (mug ? 0.75 * e : 0), 0, 0)));
+      _at.set(rig.position.x + Math.sin(yaw) * out + Math.cos(yaw) * side, (s.floor || 0) + on[0] + 0.057 * size, rig.position.z + Math.cos(yaw) * out - Math.sin(yaw) * side);
+      _at.y += loud * (mug ? 0.20 + 0.03 * beat : 0.06 * beat);                   // a mug is lifted to them, and the other hand beats the table
+      u.chest.worldToLocal(_at).sub(_hold.copy(u.palm).setX(q * u.palm.x).applyQuaternion(_q));
+      if (mug && e) _at.lerp(_lip.set(0, -0.075, 0.150).add(u.head.position).applyQuaternion(u.neck.quaternion).add(u.neck.position).sub(_hold.copy(u.palm).add(u.mug.userData.rim).applyQuaternion(_q)), e);
+      reachHand(arm, elbow, hand, _at, _out.set(q, -1, -0.2));
+      hand.quaternion.copy(_h.copy(arm.quaternion).multiply(elbow.quaternion).invert().multiply(_q));
+    }
   }
   settle(u, s.sit ? 'sat' : 'leaning', 0.3, s.dt);
 }
@@ -218,7 +235,7 @@ export function poseOnFloor(rig, s) {
   settle(u, 'floor', 0.45, s.dt);
 }
 
-function arm(obj, what) {
+export function arm(obj, what) {
   const u = obj.userData;
   let k;
   if (what === 'lute') k = makeLute();
@@ -394,11 +411,11 @@ export const Indoors = {
     addOutline(obj, 0.024);
     this.delveScene.add(obj);
     const rec = {
-      obj, x: s.x, y: s.y || 0, z: s.z, wx: s.x, wz: s.z, yaw: s.yaw, face: s.yaw, own, sit: s.sit, lean: s.lean, table: s.table || s.bar, phase: own * 6,
+      obj, x: s.x, y: s.y || 0, z: s.z, wx: s.x, wz: s.z, yaw: s.yaw, face: s.yaw, own, sit: s.sit, lean: s.lean, table: s.table, phase: own * 6,
       person: s.more && s.more.actor !== undefined ? null : s.person || (kind === 'eolian' ? 'listener' : kind === 'playhouse' ? 'playgoer' : u.few ? 'quiet' : 'patron'), hp: 12, bulk: s.sit ? 0.3 : 0.4, room: true, ...s.more,
     };
     if (s.plays) arm(obj, s.plays);
-    if (rec.table && own < 0.75 && !s.plays) { const g = makeMug(), h = obj.userData.palm; g.position.copy(h); g.position.z += 0.06; obj.userData.handR.add(g); }
+    if ((rec.table || s.cup) && own < 0.75 && !s.plays) giveMug(obj.userData);
     if (rec.sit) rec.drop = rec.sit + 0.075 - obj.userData.hips.position.y * obj.scale.y;
     this.guests.push(rec);
   },
@@ -452,7 +469,7 @@ export const Indoors = {
     if (!T.clay) { T.clay = makeCup(); T.clay.position.set(...T.cup); this.delveRoom.add(T.clay); }
     if (T.full && this.state === 'play') T.full = false;
     T.clay.rotation.x = T.full ? PI : 0; T.clay.position.y = T.cup[1] + (T.full ? 0.088 : 0);
-    if (old && !old.mug && !T.full && this.f.storyDay === this.sky.day + 1) { const g = makeMug(), q = old.obj.userData; g.position.copy(q.palm); g.position.z += 0.06; q.handR.add(g); old.mug = true; old.own = 0.4; }
+    if (old && !old.mug && !T.full && this.f.storyDay === this.sky.day + 1) { giveMug(old.obj.userData); old.mug = true; old.own = 0.4; }
   },
 
   /* ---------------- what is on ----------------
@@ -637,10 +654,10 @@ export const Indoors = {
         const turn = g.sit && g.table && front && !near ? clamp(want, -0.9, 0.9) : 0;
         g.face += wrap(g.yaw + turn - g.face) * (1 - Math.exp(-1.6 * dt));
         g.eye = (g.eye || 0) + (clamp(want, -1.5, 1.5) - (g.eye || 0)) * (1 - Math.exp(-3 * dt));
-        const cup = (t * 0.09 + g.own * 5) % 1, drink = (g.table || g.mug) && !g.clapT && g.own < 0.75 && cup < 0.16 ? cup / 0.16 : 0;
+        const cup = (t * 0.09 + g.own * 5) % 1, drink = g.obj.userData.mug && !g.clapT && g.own < 0.75 && cup < 0.16 ? cup / 0.16 : 0;
         const up = front && g.y < 1 ? clamp(Math.atan2(front.y + 1.4 - 1.2, 6), 0, 0.2) : 0;
         g.obj.position.set(g.x, g.y + (g.sit ? g.drop : 0), g.z); g.obj.rotation.y = g.face;
-        poseGuest(g.obj, { t, dt, own: g.own, sit: g.sit, table: g.table, look: g.eye, up: g.lean && front ? -clamp((g.y - front.y) / 14, 0, 0.35) : up, clap: g.plays ? 0 : clamp(g.clapT * 2, 0, 1), drink });
+        poseGuest(g.obj, { t, dt, own: g.own, sit: g.sit, table: g.table, floor: g.y, yaw: g.yaw, look: g.eye, up: g.lean && front ? -clamp((g.y - front.y) / 14, 0, 0.35) : up, clap: g.plays ? 0 : clamp(g.clapT * 2, 0, 1), drink });
       } else {
         if (g.tends && u.counter) {                    // whoever minds a long bar comes down it to him
           const c = u.counter, to = p.y < 1 ? this.counterAt(c) : null, a = (Math.atan2(g.x, g.z) + TAU) % TAU, far = to === null ? 0 : clamp(to, c.a0 + 0.08, c.a1 - 0.08) - a;
