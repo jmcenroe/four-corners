@@ -6,9 +6,10 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   plus a little, so the two sides always have room to pass. `fore`, `aft`
   and `wide` are measured from its parts; `roadGap` is the clear road
   between two, and the one behind slows to nothing at 1.2 m. They stop for
-  anybody `inTheWay`. At the end of the road they turn when nobody looks.
+  anybody `inTheWay`.
   People on foot step over to the kerb for horses behind them (`aside`), but
-  not on the bridge, where there is none.
+  not on the bridge, where there is none, and not in
+  the turn at the end, which is drawn from the line they come into it on.
 - **Only J outruns a horse.** J's rule. `OWNER`, `VISITOR` and `TRAFFIC` in
   `bounds.js` are one decision: anybody else sprints at 6.8 m/s and the
   slowest cart goes at 7.4, on any hill, so no `load` on the road is above 1.
@@ -18,6 +19,12 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   anybody signed out get the visitor's legs. It is not in the file or the
   options, where it could be copied. A cart held up behind something can
   still be passed, and so can one from the air.
+- **Traffic never waits at the end of the road; it goes round.** `placeOf`
+  carries on past the end as a turn of 4.5 m, on the paving, and back up the
+  other side, so a place on the road is asked of it and not of `roadPointAt`.
+  They used to stand until nobody was looking, with the rest queued behind,
+  and the west end is just outside the University: J found "most carts and
+  coaches" frozen. A cart points at its horse (`reach`), not along the curve.
 - **People are solid, speakable and mortal.** Travellers, their horses
   and townsfolk all carry `bulk`, `hp` and (for people) a `person` role.
   `eachPerson` walks them; `moveWithCollision`, `swingHit`, the arrow

@@ -35,3 +35,39 @@ test('only the owner of the page is told so, and any trouble means no', async ()
   assert.equal(await page(null), false);
   delete window.claude;
 });
+
+test('horses go past people on foot, and never through them, on the straight or in the turn', { skip: !ready }, async () => {
+  const { Folk } = await import('../folk.js');
+  const { ROAD_LENGTH, roadPointAt } = await import('../world.js');
+  const corners = t => t.parts.filter(q => !q.rides).flatMap(q => {
+    const [hw, back, front] = q.box || [0.3, -0.3, 0.3], s = Math.sin(q.heading), c = Math.cos(q.heading);
+    return [-hw, 0, hw].flatMap(u => [back, (back + front) / 2, front].map(v => [q.wx + u * c + v * s, q.wz - u * s + v * c]));
+  });
+  const inside = (t, points) => t.parts.some(q => q.box && points.some(([x, z]) => {
+    const dx = x - q.wx, dz = z - q.wz, s = Math.sin(q.heading), c = Math.cos(q.heading), v = dx * s + dz * c;
+    return Math.abs(dx * c - dz * s) < q.box[0] && v > q.box[1] && v < q.box[2];
+  }));
+  let passed = 0;
+  for (const s of [40, 2000, ROAD_LENGTH - 40]) for (let run = 0; run < 3; run++) {
+    const at = roadPointAt(s), ahead = new Map();
+    const g = Object.assign(Object.create(Folk), {
+      mode: 'field', time: 0, scene: { add() {} }, travellers: [], townsfolk: [], enemies: [], clearAway() {}, standAt: () => 0,
+      p: { x: at.x - at.dz * 9, z: at.z + at.dx * 9 },
+    });
+    for (let k = 0; k < 4000; k++) {
+      g.time += 0.05;
+      g.updateTravellers(0.05);
+      if (k % 4) continue;
+      const live = g.travellers, at = live.map(corners);
+      live.forEach((a, i) => live.forEach((b, j) => {
+        if (a === b) return;
+        assert.ok(!inside(a, at[j]), `one through another at ${a.s.toFixed(0)} m`);
+        if (a.foot || !b.foot || a.dir !== b.dir) return;
+        const key = i * 8 + j, now = (a.s - b.s) * a.dir > 0, was = ahead.get(key);
+        if (was && was[0] === a && was[1] === b && !was[2] && now) passed++;
+        ahead.set(key, [a, b, now]);
+      }));
+    }
+  }
+  assert.ok(passed > 5, `only ${passed} went past`);
+});
