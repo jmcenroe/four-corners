@@ -38,7 +38,7 @@ import { Sky, Rain, Snow } from './sky.js';
 import { Cover } from './cover.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound, View } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeNoble, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, strideRate, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeAdem, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -913,13 +913,13 @@ export class Game {
     const statue = makeStatue();
     const all = [
       ...Object.values(ENEMY_BUILDERS).map(make => make(0)),
-      makeTraveller(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
+      makeTraveller(0), makeAdem(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
       makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
     ];
-    for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 5)) {
+    for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 6)) {
       addOutline(o, 0.024);
       o.traverse(m => { if (m.isMesh) m.castShadow = true; });
     }
@@ -2867,8 +2867,8 @@ export class Game {
     if (woken >= total) {
       this.ui.dialog('THE FOUR-PLATE DOOR',
         'Every greystone in the Four Corners stands open a crack, and the '
-        + 'door knows it.\n\nThere is still a thing tight-held in keeping, '
-        + 'and you are not holding it.\n\nNot yet.');
+        + 'door knows it.\n\nThere is still a small box, shut tighter than '
+        + 'this is, and you do not have it with you.\n\nNot yet.');
       return;
     }
     this.ui.dialog('THE FOUR-PLATE DOOR',

@@ -131,7 +131,7 @@ no sword because you begin with hands and a discipline.
 | **Skin dancer** | Wears people. The hardest thing in the open world, and it does not stay dead where you killed it. |
 | **Shamble-man** | Folklore made real at the edges of the map. |
 | **Sympathist** | A ranged caster. Binds heat out of you from across a field. |
-| **Adem mercenary** | Fast, patient, and better than you. Not hostile unless you make them so. |
+| **Adem mercenary** | In red, with sandy hair, pale grey eyes and a face that gives nothing away. Fast, patient, and better than you. Not hostile unless you make them so. |
 | **Tehlin enforcer** | Iron wheel on the surcoat. The Church's reach, out where nobody is watching. |
 
 ### Bast's village
@@ -158,7 +158,8 @@ Everything in the series that is locked, is locked the same way.
 2. **The greystones.** Doors between worlds, standing on roads and
    hilltops, and the thing everyone says about them is that the door is
    shut.
-3. **The Lackless box.** Roah wood, no hinge and no lid, with something
+3. **The Lackless box.** Dark wood with a deep red grain (as dark as
+   roah, but not roah), no hinge and no lid, with something
    inside that moves when you shake it. Kvothe's mother's family kept it
    for generations and nobody has opened it.
 4. **Kvothe himself.** The sleeping mind behind a door he cannot open on
@@ -174,20 +175,19 @@ The children's rhyme Kvothe's mother sang him lists seven things that
 stand before the way in. Read it as a list of what the door requires
 rather than as a poem about a family, and most of the entries resolve:
 
-- **a son who brings the blood** — Kvothe. Netalia Lackless's son, which
+- **an heir of the family** — Kvothe. Netalia Lackless's son, which
   is the one piece of his own heritage he does not know he is carrying
   for most of two books.
-- **a thing tight-held in keeping** — the box. It is not a prize behind
+- **something closely kept** — the box. It is not a prize behind
   the door; it is a part of the key, and Kvothe has it in the frame
   story, in the thrice-locked chest, in the inn.
-- **a word that is forsworn** — a name, spoken and then taken back. This
+- **a broken word** — a name, spoken and then taken back. This
   is the mechanism, and it is also what Kvothe did to himself.
-- **a door that holds the flood** — the doors are not keeping us out of
+- **a door with something behind it** — the doors are not keeping us out of
   somewhere. They are keeping something in.
 
 That last line is the one that decides the ending. The Lackless door is
-described, in the family's own rhyme, as holding back a flood. You do not
-open that.
+described, in the family's own rhyme, as a dam. You do not open that.
 
 ### Kvothe unmade himself, and it worked
 
@@ -251,9 +251,9 @@ Kvothe opens the door.
 Not out of villainy and not by accident — because he will have a reason
 that is genuinely good, probably Denna, probably a war already starting,
 and because the Cthaeh set the path up so that opening it is the only
-move that looks like it saves anyone. He will be the son who brings the
-blood, carrying the thing tight-held in keeping, speaking the word that
-is forsworn, and what the doors were holding will come through.
+move that looks like it saves anyone. He will be the heir the
+door asks for, carrying the box, speaking the name he gave up, and what
+the doors were holding will come through.
 
 That is the "disaster" he named himself after. That is why the frame
 story's roads have scrael on them, why there are soldiers and taxes and

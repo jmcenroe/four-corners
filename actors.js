@@ -694,6 +694,27 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
   return rig;
 }
 
+/** An Adem mercenary: the red that says what they do, a plain narrow sword at
+    the hip, and the look of their people, which is sandy hair and pale eyes. */
+export function makeAdem(kind = 0) {
+  const sandy = [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58][kind % 5];
+  const rig = enemyBody([0x8c1f1c, 0x96241e, 0x821a1c][kind % 3], {
+    ...TALL, height: 1.74, waist: [0.150, 0.142, 0.154, 0.144, 0.148][kind % 5], chest: 0.184, skirt: [0.24, 0.30][kind % 2], bound: true,
+    skinTone: [0xe2b188, 0xdaa67c, 0xe6b890][kind % 3], eyeIris: 0xa9b4bb, hair: sandy, hairStyle: kind % 2 ? 'long' : 'short',
+    sleeve: 0x7e1a1a, cuff: 0x4a3020, pants: 0x4c4238, belt: 0x4a3020, boot: 0x3c2b1e, trim: 0x5e3c26,
+  });
+  const HIDE = 0x4a3020, STEEL = 0x8a8e94, GRIP_C = 0x2a2420;
+  const sword = buildSolid([{
+    radial: 10, smooth: 2, rings: [
+      ring0(-0.66, 0.010, 0.009, STEEL), ring0(-0.62, 0.021, 0.012, STEEL), ring0(-0.60, 0.023, 0.013, HIDE), ring0(-0.03, 0.028, 0.015, HIDE), ring0(0.02, 0.029, 0.016, STEEL),
+      ring0(0.03, 0.014, 0.012, GRIP_C), ring0(0.045, 0.052, 0.014, STEEL), ring0(0.06, 0.014, 0.012, GRIP_C), ring0(0.20, 0.015, 0.013, GRIP_C), ring0(0.225, 0.019, 0.017, STEEL), ring0(0.24, 0.008, 0.008, STEEL),
+    ],
+  }], bodyMaterial({ kind: 'wood' }));
+  sword.position.set(0.166, 0.0, -0.075); sword.rotation.set(0.5, 0, 0.06);
+  rig.userData.hips.add(sword);
+  return rig;
+}
+
 /** A cap of cloth, cut to the skull it is on and proud of the hair, with its
     edge turned in. A hat made as a ball has the hair come out of the top. */
 const headgear = (y, C) => ({ is: 'hat', w: [['head', 1]], grid: { cols: 28, rows: 11, closed: true, at: (u, v) => {
