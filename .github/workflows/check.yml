@@ -14,6 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # three, which the checks on people build them with
+      - run: npm --prefix standalone ci
       - run: node --test checks/*.test.mjs
       # the page family plays is made from master by its host; see that it can be
-      - run: npm --prefix standalone ci && npm --prefix standalone run build
+      - run: npm --prefix standalone run build

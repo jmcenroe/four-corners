@@ -40,8 +40,30 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   anything that moves.
 - **Things are held at the palm.** The `hand` bone is the wrist; put what a
   hand holds at `palmOf(armR, side)`, which grows with the hand.
-  `userData.palm` is the right hand's: turn its x over for the left, or the
-  thing lies on the back of the hand, as Timothy's book did.
+  `inHand(u, 'L' or 'R', thing, off)` is the only way to put something there.
+  Timothy's book was hung at the other hand's palm and lay on the back of his,
+  and every mug in every inn lay on its side.
+- **`checks/bodies.test.mjs` looks at everybody from all round** and fails if
+  something is inside out, a leg or hair comes through what is over it, a held
+  thing is out of the palm, in the ground or across the face, or a sole is not
+  on the ground. New `make…` functions in `actors.js` are in it by themselves.
+  Say what a new part is with `is` (`skin.js`), or it is only half looked at.
+  It does not know a face that is ugly or a pose that is odd: look at those.
+- **A sheet has one side.** Cloth that can be seen from behind needs an inside
+  too: `lined` for an apron, `inside: true` for a tube. A lathe's outline runs
+  from the bottom up, or it is inside out, as the guards' hats were.
+- **Things on a head go by `onSkull`, further out than the hair.** `bound` in a
+  figure's description lays the hair flat for them.
+- **Under a long skirt the leg is thinner and the colour of the cloth**, because
+  the cloth never follows a leg quite far enough.
+- **A staff is stood upright from the ground up, not from the arm**, in `walk`.
+- **Hands indoors go where the table is.** A `spot` in a room says `table: [how
+  high the top is, how far in front of him the edge is]`, and `poseGuest` puts
+  the hands and the mug on it, also when he has turned on his stool. Fixed
+  angles left every forearm in the wood. Past 0.38 the short ones cannot reach.
+  A bar wants `k.tall`, not `k.stool`.
+- **`drop` in `motion.js` leaves the sole under the ankle.** Without it everyone
+  stood four centimetres into the floor.
 - **Outline shells show only in the ink look.** They used to draw black
   edges round everyone in the natural one.
 - **`poseEnemy` is given `yaw: 0`.** The object is already turned; the

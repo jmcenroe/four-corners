@@ -61,8 +61,9 @@ function frame(u) {
   const leg = thigh + shin, hip = u.hips.position.y;
   return (u.frame = {
     thigh, shin, leg, k: leg / 0.84,
-    // hips low enough that a nearly straight leg reaches the ground
-    drop: Math.max(0, hip - leg * 0.985),
+    // hips low enough that a nearly straight leg stands on its sole, which is
+    // as far below the ankle as the hip is higher than the leg is long
+    drop: Math.max(0, Math.min(hip, leg) - leg * 0.985),
     stand: Math.min(hip, leg * 0.985),
     side: Math.abs(u.legL.position.x),
     upper: -u.elbowR.position.y, fore: -u.handR.position.y,
@@ -223,16 +224,21 @@ export function walk(u, s, dt) {
 
   // a sack on the shoulder, and the arm up round it
   if (u.load) {
-    _at.copy(u.armR.position).add(_dir.set(0.05, 0.20, 0.20));
-    reachHand(u.armR, u.elbowR, u.handR, _at, _pole.set(1, -0.4, 0.4));
+    _at.copy(u.armR.position).add(_dir.set(0.265, 0.13, 0.13));      // flat against the side of it, not in it
+    reachHand(u.armR, u.elbowR, u.handR, _at, _pole.set(1, -0.7, 0.1));
+    u.handR.rotation.set(0, 0, 0.25);
     u.chest.rotation.z += 0.07; u.neck.rotation.z += 0.10;
   }
   // a staff or a spear is carried upright, not swung about like the arm
   if (u.pole) {
     u.armR.rotation.x = u.armR.rotation.x * 0.45 - 0.25;
     u.elbowR.rotation.x = -0.95;
-    u.handR.rotation.x = -(u.armR.rotation.x + u.elbowR.rotation.x) - 0.06 - lean;
-  }
+    u.armR.rotation.z += 0.10;
+    /* Upright is judged from the ground and not from the arm. Left to the arm
+       it leans in, and stands across his face. */
+    _q.copy(u.hips.quaternion).multiply(u.chest.quaternion).invert();
+    aimBlade(u.armR, u.elbowR, u.handR, _dir.set(0.03, 1, 0.06 + lean * 0.5).applyQuaternion(_q), _edge.set(1, 0, 0).applyQuaternion(_q), UPWARD, SIDEWAYS);
+  } else if (u.weapon) u.handR.rotation.x -= 0.70 * still;       // let hang, a club stands in the ground
 }
 
 /** Feet set apart and still: `sink` is how far the knees give. A body that
@@ -494,6 +500,7 @@ export function drawBow(u, s, draw) {
   return back;
 }
 const ALONG_ARM = new THREE.Vector3(0, -1, 0), UP_ARM = new THREE.Vector3(0, 0, 1);
+const UPWARD = new THREE.Vector3(0, 1, 0), SIDEWAYS = new THREE.Vector3(1, 0, 0);
 
 /* ============================================================
    In the water

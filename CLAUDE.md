@@ -214,11 +214,11 @@ These catch people whatever they are working on:
 
 ## Working style
 
-- **`node --test checks/*.test.mjs` before pushing** (about 35 s, no
-  install). GitHub runs the same on every pull request. It covers syntax,
+- **`node --test checks/*.test.mjs` before pushing** (about 35 s). Run
+  `npm --prefix standalone ci` once first, or the checks on people are skipped. GitHub runs the same on every pull request. It covers syntax,
   imports, the land on the four seeds, greystones, the road, the stair,
-  `solids.js` and saves. It
-  never opens a browser, so it says nothing about how the game looks or
+  `solids.js`, saves, and how everybody in `actors.js` is put together. It
+  never opens a browser, so it says little about how the game looks or
   plays. New towns, greystones or save fields belong in it.
 - Verify in the browser preview before publishing; drive frames manually
   with `g.update(1/60)` when rAF is throttled.

@@ -229,16 +229,16 @@ function humanHead(cfg, C, at) {
       const on = step01(edge - 0.06, edge + 0.10, y) * (thin ? (1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi))) * step01(0.80, 1.20, a) : 1);
       const across = Math.sin(phi) * skullAt(y, 1);        // the comb goes from front to back, so a strand is a line this far to one side
       const strand = slick ? (Math.sin(across * 26) * 0.55 + Math.sin(across * 47 + 1) * 0.3) * step01(-0.5, 0.3, y) : Math.sin(phi * 9 + y * 3.2) * 0.5 + Math.sin(phi * 17 - y * 5) * 0.3;
-      const body = (slick ? 0.075 + 0.05 * step01(0.3, -0.6, Math.cos(phi)) : 0.13 + 0.07 * step01(0.2, 1.0, y) + (long ? 0.06 * step01(0.4, -0.6, y) : 0)) * (cfg.hairBody || 1);
+      const body = (slick ? 0.075 + 0.05 * step01(0.3, -0.6, Math.cos(phi)) : 0.13 + 0.07 * step01(0.2, 1.0, y) + (long ? 0.06 * step01(0.4, -0.6, y) : 0)) * (cfg.hairBody || 1) * (cfg.bound ? 0.72 : 1);
       const c = new THREE.Color(H).lerp(new THREE.Color(strand > 0 ? pale : dark), Math.min(1, Math.abs(strand) * 1.05 + (1 - step01(edge, edge + 0.5, y)) * 0.25)).getHex();
       return [...onSkull(phi, Math.max(y, CHIN + 0.02), lerp(-0.10, body + strand * (slick ? 0.016 : 0.050), on)), c];
-    });
+    }, { is: 'hair' });
     /* Straight, and down past the shoulders: a sheet from behind the ears that
        goes with the head at the top and lies on the back at the bottom, over
        whatever is on his shoulders. */
     if (falls) {
       const hem = cfg.hairFall || -2.55, down = v => lerp(0.30, hem, v);
-      for (const side of [1, -1]) parts.push({             // and the inside of it, which shows either side of his neck
+      for (const side of [1, -1]) parts.push({ is: 'hair',             // and the inside of it, which shows either side of his neck
         w: (u, v) => { const on = step01(-0.75, -1.65, down(v)); return [['head', 1 - on], ['chest', on]].filter(e => e[1] > 0); },
         grid: { cols: 22, rows: 11, closed: false, at: (u, v) => {
           const e = Math.abs(u - 0.5) * 2, y = down(v), low = step01(-0.6, -1.7, y), strand = Math.sin((u - 0.5) * side * 41 + v * 1.5) * 0.6 + Math.sin((u - 0.5) * side * 23 - v) * 0.4;
@@ -250,7 +250,7 @@ function humanHead(cfg, C, at) {
     }
     // locks: over the brow, and at the nape. They are what keeps hair from looking like a cap
     const locks = [];        // [from round, from up, to round, to up, width, lift]
-    const brow = thin || slick || cfg.aged ? 0 : fine ? 7 : 3, nape = long && !falls ? (fine ? 9 : 5) : 0;
+    const brow = thin || slick || cfg.aged || cfg.bound ? 0 : fine ? 7 : 3, nape = long && !falls ? (fine ? 9 : 5) : 0;
     for (let i = 0; i < brow; i++) {
       const t = i / (brow - 1), j = Math.sin(i * 5.3 + 1);
       locks.push([lerp(-0.75, 0.62, t), 0.62 + j * 0.05, lerp(-0.62, 1.02, t) + j * 0.05, lerp(0.20, 0.06, t) + j * 0.10, fine ? 0.10 : 0.17, 0.13]);
@@ -265,6 +265,7 @@ function humanHead(cfg, C, at) {
       locks.push([p, 0.66 + j * 0.22, p + j * 0.22, -0.45 + j * 0.20, 0.20, 0.135]);
     }
     locks.forEach(([p0, y0, p1, y1, w, lift], n) => parts.push({
+      is: 'hair',
       path: true, radial: 6, smooth: 2, capLift: 0.002,
       rings: [0, 1, 2, 3].map(i => {
         const t = i / 3, q = onSkull(lerp(p0, p1, t * t), Math.max(-1.08, lerp(y0 + 0.14, y1, t)), lift + 0.05 * Math.sin(Math.PI * t) - 0.03 * t + (y1 < -0.9 ? t * 0.12 : 0));
@@ -330,6 +331,7 @@ function humanHead(cfg, C, at) {
      sleeve, cuff, hair, hairStyle ('short' | 'long' | 'falling' | 'balding' | 'bald'), beard, goatee
      faceWide, faceLong: a round face or a long one, 1 being neither
      slick: hair combed straight back off the forehead and behind the ears
+     bound: something is tied round his head, and the hair lies flat under it
      hairFall: how far down the falling kind comes, in heads from the middle of his
      stern: 0 to 1, brows drawn down to the nose, narrowed eyes and hollow cheeks
      aged: 0 to 1, lines in the face, and hair combed back off it
@@ -343,6 +345,15 @@ export { onSkull };
    the hollow of the fingers, not the wrist. `side` is -1 for L, 1 for R. */
 const handSize = armR => armR / 0.072 * 1.28;
 export const palmOf = (armR, side) => new THREE.Vector3(-side * 0.024, -0.066, 0.004).multiplyScalar(handSize(armR));
+
+/** Put `thing` in a hand, 'L' or 'R', `off` from the middle of the palm. This is
+    the only way anything gets into one: hung on the bone itself it is at the
+    wrist, and hung at the other hand's palm it is on the back of this one. */
+export function inHand(u, side, thing, off = [0, 0, 0], armR = u.wrist) {
+  thing.position.copy(palmOf(armR, side === 'L' ? -1 : 1));
+  thing.position.x += off[0]; thing.position.y += off[1]; thing.position.z += off[2];
+  u['hand' + side].add(thing);
+}
 
 export function buildHumanoid(cfg) {
   const C = cfg.palette, fine = !!cfg.fine;
@@ -419,7 +430,8 @@ export function buildHumanoid(cfg) {
     const hipW = Math.max(wa * 1.08, cfg.stance + cfg.legR * 1.13 + 0.006), flare = (cfg.robe ? 1.55 : 1.18) * hipW, rows = 6, rings = [];
     for (let i = 0; i <= rows; i++) {
       const t = i / rows, y = lerp(top, yHips - hem, t);
-      const free = Math.min(cfg.robe ? 0.55 : 0.86, t * 1.7), low = cfg.robe ? step01(0.45, 1, t) * 0.55 : 0;
+      // the top of it stays at his waist, or sitting down folds it up through the belt
+      const free = cfg.robe ? Math.min(0.55, t * 1.7) : Math.min(0.86, t * 1.7 * step01(-0.05, 0.32, t)), low = cfg.robe ? step01(0.45, 1, t) * 0.55 : 0;
       const k = lerp(wa * 1.08, hipW, Math.min(1, t * 6)) + (flare - hipW) * Math.pow(t, 0.8);
       rings.push({
         y, rx: k, rz: k * lerp(0.84, 0.90, t), c: i === rows ? C.bodyDark : C.body, sx: 0, sz: -0.004,
@@ -432,8 +444,11 @@ export function buildHumanoid(cfg) {
       });
     }
     // turned in at the hem, so from below it is a hem and not a hole
-    rings.push({ ...rings[rows], y: rings[rows].y + 0.03, rx: rings[rows].rx * 0.86, rz: rings[rows].rz * 0.86, c: shade(C.bodyDark, 0.6) });
-    parts.push({ rings, radial: fine ? 28 : 16, capBottom: false, capTop: false });
+    const inner = (r, up, k) => ({ ...r, y: r.y + up, rx: r.rx * k, rz: r.rz * k, c: shade(C.bodyDark, 0.6) });
+    rings.push(inner(rings[rows], 0.03, 0.86));
+    // and lined, or the back of it is not there to anybody who can see up it
+    parts.push({ is: 'lining', rings: rings.slice(1, rows + 1).reverse().map((r, i) => i ? inner(r, 0, 0.95) : inner(r, 0.012, 0.93)), radial: 16, inside: true, capBottom: false, capTop: false });
+    parts.push({ is: 'skirt', rings, radial: fine ? 28 : 16, capBottom: false, capTop: false });
   }
 
   /* ---- head ---- */
@@ -464,7 +479,7 @@ export function buildHumanoid(cfg) {
        front of whatever is in it. */
     const w = [['hand' + k, 1]], h = handSize(aw), H = (px, py, pz, rx, rz) => ({ p: [x + s * px * h, yHand + py * h, pz * h], rx: rx * h, rz: rz * h, c: cfg.stains ? cfg.stains[dab++ % cfg.stains.length] : C.skin, w });
     parts.push({
-      path: true, radial: fine ? 10 : 7, smooth: 2, capLift: 0.006 * h,
+      is: 'hand', path: true, radial: fine ? 10 : 7, smooth: 2, capLift: 0.006 * h,
       rings: [H(0, 0.012, 0, 0.034, 0.036), H(0.004, -0.030, 0.002, 0.026, 0.044), H(0.002, -0.066, 0.004, 0.024, 0.046), H(-0.012, -0.096, 0.004, 0.020, 0.043), H(-0.034, -0.106, 0.002, 0.016, 0.038), H(-0.050, -0.090, 0.002, 0.012, 0.030)],
     });
     parts.push({
@@ -485,22 +500,28 @@ export function buildHumanoid(cfg) {
       [tk + 0.09, 0.80, C.limb, 0], [tk + 0.115, 0.96, calf, -0.004], [tk + 0.155, 0.94, calf, -0.008], [tk + 0.17, 0.86, shin, -0.010],
       [tk + 0.26, 0.82, shin, -0.012], [0.90, 0.62, C.boot, -0.004], [1.00, 0.62, C.boot, 0],
     ];
+    /* Under anything that hangs past the knee the leg is thinner, and the colour
+       of the cloth. The cloth follows it but never quite far enough, and a
+       leg its own size comes out through the front at every step. */
+    const long = cfg.robe ? yHips - (cfg.robe === true ? 0.03 : cfg.robe) : T * (cfg.skirt || 0), hemT = long / (cfg.thigh + cfg.shin);
+    const hid = long > cfg.thigh * 0.85 ? t => step01(hemT + 0.03, hemT - 0.09, t) : () => 0;
     parts.push({
-      radial: fine ? 14 : 9, smooth: fine ? 2 : 1, capTop: false,
+      is: 'leg', radial: fine ? 14 : 9, smooth: fine ? 2 : 1, capTop: false,
       rings: stops.map(([t, r, c, z]) => {
         const b = step01(tk - 0.085, tk + 0.085, t), b2 = step01(0.90, 1.0, t);
-        return R(lerp(yHips, yFoot, t), lr * r * 0.95, lr * r, c, b2 > 0 ? [['knee' + k, 1 - b2], ['foot' + k, b2]] : [['hip' + k, 1 - b], ['knee' + k, b]], x - s * (cfg.stance - lr) * 0.4 * t * 0, z * lr / 0.1);
+        const under = hid(t), thinner = lerp(1, 0.62, under);
+        return R(lerp(yHips, yFoot, t), lr * r * 0.95 * thinner, lr * r * thinner, under > 0.3 ? C.body : c, b2 > 0 ? [['knee' + k, 1 - b2], ['foot' + k, b2]] : [['hip' + k, 1 - b], ['knee' + k, b]], x - s * (cfg.stance - lr) * 0.4 * t * 0, z * lr / 0.1);
       }),
     });
     // boot: heel, instep and toe, level along the sole, which is `sole` below the ankle
     const b = lr / 0.1, w = [['foot' + k, 1]], sole = yFoot - 0.004;
     const F = (z, rx, high) => ({ p: [x + s * 0.004 * b, yFoot + (sole + high) / 2 - sole, z * b], rx: rx * b, rz: (sole + high) / 2, c: C.boot, w });
     parts.push({
-      path: true, radial: fine ? 14 : 9, smooth: 2, capLift: 0.006,
+      is: 'foot', path: true, radial: fine ? 14 : 9, smooth: 2, capLift: 0.006,
       rings: [F(-0.082, 0.024, 0.020 * b), F(-0.062, 0.044, 0.060 * b), F(-0.010, 0.050, 0.085 * b), F(0.050, 0.050, 0.060 * b), F(0.110, 0.055, 0.036 * b), F(0.160, 0.048, 0.024 * b), F(0.190, 0.026, 0.012 * b)],
     });
   }
-  if (cfg.extra) parts.push(...cfg.extra({ yHips, ySpine, yChest, yShoulder, yNeck, yHead, yElbow, yHand, hr }));
+  if (cfg.extra) parts.push(...cfg.extra({ yHips, ySpine, yChest, yShoulder, yNeck, yHead, yElbow, yHand, hr }).map(p => ({ is: 'worn', ...p })));
 
   const material = bodyMaterial();
   const { mesh, bones, skeleton } = buildBody(defs, parts, material);

@@ -19,6 +19,7 @@
    the lamps apart; `amb` is turned down at night over the whole of it.
    ============================================================ */
 
+import { inHand } from './humanoid.js';
 import { solid } from './look.js';
 import { Mason, L } from './masonry.js';
 import { Fine, lampGlass } from './archives.js';
@@ -627,15 +628,13 @@ export function makeAsylum() {
 }
 
 /** A shut book in the left hand: the cover on the palm, the fingertips round the
-    spine and the thumb over the top edge. `palm` is the right hand's, and the
-    left is its mirror; used as it stood, the book lay on the back of his hand. */
-function giveBook(u) {
+    spine and the thumb over the top edge. */
+export function giveBook(u) {
   const W = 0.19, H = 0.27, T = 0.046, C = 0.006, k = u.palm.y / -0.066, b = new THREE.Group();
   const boards = new THREE.Shape([[0, 0], [T, 0], [T, W], [T - C, W], [T - C, C], [C, C], [C, W], [0, W]].map(q => new THREE.Vector2(...q)));
   part(b, new THREE.ExtrudeGeometry(boards, { depth: H, bevelEnabled: false }), solid(0x5a2a2a, 'cloth'), 0, 0, 0);
   part(b, cube(T - C * 2, W - C * 2, H - 0.014), solid(0xe8dfc8, 'cloth'), T / 2, W / 2, H / 2);
-  b.position.set(-u.palm.x * 0.9, -0.080 * k, 0.036 * k - H);
-  u.handL.add(b);
+  inHand(u, 'L', b, [u.palm.x * 0.1, -0.014 * k, 0.032 * k - H]);
 }
 /** And the arm that has it, across his chest. */
 export function holdBook(u) {
