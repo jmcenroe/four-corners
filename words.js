@@ -538,6 +538,7 @@ export const FOLK_LINES = {
     'If your hat goes over the edge up there, some child down here has a new hat.',
     'The big house on the rock is the Maer\'s. You can see it from everywhere. That is the idea of it.',
     'Two flights up you stop talking. Four flights up you stop thinking.',
+    'My brother is a carter. He knows sundown to the minute, and what he owes the guard for missing it.',
   ],
   courtier: [
     'One does not go down. One sends.',
@@ -574,6 +575,8 @@ export const FOLK_LINES = {
     'Three gates. This is the good one. They all say that.',
     'Peace-bound, if you are wearing it. That is the custom, and I am the custom.',
     'Straight on for the Sheer. You cannot miss it. People have tried.',
+    'We shut at sundown. Out is free after that. In is a penny.',
+    'Every night somebody runs the last hundred yards. I do like to watch that.',
   ],
   maersman: [
     'The gardens you may look at. The house you may look at from the gardens.',

@@ -14,16 +14,16 @@ const { SHEER, sheerIn, TOWNS } = await import('../world.js');
 const nil = () => {}, run = (...a) => a.at(-1)(), kit = seed => {
   let s = seed;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  const blockers = [], shops = [], haunts = [], posts = [], homes = [], taverns = [];
+  const blockers = [], shops = [], haunts = [], posts = [], homes = [], taverns = [], gates = [];
   const block = (x, z, hw, hd, rot = 0, lo, hi) => { for (const v of [x, z, hw, hd, rot]) assert.ok(Number.isFinite(v)); blockers.push({ x, z, hw, hd, rot, lo, hi }); };
   const clear = (x, z, r) => blockers.every(b => { const c = Math.cos(b.rot), q = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * q) > b.hw + r || Math.abs(dx * q + dz * c) > b.hd + r; });
   const house = (x, z, yaw, w, d, S, o = {}) => { block(x, z, w / 2 + 0.15, d / 2 + 0.15, yaw, 0, 9); homes.push({ x, z, yaw, w, d }); if (o.extra) o.extra({ eave: 6, top: 9 }); return { floor: 0, eave: 6 }; };
   const m = new Proxy({ as: run, at: run, constructor: function () { return new Proxy({ at: run }, { get: (t, k) => t[k] || nil }); } }, { get: (t, k) => t[k] || nil });
-  return { rnd, blockers, shops, haunts, posts, homes, taverns, clear, K: {
+  return { rnd, blockers, gates, shops, haunts, posts, homes, taverns, clear, K: {
     m, g: { add: nil }, at: (x, z) => sheerIn(x, z) > 0 ? SHEER.RISE : 0, stand: (x, z, yaw, fn) => fn(), house, block, some: p => rnd() < p, span: (a, b) => a + (b - a) * rnd(), pick: a => a[rnd() * a.length | 0], mix: () => 0, clear, fits: () => true,
     light: nil, lantern: nil, lamp: (x, z) => block(x, z, 0.2, 0.2), barrel: nil, crate: nil, sack: nil, cart: (x, z, yaw) => block(x, z, 0.82, 1.15, yaw), trough: (x, z, yaw) => block(x, z, 1, 0.4, yaw), bench: (x, z, yaw) => block(x, z, 0.8, 0.3, yaw),
     stall: (x, z, yaw) => block(x, z, 1.1, 0.6, yaw), tub: (x, z) => block(x, z, 0.45, 0.45), lime: (x, z) => block(x, z, 0.35, 0.35), booth: (x, z, yaw) => block(x, z, 2.6, 1.8, yaw), fountain: (x, z) => block(x, z, 1.9, 1.9),
-    banner: nil, tower: (x, z, r) => block(x, z, r * 0.85, r * 0.85), gate: nil, cityWall: (ax, az, bx, bz, h, thick) => block((ax + bx) / 2, (az + bz) / 2, thick / 2, Math.hypot(bx - ax, bz - az) / 2, Math.atan2(bx - ax, bz - az)),
+    banner: nil, tower: (x, z, r) => block(x, z, r * 0.85, r * 0.85), gate: (x, z, face, wide, S, o) => gates.push({ x, z, face, wide, deep: 1.5, y: 0, high: 5, swing: o.swing }), cityWall: (ax, az, bx, bz, h, thick) => block((ax + bx) / 2, (az + bz) / 2, thick / 2, Math.hypot(bx - ax, bz - az) / 2, Math.atan2(bx - ax, bz - az)),
     shopfront: (x, z, yaw, kind) => { house(x, z, yaw, 6, 6.5); shops.push({ x: x + Math.sin(yaw) * 3.6, z: z + Math.cos(yaw) * 3.6, kind }); }, tavern: (x, z, kind) => taverns.push([x, z, kind]), clutter: nil, washing: nil, floorOf: nil, ramp: () => 0,
     blockers, shops, haunts, posts, styles: { low: { roof: { tints: [0, 0, 0] } }, high: {} }, site: null, THREE: any } };
 };
@@ -103,4 +103,82 @@ test('being carried off, dying and opening a file all end the ride', () => {
   assert.equal(g.aboard, null);
   const game = readFileSync(new URL('../game.js', import.meta.url), 'utf8');
   for (const fn of ['reviveAtLastSafe() {', 'async startFile(slot, name) {']) assert.match(game.slice(game.indexOf('\n  ' + fn)).slice(0, 400), /this\.aboard = null/, `${fn} leaves him on the lift`);
+});
+
+const { Gates, gatesShut, leafAt, throughGate, LATE } = await import('../gates.js');
+const { pushFromBox } = await import('../solids.js');
+
+test('three gates shut across the whole of the way, and nothing stands where the leaves come round', () => {
+  for (const k of laid) {
+    assert.equal(k.gates.filter(q => q.swing).length, 3);
+    for (const q of k.gates) for (const side of [-1, 1]) {
+      const shut = leafAt(q, side, 1), open = leafAt(q, side, 0), a = throughGate(q, shut.x, shut.z), b = throughGate(q, open.x, open.z);
+      assert.ok(Math.abs(a.across - side * q.wide / 4) < 1e-6 && Math.abs(a.out + q.deep) < 0.2, 'it does not fill its half of the arch');
+      assert.ok(Math.abs(b.across - side * q.wide / 2) < 1e-6 && b.out < -q.deep, 'it does not fold back inside');
+      for (let i = 0; i <= 12; i++) {
+        const l = leafAt(q, side, i / 12), tip = [2 * l.x - l.hx, 2 * l.z - l.hz];
+        for (const [x, z] of [[l.x, l.z], tip]) {
+          if (throughGate(q, x, z).out < -q.deep - 0.5) assert.ok(k.clear(x, z, 0.1), `a leaf goes through something at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+          for (const p of k.posts) assert.ok(Math.hypot(p.x - x, p.z - z) > 0.6, 'a leaf goes through a guard');
+        }
+      }
+    }
+  }
+});
+
+/* The main gate, one man, and as much of the game as `runGates` asks for. */
+const watch = (hour, out) => {
+  const q = { x: 5, z: 60, face: 0.4, wide: 7, deep: 1.5, y: 0, high: 5, leaves: [-1, 1].map((side, box) => ({ side, box, obj: { rotation: { y: 0 }, updateMatrixWorld: nil, traverse: nil } })) };
+  const node = { obj: { position: { x: 100, y: 0, z: -40 }, rotation: { y: 0.7 }, userData: { lifts: [], gates: [q] } }, boxes: [{}, {}] };
+  const g = Object.assign(Object.create({ ...Lifts, ...Gates }), { propNodes: new Map([[1, node]]), sky: { day: 0, time: hour / 24, get hour() { return this.time * 24; }, wakeAt(t) { if (this.time >= t) this.day++; this.time = t; } },
+    p: { y: 0, grounded: true }, townsfolk: [], enemies: [], others: [], coin: 100, said: [], press: false, contends: () => true, save: nil,
+    eachBody(self, fn) { fn(this.p.x, this.p.z, 0.42, null, this.p); for (const o of this.others) fn(o.x, o.z, 0.46, null, o); }, paysFor(n) { return this.coin >= n && (this.coin -= n, true); },
+    ui: { setPrompt: t => { g.prompt = t; }, toast: t => g.said.push(t), bark: nil, flash: nil, bigTitle: nil, choice: (w, t, c) => { g.asked = c; } }, audio: { sfx: nil }, input: { hit: () => g.press } });
+  g.at = (across, o) => { const c = Math.cos(q.face), s = Math.sin(q.face); return g.inTown(node, q.x + across * c + o * s, q.z - across * s + o * c); };
+  g.stand = o => { [g.p.x, g.p.z] = g.at(0, o); };
+  g.step = (n, pass = true) => { for (let i = 0; i < n; i++) { if (pass) g.sky.time += 1 / 60 / 1080; g.runGates(1 / 60); } };
+  /* Walk him through at a run, stopped by the leaves as `gatherSolids` would. Gives how far out he gets. */
+  g.walk = way => { const [x0, z0] = g.at(-1.7, way > 0 ? -4 : 4), [x1, z1] = g.at(-1.7, way > 0 ? 9 : -9), l = Math.hypot(x1 - x0, z1 - z0); g.p.x = x0; g.p.z = z0;
+    for (let i = 0; i < 240; i++) { const at = [g.p.x + (x1 - x0) / l * 0.09, g.p.z + (z1 - z0) / l * 0.09]; for (const b of node.boxes) pushFromBox(b, b.x, b.z, 0.42, at); [g.p.x, g.p.z] = at; g.step(1, false); }
+    return throughGate(q, ...g.inPlan(node, g.p.x, g.p.z)).out; };
+  g.stand(out); g.step(1);
+  return { g, q };
+};
+
+test('the gates shut when the sun goes down and open when it comes up', () => {
+  for (const [h, k] of [[5.9, 1], [6, 0], [12, 0], [17.9, 0], [18, 1], [23.9, 1], [0, 1]]) { assert.equal(gatesShut(h), k === 1); assert.deepEqual(watch(h, 9).q.k, [k, k], `at ${h}`); }
+  const { g, q } = watch(17.99, 9);
+  assert.ok(g.walk(1) > 6 && g.walk(-1) < -6, 'by day it is a way through');
+  g.stand(9); g.step(400);
+  assert.deepEqual(q.k, [1, 1]); assert.equal(g.said.length, 1);
+  assert.ok(g.walk(1) < -1.5 && g.walk(-1) > -1.6, 'he walked through a shut gate');
+});
+
+test('a leaf waits for whoever is in the way of it', () => {
+  const { g, q } = watch(17.999, 9);
+  const [x, z] = g.at(-1.5, -2); g.others.push({ x, z, y: 0 });
+  g.step(1200);
+  assert.ok(q.k[0] < 1 && q.k[1] === 1, 'it shut on somebody');
+  g.others.length = 0; g.step(400);
+  assert.deepEqual(q.k, [1, 1]);
+});
+
+test('nobody is shut in for a night, and nobody out for want of a penny', () => {
+  for (const way of [1, -1]) {
+    const { g, q } = watch(22, way > 0 ? -3 : 3);
+    g.press = true; assert.ok(g.gateInteraction()); g.press = false;
+    if (way < 0) g.asked[0].run();
+    assert.equal(g.coin, way > 0 ? 100 : 100 - LATE);
+    g.step(220, false);
+    assert.equal(q.k[0], 0, 'the leaf was not opened'); assert.equal(q.k[1], 1);
+    assert.ok(g.walk(way) * way > 6, 'he could not get through');
+    g.step(400, false);
+    assert.deepEqual(q.k, [1, 1], 'it was left open behind him');
+  }
+  const { g, q } = watch(22, 3);
+  g.coin = 0; g.press = true; g.gateInteraction();
+  g.asked[0].run(); assert.ok(!q.pass, 'let in for nothing');
+  g.enemies.push({ x: g.p.x + 5, z: g.p.z }); g.asked[1].run(); assert.equal(g.sky.day, 0, 'he slept through a fight');
+  g.enemies.length = 0; g.asked[1].run(); g.step(1);
+  assert.equal(g.sky.day, 1); assert.deepEqual(q.k, [0, 0]);
 });

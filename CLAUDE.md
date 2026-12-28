@@ -97,6 +97,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, and the lanes of Waterside behind them, laid with the kit in `town.js`; the derrick's round |
 | `severen.js` | the plan of Severen: the Sheer and its two stairs, the city below, the Maer's house and the streets above, laid with the kit in `town.js` |
 | `lifts.js` | riding the two lifts up the Sheer, their fares, and the horses on the walk |
+| `gates.js` | Severen's three gates: shut at sundown, open at sunrise, and being let through between |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `asylum.js` | the inside of Haven: the hall, the second floor, Whin's room, the copper room, and who is in them |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |
