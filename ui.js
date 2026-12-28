@@ -31,6 +31,8 @@ const MARK = {
   bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
   farm: `<path d="M-5 5 V-1 L0 -5.5 L5 -1 V5 Z" fill="#57483a" stroke="#3a2b1e" stroke-width="1.3"/>`,
   // a flag, planted at its foot
+  // the same flag in gold: what he is after, where the red one is what he is paid for
+  goal: `<path d="M0 0V-19" stroke="#2c2016" stroke-width="2.2" stroke-linecap="round"/><path d="M1 -19L14 -14.5L1 -10Z" fill="#e0a52c" stroke="#2c2016" stroke-width="1.3"/>`,
   job: `<path d="M0 0V-19" stroke="#2c2016" stroke-width="2.2" stroke-linecap="round"/><path d="M1 -19L14 -14.5L1 -10Z" fill="#d8432c" stroke="#2c2016" stroke-width="1.3"/>`,
   place: `<circle r="2.6" fill="#3a2b1e"/>`,
   you: `<path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/>`,
@@ -51,6 +53,7 @@ const MARK = {
 };
 const MAP_KEY = [
   ['you', 'You'],
+  ['goal', 'What you are after'],
   ['job', 'Your work'],
   ['stoneWoken', 'Waystone, woken'],
   ['stoneAsleep', 'Waystone, asleep'],
@@ -1198,10 +1201,11 @@ export class UI {
       else blip(f.x, f.z, 2.4, 'rgba(206,196,170,.7)');
     }
 
-    /* Where the work is: a red flag, kept upright, and on the rim of the
-       dial while the place is further off than it shows. */
-    const job = game.jobAt();
-    if (job) {
+    /* Where the work is, a red flag, and what he is after, a gold one: kept
+       upright, and on the rim of the dial while the place is further off
+       than it shows. */
+    for (const [job, cloth] of [[game.goalSpot, '#f0b63c'], [game.jobAt(), '#ff5a3c']]) {
+      if (!job) continue;
       const dx = (job[0] - hx) * scale, dz = (job[1] - hz) * scale, d = Math.hypot(dx, dz), k = Math.min(1, (S / 2 - 32) / (d || 1));
       c.save();
       c.translate(dx * k, dz * k);
@@ -1210,7 +1214,7 @@ export class UI {
       c.beginPath(); c.moveTo(0, 7); c.lineTo(0, -8);
       c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = 'rgba(10,13,19,.85)'; c.stroke();
       c.beginPath(); c.moveTo(0, -8); c.lineTo(11, -4); c.lineTo(0, 0); c.closePath();
-      c.fillStyle = '#ff5a3c'; c.fill();
+      c.fillStyle = cloth; c.fill();
       c.lineWidth = 1.6; c.stroke();
       c.beginPath(); c.moveTo(0, 7); c.lineTo(0, -8);
       c.lineWidth = 1.8; c.strokeStyle = '#f4ead0'; c.stroke();
@@ -1239,6 +1243,10 @@ export class UI {
       `${game.regionName} · ${game.sky.season} · ${game.sky.clockText()} · ${hrs}h ${mins % 60}m on the road`;
 
     const w = WEAPONS[f.weapon];
+    const aim = game.goalCard();
+    renderCards($('pauseGoal'), [
+      { icon: 'map', name: aim.title, val: `${aim.did}<small>/${aim.all}</small>`, dim: aim.over, desc: aim.line },
+    ]);
     renderCards($('pauseGear'), [
       { icon: 'sword', name: w.name, val: w.dmg, dim: !f.weapon,
         desc: f.weapon
@@ -1323,7 +1331,7 @@ export class UI {
     $('mapSub').textContent = under ? `${known.rooms.length} of ${known.all} rooms walked · ${left} ${left === 1 ? 'way' : 'ways'} not taken`
       : `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
     $('mapLegend').innerHTML = (under ? UNDER_KEY : MAP_KEY).map(([k, label]) =>
-      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${k === 'job' ? `<g transform="translate(-4 9)">${MARK[k]}</g>` : MARK[k]}</svg>${label}</span>`).join('');
+      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${k === 'job' || k === 'goal' ? `<g transform="translate(-4 9)">${MARK[k]}</g>` : MARK[k]}</svg>${label}</span>`).join('');
     $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom · tap a symbol for its name'
       : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom · point at a symbol for its name'
         : 'Drag to move · wheel to zoom · point at a symbol for its name';
@@ -1947,6 +1955,12 @@ export class UI {
     const moving = Math.hypot(game.p.vx, game.p.vz) > 0.6;
     const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
     const a = 180 - head * 180 / Math.PI;
+    const goal = game.goalSpot;
+    if (goal) {
+      const [gx, gy] = toPx(...goal), card = game.goalCard();
+      add(mark('goal', gx, gy));
+      tips.push({ x: gx + 6 * u, y: gy - 13 * u, r: 10 * u, name: card.title, note: card.line });
+    }
     const job = game.jobAt();
     if (job) {
       const [jx, jy] = toPx(...job);
