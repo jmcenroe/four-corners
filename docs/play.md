@@ -173,6 +173,16 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   is skipped. A new path is a new list in `PATHS`; `f.path` says which, and '' is a
   file nobody has asked. The gold flag on both maps is the goal, the red one is paid
   work. A new goal is announced only when no other title or toast is up.
+- **A binding costs what its link loses** (`sympathy.js`). `HEAT` is the same through
+  any link and only the Alar changes: `SPENT / keeps`, so 0.50 by chalk, 0.33 by iron,
+  0.27 by a hair, 0.21 by blood, and a third off all of them with `f.stoneHeart`. The
+  closest link is taken without asking. `e.taken` is what a blow left in his hand, for
+  that enemy only. The worst has to stay under 0.55, which is all the Alar there is on a
+  new file with its name lost.
+- **Neither way of saving Alar touches sprinting**, climbing, swimming, the wind or the
+  spin. They are about bindings, by J's request.
+- **Elxa Dal teaches Heart of Stone after ten close bindings** (`f.closeBinds`), for
+  nothing. It is his own talk (`askDal`), wherever he is walking, and not a lesson.
 - **A path locks nothing.** `askPath` asks once, for a new file and for an old one that was
   never asked, and again from the menu. It only says which goals the flag follows. Admissions,
   lectures, piecework and Devi are open to him on any path.

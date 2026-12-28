@@ -126,6 +126,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `goals.js` | what he is after: the paths, the goals on each, and which one a file has come to |
 | `student.js` | being at the University: admissions, tuition, lectures, rank, paid work in the Fishery, and Devi's loans |
 | `shops.js` | every counter and its prices, the tinker, the money-changer, a bed at an inn, what the Iron Wheel asks |
+| `sympathy.js` | binding heat into an enemy: the links, what each costs in Alar, and Heart of Stone from Elxa Dal |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
 | `save.js` | three save files, artifact store with localStorage fallback |

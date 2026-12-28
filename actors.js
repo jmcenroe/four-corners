@@ -1752,6 +1752,10 @@ export function posePlayer(rig, s) {
     const ready = s.drawn && s.hasSword && s.weapon === 'sword';
     if (ready) guard(u, s, blade);
     key = 'ground' + (ready ? 1 : 0);
+    if (s.binding) {                    // the empty hand held out at what he is binding
+      u.armL.rotation.set(-1.5, 0.12, -0.06); u.elbowL.rotation.set(-0.12, 0, 0);
+      key = 'binding' + (ready ? 1 : 0); over = 0.1;
+    }
   }
   settle(u, key, over, dt);
   const afoot = key === 'ground0';

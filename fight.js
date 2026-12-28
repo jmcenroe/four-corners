@@ -18,6 +18,7 @@ import {
 import { GRAVITY, SNOW_SINK, snowPace, gradeMul, girthOf, gapTo } from './bounds.js';
 import { nearestOn } from './solids.js';
 import { soundBlow } from './folk.js';
+import { takenFrom } from './sympathy.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -90,6 +91,7 @@ export const Fight = {
         if (dot < 0.25 && !(long && gapTo(e, p.x + fx * 1.4, p.z + fz * 1.4) < 0.6)) continue;
       }
       this.hurtEnemy(e, Math.round(weapon.dmg * mult * (p.combo === 2 ? 1.4 : 1)), fx, fz);
+      e.taken = takenFrom(e.type, this.f.weapon > 0, e.taken);
       any = true;
     }
 

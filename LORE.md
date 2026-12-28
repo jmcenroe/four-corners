@@ -127,6 +127,15 @@ smallest coin. The Vintish ratios are this project's own.
 once. In play it is the meter that sprinting, climbing, calling the wind
 and the spin attack all draw on, which is close enough to right.
 
+**Sympathy** in play is one binding, heat into an enemy. **From the books:** the
+more alike two things are, the better the link; what a poor link loses is
+slippage, and Elxa Dal lectures on it; blood is the closest link to a man, and
+using it on him is malfeasance; a draccus has iron in its scales. Heart of Stone
+is an exercise Abenthy taught Kvothe as a boy, and it makes the Alar easier to
+hold. **Ours:** every number, a hair coming away in a bare hand, and Dal
+teaching him to keep hold of Heart of Stone in a fight. In the books nobody at
+the University has to teach it to him, and Elodin never does.
+
 **Waystones** are greystones. More on that below, because they are the
 whole point.
 

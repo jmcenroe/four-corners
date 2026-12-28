@@ -903,6 +903,7 @@ export const Folk = {
     if (rec.trade) { this.shopWith(rec); return; }
     if (rec.named === 'stanchion') { this.askStanchion(rec); return; }
     if (rec.named === 'skarpi') { this.askSkarpi(rec); return; }
+    if (rec.named === 'dal') { this.askDal(rec); return; }
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
     this.audio.sfx('text');

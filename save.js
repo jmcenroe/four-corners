@@ -150,6 +150,8 @@ export const BLANK = () => ({
   faeOpen: 0,
   student: null,        // being at the University: see student.js
   path: '',             // which path he is on, in goals.js; '' was never asked
+  closeBinds: 0,        // bindings made through a good link; Elxa Dal waits for ten
+  stoneHeart: 0,        // whether he has taught him to keep hold of Heart of Stone
   land: 0,              // which layout of the world this was last open on
   seed: 0,              // filled on the first start; the land is this number
   pos: null,
