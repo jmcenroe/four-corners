@@ -20,6 +20,10 @@ import { heightField, leafAtlas, onAtlas } from './textures.js';
 
 const THREE = window.THREE;
 
+/** How far in from the wall he stands when he comes through a door: room
+    enough behind him for the camera to look along the room, not down at him. */
+export const STEP_IN = 2.2;
+
 export const L = {
   PLASTER: 0, RUBBLE: 1, ASHLAR: 2, PLANK: 3, BEAM: 4, SLATE: 5, PANTILE: 6, THATCH: 7,
   COBBLE: 8, EARTH: 9, GLASS: 10, CLOTH: 11, IRON: 12, BRICK: 13, FLAG: 14,

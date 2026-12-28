@@ -13,7 +13,7 @@
    The door is at +z, which is north, so east is on the left as he comes in.
    ============================================================ */
 
-import { L } from './masonry.js';
+import { L, STEP_IN } from './masonry.js';
 import { kit, finish } from './rooms.js';
 
 const THREE = window.THREE;
@@ -462,7 +462,7 @@ export function makeFishery(seed = 5) {
   k.light(5.0, 6.4, 3.0, 1.0, 26, 0xffc080);
 
   const g = finish(k, {
-    kind: 'fishery', sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: RIDGE - 0.6, start: [0, D - 1.7, PI], out: [0, D - 0.5], open: true, stage: null, bar: [0, 99, 0],
+    kind: 'fishery', sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: RIDGE - 0.6, start: [0, D - STEP_IN, PI], out: [0, D - 0.5], open: true, stage: null, bar: [0, 99, 0],
     amb: [0xa8a0a0, 0.17], key: [0xd8dce6, 0.09, [4, 14, 6]], fog: [0x15110d, 26, 74],
     jobs, looks, tanks, overhead: lamps, walk: WALK,
   });

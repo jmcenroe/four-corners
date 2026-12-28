@@ -79,3 +79,15 @@ test('held upright a phone sees more from side to side, and on its side the same
     assert.ok(across(a) > was, 'a wider picture shows less'); was = across(a);
   }
 });
+
+test('with a wall at his back, a thumb still brings the view down', () => {
+  const g = stand([[-5, -1, 5, -1]], 0, 0, Math.PI);
+  for (let i = 0; i < 30; i++) g.step();
+  const from = g.looks();
+  assert.ok(from > 0.5, 'the wall had not lifted it');
+  for (let i = 0; i < 40; i++) g.step(-0.01);
+  assert.ok(from - g.looks() > 0.36, `asked for 0.40, it moved ${(from - g.looks()).toFixed(2)}`);
+  const held = g.looks();
+  for (let i = 0; i < 60; i++) g.step();
+  assert.ok(Math.abs(g.looks() - held) < 0.02, 'and it sprang back');
+});

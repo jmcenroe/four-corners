@@ -18,7 +18,7 @@
    walls, what stops him and what stops the camera are all worked out from those.
    ============================================================ */
 
-import { L } from './masonry.js';
+import { L, STEP_IN } from './masonry.js';
 import { kit, finish } from './rooms.js';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -309,7 +309,7 @@ export function makeMedica(seed = 11) {
   for (let i = 0; i < 4; i++) k.light(0, 2.2, 10, 0.8, 12, 0xffd9a4);
 
   const g = finish(k, {
-    kind: 'medica', sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: 5.3, start: [0, D - 1.9, PI], out: [0, D - 0.5], open: true, stage: null, bar: [0, 99, 0],
+    kind: 'medica', sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: 5.3, start: [0, D - STEP_IN, PI], out: [0, D - 0.5], open: true, stage: null, bar: [0, 99, 0],
     amb: [0xe6e6e2, 0.27], key: [0xe4ecf4, 0.13, [4, 14, 6]], fog: [0x1c1c1a, 26, 70],
     jobs, looks, lit: lamps, beds: BEDS, seats, basins,
   });
