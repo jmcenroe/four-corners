@@ -203,7 +203,7 @@ export function gapTo(e, x, z) {
     of `own` is stopped by those, and by nothing else. */
 const halfOf = u => u.own ? Infinity : ROOM.half, highOf = u => u.own ? Infinity : ROOM.high;
 
-const _boxes = [], _rounds = [], _soft = [], _try = [0, 0];
+const _boxes = [], _rounds = [], _soft = [], _try = [0, 0], _him = [0, 0];
 const _box = { hw: 0, hd: 0, rot: 0 };
 
 /* A small stone is trodden on, a big one is gone round. The boulder's own
@@ -390,11 +390,15 @@ export const Bounds = {
       cloth down a flight of steps. */
   roundHisCloak() {
     const p = this.p, k = this._brush || (this._brush = { boxes: [], rounds: [], floor: new Float32Array(9), x: 0, z: 0, span: 0.9 });
+    k.boxes.length = k.rounds.length = 0; k.x = p.x; k.z = p.z; k.wall = 0;
+    /* On a lift there is the car and nothing else. What the town has there is the
+       shut shaft, which he is inside of, and the street a long way down. */
+    k.carried = !!this.aboard;
+    if (k.carried) { k.floor.fill(p.y); return k; }
     this.gatherSolids(p.x, p.z, 1.5, p.y);
-    k.boxes.length = k.rounds.length = 0;
-    for (const b of _boxes) k.boxes.push(b);
+    // a box he is in the middle of is not a wall at his back, and would throw the cloth out of its far side
+    for (const b of _boxes) { _him[0] = p.x; _him[1] = p.z; if (!(p.y + 0.9 > b.lo && p.y + 0.9 < b.hi) || !pushFromBox(b, b.x, b.z, 0, _him)) k.boxes.push(b); }
     for (const q of _rounds) if (Math.hypot(q[0] - p.x, q[1] - p.z) < q[2] + 1.5) k.rounds.push(q);
-    k.x = p.x; k.z = p.z;
     for (let i = 0; i < 9; i++) k.floor[i] = this.standAt(p.x + (i % 3 - 1) * k.span, p.z + ((i / 3 | 0) - 1) * k.span, p.y);
     k.wall = this.mode === 'delve' && !this.indoors && !this.delveRoom.userData.own ? ROOM.half : 0;
     return k;

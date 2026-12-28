@@ -127,6 +127,23 @@ test('hands and mugs are on the table and not in it', { skip }, async () => {
   }
 });
 
+test('the cloak hangs on him on a lift, and in the middle of a wall', { skip }, async () => {
+  // the shaft of a lift is shut to anybody on foot, so all of it is one solid
+  const { Bounds } = await import('../bounds.js'), box = [{ x: 0, z: 0, hw: 3, hd: 5, rot: 0.6, lo: -10, hi: 90 }];
+  for (const [aboard, speed] of [[true, 6], [true, -6], [true, 3.6], [false, 0]]) {
+    const obj = A.makePlayer(), u = obj.userData, k = u.cloak;
+    const game = Object.assign(Object.create(Bounds), { p: { x: 0.3, y: 20, z: -0.4 }, aboard: aboard ? {} : null, mode: 'delve', indoors: true, delveRoom: { userData: { indoors: true, rounds: [], bars: box } }, standAt: (x, z, y) => aboard ? 0 : y });
+    let far = 0, top = -9;
+    for (let i = 0; i < 240; i++) {
+      game.p.y += speed / 60; obj.position.set(game.p.x, game.p.y, game.p.z);
+      A.posePlayer(obj, { t: i / 60, dt: 1 / 60, speed: 0, phase: 0, yaw: 0, attack: 0, squash: 0, state: 'idle', vy: 0, ground: true, near: game.roundHisCloak() });
+      for (let j = 39 * 3; j < k.at.length; j += 3) { far = Math.max(far, Math.hypot(k.at[j] - game.p.x, k.at[j + 2] - game.p.z)); if (j >= 117 * 3) top = Math.max(top, k.at[j + 1] - game.p.y); }
+    }
+    assert.ok(far < 1.1, `the cloak reaches ${far.toFixed(2)} m from him, ${aboard ? 'on a lift at ' + speed : 'inside a wall'}`);
+    assert.ok(top < 1, `its hem is ${top.toFixed(2)} m up, ${aboard ? 'on a lift at ' + speed : 'inside a wall'}`);
+  }
+});
+
 test('Timothy has his book in his hand', { skip }, async () => {
   const { giveBook, holdBook } = await import('../asylum.js'), obj = A.makePorter(3), u = obj.userData;
   giveBook(u); pose(obj); holdBook(u); obj.updateMatrixWorld(true);
