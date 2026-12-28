@@ -79,6 +79,25 @@ north-east corner of a morning, and Jaxim looks tired and knows his work.
 drenches, the potter and the joiner by the door, the aprons, everyone's hours
 and rounds, how the lamps are named and described, and every line spoken.
 
+### Being a student
+
+**From the books:** every term opens with a lottery for places and a span of
+interviews. The nine masters sit at a table with two horns and each may ask what
+they like; what they make of the answers sets the tuition, and grudges and rank
+push it up. It is paid to Riem, the bursar, in the basement of Hollows, and until it
+is, a student may not use the workshop. Kvothe's first was less three talents; later ones
+were from under four to twenty-four, and once fifty. Three terms is usual before E'lir, and Principles
+of Sympathy has to be got through first. Each master sets books out in Tomes. An
+artificer keeps six parts in ten of what his work sells for; a deck lamp left
+Kvothe a little over two talents. Devi was of the Arcanum herself. She lends up
+a stair behind a butcher's in Imre, four talents at the least (later six), at
+half as much again a term, against three drops of blood.
+
+**Ours:** a term as a season; the sums in between; five questions and all their wording; the
+lectures, how long they are and which building each is in, naming in Mains excepted; listening at
+the back being offered to everybody; five lectures being enough for E'lir;
+rune rubbings making better heat funnels; and that Devi only waits, however late he is.
+
 ### The Medica
 
 **From the book:** a large, oddly shaped building past the Archives, like Mains

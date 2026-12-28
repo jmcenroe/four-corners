@@ -173,3 +173,18 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   is skipped. A new path is a new list in `PATHS`; `f.path` says which, and '' is a
   file nobody has asked. The gold flag on both maps is the goal, the red one is paid
   work. A new goal is announced only when no other title or toast is up.
+- **A path locks nothing.** `askPath` asks once, for a new file and for an old one that was
+  never asked, and again from the menu. It only says which goals the flag follows. Admissions,
+  lectures, piecework and Devi are open to him on any path.
+- **A term is a season, and it can always be come back from** (`student.js`). Whoever is not
+  paid up can sit admissions any day; whoever is, on the last day of the season for the next
+  term. A tuition nobody paid is forgotten when the term turns, and the masters ask again.
+- **The five questions are dealt from the file's seed and the term**, and each answer is saved
+  as it is given, so neither asking again nor closing the page changes them.
+- **Every question comes out of a lecture.** Another lecture is a row in `LECTURES`. They teach
+  facts and give no powers: bindings and Alar belong elsewhere.
+- **Only two pieces of work a day in the Fishery**, because the hours pass at once for the
+  player. Without the limit he would click until he was rich. Plain work does not quite cover a
+  term; lamps, once he is E'lir, do.
+- **Hollows, Mains, the Crucible and Devi's room are panels at a door**, not rooms. `DOORS`
+  has them in the plans' own metres. The stair behind the butcher's is solid, so he is asked at the foot of it.

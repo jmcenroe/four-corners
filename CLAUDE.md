@@ -124,6 +124,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `orchestra.js` | the orchestra: strings, winds, harp and drums worked out as samples, and the hall |
 | `trade.js` | goods by the load, work from the inns, the smith's coats, and what each pays |
 | `goals.js` | what he is after: the paths, the goals on each, and which one a file has come to |
+| `student.js` | being at the University: admissions, tuition, lectures, rank, paid work in the Fishery, and Devi's loans |
 | `shops.js` | every counter and its prices, the tinker, the money-changer, a bed at an inn, what the Iron Wheel asks |
 | `money.js` | the two coinages, purses, and which coin is good where |
 | `assets.js` | optional GLB models from `assets/`; finds nothing in the artifact |
