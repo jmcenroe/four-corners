@@ -82,7 +82,7 @@ function spring(c, k, to, w, dt) {
    no room behind him, and how far to each side it feels, in radians, with the
    share of the way back out it may still go when something is there. */
 const SNUG = 0.06;             // the nearest to the lens that the picture may start
-const CLOSE = 1.8, STEEP = 1.35, LIFTS = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2];
+const CLOSE = 1.8, NEAREST = 0.9, STEEP = 1.35, LIFTS = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2];
 const FEEL = [[0.14, 0.3], [0.3, 0.5], [0.5, 0.75]];
 const AHEAD = [[0.15, 0.05], [0.3, 0.25], [0.5, 0.55], [0.7, 0.8]];       // and where he will be, in seconds
 const _v = new THREE.Vector3();
@@ -544,11 +544,16 @@ export const Bounds = {
 
     /* A thumb that brings the view down takes over whatever height the walls
        had put it at, or it swings lower still when the wall is behind him.
+       From then on it is his until there is room again: the walls may have it
+       back only when it would be in his hair. Before that they lifted it as
+       fast as he pulled it down, and just inside a door it would not move.
        One that takes it up stops at the steepest there is: what it went past
        that had to be wound back before the view would move again. */
+    if (cam.fresh) cam.mine = false;
     if (cam.tipped < 0 && cam.lift > 0) {
-      const k = Math.min(cam.lift * (1 - Math.exp(-10 * dt)), Math.max(0, 1.15 - cam.pitch));
-      cam.pitch += k; cam.lift -= k; cam.liftTo = Math.max(0, cam.liftTo - k);
+      cam.mine = true;
+      const k = Math.min(cam.lift, Math.max(0, 1.15 - cam.pitch));
+      cam.pitch += k; cam.lift -= k; cam.liftTo = 0; cam.liftV = 0;
     } else if (cam.tipped > 0) cam.pitch = Math.min(cam.pitch, Math.max(cam.pitch - cam.tipped, STEEP - cam.lift));
 
     /* With his back to a wall there is no room behind him at any distance.
@@ -561,11 +566,12 @@ export const Bounds = {
       const go = Math.max(0, this.sight(L, o, _v, pace * 0.7 + 0.4) - 0.4);
       AHEAD.forEach(([t], i) => (step[i] || (step[i] = new THREE.Vector3())).copy(o).addScaledVector(_v, Math.min(go, pace * t)));
     }
-    const room = Math.min(cam.dist * 0.95, 2.0);
+    const room = cam.mine ? NEAREST : Math.min(cam.dist * 0.95, 2.0);
     let lift = 0, best = -1;
     for (const k of LIFTS) {
       let d = clear(k);
-      if (pace > 0.6) d = Math.min(d, Math.min(this.sight(L, step[1], v, d), this.sight(L, step[2], v, d) * 1.4));
+      if (!k && cam.mine && d >= Math.min(cam.dist * 0.95, 2.4)) cam.mine = false;       // out in the open again
+      if (pace > 0.6 && !cam.mine) d = Math.min(d, Math.min(this.sight(L, step[1], v, d), this.sight(L, step[2], v, d) * 1.4));
       if (d > best + 0.2) { best = d; lift = k; }
       if (d >= room) break;
     }

@@ -51,7 +51,10 @@ Read before changing collision, what is underfoot, or the camera.
   only at the last moment, it lurched 20 cm or more in a frame about once a
   second in an alley. Length and height are springs, `aimCamera` sets it down
   already settled (`cam.fresh`), and a thumb that brings the view down takes
-  over the height the wall gave it.
+  over the height the wall gave it (`cam.mine`) until there is room again. The
+  wall once lifted it back as fast as he pulled, and it would not move.
+- **He comes in 2.2 m from the door wall** (`STEP_IN` in `masonry.js`). At 1.7 the
+  camera had no room to look along the room, so every inn opened on the floor.
 - **The lens needs 13 cm of room, not 40** (`SNUG`). Asked for the wide one all
   along an alley wall, it was hauled in by a wall it was only beside. `nearest`
   opens the near plane again wherever there is room.

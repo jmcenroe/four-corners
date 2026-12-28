@@ -17,7 +17,7 @@
    Angles go round from +z, where the door is, by way of +x.
    ============================================================ */
 
-import { Mason, L } from './masonry.js';
+import { Mason, L, STEP_IN } from './masonry.js';
 import { Hull } from './solids.js';
 import { makeFire } from './fire.js';
 import { COLLEGE_ROOMS, hangs } from './inns.js';
@@ -777,7 +777,7 @@ export function makeTaproom(kind, seed = 1) {
   k.light(atBack ? X(fx) : X(-W + 1.3), 1.0, atBack ? -D + 1.3 : 0, 1.6, 9, 0xff8a3c); k.light(X(-0.4), 2.4, 0.2, 0.85, 11, 0xffb878);
   k.light(X(bx + 0.9), 2.5, 0, 0.8, 9, 0xffb878); k.light(X(-W * 0.4), 2.4, D - 1.4, 0.45, 8, 0xffb878); k.light(X(W * 0.3), 2.4, -D + 1.6, 0.45, 8, 0xffb878);
   return finish(k, {
-    kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - 1.7, tale ? Math.atan2(tale.x, tale.z - D + 1.7) : PI], out: [0, D - 0.5], see: null, tale, few: !!S.few, rich: !!S.rich, plays: S.plays,
+    kind, sides: [[1, 0, W], [-1, 0, W], [0, 1, D], [0, -1, D]], high: H - 0.05, start: [0, D - STEP_IN, tale ? Math.atan2(tale.x, tale.z - D + STEP_IN) : PI], out: [0, D - 0.5], see: null, tale, few: !!S.few, rich: !!S.rich, plays: S.plays,
     stage: stage ? { x: X(stage[0]), y: 0.16, z: stage[1], yaw: X(1) * 2.4, sit: SEAT, players: 'house' } : tale ? { x: tale.x, y: 0, z: tale.z, yaw: X(-1) * PI / 2, sit: TALL + 0.02, players: 'teller' } : null, bar: [X(bx + 0.72), tale ? 1.7 : 0, X(-1) * PI / 2],
     amb: [0xd8b8a0, 0.30], key: [0xffdcb0, 0.10, [3, 12, 5]], fog: [0x160e08, 14, 44],
   });
