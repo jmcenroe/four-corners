@@ -192,6 +192,30 @@ export const HAVEN = (() => {
   const { x, z } = UNIVERSITY.mid;
   return { x: x - 230, z: z - 185, yaw: Math.atan2(230, 185), gate: 41 };
 })();
+/* The two small places of the east. Neither is on the photo of the map, and
+   where they stand was put to J and approved. Levinshir is one dirt road with
+   houses down both sides. Haert is what the second book says of it: low stone
+   buildings a long way apart, most of them dug into the hill behind them. North
+   is downhill there and the Stormwal is at its back, so a door looks north.
+   `homes` are [across, up the hill, the way it looks, wide, deep, what it is],
+   in metres from the middle, and the hill is heaped up behind each that has a
+   `bank`. `tree` is the hollow the sword tree stands in, and `way` the side of
+   it that is open. */
+export const LEVINSHIR = (() => { const p = onSheet(1420, 690); return { x: p.x - 140, z: p.z, stone: { x: p.x - 45, z: p.z } }; })();
+export const HAERT = (() => {
+  const p = onSheet(1610, 200), x = p.x, z = p.z + 60, N = Math.PI;
+  const homes = [
+    [4, 4, N, 17, 8.5, 'school'], [-11.5, -7.5, N / 2, 10, 6.5, 'hall'], [20, -6.5, -N / 2, 10, 6.5, 'hall'], [25, 9, N, 8, 6, 'hall'],
+    [-38, -40, 2.7, 18, 9, 'baths'], [47, -36, 3.4, 7.5, 6.5, 'smith'],
+    [-64, -18, 2.4, 7.5, 5.6], [-62, -56, 2.9, 7.0, 5.4], [-20, -62, 3.3, 8.0, 5.8], [5, -46, 3.1, 7.2, 5.4], [23, -65, 2.9, 7.6, 5.6],
+    [54, -62, 3.5, 7.0, 5.4], [66, -20, 3.8, 7.4, 5.6], [44, -9, 3.4, 7.0, 5.4], [64, 10, 3.7, 7.8, 5.6], [40, 24, 3.3, 7.2, 5.4],
+    [63, 40, 3.5, 7.0, 5.6], [17, 34, 3.0, 7.6, 5.6], [37, 58, 3.2, 7.2, 5.4], [7, 60, 3.3, 7.8, 5.6], [-34, -13, 2.8, 7.0, 5.4],
+  ].map(([u, v, yaw, w, d, kind = 'home']) => ({ u, v, yaw, w, d, kind, bank: kind === 'school' || kind === 'hall' ? 0 : 3 }));
+  return { x, z, stone: { x: x - 40, z: z - 84 }, homes, tree: { u: -44, v: 36, r: 17, way: 2.4 },
+    yard: { u: 4, v: -8.6, w: 19.2, d: 12.8 }, parks: [[-8, -33, 4.2], [30, -37, 3.8], [28, 40, 4.0]] };        // [across, down, how big round]
+})();
+/** Where (x, z) is from a house in Haert: [across its front, out from the middle of it]. */
+export const fromHome = (q, u, v) => { const c = Math.cos(q.yaw), s = Math.sin(q.yaw), a = u - q.u, b = v - q.v; return [a * c - b * s, a * s + b * c]; };
 export const START = { x: PLATEAU.x - 88, z: PLATEAU.z - 34, yaw: -1.2 };
 
 /* ============================================================
@@ -396,6 +420,52 @@ function raiseTree(f) {
   }
 }
 
+/* Levinshir and Haert are laid after the rain as well, so that no drop falls
+   anywhere new. The ground under each is made one even slope, as near to the lie
+   of the land as `lean` allows, and runs out into what was there. */
+function settle(f, shore, flow) {
+  for (const t of TOWNS) {
+    if (!t.lean) continue;
+    const A = t.r * t.hw, B = t.r * t.hd, OUT = 60;
+    let n = 0, mean = 0, su = 0, sv = 0, uu = 0, vv = 0;
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+      const u = i / 6 * A, v = j / 6 * B, h = sampleField(f, t.x + u, t.z + v);
+      n++; mean += h; su += u * h; sv += v * h; uu += u * u; vv += v * v;
+    }
+    const [[u0, u1], [v0, v1]] = t.lean, gu = Math.max(u0, Math.min(u1, su / uu)), gv = Math.max(v0, Math.min(v1, sv / vv));
+    const lie = t.lie = { gu, gv, level: Math.max(mean / n, 6 + Math.abs(gu) * A + Math.abs(gv) * B) };
+    const plane = (u, v) => lie.level + gu * u + gv * v;
+    for (let j = Math.floor((t.z - B - OUT - Z0) / GRID_STEP); j <= (t.z + B + OUT - Z0) / GRID_STEP; j++) {
+      for (let i = Math.floor((t.x - A - OUT - X0) / GRID_STEP); i <= (t.x + A + OUT - X0) / GRID_STEP; i++) {
+        if (i < 0 || j < 0 || i >= GRID_W || j >= GRID_H) continue;
+        const x = X0 + i * GRID_STEP, z = Z0 + j * GRID_STEP, k = j * GRID_W + i, w = smooth(OUT, 0, townEdge(t, x, z)) * smooth(2, 26, shore[k]);
+        if (!w) continue;
+        const u = x - t.x, v = z - t.z, h = t.name === 'HAERT' ? haertGround(u, v, plane) : plane(u, v);
+        f[k] += (h - f[k]) * w;
+        flow[k] *= 1 - w;
+        ROADW[k] = Math.max(ROADW[k], w * 190 | 0);
+      }
+    }
+  }
+}
+/* The hill at Haert: level at each door, heaped up behind each house, and a
+   hollow with a bank round it for the sword tree. */
+function haertGround(u, v, plane) {
+  const T = HAERT.tree, r = Math.hypot(u - T.u, v - T.v), near = HAERT.homes.filter(q => Math.abs(u - q.u) < 34 && Math.abs(v - q.v) < 34).map(q => [q, ...fromHome(q, u, v)]);
+  let up = 0;
+  for (const [q, a, b] of near) if (q.bank) up = Math.max(up, q.bank * smooth(1 - q.d / 2, -3.5 - q.d / 2, b) * smooth(-19 - q.d / 2, -8 - q.d / 2, b) * smooth(q.w / 2 + 9, q.w / 2 + 1, Math.abs(a)));
+  if (r < T.r + 16) {
+    const turn = Math.atan2(u - T.u, v - T.v) - T.way, shut = smooth(0.95, 0.3, Math.cos(turn));
+    up += 3.4 * smooth(T.r - 2, T.r + 5, r) * smooth(T.r + 16, T.r + 7, r) * shut - 3.0 * smooth(T.r, T.r - 9, r);
+  }
+  let h = plane(u, v) + up;
+  for (const [q, a, b] of near) {
+    const w = smooth(-3 - q.d / 2, 1 - q.d / 2, b) * smooth(q.d / 2 + 7, q.d / 2 + 2.5, b) * smooth(q.w / 2 + 5, q.w / 2 + 1.5, Math.abs(a));
+    if (w) h += (plane(q.u + Math.sin(q.yaw) * (q.d / 2 + 1), q.v + Math.cos(q.yaw) * (q.d / 2 + 1)) - h) * w;
+  }
+  return h;
+}
+
 /* The docks go in after the rain, and not before it: one more metre of dry land
    and every drop in the world would fall somewhere else. Gives the cells
    that were made up, and how much. */
@@ -437,7 +507,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += rawHeight(t.x + a * t.r * 0.7, t.z + b * t.r * 0.7);
     t.level = t.mid ? UNIVERSITY.top : Math.max(6, Math.min(t.highest ?? Infinity, sum / 9));
   }
-  for (const t of TOWNS) t.base = t.level;
+  for (const t of TOWNS) if (!t.lean) t.base = t.level;
   {
     const T = TREBON, mean = (p, r) => { let q = 0; for (let i = 0; i < 12; i++) q += rawHeight(p.x + Math.sin(i * TAU / 12) * r, p.z + Math.cos(i * TAU / 12) * r); return q / 12; };
     const barrow = mean(T.farm, 45) + 13, knoll = mean(T.stone, 30) + 9;
@@ -496,6 +566,7 @@ export async function bakeTerrain(hydraulic, thermal, flowMap, onStep) {
   tick('cutting the road through');
   gradeRoads(f);
   raiseTree(f);
+  settle(f, shore, flow);
   for (const [k, w] of quay) ROADW[k] = Math.max(ROADW[k], w * 255 | 0);     // laid level, like a road
   await breathe();
 
@@ -1183,11 +1254,11 @@ const WAYSTONE_SITES = [
   { ...onSheet(890, along(890) - 7), name: 'THE GREAT STONE ROAD', here: true },   // between Anilin and Atur
   { ...onSheet(1225, 672), name: 'THE ELD' },
   { ...onSheet(514, 737), name: 'THE UNIVERSITY', here: true },
-  { ...onSheet(1420, 690), name: 'LEVINSHIR' },
+  { ...LEVINSHIR.stone, name: 'LEVINSHIR', here: true },            // in the field at the back of the town
   { ...onSheet(1640, 538), name: 'THE STORMWAL', here: true },     // where the road ends
   { ...onSheet(585, 797), name: 'TARBEAN', here: true },
   { ...onSheet(1566, 912), name: 'SEVEREN', here: true },
-  { ...onSheet(1610, 200), name: 'HAERT' },
+  { ...HAERT.stone, name: 'HAERT', here: true },                   // down the hill from it
   { ...TREBON.stone, name: 'TREBON', here: true },                 // on the bald hill north of the farm
 ];
 
@@ -1441,6 +1512,11 @@ export const TOWNS = [
      `lawn` is how far the grass comes down to the gate, `still` that there is
      no crowd. */
   { x: HAVEN.x, z: HAVEN.z, r: 50, name: 'HAVEN', plan: 'haven', highest: 26, faces: HAVEN.yaw, lawn: 3, quiet: true, still: true },
+  /* One dirt road and the houses on it. `lean` is how far the ground of a town
+     laid after the rain may slope, east and then south, up being more. */
+  { x: LEVINSHIR.x, z: LEVINSHIR.z, r: 56, name: 'LEVINSHIR', plan: 'lane', hw: 0.62, hd: 1.2, faces: 0, quiet: true, lean: [[-0.03, 0.03], [-0.03, 0.03]] },
+  /* No street, and no edge: `spread` says that grass grows between its houses. */
+  { x: HAERT.x, z: HAERT.z, r: 74, name: 'HAERT', plan: 'haert', hw: 1, hd: 1, faces: 0, quiet: true, spread: [...HAERT.homes, { ...HAERT.yard, yaw: 0 }, ...HAERT.parks.map(([u, v, r]) => ({ u, v, yaw: 0, w: r * 1.5, d: r * 1.5 }))], lean: [[-0.03, 0.03], [0.05, 0.1]] },
 ];
 
 /** Which way a town's gate looks, and where a road through it comes in. */
@@ -1537,6 +1613,11 @@ const WALLS = { grid: [0.837, 0.759], terrace: [0.75, 0.87], court: [0.75, 0.75]
 export function townDist(x, z) {
   let best = docksDist(x, z);
   for (const t of TOWNS) {
+    if (t.spread) {
+      if (townEdge(t, x, z) > 12) continue;
+      for (const q of t.spread) { const [a, b] = fromHome(q, x - t.x, z - t.z); best = Math.min(best, Math.hypot(Math.max(0, Math.abs(a) - q.w / 2), Math.max(0, Math.abs(b) - q.d / 2)) + 2.6); }
+      continue;
+    }
     best = Math.min(best, townEdge(t, x, z));
     if (!WALLS[t.plan]) continue;
     const [hw, hd] = WALLS[t.plan], w = t.walls || (t.walls = { yaw: townGate(t).gateYaw, hw: t.r * hw, hd: t.r * hd });
@@ -1673,7 +1754,7 @@ export function buildPOIs() {
       const h = heightAt(px, pz);
       if (h < 3) continue;
       // a village that nothing hunts in cannot have a bandit camp in it
-      if (TOWNS.some(t => t.safe && townEdge(t, px, pz) < 80)) continue;
+      if (TOWNS.some(t => (t.safe && townEdge(t, px, pz) < 80) || (t.lean && townEdge(t, px, pz) < 26))) continue;
       if (Math.hypot(px - FAE_RING.x, pz - FAE_RING.z) < FAE_RING.r * 3) continue;
       // clear of the carriageway, and nobody camps in the market square
       if (roadDist(px, pz) < 24 || townDist(px, pz) < 12) continue;
@@ -1717,7 +1798,7 @@ export function buildPOIs() {
         if (heightAt(kx, kz) < 2) continue;
         if (roadDist(kx, kz) < 9 || trackDist(kx, kz) < 5) continue;     // nobody hides a thing in the road
         if (Math.hypot(kx - TREBON.farm.x, kz - TREBON.farm.z) < 26 || Math.hypot(kx - HAVEN.x, kz - HAVEN.z) < 72) continue;
-        if (fromTree(kx, kz) < LIGHTNING.open) continue;
+        if (fromTree(kx, kz) < LIGHTNING.open || TOWNS.some(t => t.lean && townEdge(t, kx, kz) < 4)) continue;
         push(POI.RUNE, kx, kz, { style: Math.floor(hash2(cx + k, cz + k, 61) * 3) });
       }
     }
@@ -1796,10 +1877,13 @@ export function wheatAt(x, z) {
   }
   return best * offTrack(x, z);
 }
+/* The wind at Haert has never let a tree stand, but for one in a hollow. */
+const inHaert = (x, z) => Math.abs(x - HAERT.x) < 84 && Math.abs(z - HAERT.z) < 84;
 /** Ground nothing at all grows on round there, and ground kept clear of
     boulders and shrubs. */
 export const trodden = (x, z) => Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 15 || offTrack(x, z) < 0.55 || fromTree(x, z) < 2.6 || inBrook(x, z);
-export const tended = (x, z) => trackDist(x, z) < 4 || wheatAt(x, z) > 0 || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 25 || fromTree(x, z) < LIGHTNING.open - 4;
+export const tended = (x, z) => trackDist(x, z) < 4 || wheatAt(x, z) > 0 || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 25 || fromTree(x, z) < LIGHTNING.open - 4
+  || (inHaert(x, z) && (townDist(x, z) < 12 || Math.hypot(x - HAERT.x - HAERT.tree.u, z - HAERT.z - HAERT.tree.v) < HAERT.tree.r));
 
 /** What is kept clear there: the tracks, the fields, the top of Barrow Hill
     and the bald knoll, which has a ring of trees round it. */
@@ -1856,7 +1940,7 @@ export function treeDensity(x, z, h, b) {
   const out = fromTree(x, z);
   if (out < LIGHTNING.open + 24) return out < LIGHTNING.open ? 0 : Math.max(d, 0.7);
   if (wood > 0) d = d * (1 - wood) + trebonTrees(x, z) * wood;
-  if (trackDist(x, z) < 4) return 0;
+  if (trackDist(x, z) < 4 || inHaert(x, z)) return 0;
   return Math.max(d, universityWood(x, z)) * outsideDoors(x, z);
 }
 

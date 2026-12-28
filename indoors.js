@@ -110,6 +110,7 @@ const HOSTS = {
   tabard: { who: 'THE KEEPER OF THE TABARD', hi: 'Every coat on that wall was left for a bill. Yours would look well by the door. What will you have?' },
   nosympathy: { who: 'THE KEEPER OF THE COLD CANDLE', hi: 'You read the sign. Beer goes from the jug to the cup by way of my hand, and in no other way whatever. What are you having?' },
   trebon: { who: 'THE INNKEEPER AT TREBON', hi: 'If you are buying, sit. If you are asking about the farm, there is the door. What will you have?' },
+  levinshir: { who: 'THE KEEPER AT LEVINSHIR', hi: 'A stranger, is it? Then you had better have the good chair. Mind the barrel on the porch, it is only there because I am proud of it. What will you have?' },
   newarre: { who: 'THE BAR', hi: 'There is nobody behind the bar. There is a slate, a cloth folded square, and a jar for the money. Bast is out, as he mostly is, and would tell you to help yourself.' },
   eolian: { who: 'BEHIND THE BAR', hi: 'Keep your voice down when somebody is up. What are you drinking?' },
   playhouse: { who: 'A SELLER OF NUTS AND SMALL BEER', hi: 'Nuts, beer, nuts. It is a long second half. What will you have?' },
@@ -303,7 +304,7 @@ export const Indoors = {
     this.feet = makeShade(MOST + 1); this.delveRoom.add(this.feet);
     this.show = { act: 'quiet', t: 0, n: 0, wait: 5 };
     this.moodIndoors(true);
-    this.ui.bigTitle(v.name, u.house ? u.house.subtitle : { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', horse: 'THE BEST THIS SIDE OF THE RIVER', pony: 'IT IS NOT REAL GOLD', hart: 'WHITE STONE, AND A FIDDLE', crown: 'ONE CHAIR IS KEPT', oak: 'THE TREE WAS HERE FIRST', holly: 'GREEN ALL WINTER', shepherd: 'SOMEBODY IS ASLEEP', boar: 'PORK, AND PORK', dog: 'RUB HIS NOSE, FOR LUCK', staves: 'THE INSIDE OF A BARREL', tabard: 'COATS LEFT FOR BILLS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
+    this.ui.bigTitle(v.name, u.house ? u.house.subtitle : { eolian: 'THEY ARE LISTENING', playhouse: 'THERE IS A PLAY TODAY', newarre: 'QUIET, AND SWEPT', dock: 'TARBEAN, WATERSIDE', hill: 'TARBEAN, HILLSIDE', atur: 'ATUR', severen: 'SEVEREN, BELOW THE SHEER', imre: 'IMRE', levinshir: 'THEY HAVE KEPT YOU A CHAIR', trebon: 'THE TALK STOPS, AND STARTS AGAIN', anker: 'BY THE UNIVERSITY', horse: 'THE BEST THIS SIDE OF THE RIVER', pony: 'IT IS NOT REAL GOLD', hart: 'WHITE STONE, AND A FIDDLE', crown: 'ONE CHAIR IS KEPT', oak: 'THE TREE WAS HERE FIRST', holly: 'GREEN ALL WINTER', shepherd: 'SOMEBODY IS ASLEEP', boar: 'PORK, AND PORK', dog: 'RUB HIS NOSE, FOR LUCK', staves: 'THE INSIDE OF A BARREL', tabard: 'COATS LEFT FOR BILLS', nosympathy: 'THE SIGN MEANS IT', wayside: 'A FIRE, AND A ROOF' }[v.kind]);
   },
 
   /** A jot at the door of the Eolian, once a day. Nobody is turned away for

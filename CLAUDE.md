@@ -91,8 +91,10 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
 | `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
-| `town.js` | the six towns and the wayside inn: houses, walls, shops, doors that open, plans |
+| `town.js` | the kit every town is laid with, six of the towns, and the wayside inn: houses, walls, shops, doors that open, plans |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
+| `haert.js` | the plan of Haert: stone houses dug into a hillside, the school and its yard, the baths, the parks, the sword tree |
+| `levinshir.js` | the plan of Levinshir: one dirt road, a porch on every house, the tavern, the mayor's at the far end |
 | `college.js` | the plan of the University and its town: streets, halls, shops, inns, laid with the kit in `town.js` |
 | `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, and the lanes of Waterside behind them, laid with the kit in `town.js`; the derrick's round |
 | `severen.js` | the plan of Severen: the Sheer and its two stairs, the city below, the Maer's house and the streets above, laid with the kit in `town.js` |

@@ -26,6 +26,7 @@ export const GOODS = {
   strings: { name: 'LUTE STRINGS', from: 'IMRE', base: 34, wants: ['TARBEAN', 'SEVEREN', 'ATUR'] },
   cloth: { name: 'FINE CLOTH', from: 'SEVEREN', base: 60, wants: ['IMRE', 'ATUR', 'TARBEAN'] },
   lamps: { name: 'SYMPATHY LAMPS', from: 'THE UNIVERSITY', base: 70, wants: ['IMRE', 'ATUR', 'SEVEREN'] },
+  barley: { name: 'BARLEY', from: 'LEVINSHIR', base: 17, wants: ['SEVEREN', 'NEWARRE', 'TREBON'] },
 };
 
 /* How many loads he can carry, and what the next size up costs. */
@@ -43,8 +44,9 @@ const PER_KM = 0.26, WANTED = 0.38;
 
 const townOf = name => TOWNS.find(t => t.name === name);
 const km = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / 1000;
-/** The towns people live and trade in. */
-export const MARKETS = TOWNS.filter(t => !t.still);
+/** The towns people live and trade in. Haert has no inn to leave a parcel at
+    and no counter to sell a load over, so it is not one. */
+export const MARKETS = TOWNS.filter(t => !t.still && t.name !== 'HAERT');
 
 /** 0 to 1, always the same for the same words. */
 export function chance(...what) {

@@ -124,5 +124,5 @@ export const SCORES = { ...PIECES };
 /** What is played out of doors in each of `TOWNS`, by its name. */
 export const TOWN_MUSIC = {
   TARBEAN: 'tarbean', ATUR: 'atur', SEVEREN: 'severen', NEWARRE: 'newarre', IMRE: 'imre', TREBON: 'trebon',
-  'THE UNIVERSITY': 'university', HAVEN: 'haven',
+  'THE UNIVERSITY': 'university', HAVEN: 'haven', LEVINSHIR: 'newarre', HAERT: 'field',
 };

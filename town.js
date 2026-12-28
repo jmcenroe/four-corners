@@ -1,5 +1,5 @@
 /* ============================================================
-   TOWNS — six of them, authored, and no two built alike.
+   TOWNS — each of them authored, and no two built alike.
 
    TARBEAN   a port. Tall houses leaning out over the street, tarred
              board and grey plaster by the water, brick and timber up
@@ -16,6 +16,8 @@
    THE UNIVERSITY   grey halls, and a clean town round them.
    TREBON    low board houses and dirt streets round the iron-wheel church.
              It and the Mauthen farm are laid out in `trebon.js`.
+   LEVINSHIR one dirt road and a porch on every house, in `levinshir.js`.
+   HAERT     low stone dug into a hillside, far apart, in `haert.js`.
 
    Every plan keeps the same promises: each building sits on the ground
    under it with a plinth down into it, every solid thing puts a box in
@@ -28,6 +30,8 @@ import { DOCKS, landAt, heightAt } from './world.js';
 import { trebonPlan, farmPlan } from './trebon.js';
 import { collegePlan } from './college.js';
 import { havenPlan } from './haven.js';
+import { haertPlan } from './haert.js';
+import { levinshirPlan } from './levinshir.js';
 import { severenPlan } from './severen.js';
 import { leafAt } from './gates.js';
 import { docksPlan, fromQuay, waterside, watersideFloor } from './docks.js';
@@ -1225,7 +1229,7 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
     m.at(x, H.floor, z, face, () => {
       const n = 9, W = 6.2, z0 = D / 2, z1 = 4.75, y0 = 3.05, y1 = 2.42 + Math.max(0, sy - H.floor);
       for (let i = 0; i < n; i++) {
-        const X = f => (f / n - 0.5) * W, t = i & 1 ? 0xe2d8c0 : K.cloth, sg = f => -0.07 * Math.sin(PI * ((f * 3 / n) % 1));
+        const X = f => (f / n - 0.5) * W, t = o.awning ? o.awning[i & 1] : i & 1 ? 0xe2d8c0 : K.cloth, sg = f => -0.07 * Math.sin(PI * ((f * 3 / n) % 1));
         const a = [X(i), y1 + sg(i), z1], b = [X(i + 1), y1 + sg(i + 1), z1], e = [X(i + 1), y0, z0], f = [X(i), y0, z0], md = [(a[0] + b[0]) / 2, y1 - 0.34, z1 + 0.02];
         m.quad(a, b, e, f, L.CLOTH, t, { sh: [1, 1, 0.8, 0.8] }); m.quad(b, a, f, e, L.CLOTH, t, { sh: 0.6 });
         m.quad([a[0], y1 - 0.24, z1 + 0.02], md, b, a, L.CLOTH, t, { sh: 0.9 }); m.quad(md, [b[0], y1 - 0.24, z1 + 0.02], b, b, L.CLOTH, t, { sh: 0.9 });
@@ -1497,6 +1501,12 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
 
   } else if (plan === 'haven') {
     havenPlan({ m, at, stand, house, block, span, pick, mix, light, lantern, lamp, bench, fountain, lime, opens, floorOf, ramp });
+
+  } else if (plan === 'haert') {
+    haertPlan({ m, at, stand, house, block, some, span, pick, mix, fits, light, shopfront, floorOf, ramp, haunts, posts });
+
+  } else if (plan === 'lane') {
+    levinshirPlan({ m, at, stand, house, block, some, span, pick, clear, light, lantern, lamp, barrel, logs, cart, trough, bench, well, shopfront, opens, floorOf, ramp, haunts, posts });
 
   } else if (plan === 'docks') {
     /* It stands over the water, so its boxes are asked how high they are, and

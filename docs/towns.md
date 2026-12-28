@@ -5,7 +5,8 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
 - **Settlements are authored, not generated.** `makeTown` takes a plan
   name — `grid` (Tarbean, a port in blocks, and Atur, in blocks behind a wall),
   `terrace` (Severen, a city at the foot of a cliff and another on top, in `severen.js`),
-  `ribbon` (Newarre, one road and an inn)
+  `ribbon` (Newarre, one road and an inn), `lane` (Levinshir, in `levinshir.js`),
+  `haert` (Haert, in `haert.js`)
   or `court` (Imre, a street up from the road into a cobbled court). Nothing
   is a ring of houses on a disc, and the levelling pad under a town is a rounded
   rectangle (`townEdge`) rather than a circle.
@@ -64,6 +65,19 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   them off the church, the hall, the inn, the shops and each other.
 - **`bare` and `flat` in `house`** keep a front clear of windows for something
   hung there, and give it leads and a parapet in place of a roof.
+- **Haert is not a street.** The book has its houses far apart, low, and dug into the
+  hill, with only the school standing together. Where each one stands is `HAERT.homes`
+  in `world.js`, because the land is shaped to them; `haert.js` builds on it. `spread` on
+  a town makes `townDist` the distance to the nearest thing in it, so grass grows
+  between the houses. No chimneys but the smith's: they burn wood in iron stoves.
+- **Haert has no inn, so it is not in `MARKETS`** (`trade.js`). A parcel is handed in
+  at an inn, and one for Haert could never be delivered.
+- **The sword tree is only looked at.** Its leaves do not cut anybody yet.
+- **Levinshir's porches are part of the house, their posts are not**: `posted` blocks
+  each post, and leaves the way to the door open. Nobody there mentions what happens
+  to the town in the book.
+- **A square of `floorOf` with a corner left out is not laid.** Return `edge: 0` for a
+  few metres past where a path ends, and null only beyond that, or it ends in a straight cut.
 - **The farm is a prop laid by `makeTown`** and kept in `game.towns`, so it is
   built at load. The walls are `burnt` sheets that can be bent, with soot
   worked out from the holes.

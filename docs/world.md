@@ -12,6 +12,11 @@ Read before changing the shape of the land, water, the road, the bridge, greysto
   Claude with J's yes: Trebon, Levinshir, Haert, Severen, Newarre, the
   starting hill and the lane to Tarbean. The University, Imre and Tarbean
   stand a little apart from their dots, or they and the river overlap.
+- **Haert and Levinshir are laid after the rain** (`settle`), so building them moved no
+  other hill. `lean` is how far a town may slope each way: a plane is fitted to the land
+  that is there and held between those, and the edges fade out over 60 m. Haert is 60 m
+  south of its old mark, and Levinshir 140 m west of its, off a marsh. Haert is dry: it is
+  hard against the edge of the map, and most weather goes by to the west of it.
 - **Erosion is the terrain.** `rawHeight()` is only a starting point; the
   playable field is a grid of 2048 by 1400, four metres to a cell, eroded, then sampled. Detail noise fades
   out near sea level — without that it re-cuts the coastline into puddles.

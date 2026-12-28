@@ -734,6 +734,23 @@ function ademBindings(o, y) {
   return parts;
 }
 
+/** The Adem at home: plain grey, undyed, and nothing at the belt. */
+export function makeAdemPlain(kind = 0) {
+  const cloth = [0x8a8a86, 0x7c7d7c, 0x979488, 0x73767a][kind % 4], sandy = [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58][kind % 5];
+  return enemyBody(cloth, {
+    ...TALL, height: [1.74, 1.66, 1.78, 1.69, 1.72][kind % 5], waist: [0.146, 0.136, 0.150, 0.138, 0.142][kind % 5], chest: [0.176, 0.164, 0.182, 0.166, 0.172][kind % 5], shoulderX: 0.180, armR: 0.052, stance: 0.080, legR: 0.070, skirt: 0.36, flare: 1.04,
+    skinTone: [0xe2b188, 0xdaa67c, 0xe6b890][kind % 3], eyeIris: 0xa9b4bb, hair: sandy, hairStyle: kind % 2 ? 'long' : 'short',
+    pants: [0x6c6d6c, 0x7a776e][kind % 2], belt: 0x4c4a46, boot: 0x4a3c30, trim: 0x64645f, cuff: 0x64645f,
+  });
+}
+/** Shehyn, who has the school: small, old and upright, in a yellow knitted cap. */
+export function makeShehyn() {
+  return enemyBody(0xb4b0a6, {
+    ...FOLK_FRAME, height: 1.58, waist: 0.136, chest: 0.160, shoulderX: 0.160, armR: 0.048, legR: 0.070, neckR: 0.048, skirt: 0.56, skinTone: 0xd8a884, eyeIris: 0xa9b4bb, hair: 0xd8d4ca, hairStyle: 'short', browColor: 0xc4beb0,
+    pants: 0x8c8a84, belt: 0x6a665e, boot: 0x4a3c30, trim: 0x96938a, cuff: 0x96938a, extra: y => [headgear(y, 0xd8a828)],
+  });
+}
+
 /** A cap of cloth, cut to the skull it is on and proud of the hair, with its
     edge turned in. A hat made as a ball has the hair come out of the top. */
 const headgear = (y, C) => ({ is: 'hat', w: [['head', 1]], grid: { cols: 28, rows: 11, closed: true, at: (u, v) => {
