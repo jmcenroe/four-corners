@@ -273,7 +273,8 @@ export const FISHERY = {
     const tank = u.tanks.find(q => near({ x: q.x + 0.72, z: q.z }, 1.15));
     if (tank) { if (!u.pour || u.pour.t > 3.5) use('PULL THE HANDLE', () => this.drench(game, u, tank)); return true; }
     const it = u.looks.find(q => near(q, q.near));
-    if (it) use('LOOK  ·  ' + it.label, read(it));
+    if (it && it.ledger) use(it.label, () => { game.audio.sfx('text'); game.storesLedger(it); });
+    else if (it) use('LOOK  ·  ' + it.label, read(it));
     return !!it;
   },
 

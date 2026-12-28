@@ -148,6 +148,7 @@ export const BLANK = () => ({
   draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld
   faeOpen: 0,
+  student: null,        // being at the University: see student.js
   path: '',             // which path he is on, in goals.js; '' was never asked
   closeBinds: 0,        // bindings made through a good link; Elxa Dal waits for ten
   stoneHeart: 0,        // whether he has taught him to keep hold of Heart of Stone
