@@ -26,7 +26,7 @@ const MARK = {
   // walls seen from above, with the square in the middle
   town: `<g stroke="#3a2b1e" stroke-width="1.5" fill="#e8dcc0"><rect x="-5.5" y="-5.5" width="11" height="11"/>
     <rect x="-2" y="-2" width="4" height="4" fill="#3a2b1e" stroke="none"/></g>`,
-  wheel: `<circle r="3.6" fill="#e3c789" stroke="#3a2b1e" stroke-width="1.2"/>`,
+  wheel: `<circle r="5.8" fill="#efe2c2" stroke="#3a2b1e" stroke-width="1.8"/><path d="M0 -5.8V5.8M-5 -2.9L5 2.9M-5 2.9L5 -2.9" stroke="#3a2b1e" stroke-width="1.1"/><circle r="1.7" fill="#3a2b1e"/>`,
   university: `<circle r="9" fill="rgba(158,52,38,.2)" stroke="#9e3426" stroke-width="2"/>`,
   bridge: `<g stroke="#3a2b1e" stroke-width="1.5" fill="none"><path d="M-8 -4 L-5 -2.4 H5 L8 -4 M-8 4 L-5 2.4 H5 L8 4"/></g>`,
   farm: `<path d="M-5 5 V-1 L0 -5.5 L5 -1 V5 Z" fill="#57483a" stroke="#3a2b1e" stroke-width="1.3"/>`,
@@ -1873,7 +1873,7 @@ export class UI {
       } else if (poi.kind === POI.DELVE) put(game.f.delves[poi.id] ? 'delveDone' : 'delve', 6);
       else if (poi.kind === POI.CAMP && !game.f.camps[poi.id]) put('camp', 4);
       else if (poi.kind === POI.INN) put('inn', 5);
-      else if (poi.kind === POI.STATUE) put('wheel', 4);
+      else if (poi.kind === POI.STATUE) put('wheel', 7);
       else if (poi.kind === POI.TOWN) {
         put('town', 7);
         built.push([mx, my, poi.name, LABEL.univ, 6]);
