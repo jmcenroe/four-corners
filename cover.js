@@ -88,7 +88,7 @@ export class Cover {
     let n = 0;
     trees.each(x, z, HALF + 4, (it, k, green) => {
       if (n >= CROWNS) return;
-      const o = n++ * 16, r = it.scale * (green ? 2.6 : 3.4);
+      const o = n++ * 16, r = it.scale * (it.crown || (green ? 2.6 : 3.4));
       at[o] = r; at[o + 5] = green ? 0.75 : 0.25;
       at[o + 12] = it.x; at[o + 13] = p.y; at[o + 14] = it.z;
     });

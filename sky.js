@@ -45,6 +45,7 @@ uniform vec3 uZenith, uHorizon, uSunCol, uSunDir, uMoonDir;
 uniform float uTime, uNight, uCloudAmt, uRain;
 uniform vec3 uAirSun, uAirGlow;
 uniform vec4 uFront[3];
+uniform float uWood; uniform vec3 uGloom;
 
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
 
@@ -134,6 +135,11 @@ void main() {
   // the same glow the haze on the land carries, so a far ridge melts into it
   float toward = max(dot(dir, uAirSun), 0.0);
   col += uAirGlow * (toward * toward * 0.35 + pow(toward, 8.0) * 0.65) * pow(1.0 - clamp(up, 0.0, 1.0), 4.0);
+  // in the Eld there is only more of it, a little darker overhead
+  if (uWood > 0.0) {
+    float leaf = vnoise(dir.xz / (abs(up) + 0.25) * 9.0) * 0.5 + vnoise(dir.xz / (abs(up) + 0.25) * 23.0) * 0.5;
+    col = mix(col, uGloom * mix(1.0, 0.45 + leaf * 0.55, smoothstep(0.02, 0.35, up)), uWood);
+  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -170,6 +176,7 @@ export class Sky {
       uFront: { value: this.fronts },
       uAirSun: AIR.uAirSun,
       uAirGlow: AIR.uAirGlow,
+      uWood: { value: 0 }, uGloom: { value: new THREE.Color(0, 0, 0) },
     };
 
     const geo = new THREE.SphereGeometry(1, 40, 24);
@@ -312,8 +319,23 @@ export class Sky {
     this.fog.near = 260 - this.rain * 140;
     this.fog.far = 1600 - this.rain * 820;
 
+    this.uniforms.uWood.value = 0;
     this.mesh.position.copy(camPos);
     this.mesh.scale.setScalar(1);
+  }
+
+  /** Under the roof of the Eld, 0 to 1. The air goes the green of deep shade and
+      closes in, and the dome behind it goes the same, so that the far end of a
+      line of trees is trees. Asked every frame, after `update`. */
+  inWood(k) {
+    if (k < 0.002) return;
+    const night = this.uniforms.uNight.value, c = this.uniforms.uGloom.value, day = 1 - night * 0.8;
+    c.setRGB(0.205 * day, 0.265 * day, 0.180 * day + night * 0.018);
+    this.uniforms.uWood.value = k;
+    this.fog.color.lerp(c, k);
+    AIR.uAirGlow.value.multiplyScalar(1 - k * 0.85);
+    const h = AIR.uAirHaze.value;
+    h.x += (1 / 80 - h.x) * k; h.y *= 1 - k; h.w += (1 - h.w) * k;         // as thick up the trunk as at the foot of it
   }
 }
 

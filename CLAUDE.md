@@ -82,7 +82,9 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `look.js` | the material factory; ink vs natural pipelines, env probe |
 | `post.js` | EffectComposer chain: SSAO, bloom, grading, SMAA |
 | `stage.js` | shaders written before they are needed; giving memory back |
-| `flora.js` | grass tufts, grown trees, boulders, bushes, road kerbs |
+| `flora.js` | grass tufts, which tree and shrub stands where, the shared trees, boulders, road kerbs, the roof over the Eld |
+| `grow.js` | what every plant is put together from: cards of leaf, tubes of bark, crowns |
+| `wilds.js` | which country each plant belongs to, and the trees, undergrowth and flowers only one country has; the Eld's own |
 | `actors.js` | player, enemies, travellers, horses, carts, coaches, gear |
 | `motion.js` | gaits, sword strokes, bow, swimming, horses, blending between poses |
 | `humanoid.js` | the parametric body every biped is built from |

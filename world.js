@@ -1076,6 +1076,42 @@ export function nationAt(x, z) {
   return best ? best.id : null;
 }
 
+/* The green of each, over what the lie of the land has already made it: the
+   grass and the ground under it both take this, or one shows through the other. */
+const GREENS = {
+  commonwealth: [1, 1, 1], ceald: [1.34, 1.05, 0.78], aturan: [1.10, 1.04, 0.80], modeg: [0.84, 0.94, 1.02],
+  small_kingdoms: [0.88, 1.05, 0.78], vintas: [1.27, 1.05, 0.66], ademre: [1.22, 1.08, 1.05], yll: [0.72, 1.08, 0.80],
+};
+
+/* Whose plants grow here. Every place belongs to the country it is nearest to,
+   the marches too, or the gaps between them would all look alike. */
+const leaning = (x, z) => NATIONS.map(n => 1 - Math.hypot((x - n.x) / n.rx, (z - n.z) / n.rz));
+/* Newarre is down in Vintas on this map, and it is a village of oaks and
+   hedges in everybody's head. So the country round it is left as it was. */
+const homely = (x, z) => { const t = TOWNS.find(q => q.name === 'NEWARRE'); return smooth(620, 380, Math.hypot(x - t.x, z - t.z)); };
+/** The country a plant standing here belongs to, or 'eld'. Not a line on the
+    ground: for a hundred metres or so either side, the two are mixed. */
+export function floraAt(x, z) {
+  const a = hash2(Math.round(x * 4), Math.round(z * 4), 1409);
+  if (eldDepth(x, z) * 2.4 > a + 0.08) return 'eld';
+  if (homely(x, z) > a) return NATION.COMMONWEALTH;
+  const u = x + fbm(n2, x, z, 2, 0.004) * 140 + (a - 0.5) * 150, v = z + fbm(n4, x, z, 2, 0.004) * 140 + (hash2(Math.round(x * 4), Math.round(z * 4), 1423) - 0.5) * 150;
+  let best = 0, most = -Infinity;
+  leaning(u, v).forEach((w, i) => { if (w > most) { most = w; best = i; } });
+  return NATIONS[best].id;
+}
+/** What the green of the place is multiplied by, turning slowly from one
+    country's into the next. */
+export function greenAt(x, z) {
+  const near = leaning(x, z), most = Math.max(...near), home = homely(x, z), out = [0, 0, 0];
+  let sum = 0;
+  near.forEach((w, i) => {
+    const k = Math.max(0, w - most + 0.14) * (1 - home) + (NATIONS[i].id === NATION.COMMONWEALTH ? home : 0);
+    if (k > 0) { sum += k; for (let q = 0; q < 3; q++) out[q] += GREENS[NATIONS[i].id][q] * k; }
+  });
+  return out.map(q => q / sum);
+}
+
 export function climateAt(x, z) {
   let temp = fbm(n2, x + 9000, z - 4000, 3, 0.00044);
   let moist = fbm(n4, x - 6000, z + 7000, 3, 0.00058);
@@ -1194,6 +1230,14 @@ export function colorAt(x, z, h, steep) {
     if (patch > 0.14) c = mixHex(c, 0x8a8464, Math.min(0.34, (patch - 0.14) * 1.4) * soil);  // dry
     else if (patch < -0.16) c = mixHex(c, 0x3c5a30, Math.min(0.42, (-patch - 0.16) * 1.8) * soil); // damp
     if (fine > 0.3) c = mixHex(c, 0x7d7362, Math.min(0.3, (fine - 0.3) * 0.9) * soil);       // soil
+  }
+
+  if (b === BIOME.FIELD || b === BIOME.FOREST || b === BIOME.MARSH || b === BIOME.HIGHLAND) {
+    const g = greenAt(x, z), k = (b === BIOME.HIGHLAND ? 0.5 : 1) * (1 - bare), by = (sh, q) => Math.min(255, ((c >> sh) & 255) * (1 + (g[q] - 1) * k)) & 255;
+    c = (by(16, 0) << 16) | (by(8, 1) << 8) | by(0, 2);
+    /* Under the Eld there is no turf: moss, and the leaves of other years. */
+    const old = smooth(0.1, 0.6, eldDepth(x, z)) * (1 - bare);
+    if (old > 0) c = mixHex(c, mixHex(0x4c5c2a, 0x5a4428, ramp(-0.12, 0.2, fbm(n4, x, z, 2, 0.05))), old * 0.9);
   }
 
   /* the road: fitted stone down the middle, a gravel verge either side,
@@ -1849,6 +1893,8 @@ export function eldDepth(x, z) {
 /* Where the old forest is oldest there is a ring of greystones with
    nothing growing inside it, and the air is wrong. It is on no map. */
 export const FAE_RING = { ...onSheet(1258, 702), r: 11 };
+/** How far outside the ring a place is. */
+export const inRing = (x, z) => Math.hypot(x - FAE_RING.x, z - FAE_RING.z) - FAE_RING.r;
 
 /* The great oak, and the camp under it. It is the flattest ground there is some
    way off the road in the old wood, clear of the ring and of everything else
@@ -1984,7 +2030,7 @@ export function grassDensity(x, z, h, b) {
   if (h < WORLD.seaLevel + 0.15) return 0;
   switch (b) {
     case BIOME.FIELD: return 1.0;
-    case BIOME.FOREST: return 0.72;
+    case BIOME.FOREST: return 0.72 * (1 - 0.86 * smooth(0.1, 0.6, eldDepth(x, z)));     // it needs light
     case BIOME.MARSH: return 0.85;
     case BIOME.HIGHLAND: return 0.34;
     case BIOME.BEACH: return 0.05;     // marram in the dunes, not a lawn
