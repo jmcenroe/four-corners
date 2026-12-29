@@ -83,7 +83,7 @@ import { Rival } from './rival.js';
 import { Fae, makeFae } from './fae.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
-import { SaveStore, BLANK, LAND, ownerHere, resettle } from './save.js';
+import { SaveStore, BLANK, LAND, cleanName, ownerHere, resettle } from './save.js';
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
 const THREE = window.THREE;
@@ -971,7 +971,7 @@ export class Game {
     const moved = resettle(this.f, this.pois);
     if (moved) for (const q of this.pois) if (this.f.waystones[q.id]) this.revealAround(q.x, q.z, SURVEYED);
     if (!this.f.used) {
-      this.f.name = (name || 'KVOTHE').toUpperCase().slice(0, 10);
+      this.f.name = cleanName(name) || 'KVOTHE';
       this.f.used = true;
       this.f.pos = [START.x, START.z]; this.f.yaw = START.yaw;
     }

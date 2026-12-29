@@ -520,6 +520,28 @@ export class UI {
     }
   }
 
+  selectFile(i) {
+    this.rename();              // a finger on a row need not have left the box first
+    this.selFile = i;
+    this.disarmErase();
+    const files = this.game.store.files;
+    // a name typed for one empty slot will do for another
+    if (files[i].used) this._nameShown = $('nameInput').value = files[i].name || 'KVOTHE';
+    this.setFiles(files);
+  }
+
+  /** Give the chosen file the name in the box, if he has typed one. Leaving the
+      box is what calls this, often between a press on a row and its click, so the
+      rows are written on and not made again: a new row would never be clicked. */
+  rename() {
+    const { store } = this.game, box = $('nameInput'), f = store.files[this.selFile];
+    if (!f.used || box.value === this._nameShown) return;
+    store.rename(this.selFile, box.value);      // the name is changed at once, the account after
+    this._nameShown = box.value = f.name || 'KVOTHE';
+    this.disarmErase();
+    document.querySelector('.file.sel .nm').textContent = box.value;
+  }
+
   disarmErase() {
     clearTimeout(this._eraseT);
     this._eraseArm = null;
@@ -546,12 +568,18 @@ export class UI {
       await g.store.erase(this.selFile);
       this.setFiles(g.store.files);
     };
-    $('nameInput').addEventListener('keydown', e => e.stopPropagation());
+    this._nameShown = $('nameInput').value;
+    $('nameInput').addEventListener('keydown', e => {
+      e.stopPropagation();
+      // leaving the box renames, and puts a phone's keyboard away
+      if (e.key === 'Enter' && !e.isComposing) e.target.blur();
+    });
+    $('nameInput').addEventListener('change', () => this.rename());     // he has left the box
     addEventListener('keydown', e => {
       const g = this.game;
       if (!g || g.state !== 'title') return;
-      if (e.code === 'ArrowUp') { this.selFile = (this.selFile + 2) % 3; this.setFiles(g.store.files); }
-      if (e.code === 'ArrowDown') { this.selFile = (this.selFile + 1) % 3; this.setFiles(g.store.files); }
+      if (e.code === 'ArrowUp') this.selectFile((this.selFile + 2) % 3);
+      if (e.code === 'ArrowDown') this.selectFile((this.selFile + 1) % 3);
       if (e.code === 'Enter') { e.preventDefault(); this.begin(); }
     });
   }
@@ -590,7 +618,8 @@ export class UI {
     // this is the one guaranteed user gesture, so it is where a phone's
     // audio has to be unlocked; armWake keeps it awake afterwards
     g.audio.init(); g.audio.resume(); g.audio.armWake(g.canvas);
-    const nm = ($('nameInput').value || 'KVOTHE').trim() || 'KVOTHE';
+    this.rename();               // typed, and BEGIN pressed instead
+    const nm = $('nameInput').value;
     Promise.resolve(g.startFile(this.selFile, nm)).then(() => {
       g.lockPointer();
       g.input.focusCanvas();   // so WASD and J work before the first click
@@ -634,7 +663,9 @@ export class UI {
   }
 
   setFiles(files) {
-    const el = $('files');
+    const el = $('files'), box = $('nameInput'), at = files[this.selFile];
+    // what is in the box is the chosen file's name, unless he has typed there
+    if (box.value === this._nameShown) this._nameShown = box.value = (at.used && at.name) || 'KVOTHE';
     el.innerHTML = '';
     files.forEach((f, i) => {
       const b = document.createElement('button');
@@ -648,12 +679,7 @@ export class UI {
            <span>${icon('clock', 15)}<b>${mins}m</b></span>`
         : '<span>empty slot</span>';
       b.innerHTML = `<span class="cur">◆</span><span class="nm">${f.used ? esc(f.name || 'KVOTHE') : 'NEW ADVENTURE'}</span><span class="meta">${meta}</span>`;
-      b.onclick = () => {
-        this.selFile = i;
-        this.disarmErase();
-        if (f.used) $('nameInput').value = f.name || 'KVOTHE';
-        this.setFiles(files);
-      };
+      b.onclick = () => this.selectFile(i);
       b.ondblclick = () => this.begin();
       el.appendChild(b);
     });
