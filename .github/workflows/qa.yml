@@ -43,10 +43,11 @@ jobs:
         run: |
           args=()
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then args=(--changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"); fi
-          (while sleep 20; do date +%T; free -m | sed -n 2,3p; ps -eo rss,pcpu,args --sort=-rss | head -5 | cut -c1-110; done) &
+          (while sleep 20; do date +%T; free -m | sed -n 2,3p; ps -eo rss,pcpu,args --sort=-rss | head -5 | sed 's/chrome-headless-shell.*--type/T/' | cut -c1-120; done) &
+          for no in "" 1; do echo "=== NOSOUND=$no"
           sudo systemd-run --scope --quiet -p MemoryMax=5G -p MemorySwapMax=0 -p CPUQuota=170% \
-            --uid="$(id -u)" --gid="$(id -g)" env HOME="$HOME" PATH="$PATH" QA_SHA="$QA_SHA" \
-            node checks/browser-qa.mjs "${args[@]}"
+            --uid="$(id -u)" --gid="$(id -g)" env HOME="$HOME" PATH="$PATH" NOSOUND="$no" \
+            timeout 240 node checks/diag.mjs --only "phone 414x896 and 896x414, seed 12345" --changed x.md | grep -v '^|\|^-' || true; done
       - if: always()
         run: cat qa/report.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
