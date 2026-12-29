@@ -255,6 +255,14 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   for alchemy and for loans. `DOORS` has the doors in the plans' own metres.
 - **A book of Devi's takes one wrong answer away** from that master's question at admissions (`st.read`), and
   three hours of the day. It never gives the right answer, so lectures still matter. She stitches him once a day, only while he owes her.
+- **A bed in the Mews is by the term and pays for itself in three or four nights** (`LODGINGS`, `st.beds`). An inn is 18 to 34
+  drabs a night. Every bed has free nights, three meals a day at the Mess (a heart each) and a bath a day (all his
+  Alar). Half a room adds one lecture a term out of the other's notes, and a room adds two hours' reading a day, which
+  takes away a wrong answer as Devi's books do. Neither gives rank or a right answer by itself. The bunk moves to the west wing
+  when he is E'lir.
+- **Simmon and Wilem go home at seven** (`FRIENDS_HOME`); `folk.js` takes them off the square for those hours. While he is
+  being burned they sit up in Wilem's room, and a night there stops it until the next morning is over (`feud.watched`). It
+  puts the gram off and does not replace it.
 - **A term's tuition is the yardstick for money** (about four talents for five right answers).
   J found money very easy to come by. The hundred chests alone held over twenty terms, and one
   full pack of lamps to Severen paid for three. What is found is `FOUND` in `money.js`; what is

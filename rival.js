@@ -93,7 +93,7 @@ export const Rival = {
     if (!st || !st.feud || this.mode === 'delve' || this.aboard || this.p.state === 'swim' || this.p.state === 'glide') return;
     const F = st.feud;
     if (F.at === STEP.MEN) this.menCome(dt);
-    else if (F.at === STEP.BURNS && !F.gram) this.burns(dt);
+    else if (F.at === STEP.BURNS && !F.gram && F.watched !== this.sky.day + 1) this.burns(dt);
   },
 
   menCome(dt) {

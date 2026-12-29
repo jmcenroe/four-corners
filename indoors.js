@@ -26,6 +26,7 @@ import { HOLLOWS } from './hollows.js';
 import { MAINS } from './mains.js';
 import { CRUCIBLE } from './alchemists.js';
 import { DEVIS } from './devi.js';
+import { MEWS } from './lodgers.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -121,7 +122,7 @@ const HOSTS = {
 };
 /* A place that is not an inn says for itself who is in it and what there is to
    do: `crew`, `pose`, `tick` and `touch`, with a `mood` and how much `talk`. */
-const HOUSES = { fishery: FISHERY, medica: MEDICA, hollows: HOLLOWS, mains: MAINS, crucible: CRUCIBLE, devi: DEVIS };
+const HOUSES = { fishery: FISHERY, medica: MEDICA, hollows: HOLLOWS, mains: MAINS, crucible: CRUCIBLE, devi: DEVIS, mews: MEWS };
 /** Does a kind of place keep hours, and is it shut at this one? */
 export const isShut = (kind, hour) => { const h = HOUSES[kind] && HOUSES[kind].hours; return !!h && (hour < h[0] || hour >= h[1]); };
 const hostOf = v => HOSTS[v.kind];

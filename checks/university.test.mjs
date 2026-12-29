@@ -130,7 +130,7 @@ test('the Fishery stands open, on University ground, and somebody has a room for
 });
 
 test('the Medica, Hollows, Mains and the Crucible stand open, on University ground, and somebody has a room for each', () => {
-  assert.deepEqual(plan.opened.map(v => v.kind).sort(), ['crucible', 'hollows', 'mains', 'medica']);
+  assert.deepEqual(plan.opened.map(v => v.kind).sort(), ['crucible', 'hollows', 'mains', 'medica', 'mews']);
   for (const v of plan.opened) {
     assert.ok(inCampus(v.x, v.z), v.kind);
     // the door is on the front of a house, not in the middle of a wall or out in the grass

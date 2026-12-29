@@ -13,6 +13,7 @@ import { STEWARDS, LINE_LINES } from './hollows.js';
 import { LISTS, LECTURE_LINES } from './mains.js';
 import { ALCHEMISTS, ALCHEMY_LINES, SIMMON_IN } from './alchemists.js';
 import { LENDER } from './devi.js';
+import { LODGERS, LODGER_LINES, FRIENDS_HOME } from './lodgers.js';
 import { MASTERS } from './masters.js';
 import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar, makeAdem, makeShehyn } from './actors.js';
 
@@ -160,7 +161,7 @@ export const NAMED = [
   /* The University. Everybody here has a place the book gives them: the pole
      in the square, the Fishery, the Medica, the grass, a dear inn. */
   {
-    key: 'simmon', town: 'THE UNIVERSITY', plan: [-11.4, 37.2], turn: 2.3, shift: SIMMON_IN, build: () => makeScholar('simmon'),
+    key: 'simmon', town: 'THE UNIVERSITY', plan: [-11.4, 37.2], turn: 2.3, shift: SIMMON_IN, home: FRIENDS_HOME, build: () => makeScholar('simmon'),
     name: 'SIMMON',
     note: '<b>A FRIEND</b> · <b>STUDIES ALCHEMY</b>',
     lines: [
@@ -172,7 +173,7 @@ export const NAMED = [
     ],
   },
   {
-    key: 'wilem', town: 'THE UNIVERSITY', plan: [-9.6, 38.6], turn: -2.1, build: () => makeScholar('wilem'),
+    key: 'wilem', town: 'THE UNIVERSITY', plan: [-9.6, 38.6], turn: -2.1, home: FRIENDS_HOME, build: () => makeScholar('wilem'),
     name: 'WILEM',
     note: '<b>A FRIEND</b> · <b>WORKS IN THE ARCHIVES</b>',
     lines: [
@@ -282,7 +283,7 @@ export const NAMED = [
     ],
   },
 ];
-export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS, ...STEWARDS, ...LISTS, ...ALCHEMISTS, ...LENDER };
+export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS, ...STEWARDS, ...LISTS, ...ALCHEMISTS, ...LENDER, ...LODGERS };
 
 /* What a counter says when you walk up to it, and what it says when you
    cannot pay. The trade keys match the signs in props.js. */
@@ -365,7 +366,7 @@ export const BOOKS = [
    twice is not an echo. */
 export const FOLK_LINES = {
   ...ROOM_LINES,
-  artificer: SHOP_LINES, ...WARD_LINES, ...LINE_LINES, ...LECTURE_LINES, ...ALCHEMY_LINES,
+  artificer: SHOP_LINES, ...WARD_LINES, ...LINE_LINES, ...LECTURE_LINES, ...ALCHEMY_LINES, ...LODGER_LINES,
   traveller: [
     'Long way yet. The stones hold, at least.',
     'Keep to the paving after dark. The verge is where things wait.',

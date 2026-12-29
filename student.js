@@ -171,6 +171,15 @@ export const PIECES = [
   { id: 'lamp', name: 'A DECK LAMP', size: 2, hours: 10, pays: 238, rank: 1, rests: 2, lamp: 1, done: 'It burns steady, and it will burn steady on a ship in a gale. Stores says there is a caravan asking for them.' },
   { id: 'catcher', name: 'AN ARROWCATCHER', size: 2, hours: 12, pays: 390, rank: 2, rests: 3, done: 'It sits by the road and snaps shut on anything quick with an iron head. Kilvin had Cammar shoot at it all afternoon. It missed one, and he has written down why.' },
 ];
+/* ---------------- a bed in the Mews ----------------
+   By the term, and with it a chit for the Mess, three meals a day. */
+export const LODGINGS = {
+  bunk: { price: 100, name: 'A BUNK', where: 'It is in the east wing, at the very top of the stair. The last one on the right, and you have the upper half.', arcane: 'You are of the Arcanum, so it is a proper bed: the west wing, one floor up. The last one on the right.', gives: 'YOUR MEALS' },
+  shared: { price: 200, name: 'HALF A ROOM', where: 'Third floor, to the south, the last door on the left.', gives: 'YOUR MEALS, AND HIS NOTES' },
+  own: { price: 300, name: 'A ROOM OF YOUR OWN', where: 'Third floor, to the south, the first door on the left. It has a desk, and nobody will knock.', gives: 'YOUR MEALS, AND A QUIET DESK' },
+};
+export const MEALS = 3;        // a day
+export const READING_HOURS = 2;
 export const GRAM = { hours: 8, costs: 60 };
 
 /* ---------------- where ----------------
@@ -180,6 +189,8 @@ export const DOORS = {
   hollows: { town: 'THE UNIVERSITY', at: [-31, 13.4] },
   mains: { town: 'THE UNIVERSITY', at: [22.2, 0] },
   crucible: { town: 'THE UNIVERSITY', at: [-39, -58] },
+  mews: { town: 'THE UNIVERSITY', at: [58, -51.9] },
+  mess: { town: 'THE UNIVERSITY', at: [2, -82.4] },
   devi: { town: 'IMRE', at: [-16.9, -25.2] },                    // the foot of her stair
 };
 
@@ -458,11 +469,121 @@ export const Student = {
       + 'You owe me ' + say(all) + (interest ? ', and ' + say(interest) + ' of that is interest.' : '. The interest is paid until the term turns.') + '\n\nYou are carrying ' + Money.long(purse, Money.CEALD).toLowerCase() + '.', opts);
   },
 
+  /* ---------------- the Mews ----------------
+     `st.beds` is what he has paid for, by the term. */
+  /** Which of `LODGINGS` he has this term, or undefined. */
+  get lodging() { const st = this.f.student; return st && st.beds ? st.beds[this.term] : undefined; },
+  /** Which bed in there that comes to: the Arcanum sleeps in the west wing. */
+  get bedKind() { const kind = this.lodging; return kind === 'bunk' && this.f.student.rank ? 'west' : kind; },
+
+  /** At the steward's desk. */
+  askForBed() {
+    const f = this.f, st = f.student, who = 'THE STEWARD', next = st && st.paid > this.term, now = this.enrolled;
+    if (!now && !next) {
+      this.ui.dialog(who, 'The beds are for students, and you are not on my list for this term.\n\n' + (this.billed ? 'You have a tuition to pay. See the bursar, in the basement of Hollows, and then come back to me.' : 'The masters are sitting at Hollows. See them, pay the bursar, and then come back to me.'));
+      return;
+    }
+    const has = this.lodging, mine = has && LODGINGS[has], arcane = st.rank > 0;
+    const offer = (term, from) => Object.entries(LODGINGS).filter(([, b]) => b.price > from).map(([kind, b]) => ({
+      label: `${kind === 'bunk' && arcane ? 'A BED' : b.name}  ·  ${short(b.price - from)}  ·  ${b.gives}`, run: () => {
+        if (!Money.pay(f.purse, Money.CEALD, b.price - from)) { this.tooPoor(); return; }
+        (st.beds || (st.beds = {}))[term] = kind;
+        for (const t in st.beds) if (+t < this.term) delete st.beds[t];
+        this.audio.sfx('talent');
+        this.save(false, true);
+        this.ui.dialog(who, (kind === 'bunk' && arcane ? b.arcane : b.where) + '\n\nHere is your meal chit. Show it at the door of the Mess, across the lawn, up to three times a day. The baths are through the north door, down here.');
+      } }));
+    const later = next && !(st.beds && st.beds[this.term + 1]) ? [{ label: 'PAY FOR NEXT TERM', run: () => this.ui.choice(who, 'You are paid up for next term, so I can put your name down now. Which will it be?', [...offer(this.term + 1, 0), LATER]) }] : [];
+    if (!now) { this.ui.choice(who, 'Your tuition is paid for next term, and I can put you down for that. I have nothing for you until then.', [...later, LATER]); return; }
+    if (mine) {
+      const better = offer(this.term, mine.price);
+      this.ui.choice(who, 'You have ' + (has === 'bunk' && arcane ? 'a bed' : mine.name.toLowerCase()) + ' until the end of ' + termName(this.term) + '. ' + (has === 'bunk' && arcane ? mine.arcane : mine.where) + (better.length ? '\n\nIf you want something better, you only pay the difference.' : ''), [...better, ...later, LATER]);
+      return;
+    }
+    this.ui.choice(who, 'You want a bed. I let them by the term, and this one ends with ' + termName(this.term) + '. Your meals at the Mess are in the price.\n\nA bunk is one talent. Half a room is two. A room of your own is three, and it is quiet enough to read in.\n\nYou are carrying ' + Money.carrying(f.purse, Money.CEALD).toLowerCase() + '.', [...offer(this.term, 0), ...later, LATER]);
+  },
+
+  /** A night, wherever in there he spends it. */
+  sleepTill(title, line) {
+    const f = this.f, u = this.indoors && this.delveRoom.userData;
+    this.sky.wakeAt(0.3);
+    if (u && u.house && u.house.changeShift) u.house.changeShift(this);
+    f.hearts = f.maxHearts; f.alar = this.alarCap;
+    this.audio.sfx('save');
+    this.ui.flash('#000000', 0.9);
+    this.ui.bigTitle(title, line);
+    this.save(false, true);
+  },
+  goToBed() {
+    const kind = this.bedKind, u = this.delveRoom.userData;
+    this.ui.choice('YOUR BED', { bunk: 'It is a long way up, and narrow. The sheets are clean.', west: 'The bed is all right. The boy in the next one has turned his back to you.', shared: 'The other half of the room is asleep, or is being polite about it.', own: 'You shut the door. Nobody else is in the room.' }[kind], [
+      { label: 'SLEEP UNTIL MORNING', run: () => { this.sleepTill('MORNING', 'RESTED, AND IT COST YOU NOTHING'); u.house.rise(this, kind); } }, { label: 'NOT YET', run: () => {} }]);
+  },
+  /** Something that is only for whoever has a bed in there. */
+  lodgersOnly() { this.audio.sfx('error'); this.ui.toast('YOU NEED A BED HERE FIRST  ·  ASK THE STEWARD BY THE DOOR'); },
+  bathe() {
+    const st = this.f.student, day = this.sky.day + 1;
+    if (!this.lodging) { this.lodgersOnly(); return; }
+    if (st.bathed === day) { this.audio.sfx('error'); this.ui.toast('ONE BATH A DAY  ·  THERE IS A LINE'); return; }
+    if (!this.spendHours(0.5)) return;
+    st.bathed = day; this.f.alar = this.alarCap;
+    this.audio.sfx('splash', { vol: 0.5 });
+    this.ui.bigTitle('CLEAN', 'AND YOUR ALAR IS WHOLE AGAIN');
+    this.save(false, true);
+  },
+  /** At his own desk: he picks a master, and one wrong answer goes from what
+      that master asks. The same thing that a book of Devi's does. */
+  readAtDesk() {
+    const st = this.f.student, day = this.sky.day + 1, left = Object.keys(COURSES).filter(by => !(st.read || {})[by]);
+    if (st.studied === day) { this.audio.sfx('error'); this.ui.toast('YOU HAVE READ ENOUGH FOR ONE DAY'); return; }
+    if (!left.length) { this.ui.dialog('YOUR DESK', 'You have been through everything that the masters set out. There is nothing more to get out of it by reading.'); return; }
+    this.ui.choice('YOUR DESK', 'The masters\' books are set out in Tomes, and you have brought some of them back in your head. Which will you go over?\n\nAt admissions, you will know one wrong answer of that master\'s when you hear it.', [
+      ...left.slice(0, 5).map(by => ({ label: COURSES[by].name, run: () => {
+        if (!this.spendHours(READING_HOURS)) return;
+        (st.read || (st.read = {}))[by] = 1; st.studied = day;
+        this.audio.sfx('discover');
+        this.ui.toast(COURSES[by].name + '  ·  YOU KNOW ONE WRONG ANSWER WHEN YOU HEAR IT');
+        this.save(false, true);
+      } })), LATER]);
+  },
+  /** Whoever has the other half of the room goes to everything. Once a term. */
+  copyNotes() {
+    const st = this.f.student, l = LECTURES.find(l => !st.heard[l.id] && l.by !== 'dal') || LECTURES.find(l => !st.heard[l.id]);
+    if (st.copied === this.term) { this.ui.dialog('HIS NOTES', 'He has written NEXT TERM on the cover, and he has underlined it.'); return; }
+    if (!l) { this.ui.dialog('HIS NOTES', 'You have heard everything that is in here. Your own notes are better.'); return; }
+    this.ui.choice('HIS NOTES', 'He goes to everything, and he writes it all down. He says that you may copy one lecture a term, if you give him his pen back.\n\nThis one is ' + COURSES[l.by].who.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + '\'s.', [
+      { label: 'COPY IT  ·  1 HOUR', run: () => {
+        if (!this.spendHours(1)) return;
+        st.heard[l.id] = 1; st.copied = this.term;
+        this.save(false, true);
+        this.ui.dialog(COURSES[l.by].name, l.says + '\n\nIt counts as a lecture heard.');
+      } }, LATER]);
+  },
+
+  /** The door of the Mess, across the lawn. True if he is at it. */
+  messInteraction() {
+    const at = this.mode !== 'delve' && this.doorAt('mess'), p = this.p;
+    if (!at || Math.hypot(at[0] - p.x, at[1] - p.z) > 2.4) return false;
+    const st = this.f.student, day = this.sky.day + 1, h = this.sky.hour, had = st && st.ate && st.ate.day === day ? st.ate.n : 0;
+    if (h < 6 || h >= 21) { this.ui.setPrompt('THE MESS  ·  SHUT UNTIL SIX', 'KeyE'); return true; }
+    this.ui.setPrompt(this.lodging && had < MEALS ? `EAT AT THE MESS  ·  ${MEALS - had} LEFT TODAY` : 'THE MESS', 'KeyE');
+    if (!this.input.hit('KeyE', 'Pad_a')) return true;
+    if (!this.lodging) { this.audio.sfx('text'); this.ui.dialog('THE MESS', 'There is a man at the door who looks at chits. You do not have one.\n\nWhoever has a bed in the Mews has their meals here as well. The steward is inside the Mews, by the door.'); return true; }
+    if (had >= MEALS) { this.audio.sfx('error'); this.ui.toast('THAT IS THREE MEALS  ·  COME BACK TOMORROW'); return true; }
+    if (!this.spendHours(0.5)) return true;
+    st.ate = { day, n: had + 1 };
+    this.f.hearts = Math.min(this.f.maxHearts, this.f.hearts + 1);
+    this.audio.sfx('talent');
+    this.ui.toast(['BROWN BREAD AND BACON', 'BEANS, AND MORE BEANS', 'SOUP, ON A TIN TRAY'][had] + '  ·  ONE HEART BETTER');
+    this.save(false, true);
+    return true;
+  },
+
   /** For the menu: how he stands with the University. */
   studentLine() {
     const st = this.f.student;
     if (!st) return 'Not a student. The masters sit at Hollows, on the University grounds';
     const debt = st.debt ? `. You owe Devi ${short(owedOn(st.debt, this.term).all)}` : '';
-    return (this.enrolled ? `Paid until the end of ${termName(st.paid)}` : this.billed ? `Tuition is ${st.owes < 0 ? 'less ' : ''}${short(Math.abs(st.owes))}, and not paid` : 'Not paid for this term. The masters are sitting at Hollows') + debt;
+    return (this.enrolled ? `Paid until the end of ${termName(st.paid)}` : this.billed ? `Tuition is ${st.owes < 0 ? 'less ' : ''}${short(Math.abs(st.owes))}, and not paid` : 'Not paid for this term. The masters are sitting at Hollows') + (this.lodging ? `. ${{ bunk: st.rank ? 'A bed in the west wing' : 'A bunk in the east wing', shared: 'Half a room', own: 'A room of your own' }[this.lodging]} at the Mews` : '') + debt;
   },
 };

@@ -2775,7 +2775,7 @@ export class Game {
       }
     }
 
-    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction()) this.folkInteraction();
+    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.messInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he

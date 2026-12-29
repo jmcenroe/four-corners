@@ -242,6 +242,7 @@ export function collegePlan(K) {
     const a = k * PI / 4, r = 7.2 + wing / 2;
     house(WX + Math.sin(a) * r, WZ + Math.cos(a) * r, a, 7.6, wing, S.hall, { floors: k & 1 ? 3 : 4, storey: 2.7, doorX: 0, back: 'none', gable: true, stack: k & 1 ? undefined : false, wall: GREYS[(k * 3) % 4] });
   }
+  opens(WX, WZ + 7.2 + wing + 0.3, 0, 'mews', 'MEWS');
   stand(WX, WZ, 0, () => {
     m.turned(0, 0, 0, [[9.4, -3], [9.4, 0], [9.2, 0.6], [9.2, 14.2], [9.7, 14.5], [9.7, 15]], 16, L.ASHLAR, 0xa09e97, { sh: [0.7, 0.75, 0.9, 1, 0.9, 1] });
     m.turned(0, 14.9, 0, [[10.3, -0.2], [5.4, 3.6], [0.1, 7.2]], 16, L.SLATE, 0x565c64, { sh: [0.7, 1, 1.05] });
@@ -475,6 +476,14 @@ export function collegePlan(K) {
   });
 
   haunts.push([-9, 31], [-19, 36], [-4, 42], [-17, 43], [2, 33], [-31, 15.4], [-32, -20], [-4, -36.5], [8, -78], [-6, -79], [40, -48], [58, -46.4], [19.2, 4], [-19.4, 6], [2, 56]);
+
+  /* ---- by the door of Mews: two stone seats, and a tree in a corner between
+     two wings, where somebody can sit and eat grapes. Last of all, so that
+     nothing else on the grounds is dealt out differently for it. ---- */
+  const seat = (x, z, yaw) => { stand(x, z, yaw, () => m.as('trim', () => { m.box(0, 0.43, 0, 1.7, 0.12, 0.46, L.ASHLAR, 0xb4b1a6); for (const q of [-1, 1]) m.box(q * 0.62, 0.15, 0, 0.24, 0.5, 0.38, L.ASHLAR, 0x9a978e, { skip: 'u' }); })); block(x, z, 0.85, 0.23, yaw, at(x, z), at(x, z) + 0.5); lot(x, z, 1, 0.5, yaw); };
+  const [GX, GZ] = [WX + Math.sin(PI / 8) * 20.5, WZ + Math.cos(PI / 8) * 20.5];
+  seat(WX - 2.6, WZ + 20.6, 0); lime(GX, GZ, 5.8); seat(GX + 1.4, GZ + 1.6, PI / 8);
+  stand(GX, GZ, 0, () => m.as('trim', () => { for (let i = 0; i < 11; i++) { const a = PI * 0.62 + PI / 8 + i * 0.41; m.box(Math.sin(a) * 2.3, 0.10, Math.cos(a) * 2.3, 0.72, 0.34, 0.24, L.RUBBLE, [0x8f8b82, 0xa09c90, 0x84817a][i % 3], { yaw: a, skip: 'd' }); } }));
 
   /* ---- underfoot: flags in the streets, cobbles in the square, a cart's width of
      them up to the bridge, and grass for the rest ---- */
