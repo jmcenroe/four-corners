@@ -126,6 +126,20 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   price rises 20% a step to a cap of double, and `tickDayClock` burns
   it off at dusk along with market day. Line ids are shared across
   counters on purpose — arrows are arrows.
+- **He can haggle once, and it can go wrong** (`haggle.js`). Everybody has a `mark`, the most they
+  take off, and a `temper` he is told of in a line that is true but not exact. At the mark or under
+  he gets what he asked for and no more, one step over they name a smaller figure, further over the
+  price stands. A counter's mark is dealt from the file, the day and the counter, and kept in
+  `f.haggled` until dusk; people on the road carry theirs (`rec.deal`). A counter-offer is on file
+  before he answers it, so closing the page is no use. The smith has always said he does not haggle.
+  Loads move by half as much (`onLoads`), and nobody pays more for what is made where they are:
+  either would let him buy and sell back at a gain on market day. `checks/haggle.test.mjs` holds it.
+- **A ride is the same cart it was** (`rides.js`). `stopAt` on a party is how far along its way it
+  pulls up, and `pullUp` in `folk.js` is all the traffic knows of it. `this.aboard.tr` is a ride,
+  `.q` a lift: ask which. He is seated in `runRide`, after the traffic has moved, or he sits a frame
+  behind the bench. His cloak is carried along with him whole, with the bench for a floor.
+  A stop is the nearest the road goes to a town, never on the bridge or in the turn at an end.
+  The fares, and that he can sleep on a coach and not on a cart, are Claude's choices.
 - **A load is worth more the further it has come.** `going` in `trade.js` makes a
   price out of the distance between two towns, so there is no table of prices and
   moving a town moves them. Each town makes one thing (`GOODS`), sold and bought at

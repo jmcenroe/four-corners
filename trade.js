@@ -15,6 +15,7 @@
    ============================================================ */
 
 import { TOWNS, POI, docksDist } from './world.js';
+import { onLoads } from './haggle.js';
 import * as Money from './money.js';
 
 /* `base` is what a load costs where it is made, in drabs. */
@@ -135,8 +136,10 @@ export const Trade = {
     const f = this.f, coin = this.coinage, day = this.sky.day, seed = f.seed, name = town.name;
     const goods = f.goods || (f.goods = {}), heat = f.priceHeat || (f.priceHeat = {});
     const key = (id, way) => name + ':' + way + '-' + id, n = (id, way) => heat[key(id, way)] || 0;
-    const cost = (id, i) => inCoin(askFor(id, name, seed, day, i, f.marketDay ? 0.78 : 1), coin, true);
-    const gain = (id, i) => inCoin(giveFor(id, name, seed, day, i), coin);
+    const deal = this.dealWith('provisioner'), off = onLoads(deal ? deal.off : 0);
+    const cost = (id, i) => inCoin(askFor(id, name, seed, day, i, (f.marketDay ? 0.78 : 1) * (1 - off)), coin, true);
+    // nobody is talked into paying more for what is made here
+    const gain = (id, i) => inCoin(giveFor(id, name, seed, day, i) * (GOODS[id].from === name ? 1 : 1 + off), coin);
     const sum = (one, id, way, many) => { let s = 0; for (let i = 0; i < many; i++) s += one(id, n(id, way) + i); return s; };
     const done = what => { this.audio.sfx('talent'); this.ui.toast(what); this.save(); this.tradeGoods(rec, true); };
     const short = v => Money.short(v, coin);
@@ -178,10 +181,11 @@ export const Trade = {
         done('YOUR PACK HOLDS ' + next.holds);
       } });
     }
+    if (this.canHaggle(deal)) opts.push({ label: 'HAGGLE', run: () => this.haggle({ who: 'A PROVISIONER', deal, back: () => this.tradeGoods(rec, true) }) });
     opts.push({ label: again ? 'THAT IS ALL' : 'NOTHING TODAY', run: () => {} });
     const here = made ? `We make ${GOODS[made].name.toLowerCase()} here. ${among(GOODS[made].wants.map(said)).replace(/^t/, 'T')} pay best. ` : '';
     this.ui.choice('A PROVISIONER',
-      (again ? '' : here + 'The further a load has come, the more it fetches, and each one after the first moves the price.\n\n')
+      (off ? `You have ${Math.round(off * 1000) / 10} in the hundred the better of it on loads, as agreed.\n\n` : '') + (again ? '' : here + 'The further a load has come, the more it fetches, and each one after the first moves the price.\n\n')
       + `Your pack has ${loadsIn(goods)} of ${this.packHolds} loads in it. You are carrying ${Money.carrying(f.purse, coin)}.`, opts);
     if (again) this.ui.dlg.i = this.ui.dlg.full.length;       // he has read it once
   },

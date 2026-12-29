@@ -56,6 +56,8 @@ import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
 import { Under } from './under.js';
 import { hiddenShelves } from './severen.js';
 import { Lifts } from './lifts.js';
+import { Rides } from './rides.js';
+import { Haggle } from './haggle.js';
 import { Gates } from './gates.js';
 import { nameOf } from './warren.js';
 import { Folk } from './folk.js';
@@ -1492,6 +1494,7 @@ export class Game {
     this.updatePlayer(sdt);
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
+    this.runRide(sdt);
     this.updateTownsfolk(sdt);
     this.tickDayClock();
     this.updateTownEvents(sdt);
@@ -1955,7 +1958,7 @@ export class Game {
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.wetT = Math.max(0, p.wetT - dt);
-    if (this.aboard) { this.finishPlayerFrame(dt, p.y, false); return; }       // the lift has him
+    if (this.aboard) { if (!this.aboard.tr) this.finishPlayerFrame(dt, p.y, false); return; }       // the lift has him, or a cart that has yet to move
 
     const gy = this.standAt(p.x, p.z, p.y);
     const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : this.slopeUnder(p.x, p.z, p.y);
@@ -2737,7 +2740,7 @@ export class Game {
       }
     }
 
-    if (!this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.studentInteraction()) this.folkInteraction();
+    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.studentInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -3200,6 +3203,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Gates, Sympathy);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Haggle, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

@@ -13,6 +13,7 @@ import { CLOAKS } from './actors.js';
 import { WEAPONS } from './fight.js';
 import { COATS } from './trade.js';
 import { SHOPS, BOOKS } from './words.js';
+import { less, more } from './haggle.js';
 import * as Money from './money.js';
 
 export const Shops = {
@@ -79,8 +80,9 @@ export const Shops = {
     /* `id` is what the day's heat is counted against, so it has to be
        stable across towns and shops — buying arrows from a smith and
        then from a provisioner is still buying arrows twice. */
-    const p = (id, n) => Math.max(1,
-      Math.round(n * mul * vint * market * this.heatMul(id)));
+    const deal = this.dealWith(trade), off = deal ? deal.off : 0;       // what he has talked them down by
+    const p = (id, n) => less(Math.max(1,
+      Math.round(n * mul * vint * market * this.heatMul(id))), off);
     const f = this.f;
     switch (trade) {
       case 'smith': {
@@ -153,7 +155,7 @@ export const Shops = {
       case 'pawnbroker': {
         /* The one counter that pays you. Always less than the cheapest
            anybody sells it for, and less again for each one that day. */
-        const give = (id, label, has, n, take) => ({ id: 'pawn-' + id, label, cost: Math.max(1, Math.round(n * vint / this.heatMul('pawn-' + id))), pays: true, has, run: take });
+        const give = (id, label, has, n, take) => ({ id: 'pawn-' + id, label, cost: more(Math.max(1, Math.round(n * vint / this.heatMul('pawn-' + id))), off), pays: true, has, run: take });
         return [
           give('arrow', 'ARROWS  ×20', f.arrows >= 20, 9, () => { f.arrows -= 20; }),
           give('bomb', 'BOMBS  ×5', f.bombs >= 5, 16, () => { f.bombs -= 5; }),
@@ -185,6 +187,9 @@ export const Shops = {
     this.ui.dialog(...BOOKS[n % BOOKS.length]);
   },
 
+  /** What was settled, for the top of a counter's list. */
+  agreed: (deal, pays) => deal && deal.off ? `\n\nYou have ${Math.round(deal.off * 100)} in the hundred ${pays ? 'more' : 'off'}, as agreed.` : '',
+
   /* One counter, one list, one purse. The changer is its own thing and
      goes through changeMoney instead. */
   shopWith(rec) {
@@ -209,12 +214,14 @@ export const Shops = {
       },
     }));
     if (trade === 'provisioner' && this.townHere()) opts.unshift({ label: 'BUY AND SELL BY THE LOAD', run: () => this.tradeGoods(rec) });
+    const deal = this.dealWith(trade), pays = trade === 'pawnbroker';
+    if (stock.length && this.canHaggle(deal)) opts.push({ label: 'HAGGLE', run: () => this.haggle({ who: SHOPS[trade].who, deal, more: pays, back: () => this.shopWith(rec) }) });
     opts.push({ label: 'NOTHING TODAY', run: () => {} });
     if (!stock.length) { this.ui.speech(rec, this.folkName(rec), SHOPS[trade].broke, this.folkNote(rec)); return; }
     // if you have already been through this counter today, it says so
     const picked = stock.some(it => this.priceHeat(it.id) > 0);
     this.ui.choice(SHOPS[trade].who,
-      SHOPS[trade].greet + (picked ? '\n\n' + SHOPS[trade].again : '')
+      SHOPS[trade].greet + this.agreed(deal, pays) + (picked ? '\n\n' + SHOPS[trade].again : '')
       + '\n\nYou are carrying ' + Money.carrying(this.f.purse, coinage) + '.', opts);
   },
 
@@ -222,11 +229,11 @@ export const Shops = {
      A tinker sells what a traveller runs out of. Prices are in the
      local coin and move with the town: a city tinker has competition,
      a village tinker has you. */
-  tinkerStock() {
+  tinkerStock(off = 0) {
     const town = this.nearestTown();
     const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
-    const p = (id, n) => Math.max(1, Math.round(n * mul * (this.f.marketDay ? 0.78 : 1)
-      * (this.coinage === Money.VINT ? 0.75 : 1) * this.heatMul(id)));
+    const p = (id, n) => less(Math.max(1, Math.round(n * mul * (this.f.marketDay ? 0.78 : 1)
+      * (this.coinage === Money.VINT ? 0.75 : 1) * this.heatMul(id))), off);
     return [
       { id: 'arrow', label: 'ARROWS  ×10', cost: p('arrow', 14),
         run: () => { this.f.arrows += 10; } },
@@ -245,7 +252,7 @@ export const Shops = {
 
   tradeWith(rec) {
     const coinage = this.coinage;
-    const stock = this.tinkerStock();
+    const deal = this.dealOf(rec), stock = this.tinkerStock(deal.off);
     const opts = stock.map(it => ({
       label: it.label + '  ·  ' + Money.short(it.cost, coinage),
       run: () => {
@@ -262,10 +269,11 @@ export const Shops = {
         this.save();
       },
     }));
+    if (this.canHaggle(deal)) opts.push({ label: 'HAGGLE', run: () => this.haggle({ who: 'A TINKER', deal, back: () => this.tradeWith(rec) }) });
     opts.push({ label: 'NOTHING TODAY', run: () => {} });
     const picked = stock.some(it => this.priceHeat(it.id) > 0);
     this.ui.choice('A TINKER',
-      'Everything a man wants on a road, and nothing he needs at home.'
+      'Everything a man wants on a road, and nothing he needs at home.' + this.agreed(deal)
       + (picked ? '\n\nWhat I have left of that, I am keeping for somebody else.' : '')
       + '\n\nYou are carrying ' + Money.carrying(this.f.purse, coinage) + '.', opts);
   },
@@ -397,7 +405,7 @@ export const Shops = {
      just do not get the bed, the morning, or the mending. */
   restAtInn(host) {
     const coinage = this.coinage;
-    const price = this.roomPrice(coinage);
+    const deal = this.dealAt((this.indoors ? this.indoors.name : host) + ':bed'), asked = this.roomPrice(coinage), price = less(asked, deal.off);
     if (this.localPurse < price) {
       this.ui.dialog(host,
         'A room is ' + Money.long(price, coinage) + ', and you have '
@@ -423,6 +431,7 @@ export const Shops = {
             this.save();
           },
         },
+        ...(this.canHaggle(deal, asked) ? [{ label: 'HAGGLE', run: () => this.haggle({ who: host, deal, price: asked, coin: coinage, back: () => this.restAtInn(host) }) }] : []),
         { label: 'SLEEP ROUGH  ·  SAVE ONLY', run: () => { this.save(); } },
       ]);
   },

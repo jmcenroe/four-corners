@@ -1305,8 +1305,11 @@ export function makeCart(kind = 0) {
     sack.scale.set(1, 0.8, 1.1);
   }
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.46, 10), toon(0x6b4f2e, 'wood'));
-  barrel.position.set(0.2, 1.16, 0.5);
+  barrel.position.set(0.32, 1.16, -0.66);          // clear of whoever is on the plank
   body.add(barrel);
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.34), toon(wood, 'wood'));
+  plank.position.set(0, 1.17, 0.70);
+  body.add(plank);
 
   const wheels = [];
   for (const s of [-1, 1]) {
@@ -1804,6 +1807,17 @@ export function posePlayer(rig, s) {
     u.armL.rotation.set(-0.7, 0, -0.75); u.armR.rotation.set(-0.4, 0, 0.85);
     u.elbowL.rotation.x = -0.9; u.elbowR.rotation.x = -0.7;
     over = 0.07;
+  } else if (s.state === 'seat') {
+    // up beside whoever is driving: feet on the board, hands on his knees
+    walk(u, { ...s, speed: 0, phase: 0 }, dt);
+    const sway = Math.sin(t * 2.3) * 0.03;
+    u.body.position.set(0, 0, 0);
+    u.hips.rotation.set(-0.06, 0, sway * 0.6);
+    u.chest.rotation.x += 0.16; u.chest.rotation.z = -sway;
+    for (const [leg, knee, foot, arm, elbow, m] of [[u.legL, u.kneeL, u.footL, u.armL, u.elbowL, -1], [u.legR, u.kneeR, u.footR, u.armR, u.elbowR, 1]]) {
+      leg.rotation.set(-1.36, 0, m * 0.07); knee.rotation.set(1.28, 0, 0); foot.rotation.set(0.10, 0, 0);
+      arm.rotation.set(-0.62 + sway * m, 0, m * 0.12); elbow.rotation.set(-0.62, 0, 0);
+    }
   } else {
     walk(u, s, dt);
     const ready = s.drawn && s.hasSword && s.weapon === 'sword';
@@ -1828,6 +1842,8 @@ export function posePlayer(rig, s) {
   u.sword.visible = s.hasSword && s.drawn && s.weapon === 'sword';
   u.bow.visible = s.weapon === 'bow' && (s.drawn || s.state === 'bow');
   u.sheath.visible = s.hasSword && !u.sword.visible;
+  // sitting, it lies forward along his thigh and not down through the seat
+  if (s.state === 'seat') { u.sheath.position.set(0.235, 0.05, 0.02); u.sheath.rotation.set(-1.42, 0, 0.04); } else { u.sheath.position.set(0.155, -0.02, -0.03); u.sheath.rotation.set(0.42, 0, 0.10); }
 }
 
 export function poseEnemy(rig, s) {
