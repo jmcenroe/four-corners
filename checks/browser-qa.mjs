@@ -97,17 +97,26 @@ const inPage = seed => {
   let due = [], now = 0;
   window.requestAnimationFrame = f => due.push(f);
   window.__step = (frames, draw) => {
-    const g = window.__g, info = g.renderer.info, own = Object.hasOwn(g, 'draw') ? g.draw : null;
+    const g = window.__g, r = g.renderer, info = r.info, own = Object.hasOwn(g, 'draw') ? g.draw : null, render = r.render;
     g.governQuality = () => {};
     now = now || performance.now();
     info.autoReset = false;
     for (let i = 0; i < frames; i++) {
-      if (i < frames - 1 || !draw) g.draw = () => {}; else if (own) g.draw = own; else delete g.draw;
+      /* A frame nobody looks at asks the card for nothing. While rain comes or
+         goes the sky's reflections are painted again every few frames, whether
+         or not the world is drawn. Played faster than a machine without a card
+         can paint, they queued until the memory was gone. */
+      if (i < frames - 1 || !draw) { g.draw = () => {}; r.render = () => {}; }
+      else { r.render = render; if (own) g.draw = own; else delete g.draw; }
       info.reset();
       now += 1000 / 60;
       for (const f of due.splice(0)) f(now);
     }
     if (own) g.draw = own; else delete g.draw;
+    r.render = render;
+    // and nothing more is asked until it has done what it was
+    const gl = r.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     if (!draw) return null;
     // still the same task, so the picture is still there to be read
     const c = document.createElement('canvas'); c.width = 32; c.height = 18;
@@ -419,9 +428,7 @@ async function worker() {
     console.log(`${s.done ? 'played ' : 'stopped'} ${name} in ${s.took.toFixed(0)} s: ${s.laps.join(', ')}`);
   }
 }
-/* One at a time on GitHub's two processors. Two browsers drawing in software
-   there got in each other's way until a frame took minutes, and each took half
-   a gigabyte more every minute, till the machine was lost. */
+// One at a time on GitHub's two processors: drawing in software fills both.
 const atOnce = Number(arg('at-once')) || Math.max(1, Math.floor(availableParallelism() / 4));
 await Promise.all(Array.from({ length: atOnce }, worker));
 

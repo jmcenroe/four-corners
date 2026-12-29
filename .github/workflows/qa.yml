@@ -36,8 +36,8 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: checks
       # The check runs inside a fence, and is stopped if it goes over. Without one
-      # the browsers twice squeezed the runner itself until it never answered
-      # again, and its log and report were lost with it.
+      # a browser that ran out of memory took the runner with it, twice, and the
+      # log and the report were lost.
       # A pull request goes to the places it changed: what is checked out is a
       # trial merge, and its first parent is the branch it is going into. Master
       # goes everywhere.
