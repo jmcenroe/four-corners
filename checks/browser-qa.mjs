@@ -99,7 +99,7 @@ const inPage = seed => {
   window.__step = (frames, draw) => {
     const g = window.__g, r = g.renderer, info = r.info, own = Object.hasOwn(g, 'draw') ? g.draw : null, render = r.render;
     g.governQuality = () => {};
-    now = now || performance.now();
+    now = now || performance.now(); window.__diag = window.__diag || []; const t0 = performance.now(); let worst = 0;
     info.autoReset = false;
     for (let i = 0; i < frames; i++) {
       /* A frame nobody looks at asks the card for nothing. While rain comes or
@@ -110,13 +110,13 @@ const inPage = seed => {
       else { r.render = render; if (own) g.draw = own; else delete g.draw; }
       info.reset();
       now += 1000 / 60;
-      for (const f of due.splice(0)) f(now);
+      const tf = performance.now(); for (const f of due.splice(0)) f(now); worst = Math.max(worst, performance.now() - tf);
     }
     if (own) g.draw = own; else delete g.draw;
     r.render = render;
     // and nothing more is asked until it has done what it was
     const gl = r.getContext();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    const t1 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); window.__diag.push(`${frames}${draw ? 'd' : ''} frames ${(t1 - t0) | 0} worst ${worst | 0} wait ${(performance.now() - t1) | 0}`);
     if (!draw) return null;
     // still the same task, so the picture is still there to be read
     const c = document.createElement('canvas'); c.width = 32; c.height = 18;
@@ -229,7 +229,7 @@ class Sitting {
   async walks(start, stop, how) {
     this.doing = how;
     const was = await this.ask(() => [window.__g.p.x, window.__g.p.z]);
-    await start(); await this.step(50); await stop(); await this.step(20);
+    const T=[Date.now()];await start();T.push(Date.now()); await this.step(50);T.push(Date.now()); await stop();T.push(Date.now()); await this.step(20);T.push(Date.now());console.log('DIAG',how,T.slice(1).map((t,i)=>t-T[i]).join(' '), await this.ask(() => window.__diag.splice(0).join(' | ')));
     const is = await this.ask(() => [window.__g.p.x, window.__g.p.z]), far = Math.hypot(is[0] - was[0], is[1] - was[1]);
     if (!(far > 1)) this.find('blocker', `He does not walk: ${how}`, { expected: 'more than a metre in a second', actual: `${far.toFixed(2)} m` });
   }
@@ -408,6 +408,8 @@ const plan = [
   ]),
 ].filter(([name]) => name.includes(ONLY));
 const queue = plan.slice();
+import { execSync } from 'node:child_process';
+setInterval(() => { try { console.log('DIAG mem', execSync("ps -eo rss,args | grep -i 'headless' | grep -v grep | awk '{t=\"main\";for(i=2;i<=NF;i++)if($i~/^--type/)t=$i;m[t]+=$1}END{for(k in m)printf \"%s %d  \",k,m[k]/1024}'").toString()); } catch {} }, 5000).unref();
 
 async function worker() {
   while (queue.length) {
