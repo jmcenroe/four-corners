@@ -32,8 +32,8 @@ jobs:
       - run: npm --prefix checks ci
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: checks
-      # Drawing in software takes every processor there is, and on the first try
-      # the runner was starved until it was lost, report and log with it: hence `nice`.
+      # Drawing in software takes every processor there is. Without `nice` the
+      # first run never answered again, and its log and report were lost with it.
       - run: nproc && free -m
       # A pull request goes to the places it changed: what is checked out is a
       # trial merge, and its first parent is the branch it is going into.

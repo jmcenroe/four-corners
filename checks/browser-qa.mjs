@@ -327,8 +327,9 @@ class Sitting {
 }
 
 /* ---------------- the sittings ---------------- */
-async function desk(s, browser, { places, reloads }) {
+async function desk(s, browser, { places, reloads, tier }) {
   await s.open(browser, { viewport: { width: 1280, height: 720 } });
+  await s.page.addInitScript(t => localStorage.setItem('fourcorners.open.tier', t), String(tier));
   await s.boot(); await s.begin();
   await s.choosePath(); await s.step(30);
   await s.standing('at the start of a new file'); await s.look('the start');
@@ -387,7 +388,7 @@ const [repo, built] = await Promise.all([serve(ROOT, asPlayed), serve(join(ROOT,
 const plan = [
   // the land is made afresh by a reload, the slowest thing here: once for each seed
   ...SEEDS.flatMap((seed, i) => [
-    [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, { places: i ? [] : places, reloads: i % 2 === 0 })],
+    [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, { places: i ? [] : places, reloads: i % 2 === 0, tier: i ? 2 : 4 })],
     [`phone 414x896 and 896x414, seed ${seed}`, seed, repo.url, (s, b) => phone(s, b, { reloads: i % 2 === 1 })],
   ]),
   ['standalone build, desktop', 0, built.url, alone],
@@ -402,7 +403,8 @@ async function worker() {
     console.log(`playing ${name}`);
     try {
       if (left < 60e3) throw new Error('no time was left for this one');
-      browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+      // no --use-angle=swiftshader: that has the page itself drawn in software GL too, blurs and all, several times over
+      browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--webgl-antialiasing-mode=none'] });
       await Promise.race([play(s, browser), new Promise((_, no) => { bell = setTimeout(() => no(new Error(`not done after ${(left / 60e3).toFixed(1)} minutes`)), left); })]);
       s.done = true;
     } catch (e) {
@@ -453,6 +455,7 @@ Places gone to: ${went.join(', ') || 'only the start'}.
 <details><summary>Not tested</summary>
 
 - Speed. This machine draws in software, so its frame rate says nothing.
+- The top graphics setting on more than the first seed's desktop. The others are at the middle one, and phones at theirs.
 - How it looks, beyond the picture not being blank.
 - Safari, Firefox and a real phone or graphics card.
 - Saving and reloading at both a desk and a phone on every seed: each seed has it on one of them.
