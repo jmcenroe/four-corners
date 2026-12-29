@@ -421,12 +421,12 @@ export function strike(u, s, which, t, grip) {
 const inChest = (arm, elbow, hand, v) => v.applyQuaternion(hand.quaternion).applyQuaternion(elbow.quaternion).applyQuaternion(arm.quaternion);
 
 /* The other hand on the shaft of a spear, a forearm ahead of the first. */
-function onShaft(u) {
+function onShaft(u, far = 0.40) {
   const f = frame(u), k = (f.upper + f.fore) / HERO.arm;
   _pole.set(-0.6, -0.8, 0);
   u.handL.rotation.set(0, 0, 0);
   if (u.palm) _at.add(inChest(u.armR, u.elbowR, u.handR, _p.copy(u.palm)));     // where the shaft runs
-  _at.addScaledVector(_dir.normalize(), 0.40 * k);
+  _at.addScaledVector(_dir.normalize(), far * k);
   reachHand(u.armL, u.elbowL, u.handL, _at, _pole);
   if (!u.palm) return;
   // the arm is solved to the wrist; bring it back until the palm is there instead
@@ -443,6 +443,25 @@ export function level(u, s, grip) {
   reachHand(u.armR, u.elbowR, u.handR, _at, _pole);
   aimBlade(u.armR, u.elbowR, u.handR, _dir, _edge.set(1, 0, 0), grip.along, grip.edge);
   onShaft(u);
+}
+
+/** A crossbow. `up` is 0 with it hung across him and 1 with it at his cheek;
+    `k` is how far through a shot he is: the nose goes down while the other hand
+    brings the string back, then up, and it kicks when it goes. */
+export function shoulder(u, s, up, k, grip) {
+  const span = k > 0 ? smooth(k / 0.10) * (1 - smooth((k - 0.28) / 0.14)) : 0, kick = k > 0.62 ? Math.exp(-(k - 0.62) * 14) : 0;
+  const aim = up * (1 - span), sway = Math.sin(s.t * 1.7) * 0.006 * aim, turn = 0.42 * aim + 0.10;
+  const f = frame(u), K = (f.upper + f.fore) / HERO.arm, c = Math.cos(turn), n = Math.sin(turn);
+  u.chest.rotation.set(u.chest.rotation.x + span * 0.22 - kick * 0.10, turn, 0);
+  u.neck.rotation.set(u.neck.rotation.x + aim * 0.10 + span * 0.16, -turn, aim * 0.10);
+  // where it goes as seen from in front of him, turned into the chest
+  const x = lerp(0.02, -0.075, aim), z = lerp(0.24, 0.27, aim) - kick * 0.06;
+  _at.set((x * c - z * n) * K, (lerp(-0.34, 0.015, aim) + sway) * K, (x * n + z * c) * K).add(f.shoulder);
+  const dx = lerp(-0.55, 0, aim), dy = lerp(-0.42, 0.01, aim) - span * 0.25 + kick * 0.10;
+  _dir.set(dx * c - n, dy, dx * n + c);
+  reachHand(u.armR, u.elbowR, u.handR, _at, _pole.set(0.7, -0.8, -0.3));
+  aimBlade(u.armR, u.elbowR, u.handR, _dir, _edge.set(-c, 0, -n), grip.along, grip.edge);
+  onShaft(u, span > 0.05 && k < 0.30 ? lerp(0.32, 0.12, smooth((k - 0.06) / 0.20)) : 0.27);
 }
 
 /** Sword drawn and nobody hit yet: point up and forward, rocking with the step. */
@@ -674,6 +693,43 @@ export function crawl(u, s, dt) {
     const fold = Math.PI - Math.acos(clamp((U * U + F * F - d * d) / (2 * U * F), -1, 1));
     l.hip.rotation.set(0, -l.sx * Math.atan2(z, out), l.sx * (at + rise), 'YXZ');
     l.knee.rotation.set(0, 0, -l.sx * fold);
+  });
+}
+
+/* A wolf. It walks, trots and runs on the horse's beats, but from a back that
+   bends: at a run the hind feet come down ahead of where the fore feet were.
+   Once it means it the head goes under the shoulders. */
+export function lope(u, s, dt) {
+  const v = s.speed, L = 0.42 + v * 0.30, t = s.t, k = s.attack || 0;
+  stepOn(u, s, v < 0.05 ? 0 : TAU * v / L);
+  const c = u.stride / TAU, go = clamp(v / 0.5, 0, 1), trot = ease(1.1, 1.8, v), run = ease(3.0, 3.9, v);
+  const duty = lerp(lerp(0.64, 0.46, trot), 0.32, run), A = Math.min(0.27, duty * L / 2);
+  u.low = lerp(u.low || 0, s.alert ? 1 : 0, 1 - Math.exp(-5 * dt));
+  // sinks back on its haunches, is through the air at 0.62, and lands
+  const sink = k > 0 ? smooth(k / 0.40) * (1 - smooth((k - 0.48) / 0.12)) : 0, leap = k > 0 ? smooth((k - 0.48) / 0.14) * (1 - smooth((k - 0.68) / 0.30)) : 0;
+  const bend = run * Math.sin(TAU * (c + 0.30)), rock = run * 0.13 * Math.sin(TAU * (c + 0.08)), breath = Math.sin(t * 2.1) * 0.006;
+  const bob = go * (trot * (1 - run) * -0.014 * Math.cos(2 * TAU * c) + run * 0.035 * Math.sin(TAU * (c - 0.1)));
+  const y = bob + breath - u.low * 0.035 - sink * 0.13 + leap * 0.13;
+  u.torso.position.set(0, 0.62 + y, leap * 0.18 - sink * 0.12);
+  u.torso.rotation.set(rock + sink * 0.10 - leap * 0.22, 0, Math.sin(TAU * c) * 0.03 * go * (1 - run));
+  u.croup.rotation.set(bend * 0.26 - sink * 0.08 + leap * 0.20, Math.sin(TAU * c) * 0.09 * go * (1 - run), 0);
+  const calm = (1 - go) * (1 - u.low);
+  u.neck.rotation.set(0.10 + u.low * 0.42 - rock * 0.8 + run * 0.12 - leap * 0.45 + sink * 0.15 + Math.sin(2 * TAU * c) * 0.03 * go, drift(u.seed, t, 2.6, 4) * 0.5 * calm, 0);
+  u.head.rotation.set(0.05 - u.low * 0.34 - rock * 0.2 - run * 0.08 + leap * 0.10, drift(u.seed + 3, t, 1.9, 5) * 0.35 * calm, 0);
+  u.jaw.rotation.x = 0.04 + Math.max(0, Math.sin(t * 7)) * 0.06 * go + u.low * 0.10 + sink * 0.25 + (k > 0 ? smooth((k - 0.44) / 0.08) * (1 - smooth((k - 0.60) / 0.05)) * 0.6 : 0);
+  u.tail.forEach((n, i) => n.rotation.set((i ? 0.10 : -0.42) + u.low * (i ? -0.02 : 0.38) + run * 0.12 - bend * 0.08, Math.sin(TAU * c - i * 0.7) * 0.12 * go + Math.sin(t * 1.4 + u.seed - i * 0.6) * 0.07, 0));
+  u.legs.forEach((l, i) => {
+    // a run is two bounds: both hind feet, then both fore, each a little apart
+    const at = run > 0.5 ? [0.50, 0.62, 0.00, 0.10][i] : lerp(WALK[i], TROT[i] % 1 + (TROT[i] === 1 ? 1 : 0), trot), p = tread(c - at, duty, A * lerp(1, 1.25, run), lerp(0.07, 0.13, trot));
+    let z = p.z * go, up = p.y * go;
+    if (l.front) { z += leap * 0.34 - sink * 0.02; up += leap * 0.26; } else { z -= leap * 0.26 - sink * 0.10; up += leap * 0.05; }
+    // the leg hangs from the body, wherever that has got to
+    l.leg.position.y = (l.hang ??= l.leg.position.y) + y + (l.front ? 1 : -1) * -rock * 0.30;
+    l.leg.position.z = (l.sits ??= l.leg.position.z) + u.torso.position.z;
+    z -= u.torso.position.z * (1 - leap);
+    const j = reach2(l.upper, l.lowerLen, z - (l.front ? 0.01 : 0.05), -(l.leg.position.y - l.sole) + up, l.front ? 1 : -1);
+    l.leg.rotation.x = j.root; l.lower.rotation.x = j.mid;
+    l.foot.rotation.x = -(j.root + j.mid) + p.up * 0.8 * go + leap * 0.5;
   });
 }
 

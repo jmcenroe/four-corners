@@ -766,7 +766,7 @@ export function makeDelveRoom(variant) {
     }
     pieces.crackedWall = w;
   } else if (variant === 1) {
-    // combat: a sentry scout waits
+    // combat: somebody is living down here, with a crossbow
     pieces.combat = true;
   }
 

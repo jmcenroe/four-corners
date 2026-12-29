@@ -142,9 +142,13 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   enemies carry the same ground snapping, since they hopped downhill
   for exactly the same reason the player did. Flyers and anything in a
   delve skip both.
-- **A creeper's hop has its own clock, `beat`.** 0.66 s in the air, which is
-  what gravity gives a hop that high; only the wait on the ground shortens
-  when it chases. Off `phase` as well as the time it hopped 5 to 8 a second.
+- **A wolf runs on the horse's beats from a back that bends** (`lope`). Its legs
+  hang from the body, so they are moved with it: `l.hang` and `l.sits` keep where
+  each began. The coat is nine sleeves with ragged hems, one over the next; loose
+  cones for fur look like spikes. Wound the wrong way they show only their insides.
+- **A crossbow is spanned, raised and loosed inside the wind-up** (`shoulder`), and
+  goes off at 0.62 because the game does. `far` in `onShaft` is where his other
+  hand is, and it rides back with the string.
 - **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`
   the boxes and posts beside him and the floor at nine points.
   A box he is inside of is left out: it pushed the cloth out of its far side,

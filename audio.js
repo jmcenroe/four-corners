@@ -1129,10 +1129,15 @@ export class Score {
       case 'error':
         this._voice(180, t, 0.22, { type: 'square', vol: 0.07, attack: 0.004, release: 0.2, filter: 900 });
         break;
-      case 'sentry_charge':
-        this._voice(300, t, 1.2, { type: 'sawtooth', vol: 0.1, attack: 0.6, release: 0.5, slide: 2.6, filter: 2600 });
+      case 'crossbow_span':             // the string dragged back, and the nut taking it
+        this._voice(90, t, 0.42, { type: 'sawtooth', vol: 0.05, attack: 0.05, release: 0.35, slide: 1.7, filter: 700 });
+        this._noiseHit(t + 0.46, 0.05, { vol: 0.16, hp: 1600 });
         break;
-      case 'sentry_fire':
+      case 'crossbow_loose':
+        this._voice(170, t, 0.16, { type: 'triangle', vol: 0.2, attack: 0.002, release: 0.15, slide: 0.5, filter: 1800 });
+        this._noiseHit(t, 0.12, { vol: 0.22, hp: 900 });
+        break;
+      case 'flare':
         this._voice(1400, t, 0.5, { type: 'sawtooth', vol: 0.14, attack: 0.002, release: 0.48, slide: 0.2, filter: 4200 });
         this._noiseHit(t, 0.4, { vol: 0.2, hp: 800 });
         break;

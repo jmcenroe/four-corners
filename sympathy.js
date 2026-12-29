@@ -28,7 +28,8 @@ export const LIKENESS = {
   nightwing: ['hair', 'blood'],
   captain: ['iron'],                      // it is only the mail that answers
   draccus: ['iron', 'blood'],             // there is iron in its scales
-  sentry: ['iron'],
+  wolf: ['hair', 'blood'],
+  deserter: ['iron', 'hair', 'blood'],
 };
 
 export const HEAT = 7;                    // what a binding does when it lands

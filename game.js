@@ -2983,7 +2983,7 @@ export class Game {
 
     const pieces = this.delveRoom.userData.pieces;
     if (pieces.combat && !this.delveDone) {
-      this.delveGuard = this.spawnEnemy('sentry', 0, -5, { scene: this.delveScene, y: 0 });
+      this.delveGuard = this.spawnEnemy('deserter', 0, -5, { scene: this.delveScene, y: 0 });
     }
     if (this.delveDone) {
       if (pieces.barrier) pieces.barrier.visible = false;

@@ -180,15 +180,18 @@ function carried(T, m) {
    How much room each body takes: [ahead, radius] along the way it faces
    ------------------------------------------------------------ */
 const GIRTH = {
-  bandit: 0.42, mercenary: 0.62, scrael: 0.62, creeper: 0.52, nightwing: 0.36, husk: 0.42, sympathist: 0.46, sentry: 0.66,
+  bandit: 0.42, mercenary: 0.62, scrael: 0.62, nightwing: 0.36, husk: 0.42, sympathist: 0.46, deserter: 0.44,
 };
 /* A draccus is nearly five metres of animal, so it is a row of circles:
-   the tail, the hips, the shoulders and the head. */
-const DRACCUS = [[-1.7, 0.35], [-0.6, 0.72], [0.4, 0.75], [1.8, 0.42]];
+   the tail, the hips, the shoulders and the head. A wolf is two. */
+const LONG = {
+  draccus: [[-1.7, 0.35], [-0.6, 0.72], [0.4, 0.75], [1.8, 0.42]],
+  wolf: [[-0.36, 0.26], [0.50, 0.27]],
+};
 export function girthOf(e) {
   if (!e.girth) {
     const k = 1 + (e.tier || 0) * 0.12;
-    e.girth = e.type === 'draccus' ? DRACCUS.map(([a, r]) => [a * k, r * k]) : [[0, (GIRTH[e.type] || 0.5) * k]];
+    e.girth = LONG[e.type] ? LONG[e.type].map(([a, r]) => [a * k, r * k]) : [[0, (GIRTH[e.type] || 0.5) * k]];
   }
   return e.girth;
 }
