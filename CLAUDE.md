@@ -232,6 +232,7 @@ These catch people whatever they are working on:
 - **GitHub also plays it in a browser** (`.github/workflows/qa.yml`, running
   `checks/browser-qa.mjs`): four seeds, at a desk and on a phone both ways up,
   from BEGIN through walking, the map, the touch buttons, and save and reload.
+  It is nobody's page there, so it also sees that a visitor can't spin or glide.
   A pull request is also taken to the places its files build, and master to all
   of them. The first line it writes is `QA: PASS` or `QA: FAIL`: as one comment
   on a pull request, and on master as the issue "Latest QA Findings", which is

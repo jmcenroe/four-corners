@@ -20,7 +20,12 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   the published page (`ownerHere`), so the standalone page, a preview and
   anybody signed out get the visitor's legs. It is not in the file or the
   options, where it could be copied. A cart held up behind something can
-  still be passed, and so can one from the air.
+  still be passed.
+- **Only J spins or glides.** J's rule too, by the same `ownerHere`: `game.owned`
+  is false until the page says yes. A visitor's held attack is one swing, a
+  second jump in the air does nothing, and neither the controls page, the
+  cards nor a first greystone mentions either. `hasGlider` is still written to
+  the file. A new way to cross a gap or clear a crowd must not need them.
 - **Traffic never waits at the end of the road; it goes round.** `placeOf`
   carries on past the end as a turn of 4.5 m, on the paving, and back up the
   other side, so a place on the road is asked of it and not of `roadPointAt`.

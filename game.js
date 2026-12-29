@@ -621,7 +621,9 @@ export class Game {
     this.input.bindTouch(document.getElementById('touch'));
     this.audio = new Score();
     this.store = new SaveStore();
-    this.gait = VISITOR;           // until the page says he is its owner
+    // until the page says whoever is playing is its owner: how fast he goes,
+    // and whether he has the spin and the wind to call on
+    this.gait = VISITOR; this.owned = false;
     this.f = BLANK();
     this.slot = 0;
     this.state = 'title';
@@ -795,7 +797,11 @@ export class Game {
     await step('gathering the company', () => this.rehearse());
 
     this.store.onStatus = s => this.ui.setSyncStatus(s);
-    ownerHere().then(yes => { if (yes) this.gait = OWNER; });
+    ownerHere().then(yes => {
+      if (!yes) return;
+      this.gait = OWNER; this.owned = true;
+      this.ui.renderAllControls();
+    });
     this.store.connect().then(() => this.ui.setFiles(this.store.files));
     onProgress && onProgress('ready');
     this.ui.setFiles(this.store.files);
@@ -2233,7 +2239,7 @@ export class Game {
         this.audio.sfx('jump');
         // he takes some of it up with him
         if (p.wade > 0.06) this.sea.splash(p.x, p.z, 0.22 + p.wade * 0.12, p.vx, p.vz, true);
-      } else if (jumpPressed && !folded && !house && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
+      } else if (jumpPressed && !folded && !house && this.owned && this.f.hasGlider && p.vy < 1.5 && this.f.alar > 0.05) {
         p.jumpBuf = 0;
         p.state = 'glide';
         this.audio.sfx('glide');
@@ -2275,7 +2281,7 @@ export class Game {
       }
 
       if (p.aim < 0.5) {
-        if (attackHeld) {
+        if (attackHeld && this.owned) {
           p.chargeT += dt;
           if (p.chargeT > 0.42) p.state = 'charge';
         }
@@ -2910,8 +2916,8 @@ export class Game {
     // reveal the map around the waystone
     this.revealAround(node.poi.x, node.poi.z, SURVEYED);
     if (!this.f.hasGlider) {
-      this.f.hasGlider = true;
-      this.ui.bigTitle('CALLING THE WIND', 'HOLD JUMP IN THE AIR');
+      this.f.hasGlider = true;       // on file whoever it is, so the file is good for its owner
+      if (this.owned) this.ui.bigTitle('CALLING THE WIND', 'PRESS JUMP AGAIN IN THE AIR');
     }
     this.save();
   }
