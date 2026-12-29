@@ -4,178 +4,13 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, oakDist, OAK_OPEN, outsideDoors, inCourt, trodden, tended, wheatAt, trebonWood } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, oakDist, OAK_OPEN, outsideDoors, inCourt, trodden, tended, wheatAt, trebonWood, floraAt, greenAt, inRing } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
+import { rng, paint, mergeGeos, soften, card, looseCard, roundOff, crownOf, unit, limbGeo, tube, limbPath, along, crown, treeOf, tiered } from './grow.js';
+import * as Wild from './wilds.js';
 
 const THREE = window.THREE;
-
-/** Deterministic noise, so a species always grows the same way. */
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/* ---------- geometry helpers ---------- */
-function toNonIndexed(g) {
-  if (!g.index) return g;
-  const out = g.toNonIndexed();
-  out.userData = g.userData;
-  return out;
-}
-
-function paint(g, hex) {
-  const n = g.attributes.position.count;
-  const c = new THREE.Color(hex);
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return g;
-}
-
-function mergeGeos(list, living = false) {
-  const geos = list.map(toNonIndexed);
-  let total = 0;
-  for (const g of geos) total += g.attributes.position.count;
-  const pos = new Float32Array(total * 3);
-  const nor = new Float32Array(total * 3);
-  const col = new Float32Array(total * 3);
-  const uv = new Float32Array(total * 2);
-  // for a tree: which leaf this is, 0 to 1, or -1 for wood; and whether it is fruit
-  const leaf = living && new Float32Array(total * 2).fill(-1), dice = rng(0x1eaf);
-  let o = 0;
-  for (const g of geos) {
-    const n = g.attributes.position.count;
-    pos.set(g.attributes.position.array, o * 3);
-    nor.set(g.attributes.normal.array, o * 3);
-    if (g.attributes.color) col.set(g.attributes.color.array, o * 3);
-    else col.fill(1, o * 3, (o + n) * 3);
-    // anything that brought no place on the atlas of its own is solid stuff
-    if (g.userData.atlas) uv.set(g.attributes.uv.array, o * 2);
-    else for (let i = o; i < o + n; i++) { uv[i * 2] = PLAIN[0]; uv[i * 2 + 1] = PLAIN[1]; }
-    if (living && g.userData.leafy) {
-      const which = dice();
-      for (let i = o; i < o + n; i++) { leaf[i * 2] = which; leaf[i * 2 + 1] = g.userData.fruit ? 1 : 0; }
-    }
-    o += n;
-  }
-  const out = new THREE.BufferGeometry();
-  if (living) out.setAttribute('leaf', new THREE.BufferAttribute(leaf, 2));
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  out.computeBoundingSphere();
-  return out;
-}
-
-/* Bark is solid all over, so the middle of it does for anything that is
-   not a leaf at all. */
-const PLAIN = onAtlas('bark', 0.5, 0.5);
-
-/* Turn the hard edges off a solid whose corners are duplicated per face:
-   find the corners that are the same corner and give them one normal.
-   `crease` keeps that much of the flat face, for stone. */
-function soften(g, crease = 0) {
-  if (g.index) g = g.toNonIndexed();
-  g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, sum = new Map(), keys = [];
-  for (let i = 0; i < p.count; i++) {
-    const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4);
-    keys.push(k);
-    let a = sum.get(k);
-    if (!a) sum.set(k, a = [0, 0, 0]);
-    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i);
-  }
-  for (let i = 0; i < p.count; i++) {
-    const a = sum.get(keys[i]), l = Math.hypot(a[0], a[1], a[2]) || 1, w = 1 - crease;
-    const x = a[0] / l * w + n.getX(i) * crease, y = a[1] / l * w + n.getY(i) * crease, z = a[2] / l * w + n.getZ(i) * crease;
-    const m = Math.hypot(x, y, z) || 1;
-    n.setXYZ(i, x / m, y / m, z / m);
-  }
-  return g;
-}
-
-/* One card of foliage: a picture of a spray of leaves on a bent sheet. The
-   outline comes from the picture, so it is ragged at the size of a leaf
-   for the price of two triangles. `along` runs from the twig outward. */
-function card(q, w, l, at, along, side, sag = 0, segs = 1) {
-  const pos = [], uv = [], idx = [];
-  for (let s = 0; s <= segs; s++) {
-    const t = s / segs, drop = sag * t * t * l;
-    for (const e of [-0.5, 0.5]) {
-      pos.push(at[0] + along[0] * l * t + side[0] * w * e,
-        at[1] + along[1] * l * t + side[1] * w * e - drop,
-        at[2] + along[2] * l * t + side[2] * w * e);
-      uv.push(...onAtlas(q, e + 0.5, t));
-    }
-    if (s > 0) { const k = s * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  g.userData.atlas = true;
-  g.userData.leafy = true;
-  return g;
-}
-
-const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-
-/** A card facing any way at all, centred on `at`. */
-function looseCard(rnd, q, size, at) {
-  const a = rnd() * Math.PI * 2, y = rnd() * 1.5 - 0.6;
-  const along = unit([Math.cos(a), y, Math.sin(a)]);
-  const side = unit(cross(along, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]));
-  return card(q, size, size,
-    [at[0] - along[0] * size / 2, at[1] - along[1] * size / 2, at[2] - along[2] * size / 2], along, side);
-}
-
-/* Light a crown as one round mass rather than as the hundred flat cards it
-   is made of: every corner faces away from the middle, and the middle and
-   the underside are dark because the rest of the tree is in the way. */
-function roundOff(parts, centre, reach, deep = 0.42) {
-  const c = new THREE.Color();
-  for (const g of parts) {
-    if (!g.userData.leafy) continue;
-    const p = g.attributes.position, nor = [], col = [];
-    c.setHex(g.userData.hex);
-    for (let i = 0; i < p.count; i++) {
-      const v = [(p.getX(i) - centre[0]) / reach[0], (p.getY(i) - centre[1]) / reach[1], (p.getZ(i) - centre[2]) / reach[0]];
-      const out = Math.min(1, Math.hypot(v[0], v[1], v[2]));
-      let n = unit([v[0], v[1] + 0.25, v[2]]), lobe = 1;
-      const h = g.userData.heart;
-      if (h) {
-        // a big crown is a heap of smaller ones, each with its own light side
-        const m = unit([p.getX(i) - h[0], p.getY(i) - h[1], p.getZ(i) - h[2]]);
-        n = unit([n[0] + m[0] * 0.8, n[1] + m[1] * 0.8, n[2] + m[2] * 0.8]);
-        lobe = 0.86 + 0.20 * m[1];
-      }
-      nor.push(n[0], n[1], n[2]);
-      const k = lobe * g.userData.tone * (deep + (1 - deep) * out * out) * (0.80 + 0.20 * Math.max(-1, Math.min(1, v[1])));
-      col.push(c.r * k, c.g * k, c.b * k);
-    }
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  }
-}
-function crownOf(parts) {
-  const box = new THREE.Box3(), v = new THREE.Vector3();
-  for (const g of parts) if (g.userData.leafy) {
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i));
-  }
-  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-  // the middle of the mass is low: a crown is a dome, not a ball
-  return [[c.x, c.y - s.y * 0.14, c.z], [(s.x + s.z) / 4, s.y * 0.60]];
-}
 
 /* ---------- wind, injected into whatever material is passed ---------- */
 export const windUniforms = {
@@ -537,9 +372,11 @@ export class View {
     this.eye = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.sun = new THREE.Vector3();
     this.sides = [0, 1, 2, 3].map(() => new THREE.Vector3());
     this.right = new THREE.Vector3(); this.up = new THREE.Vector3();
-    this.across = this.high = -1; this.reach = -1;
+    this.across = this.high = -1; this.reach = -1; this.far = Infinity;
     this._e = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._m = new THREE.Matrix4();
   }
+  /** How far off anything is worth drawing at all. */
+  limit(far) { if (far !== this.far) { this.far = far; this.round++; } }
   /** `reach` is half the width of the shadow map, or 0 for no shadows. */
   look(camera, light, reach) {
     camera.updateMatrixWorld();
@@ -563,6 +400,7 @@ export class View {
   }
   sees(x, y, z, r) {
     x -= this.eye.x; y -= this.eye.y; z -= this.eye.z;
+    if (Math.hypot(x, z) - r > this.far) return false;
     const room = -(r + SPARE.go + Math.hypot(x, y, z) * (SPARE.turn + SPARE.wide));
     for (const p of this.sides) if (p.x * x + p.y * y + p.z * z < room) return false;
     return true;
@@ -676,6 +514,16 @@ function feetIn(x0, z0, c) {
   return out;
 }
 
+/** Whether anything set down in the world has its foot within `r` of here. */
+function footed(x, z, r) {
+  for (let i = Math.floor((x - r - 4) / FOOT); i <= Math.floor((x + r + 4) / FOOT); i++) {
+    for (let j = Math.floor((z - r - 4) / FOOT); j <= Math.floor((z + r + 4) / FOOT); j++) {
+      for (const f of FEET.get(i + ':' + j) || []) if (Math.hypot(f[0] - x, f[1] - z) < r + f[2]) return true;
+    }
+  }
+  return false;
+}
+
 /* Grass takes its base colour from the country it grows in. */
 /* scratch, so placing ten thousand tufts allocates nothing */
 const TILT = new THREE.Matrix4();
@@ -776,6 +624,7 @@ export function makeGrass(scene, gradient) {
       if (d <= 0) return [];
       const n = Math.round(d * per);
       const out = [];
+      let green = null;
       const plant = (x, z, i) => {
         const h = heightAt(x, z);
         if (h < 0.8) return;
@@ -793,6 +642,8 @@ export function makeGrass(scene, gradient) {
         if (dry > 0.70) tint.lerp(DRY, (dry - 0.70) / 0.30 * 0.62);
         else if (dry < 0.20) tint.lerp(LUSH, (0.20 - dry) / 0.20 * 0.45);
         const wheat = wheatAt(x, z) > 0.5;
+        const [gr, gg, gb] = green || (green = greenAt(bx + c / 2, bz + c / 2));
+        tint.r *= gr; tint.g *= gg; tint.b *= gb;
         if (wheat) tint.setRGB(1.42, 0.88, 0.86);              // over one, because the blade itself is green
         const v = 0.76 + hash2(cx + i, cz - i, 9) * 0.46;
         /* Height moves in broad swathes across the field, not per
@@ -909,161 +760,6 @@ export function makeGrass(scene, gradient) {
    them are what make it read as a tree at any distance.
    ============================================================ */
 
-/* One limb: a tapered tube swept along a curving axis. Branches bend
-   as they rise — a straight limb is the other thing that gives away a
-   generated tree. */
-function limbGeo(len, r0, r1, sides, bend, segs = 4) {
-  const pos = [], idx = [], nor = [], uv = [], ring = sides + 1;     // one more, to close the bark
-  let px = 0, py = 0, pz = 0;
-  let ax = bend.x, ay = 1, az = bend.z;
-  for (let s = 0; s <= segs; s++) {
-    const t = s / segs;
-    const r = r0 + (r1 - r0) * t;
-    // the axis curves a little more with every segment
-    const cx = ax * t * t, cz = az * t * t;
-    const dirLen = Math.hypot(cx, 1, cz);
-    const ux = cx / dirLen, uy = 1 / dirLen, uz = cz / dirLen;
-    /* A frame square to the axis. The axis is exactly vertical at the
-       base of every limb (the bend grows as t²), so -uz and ux are
-       both zero there and this frame collapses — which made the first
-       ring a single point and every branch a spike tapering to
-       nothing. Fall back to a fixed frame when there is no lean to
-       take one from. */
-    let sx = -uz, sy = 0, sz = ux;
-    let sl = Math.hypot(sx, sz);
-    if (sl < 1e-5) { sx = 1; sz = 0; sl = 1; }
-    sx /= sl; sz /= sl;
-    const tx = uy * sz - uz * sy, ty = uz * sx - ux * sz, tz = ux * sy - uy * sx;
-    const bx = px + cx * len * 0.5, by = py + t * len, bz = pz + cz * len * 0.5;
-    for (let k = 0; k < ring; k++) {
-      const a = k / sides * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const nx = sx * ca + tx * sa, ny = sy * ca + ty * sa, nz = sz * ca + tz * sa;
-      pos.push(bx + nx * r, by + ny * r, bz + nz * r);
-      nor.push(nx, ny, nz);
-      uv.push(...onAtlas('bark', k / sides, t));
-    }
-    if (s > 0) {
-      const b0 = (s - 1) * ring, b1 = s * ring;
-      for (let k = 0; k < sides; k++) {
-        const n = k + 1;
-        idx.push(b0 + k, b1 + k, b0 + n, b0 + n, b1 + k, b1 + n);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.userData.atlas = true;
-  // where the limb ends, so the caller can hang the next one off it
-  const tipX = ax * len * 0.5, tipZ = az * len * 0.5;
-  g.userData.tip = [tipX, len, tipZ];
-  g.userData.dir = [ax, 1, az];
-  return g;
-}
-
-/* A limb through given points: for anything that does not go more or less
-   straight up. The bark runs up and back down the atlas from ring to ring,
-   so a long trunk is not wearing one stretched copy of it. */
-function tube(pts, r0, r1, sides, hex, bark = 'bark') {
-  const pos = [], nor = [], uv = [], idx = [], n = pts.length - 1, ring = sides + 1;
-  const whole = unit([pts[n][0] - pts[0][0], pts[n][1] - pts[0][1], pts[n][2] - pts[0][2]]);
-  const ref = Math.abs(whole[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0];
-  for (let s = 0; s <= n; s++) {
-    const a = pts[Math.max(0, s - 1)], b = pts[Math.min(n, s + 1)], r = r0 + (r1 - r0) * s / n;
-    const dir = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-    const u = unit(cross(dir, ref)), v = cross(dir, u);
-    for (let k = 0; k < ring; k++) {
-      const t = k / sides * Math.PI * 2, c = Math.cos(t), d = Math.sin(t);
-      const m = [u[0] * c + v[0] * d, u[1] * c + v[1] * d, u[2] * c + v[2] * d];
-      pos.push(pts[s][0] + m[0] * r, pts[s][1] + m[1] * r, pts[s][2] + m[2] * r);
-      nor.push(...m);
-      uv.push(...onAtlas(bark, k / sides, s % 2));
-    }
-    if (s) for (let k = 0; k < sides; k++) {
-      const p = (s - 1) * ring + k, q = p + ring;
-      idx.push(p, p + 1, q, p + 1, q + 1, q);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.userData.atlas = true;
-  return paint(g, hex);
-}
-
-/** Points from a to b, bowed by `sag` in the middle and knocked about a bit. */
-function limbPath(a, b, sag, n, rnd, jog = 0) {
-  const out = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, w = 4 * t * (1 - t), j = i && i < n ? jog : 0;
-    out.push([a[0] + (b[0] - a[0]) * t + (rnd() - 0.5) * j,
-      a[1] + (b[1] - a[1]) * t - sag * w, a[2] + (b[2] - a[2]) * t + (rnd() - 0.5) * j]);
-  }
-  return out;
-}
-const along = (path, y) => {        // where a trunk is at a given height
-  for (let i = 1; i < path.length; i++) if (path[i][1] >= y) {
-    const a = path[i - 1], b = path[i], t = Math.max(0, (y - a[1]) / (b[1] - a[1]));
-    return [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t];
-  }
-  return path[path.length - 1];
-};
-
-/* What makes one tree not another is where the leaves are, seen from far
-   enough off that no leaf can be made out. So a species is an outline first:
-   `shape(t)` is how wide the crown is from its bottom (0) to its top (1),
-   and it is filled with clumps, each on a bough that comes off the trunk at
-   the angle that kind of tree grows them (`rise`: metres the bough climbs on
-   its way out, negative for one that hangs).
-
-   The far tree is the same call with `far` set: the same clumps from the
-   same dice, in fewer and bigger cards, with the small wood left off. */
-function crown(parts, far, cfg) {
-  const { seed, trunk, lo, hi, shape, clumps, cards, size, q = 'leaf', hexes, rise = 1, inner = 0.55,
-    bough = 0.09, bark = 'bark', barkHex, lay = 'loose', drop = 0.2, squash = 0.7 } = cfg;
-  for (let i = 0; i < clumps; i++) {
-    const rnd = rng(seed + i * 7919);
-    const t = (i + 0.5) / clumps, y = lo + (hi - lo) * t;
-    // the golden angle, so no two clumps in a row share a side
-    const a = i * 2.39996 + rnd() * 0.5, r = shape(t) * (inner + (1 - inner) * Math.sqrt(rnd()));
-    const stem = along(trunk, Math.max(lo * 0.72, y - rise));
-    const at = [stem[0] + Math.cos(a) * r, y + (rnd() - 0.5) * 0.4, stem[2] + Math.sin(a) * r];
-    if (bough && r > 0.5 && (!far || i % 2 === 0)) {
-      parts.push(tube(limbPath(stem, at, rise > 0 ? r * 0.10 : -r * 0.12, far ? 1 : 2, rnd, 0.12),
-        bough, bough * 0.35, 3, barkHex, bark));
-    }
-    const n = far ? Math.max(1, Math.round(cards * 0.4)) : cards, big = size * (far ? 1.34 : 1);
-    const hex = hexes[(rnd() * hexes.length) | 0], tone = 0.86 + rnd() * 0.26;
-    for (let k = 0; k < n; k++) {
-      const s = big * (0.82 + rnd() * 0.36), j = s * 0.42;
-      let g;
-      if (lay === 'loose') {
-        g = looseCard(rnd, q, s, [at[0] + (rnd() - 0.5) * j * 2, at[1] + (rnd() - 0.5) * j * 2 * squash, at[2] + (rnd() - 0.5) * j * 2]);
-      } else {
-        // 'flat' lies out along the bough; 'hang' falls from it; 'up' stands
-        const b = a + (rnd() - 0.5) * (lay === 'flat' ? 1.6 : 6.3), out = [Math.cos(b), 0, Math.sin(b)];
-        const dir = lay === 'flat' ? unit([out[0], 0.18 - rnd() * 0.3, out[2]])
-          : lay === 'hang' ? unit([out[0] * 0.10, -1, out[2] * 0.10]) : unit([out[0] * 0.32, 1, out[2] * 0.32]);
-        const flat = [-out[2], lay === 'flat' ? (rnd() - 0.5) * 0.9 : 0, out[0]];
-        const len = lay === 'hang' ? cfg.fall * (0.55 + rnd() * 0.65) * Math.min(1, (at[1] - 0.5) / cfg.fall) : s;
-        const root = lay === 'flat' ? [at[0] - out[0] * s * 0.5, at[1], at[2] - out[2] * s * 0.5]
-          : lay === 'hang' ? [at[0] + out[0] * s * 0.35, at[1] + 0.25, at[2] + out[2] * s * 0.35]
-            : [at[0], at[1] - s * 0.5, at[2]];
-        g = card(q, s, len, root, dir, unit(flat), lay === 'hang' ? 0 : drop, lay === 'flat' && !far ? 2 : 1);
-      }
-      g.userData.fruit = cfg.fruit;
-      g.userData.hex = hex; g.userData.tone = tone * (0.94 + rnd() * 0.12); g.userData.heart = at;
-      parts.push(g);
-    }
-  }
-}
-const treeOf = (parts, deep) => { const [c, r] = crownOf(parts); roundOff(parts, c, r, deep); return mergeGeos(parts, true); };
-
 /* --- the broadleaves --- */
 
 /* Oak: wider than it is tall. The trunk gives up early and becomes five or
@@ -1168,31 +864,6 @@ function rowan(far) {
 
 /* --- the evergreens --- */
 
-/* A conifer: one leader and tiers of boughs off it, long and level low
-   down, short and lifted toward the top. */
-function tiered({ far, seed, tall, tiers, boughs, wide, from, reach, lift, cross2, bark, hexes, q = 'needle', deep = 0.4 }) {
-  const parts = [], rnd = rng(seed), sides = far ? 4 : 7;
-  parts.push(tube([[0, -0.3, 0], [0.05, tall * 0.33, 0], [0, tall * 0.66, 0.04], [0, tall, 0]], tall * 0.026, 0.025, sides, bark));
-  const add = (g, hex, tone) => { g.userData.hex = hex; g.userData.tone = tone; parts.push(g); };
-  for (let w = 0; w < tiers; w++) {
-    const t = w / (tiers - 1), y = from + (1 - (1 - t) ** 1.25) * (tall - from - 0.35);     // closer together as they get shorter
-    const span = reach * (1 - t) ** 0.85 + 0.42, n = Math.max(3, Math.round(boughs * (1 - t * 0.45)));
-    for (let i = 0; i < n; i++) {
-      const a = (i + (w % 2) * 0.5 + (rnd() - 0.5) * 0.4) / n * Math.PI * 2;
-      const l = span * (0.78 + rnd() * 0.42), up = lift[0] + t * (lift[1] - lift[0]);
-      const dir = unit([Math.cos(a), up, Math.sin(a)]);
-      const side = unit([-Math.sin(a), rnd() * 0.5 - 0.25, Math.cos(a)]);
-      const hex = hexes[(rnd() * hexes.length) | 0], tone = 0.84 + rnd() * 0.32;
-      add(card(q, l * wide, l, [0, y, 0], dir, side, 0.22, far ? 1 : 2), hex, tone);
-      // a second sheet on edge, so a bough seen from its own level is not a line
-      if (cross2) add(card(q, l * 0.62, l, [0, y, 0], dir, unit(cross(dir, side)), 0.22, 1), hex, tone);
-    }
-  }
-  // the leader is dressed to its tip, or the tree ends in a bare stick
-  for (let i = 0; i < 2; i++) add(card(q, 0.5, 1.0, [0, tall - 0.6, 0], [0, 1, 0], i ? [1, 0, 0] : [0, 0, 1]), hexes[0], 0.9);
-  roundOff(parts, [0, from + 0.6, 0], [reach + 0.1, (tall - from) * 0.78], deep);
-  return mergeGeos(parts, true);
-}
 /* Spruce: a narrow dark spire, skirts to the ground. */
 const spruce = far => tiered({ far, seed: 0x2bf1, tall: 10.5, tiers: far ? 13 : 15, boughs: far ? 5 : 8, wide: far ? 1.35 : 0.86,
   from: 0.9, reach: 2.0, lift: [-0.62, 0.35], cross2: !far, bark: 0x5f4d3e, hexes: [0x3f7058, 0x4a7d62, 0x376450] });
@@ -1264,29 +935,32 @@ function deadTree(far) {
   return mergeGeos(parts);
 }
 
-/* Which tree grows where. `like(h, b, eld)` is how much a species wants a
-   spot: h metres above the sea, b the biome, eld how deep in the old wood.
-   They are weighed against each other for every spot, so adding a species
-   changes what a wood is made of and never how thick it is.
+/* Which tree grows where. `like(h, b)` is how much a species wants a spot: h
+   metres above the sea, b the biome. That is weighed against how much the
+   country it is in wants the species (`WOODS` in wilds.js), and all of them
+   against each other for every spot, so adding a species changes what a wood
+   is made of and never how thick it is.
 
    Trees also keep company: `grove` is how strongly a kind sticks to its own
    patches of country, so you walk out of the oaks and into a stand of
    birch rather than through an even mixture of everything. */
-const { FIELD, FOREST, MARSH, HIGHLAND, SNOW, BEACH, DESERT, VOLCANO } = BIOME;
+const { OCEAN, FIELD, FOREST, MARSH, HIGHLAND, SNOW, BEACH, DESERT, VOLCANO } = BIOME;
 const low = (h, a, b) => 1 - smoothBand(h, a, b);
+const ELD_YEAR = { summer: 0x3b5f2c, late: 0.02, hold: 1, spring: 0x6f9a3e, autumn: [0x7c5a2a, 0x94702e] };
+const eldOnly = (h, b) => b === FOREST ? 1 : 0.4;
 export const SPECIES = [
   { name: 'oak', make: oak,
     year: { summer: 0x568338, late: 0.02, hold: 0.10, spring: 0x92b84c, autumn: [0xa8702e, 0x8c5e2c] }, radius: 1.15, room: 3.0, grove: 0.5,
-    like: (h, b, eld) => (b === FIELD ? 1.0 : b === FOREST ? 0.8 + eld * 1.6 : 0) * low(h, 50, 105) },
+    like: (h, b) => (b === FIELD ? 1.0 : b === FOREST ? 0.8 : 0) * low(h, 50, 105) },
   { name: 'birch', make: birch,
     year: { summer: 0x8aa94e, late: -0.03, spring: 0xaad468, autumn: [0xe6c23c, 0xd4a830] }, radius: 0.55, room: 1.6, grove: 1,
-    like: (h, b, eld) => (b === FOREST ? 1.0 - eld * 0.9 : b === FIELD ? 0.7 : b === HIGHLAND ? 0.5 : 0) * low(h, 85, 130) },
+    like: (h, b) => (b === FOREST ? 1.0 : b === FIELD ? 0.7 : b === HIGHLAND ? 0.5 : 0) * low(h, 85, 130) },
   { name: 'beech', make: beech,
     year: { summer: 0x86a947, late: 0.01, spring: 0xa8d860, autumn: [0xd89a3a, 0xb86e30] }, radius: 0.85, room: 2.5, grove: 1,
-    like: (h, b, eld) => (b === FOREST ? 0.7 + eld * 0.5 : b === FIELD ? 0.35 : 0) * low(h, 50, 100) },
+    like: (h, b) => (b === FOREST ? 0.7 : b === FIELD ? 0.35 : 0) * low(h, 50, 100) },
   { name: 'maple', make: maple,
     year: { summer: 0x5d8d3e, late: -0.01, spring: 0x96bc50, autumn: [0xcc3a22, 0xe08a30] }, radius: 0.65, room: 2.1, grove: 1,
-    like: (h, b, eld) => (b === FOREST ? 0.42 - eld * 0.3 : b === FIELD ? 0.28 : 0) * low(h, 60, 110) },
+    like: (h, b) => (b === FOREST ? 0.42 : b === FIELD ? 0.28 : 0) * low(h, 60, 110) },
   { name: 'poplar', make: poplar,
     year: { summer: 0x86a745, late: 0, spring: 0xb4c45c, autumn: [0xeac840, 0xd0a430] }, radius: 0.55, room: 1.1, grove: 1,
     like: (h, b) => (b === FIELD ? 0.8 : b === MARSH ? 0.4 : 0) * low(h, 35, 70) },
@@ -1298,20 +972,72 @@ export const SPECIES = [
     like: (h, b) => b === FIELD ? 0.45 : b === HIGHLAND ? 0.5 : b === FOREST ? 0.18 : 0 },
   { name: 'spruce', make: spruce,
     year: { summer: 0x407058, green: true, spring: 0x5c9468 }, radius: 0.75, room: 1.6, grove: 0.6,
-    like: (h, b, eld) => (b === FOREST || b === HIGHLAND || b === SNOW ? 0.22 + eld * 0.3 + 1.1 * smoothBand(h, 40, 100) : 0) },
+    like: (h, b) => (b === FOREST || b === HIGHLAND || b === SNOW ? 0.22 + 1.1 * smoothBand(h, 40, 100) : 0) },
   { name: 'larch', make: larch,
     year: { summer: 0x6d9a57, late: 0.02, spring: 0xa0cc68, autumn: [0xdcac3c, 0xc48c30] }, radius: 0.6, room: 1.4, grove: 1,
     like: (h, b) => (b === FOREST || b === HIGHLAND || b === SNOW ? 0.8 : 0) * smoothBand(h, 45, 90) * low(h, 135, 165) },
   { name: 'pine', make: pine,
     year: { summer: 0x4c794e, green: true, spring: 0x68985a }, radius: 0.65, room: 1.9, grove: 0.8,
     like: (h, b) => b === HIGHLAND ? 0.8 : b === FOREST ? 0.6 * smoothBand(h, 15, 60) : b === FIELD ? 0.3 * smoothBand(h, 20, 60) : 0 },
-  // only just above the tideline
+  // above the tideline, and further in where it is hot and wet
   { name: 'palm', make: palm,
     year: { summer: 0x4c794e, green: true }, radius: 0.8, room: 1.6, grove: 0,
-    like: (h, b) => b === BEACH || b === DESERT ? low(h, 8, 30) : 0 },
+    like: (h, b) => b === BEACH || b === DESERT ? low(h, 8, 30) : (b === MARSH || b === FIELD) ? 0.5 * low(h, 6, 22) : 0 },
   // thin everywhere, commoner where nothing else is
   { name: 'dead', make: deadTree, radius: 0.55, room: 1.2, grove: 0,
-    like: (h, b, eld) => b === VOLCANO ? 1 : b === DESERT ? 0.4 : b === SNOW || b === HIGHLAND ? 0.22 + 0.3 * smoothBand(h, 70, 130) : b === MARSH ? 0.2 : eld * 0.12 },
+    like: (h, b) => b === VOLCANO ? 1 : b === DESERT ? 0.4 : b === BEACH ? 0.06 : b === SNOW || b === HIGHLAND ? 0.22 + 0.3 * smoothBand(h, 70, 130) : b === MARSH ? 0.2 : 0 },
+
+  /* --- the ones that belong to one country, from wilds.js --- */
+  { name: 'elm', make: Wild.elm,
+    year: { summer: 0x5f8d36, late: 0.01, spring: 0xa2c858, autumn: [0xdcb440, 0xb8923a] }, radius: 0.8, room: 2.6, grove: 0.4, tall: 12,
+    like: (h, b) => (b === FIELD ? 1 : b === FOREST ? 1 : b === MARSH ? 0.3 : 0) * low(h, 60, 115) },
+  { name: 'chestnut', make: Wild.chestnut,
+    year: { summer: 0x3f7230, late: -0.02, spring: 0x8fbc4c, autumn: [0xb8742c, 0x96562a] }, radius: 0.95, room: 2.9, grove: 0.5, tall: 10,
+    like: (h, b) => (b === FIELD ? 0.8 : b === FOREST ? 1 : 0) * low(h, 60, 115) },
+  { name: 'copper', make: Wild.copper,
+    year: { summer: 0x74343c, late: 0.02, spring: 0xa85a4c, autumn: [0xa8502a, 0x7c3a26] }, radius: 0.85, room: 2.5, grove: 0.7,
+    like: (h, b) => (b === FIELD ? 0.7 : b === FOREST ? 0.8 : 0) * low(h, 55, 105) },
+  { name: 'parasol', make: Wild.parasol,
+    year: { summer: 0x4c7a42, green: true, spring: 0x6c9c50 }, radius: 0.65, room: 2.3, grove: 0.4, tall: 9,
+    like: (h, b) => (b === FIELD || b === FOREST ? 1 : b === BEACH || b === HIGHLAND ? 0.7 : b === DESERT ? 0.5 : 0) * low(h, 80, 130) },
+  { name: 'cypress', make: Wild.cypress,
+    year: { summer: 0x2f5638, green: true, spring: 0x44724a }, radius: 0.45, room: 0.9, grove: 0.9, tall: 11,
+    like: (h, b) => (b === FIELD || b === FOREST ? 1 : b === MARSH ? 0.5 : 0) * low(h, 70, 120) },
+  { name: 'olive', make: Wild.olive,
+    year: { summer: 0x98a78a, green: true, spring: 0xacb896 }, radius: 0.6, room: 1.8, grove: 0.9, tall: 4,
+    like: (h, b) => (b === FIELD ? 1 : b === DESERT || b === HIGHLAND ? 0.8 : b === FOREST ? 0.35 : 0) * low(h, 60, 110) },
+  { name: 'thorn', make: Wild.thorn,
+    year: { summer: 0x8f9a50, late: 0.02, hold: 0.2, spring: 0xa8b45c, autumn: [0xb89a4a, 0x94783c] }, radius: 0.45, room: 2.2, grove: 0.3, tall: 4.5,
+    like: (h, b) => (b === FIELD || b === DESERT ? 1 : b === FOREST ? 0.9 : b === MARSH ? 0.3 : b === BEACH ? 0.2 : 0) * low(h, 80, 130) },
+  { name: 'juniper', make: Wild.juniper,
+    year: { summer: 0x62827a, green: true, spring: 0x74968c }, radius: 0.5, room: 1.1, grove: 0.4, tall: 3.5,
+    like: (h, b) => b === HIGHLAND ? 1 : b === FIELD || b === FOREST ? 0.7 : b === SNOW || b === DESERT ? 0.5 : 0 },
+  { name: 'fir', make: Wild.fir,
+    year: { summer: 0x5a827e, green: true, spring: 0x6c9c90 }, radius: 0.75, room: 1.4, grove: 0.4, tall: 14,
+    like: (h, b) => (b === FOREST ? 1.2 : b === FIELD || b === HIGHLAND || b === SNOW ? 0.6 : b === MARSH ? 0.2 : 0) },
+  // every one of them pointing down the wind
+  { name: 'bent', make: Wild.bent, faces: -Math.atan2(0.52, 0.78),
+    year: { summer: 0x55765a, green: true, spring: 0x6c8c64 }, radius: 0.5, room: 2.0, grove: 0, tall: 5,
+    like: (h, b) => b === OCEAN ? 0 : b === MARSH ? 0.6 : 1 },
+  { name: 'treefern', make: Wild.treefern,
+    year: { summer: 0x5a9a3c, green: true, spring: 0x72b24c }, radius: 0.4, room: 1.4, grove: 0.4, tall: 4,
+    like: (h, b) => (b === FOREST ? 1.2 : b === MARSH ? 1 : b === FIELD ? 0.4 : b === HIGHLAND ? 0.3 : 0) * low(h, 80, 130) },
+  { name: 'fig', make: Wild.fig,
+    year: { summer: 0x2f6e38, green: true, spring: 0x4a8c48 }, radius: 1.3, room: 3.2, grove: 0.4, tall: 8,
+    like: (h, b) => (b === FOREST ? 1 : b === FIELD ? 0.8 : b === MARSH ? 0.4 : 0) * low(h, 60, 110) },
+  /* The Eld keeps its dead leaves till the new ones push them off (`hold`), so
+     there is a roof on it in the winter too, and the roof is brown. */
+  { name: 'elder', make: Wild.elder, big: true, crown: 8,
+    year: ELD_YEAR, radius: 2.0, room: 5.2, grove: 0, tall: 18, like: eldOnly },
+  { name: 'spar', make: Wild.spar, big: true, crown: 4.5,
+    year: { summer: 0x2c5244, green: true, spring: 0x3c6a54 }, radius: 1.6, room: 4.0, grove: 0.6, tall: 26, like: eldOnly },
+  { name: 'yew', make: Wild.yew, big: true, crown: 4.5,
+    year: { summer: 0x274532, green: true, spring: 0x365c40 }, radius: 1.15, room: 3.6, grove: 0.5, tall: 6, like: eldOnly },
+  { name: 'hulk', make: Wild.hulk, big: true, crown: 1.4,
+    year: { summer: 0x5a8a3a, green: true }, radius: 1.85, room: 3.0, grove: 0, tall: 5, like: eldOnly },
+  // `lies`: where along its own x it is solid, and how thick it is there
+  { name: 'log', make: Wild.log, big: true, crown: 0.8, lies: [[-4.9, 1.0], [-3.9, 0.95], [-2.6, 0.9], [-1.3, 0.9], [0, 0.88], [1.3, 0.85], [2.6, 0.8], [3.9, 0.72], [4.9, 0.65]],
+    year: { summer: 0x5a8a3a, green: true }, radius: 1.0, room: 4.0, grove: 0, tall: 5, like: eldOnly },
 ];
 
 /** 0 below `lo`, 1 above `hi`, eased between. */
@@ -1352,6 +1078,7 @@ function groveAt(x, z, salt) {
 }
 
 /** The time of year, 0 to 1 from the first day of spring; see season.js. */
+const TAU = Math.PI * 2;
 const uYear = { value: 0.3 };
 export function setYear(y) { uYear.value = y; }
 
@@ -1462,10 +1189,10 @@ export function makeTrees(scene, gradient) {
       const d = treeDensity(x, z, h, b) * thickness(h, b) * 5 / SPOTS;
       if (hash2(cx + i * 3, cz - i * 5, 307) > d) continue;
 
-      const eld = eldDepth(x, z);
+      const eld = eldDepth(x, z), wood = Wild.WOODS[floraAt(x, z)];
       let sum = 0;
       SPECIES.forEach((sp, k) => {
-        let w = sp.like(h, b, eld);
+        let w = wood[sp.name] ? wood[sp.name] * sp.like(h, b) : 0;
         if (w > 0 && sp.grove) {
           const g = smoothBand(groveAt(x, z, 1301 + k * 17), 0.42, 0.74);
           w *= 1 - sp.grove + sp.grove * (0.03 + g * 2.4);
@@ -1480,15 +1207,26 @@ export function makeTrees(scene, gradient) {
       // the Eld is old, and what stands in the middle of it has had longer
       const scale = (0.74 + hash2(cx * 9 + i, cz, 601) * 0.52) * (1 + eld * 0.3), room = sp.room * scale;
       if (placed.some(q => Math.hypot(q.x - x, q.z - z) < (q.room + room) * 0.62)) continue;
-      placed.push({ x, z, room });
+      // a trunk you could live in must not stand on anything that was there first
+      if (sp.big && (footed(x, z, (sp.lies ? 5.6 : 2.2) * scale) || inRing(x, z) < 5)) continue;
+      const rot = sp.faces !== undefined ? sp.faces + (hash2(cx - i, cz + i, 503) - 0.5) * 0.5 : hash2(cx - i, cz + i, 503) * TAU;
+      let tip = 0;
+      if (sp.lies) {
+        const L = 5 * scale, dx = Math.cos(rot) * L, dz = -Math.sin(rot) * L, a = heightAt(x - dx, z - dz), e = heightAt(x + dx, z + dz);
+        tip = Math.atan2(e - a, L * 2);
+        // it needs ground that is straight under it, and nobody across it
+        if (Math.abs(tip) > 0.5 || Math.abs((a + e) / 2 - h) > 0.35 || roadDist(x - dx, z - dz) < 9 || roadDist(x + dx, z + dz) < 9) continue;
+        if (placed.some(q => [-1, -0.5, 0, 0.5, 1].some(t => Math.hypot(q.x - x - dx * t, q.z - z - dz * t) < 2.4 + q.trunk))) continue;
+      }
+      placed.push({ x, z, room, trunk: sp.radius * scale });
       const v = 0.84 + hash2(cx * 7 + i, cz * 3, 401) * 0.30, warm = hash2(cx, cz + i, 701) - 0.5;
       if (out === none) out = SPECIES.map(() => []);
       out[k].push({
         x, y: h - 0.2, z,
-        rot: hash2(cx - i, cz + i, 503) * Math.PI * 2,
+        rot, tip,
         scale, high: 0.88 + hash2(cx + i, cz * 3 - i, 907) * 0.30,
         r: v * (1 + warm * 0.16), g: v * (1 - warm * 0.08), b: v * 0.95,
-        radius: sp.radius,
+        radius: sp.radius, crown: sp.crown,
       });
     }
     if (stands.size > 4000) {
@@ -1509,6 +1247,7 @@ export function makeTrees(scene, gradient) {
         perCell: (cx, cz, c) => standOf(cx, cz, c)[si],
         place(m, it) {
           m.makeRotationY(it.rot);
+          if (it.tip) m.multiply(TILT.makeRotationZ(it.tip));
           m.scale(size.set(it.scale, it.scale * it.high, it.scale));
           m.setPosition(it.x, it.y, it.z);
         },
@@ -1532,8 +1271,34 @@ export function makeTrees(scene, gradient) {
     scatters.push(near, far);
   });
 
+  /* The roof of the Eld: see `roofPiece`. One to a nine metre square, over the
+     road as well, and none over the ring of greystones, which has always had
+     the sky to itself. It throws a shadow, so the light on the floor is what
+     came through it. */
+  const roofed = surfaceRaw({ vertexColors: true, kind: 'foliage', side: THREE.DoubleSide },
+    m => throughTheYear(dress(m, { pivot: 2.5, amount: 0.30, height: 5.0, sharpness: 1.3 }), ELD_YEAR));
+  const roof = new Scatter(scene, Wild.roofPiece(), roofed, {
+    cell: 9, radius: 125, max: 720, whole: true,
+    perCell(cx, cz, c) {
+      const x = (cx + 0.25 + hash2(cx, cz, 1511) * 0.5) * c, z = (cz + 0.25 + hash2(cx, cz, 1523) * 0.5) * c;
+      if (eldDepth(x, z) < 0.18 + hash2(cx, cz, 1531) * 0.22 || inRing(x, z) < 3) return [];
+      const h = heightAt(x, z);
+      if (h > 125) return [];                       // the trees are giving out as well
+      const v = 0.82 + hash2(cx, cz, 1543) * 0.36;
+      return [{ x, y: h + 14.5 + hash2(cx, cz, 1549) * 2.5, z, rot: hash2(cx, cz, 1553) * TAU, scale: 1, r: v, g: v, b: v }];
+    },
+    place(m, it) { m.makeRotationY(it.rot); m.setPosition(it.x, it.y, it.z); },
+  });
+  roof.setShadows(true, false);
+  const roofShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide });
+  throughTheYear(roofShade, ELD_YEAR);
+  const takeRoof = roof._take.bind(roof);
+  roof._take = () => { const m = takeRoof(); m.customDepthMaterial = roofShade; return m; };
+
   return {
     scatters,
+    /** Everything there is to draw: the trees, and the roof over the Eld. */
+    all: [...scatters, roof],
     /** The trees within `r` of a place, as fn(tree, species number, whether it is green all year). */
     each(x, z, r, fn) { SPECIES.forEach((sp, k) => scatters[k * 2].each(x, z, r, it => { if (!isFelled(it)) fn(it, k, !!(sp.year && sp.year.green)); })); },
     /** Draw one kind again, near and far. */
@@ -1551,26 +1316,35 @@ export function makeTrees(scene, gradient) {
       return m;
     },
     /* Every kind has its ring to refill when you cross into a new cell, and
-       all twelve in one frame is a hitch you can feel. Three kinds a frame
-       is a fifteenth of a second for the lot. A kind's near and far trees go
+       all of them in one frame is a hitch you can feel. So it is three kinds a
+       frame, not counting those there are none of about here. A kind's near and far trees go
        together, or one of them is briefly in both or in neither. */
     update(px, pz, budget) {
+      roof.update(px, pz, budget);
       let left = budget > 100 ? SPECIES.length : 3;
       for (let i = 0; i < SPECIES.length && left > 0; i++) {
         const k = turn * 2, was = scatters[k].lastKey, busy = scatters[k + 1].pending.length;
         scatters[k].update(px, pz, budget);
         scatters[k + 1].update(px, pz, budget);
-        if (busy || scatters[k].lastKey !== was || scatters[k].lastKey === null) left--;
+        const any = scatters[k].items.length || scatters[k + 1].items.length;
+        if (busy || scatters[k].lastKey === null || (any && scatters[k].lastKey !== was)) left--;
         turn = (turn + 1) % SPECIES.length;
       }
     },
     /** trunks near a point, for collision */
     near(x, z, r) {
       const out = [];
-      for (const s of scatters) {
-        for (const it of s.items) {
+      for (let k = 0; k < scatters.length; k++) {
+        const { lies } = SPECIES[k >> 1];
+        for (const it of scatters[k].items) {
           if (isFelled(it)) continue;
           const d = Math.hypot(it.x - x, it.z - z);
+          if (lies) {
+            if (d > r + 6 * it.scale) continue;
+            const c = Math.cos(it.rot) * Math.cos(it.tip) * it.scale, q = Math.sin(it.rot) * Math.cos(it.tip) * it.scale;
+            for (const [u, w] of lies) if (Math.hypot(it.x + c * u - x, it.z - q * u - z) < r + w * it.scale) out.push({ x: it.x + c * u, z: it.z - q * u, r: w * it.scale });
+            continue;
+          }
           if (d < r + it.radius * it.scale) out.push({ x: it.x, z: it.z, r: it.radius * it.scale * 0.75 });
         }
       }
@@ -1974,23 +1748,36 @@ function sagebrush() {
 /* `block` is a radius you cannot pass; `drag` is how much a thing you
    can push through costs you. Heather is a mat you walk over, a holly
    is a wall, and a bramble is the one in between that you remember. */
-const SHRUBS = [
-  { make: holly, biomes: [BIOME.FOREST, BIOME.FIELD], d: 0.5,
+export const SHRUBS = [
+  { name: 'holly', make: holly, biomes: [BIOME.FOREST, BIOME.FIELD], d: 0.5,
     weight: h => 1 - smoothBand(h, 70, 130), block: 0.42 },
-  { make: bramble, biomes: [BIOME.FOREST, BIOME.MARSH, BIOME.FIELD], d: 0.8,
-    weight: h => 1 - smoothBand(h, 80, 140), eld: 1.1, drag: 0.62 },
-  { make: raspberry, biomes: [BIOME.FOREST, BIOME.MARSH], d: 0.38,
+  { name: 'bramble', make: bramble, biomes: [BIOME.FOREST, BIOME.MARSH, BIOME.FIELD], d: 0.8,
+    weight: h => 1 - smoothBand(h, 80, 140), drag: 0.62 },
+  { name: 'raspberry', make: raspberry, biomes: [BIOME.FOREST, BIOME.MARSH], d: 0.38,
     weight: h => 1 - smoothBand(h, 70, 120), drag: 0.40 },
-  { make: gorse, biomes: [BIOME.HIGHLAND, BIOME.FIELD], d: 0.55,
+  { name: 'gorse', make: gorse, biomes: [BIOME.HIGHLAND, BIOME.FIELD], d: 0.55,
     weight: h => smoothBand(h, 30, 90), block: 0.38 },
-  { make: heather, biomes: [BIOME.HIGHLAND, BIOME.SNOW, BIOME.FIELD], d: 0.6,
+  { name: 'heather', make: heather, biomes: [BIOME.HIGHLAND, BIOME.SNOW, BIOME.FIELD], d: 0.6,
     weight: h => smoothBand(h, 45, 100), drag: 0.14 },
-  { make: sagebrush, biomes: [BIOME.DESERT, BIOME.BEACH, BIOME.VOLCANO, BIOME.HIGHLAND], d: 0.5,
-    weight: h => 1, drag: 0.26 },
+  { name: 'sagebrush', make: sagebrush, biomes: [BIOME.DESERT, BIOME.BEACH, BIOME.VOLCANO, BIOME.HIGHLAND], d: 0.5,
+    weight: h => 1, drag: 0.26, also: { ceald: [FIELD, FOREST] } },
   // the Waystone's patch: selas is tended, not wild, so it grows where
   // somebody is tending it and almost nowhere else
-  { make: selas, biomes: [BIOME.FIELD, BIOME.FOREST], d: 0.04,
+  { name: 'selas', make: selas, biomes: [BIOME.FIELD, BIOME.FOREST], d: 0.04,
     weight: h => 1 - smoothBand(h, 40, 90), newarre: 14, drag: 0.12 },
+  /* The rest are from wilds.js, and so is which country each is for (`HEDGES`).
+     `n` is how many places a cell is given to try, `grove` keeps a kind to its
+     own patches, and `size` is for one that is not to stand over the grass. */
+  { name: 'fern', make: Wild.fern, biomes: [FOREST, MARSH], n: 9, max: 1100, d: 0.55, weight: h => 1 - smoothBand(h, 90, 145), drag: 0.10 },
+  { name: 'toadstool', make: Wild.toadstool, biomes: [FOREST], d: 0.55, weight: h => 1 - smoothBand(h, 90, 145), size: 0.8 },
+  { name: 'reeds', make: Wild.reeds, biomes: [MARSH, BEACH, FIELD, FOREST], n: 5, d: 0.9, weight: h => 1 - smoothBand(h, 4.5, 9), grove: true, size: 1.0, drag: 0.08 },
+  { name: 'tussock', make: Wild.tussock, biomes: [HIGHLAND, FIELD, SNOW], n: 6, max: 800, d: 0.7, weight: h => 1, size: 0.9 },
+  { name: 'lavender', make: Wild.lavender, biomes: [FIELD, DESERT, HIGHLAND], n: 6, d: 0.95, weight: h => 1 - smoothBand(h, 80, 130), grove: true, drag: 0.08 },
+  { name: 'poppy', make: Wild.poppy, biomes: [FIELD], n: 6, d: 0.95, weight: h => 1 - smoothBand(h, 60, 110), grove: true, size: 1.1 },
+  { name: 'cornflower', make: Wild.cornflower, biomes: [FIELD], n: 6, d: 0.95, weight: h => 1 - smoothBand(h, 60, 110), grove: true, size: 1.1 },
+  { name: 'buttercup', make: Wild.buttercup, biomes: [FIELD], n: 5, d: 0.8, weight: h => 1 - smoothBand(h, 60, 110), grove: true, size: 1.1 },
+  { name: 'starflower', make: Wild.starflower, biomes: [FIELD, HIGHLAND, FOREST], n: 5, d: 0.9, weight: h => 1 - smoothBand(h, 120, 160), grove: true, size: 1.15 },
+  { name: 'flamelily', make: Wild.flamelily, biomes: [FIELD, FOREST, MARSH], n: 4, d: 0.7, weight: h => 1 - smoothBand(h, 60, 110), grove: true, size: 1.1 },
 ];
 
 export function makeBushes(scene, gradient) {
@@ -1998,11 +1785,12 @@ export function makeBushes(scene, gradient) {
     m => dress(m, { pivot: 0.15, amount: 0.12, height: 0.9, sharpness: 1.2 }));
   const newarre = TOWNS.find(t => t.name === 'NEWARRE');
   const scatters = SHRUBS.map((sp, si) => {
+    const lands = Wild.HEDGES[sp.name];
     const s = new Scatter(scene, sp.make(), mat, {
-      cell: 16, radius: 86, max: 520, whole: true,
+      cell: 16, radius: 86, max: sp.max || 520, whole: true,
       perCell(cx, cz, c) {
         const out = [];
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < (sp.n || 3); i++) {
           const x = cx * c + hash2(cx * 37 + i, cz * 43, 1103 + si * 7) * c;
           const z = cz * c + hash2(cx * 7, cz * 53 + i, 1117 + si * 11) * c;
           const h = heightAt(x, z);
@@ -2012,9 +1800,10 @@ export function makeBushes(scene, gradient) {
           const sl = slopeAt(x, z, 2.5).steep;
           if (sl > 0.52) continue;
           const b = biomeAt(x, z, h, sl);
-          if (!sp.biomes.includes(b)) continue;
+          if (!sp.biomes.includes(b) && !(sp.also && (sp.also[floraAt(x, z)] || []).includes(b))) continue;
           let d = sp.d * sp.weight(h);
-          if (sp.eld) d *= 1 + (sp.eld - 1) * eldDepth(x, z);
+          if (lands) d *= lands[floraAt(x, z)] || 0;
+          if (sp.grove) d *= smoothBand(groveAt(x, z, 1601 + si * 23), 0.48, 0.70);
           if (sp.newarre && newarre) {
             const n = Math.hypot(x - newarre.x, z - newarre.z);
             d *= n < 160 ? sp.newarre * (1 - n / 160) + 1 : 1;
@@ -2026,13 +1815,13 @@ export function makeBushes(scene, gradient) {
             rot: hash2(cx, cz + i, 1129 + si) * Math.PI * 2,
             // grass stands near a metre tall, so a shrub that does not
             // clear it is just a dark patch in the sward
-            scale: 1.25 + hash2(cx + i, cz, 1151 + si) * 0.95,
+            scale: sp.size ? sp.size * (0.8 + hash2(cx + i, cz, 1151 + si) * 0.5) : 1.25 + hash2(cx + i, cz, 1151 + si) * 0.95,
             r: v, g: v, b: v,
           });
         }
         /* One or two low ones beside a stone. Only the kinds you can push
            through, or a rune could be fenced in, and smaller than wild. */
-        if (sp.drag && !sp.newarre) {
+        if (sp.drag && !sp.newarre && !sp.grove) {
           for (const [fx, fz, r, brush] of feetIn(cx * c, cz * c, c)) {
             if (!brush) continue;
             for (let k = 0; k < 2; k++) {
@@ -2040,7 +1829,7 @@ export function makeBushes(scene, gradient) {
               const x = fx + Math.cos(a) * (r + 0.7), z = fz + Math.sin(a) * (r + 0.7);
               const h = heightAt(x, z), sl = slopeAt(x, z, 2.5).steep;
               if (h < 1.6 || sl > 0.52 || roadDist(x, z) < 8 || townDist(x, z) < 6 || tended(x, z)) continue;
-              if (!sp.biomes.includes(biomeAt(x, z, h, sl))) continue;
+              if (!sp.biomes.includes(biomeAt(x, z, h, sl)) || (lands && !(lands[floraAt(x, z)] > 0.3))) continue;
               if (hash2(Math.round(fx), Math.round(fz) + k, 1213 + si) > sp.weight(h) * 0.5) continue;
               const v = 0.84 + hash2(Math.round(fx) + k, Math.round(fz), 1217 + si) * 0.3;
               out.push({ x, y: h - 0.08, z, rot: a * 3, scale: 0.75 + v * 0.3, r: v, g: v, b: v });
@@ -2058,7 +1847,7 @@ export function makeBushes(scene, gradient) {
     s.setShadows(true, false);
     s.block = sp.block || 0;
     s.drag = sp.drag || 0;
-    s.kind = sp.make.name;
+    s.kind = sp.name;
     return s;
   });
   return {

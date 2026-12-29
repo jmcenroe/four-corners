@@ -64,33 +64,60 @@ Read before changing grass, trees, shrubs, stones, the Eld, the year, rain or sn
   rest carry `drag` (bramble 0.62 down to selas 0.12). The worst you are
   standing in reaches the controller as `p.brush`. Trees and rocks are
   always solid.
+- **Every country has its own plants** (J: "the flora in different areas of
+  the world should look different from one another"). `floraAt(x, z)` in
+  `world.js` says whose plants grow at a place, mixed for a hundred metres
+  either side of a border; `WOODS` and `HEDGES` in `wilds.js` say how much of
+  each kind that country has; `GREENS` tints its grass and the ground under it
+  together. Countries fill the map: the marches between go to the nearest,
+  because left to nobody they were a quarter of the land and all alike. The
+  Commonwealth kept the plants it had. Round Newarre is the Commonwealth's too,
+  though the map puts it in Vintas. Which tree stands for which country is this
+  game's own, not the books'. A country needs a tree for every kind of ground,
+  which `checks/flora.test.mjs` asks.
+- **The Eld has a roof, and well in there is no sky** (J's words: "Deeper into
+  it, I should not see the sky"). Crowns alone always leave a line between two
+  trees: 35 to 46% of the view upward was sky. Three things close it. `roofPiece`
+  is sheets of leaf, one to nine metres, among the crowns and over the road. Its
+  trees keep their dead leaves all winter (`hold: 1`), so there is no season
+  without it. And `sky.inWood` turns the dome and the air the green of deep
+  shade, so a pinhole, or the gap past the last trunk, is more wood: now under
+  half a percent, and none of it blue. All of it is off above the trees and in the ring of
+  greystones, the one place with a hole over it.
 - **The Eld is its own place.** `eldDepth(x, z)` is 0 outside and 1 at
   its heart; it forces FOREST in `biomeAt` (without that the old wood
   only existed on seeds whose noise happened to put forest there — one
   seed came out desert at its centre), drives tree density toward a
   closed canopy, and sets the
-  light under it (sun down 52%, hemisphere down 34%, eased so walking
-  in and out is not a switch). `FAE_RING` sits off-centre in it,
+  light under it (sun down 20%, hemisphere down 14% and green, and the roof's
+  own shadow, eased so walking in and out is not a switch). Its five trees
+  (`big`) grow nowhere else, and keep off anything that was set down there
+  first (`footed`): a trunk is two metres through. Turf gives way to moss and
+  fern, which is what pays for the trees. `FAE_RING` sits off-centre in it,
   unmarked on any map, and nothing else generates within three radii.
-- **Seven shrubs, not one bush.** `SHRUBS` in `flora.js` carries holly,
+- **A log is a row of circles** (`lies`): `near` hands them over one by one, and
+  it is laid along the slope, or not at all where the ground under it bends.
+- **Seventeen shrubs, not one bush.** `SHRUBS` in `flora.js` carries holly,
   bramble, raspberry, gorse, heather, sagebrush and selas, each built
   from a different structure (mound, arching canes, spined cushion, low
   mat) so they read apart, each with biome and elevation weights.
-  Bramble is boosted in the Eld; selas is tended rather than wild, so
+  The other ten are from `wilds.js`. Give each its `name`: the
+  standalone build shortens the names of functions. Selas is tended rather than wild, so
   it is rare everywhere except around Newarre. Grass stands near a
   metre, so a shrub that does not clear it is just a dark patch.
-- **Twelve trees, told apart by outline first.** `SPECIES` in `flora.js`:
+- **Twenty-nine trees, told apart by outline first.** `SPECIES` in `flora.js`. The shared ones:
   oak, birch, beech, maple, poplar, willow, rowan, spruce, larch, hill
   pine, palm, deadwood. A broadleaf is `crown()` filled to a `shape(t)`:
   how wide it is from bottom to top. Crowns start low; one sitting on top
   of a bare trunk is a lollipop whatever its leaves are like. The far tree
   is the same call with `far` set.
 - **One set of places for all trees.** `standOf` finds the spots in a cell
-  and `like(h, b, eld)` weighs the species against each other for each, so
+  and `like(h, b)`, times what the country wants of it, weighs the species against each other for each, so
   a new species changes what a wood is made of and never how thick it is;
   `thickness` does that. `grove` keeps a kind to its own patches. There is
   still a hard treeline past 120 m.
-- **Tree rings refill three kinds a frame**, near and far together. The far
+- **Tree rings refill three kinds a frame**, near and far together, not counting
+  kinds there are none of about. The far
   tiles are 156 m because every kind is a draw call a tile.
 - **The year is one number, 0 to 1**, from `yearAt` in `season.js`: four
   days to a season, a new file opening on the first of summer. `f.day`

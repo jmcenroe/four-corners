@@ -223,9 +223,14 @@ export const Wreck = {
 
     // one tree to a swing, whoever is standing in a thicket
     let tree = null, kind = 0, near = R;
-    this.trees.each(p.x, p.z, R + 2, (it, k) => {
-      const d = Math.hypot(it.x - p.x, it.z - p.z) - it.radius * it.scale * 0.75;
-      if (d < near && ahead(it.x, it.z, 0.4)) { near = d; tree = it; kind = k; }
+    this.trees.each(p.x, p.z, R + 8, (it, k) => {
+      let { x, z } = it;
+      if (SPECIES[k].lies) {                          // the nearest of it to him
+        const c = Math.cos(it.rot), s = -Math.sin(it.rot), u = Math.max(-5, Math.min(5, (p.x - x) * c + (p.z - z) * s));
+        x += c * u; z += s * u;
+      }
+      const d = Math.hypot(x - p.x, z - p.z) - it.radius * it.scale * 0.75;
+      if (d < near && ahead(x, z, 0.4)) { near = d; tree = it; kind = k; }
     });
     if (tree) this.chop(tree, kind, dmg, fx, fz);
   },
@@ -356,12 +361,18 @@ export const Wreck = {
       if (!this._toldTree) { this._toldTree = 1; this.ui.toast('HANDS WILL NOT FELL A TREE  ·  STEEL WILL'); }
       return;
     }
-    if (this.wear(it, dmg) >= 10 + it.radius * it.scale * 22) this.fellTree(it, k, fx, fz);
+    if (this.wear(it, dmg) >= (10 + it.radius * it.scale * 22) * (SPECIES[k].big && !SPECIES[k].lies ? 3 : 1)) this.fellTree(it, k, fx, fz);
   },
 
   /** Down it comes, away from the blow, and lies a little while. */
   fellTree(it, k, fx, fz) {
-    const obj = this.trees.single(it, k), L = 7 * it.scale;
+    if (SPECIES[k].lies) {                            // down already: it goes to pieces
+      this.throwBits('chip', 20, [0x6a5a48, 0x8a7862, 0x607e36], it.x, it.y + 0.6, it.z, it.y, { spread: 3, high: 0.8, fx, fz });
+      this.fell(it, 0); this.trees.refill(k, this.p.x, this.p.z);
+      this.audio.sfx('smash_wood');
+      return;
+    }
+    const obj = this.trees.single(it, k), L = (SPECIES[k].tall || 7) * it.scale;
     this.scene.add(obj);
     this.fell(it, it.radius * it.scale * 0.55);
     this.trees.refill(k, this.p.x, this.p.z);

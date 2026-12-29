@@ -8,7 +8,7 @@
 import {
   WORLD, TREBON, heightAt, slopeAt, biomeAt, BIOME, hash2, buildPOIs, buildHeightmap, POI, UNIVERSITY, START,
   reseed, snowfallAt, snowLies, snowDeep, randomSeed, bakeTerrain, TOWNS, ROADS, BRIDGE, bridgeRise, townEdge, onCampus, docksDist,
-  eldDepth, FAE_RING, levelSites, bakedField, placeNameAt,
+  eldDepth, inRing, FAE_RING, levelSites, bakedField, placeNameAt,
 } from './world.js';
 
 /* Which prop kinds lie on the pitch of the ground instead of standing
@@ -87,6 +87,7 @@ import { SaveStore, BLANK, LAND, cleanName, ownerHere, resettle } from './save.j
 import { loadAssets, modelFor, assetSlots } from './assets.js';
 
 const THREE = window.THREE;
+const LEAFLIGHT = new THREE.Color(0x9db070);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
@@ -897,7 +898,7 @@ export class Game {
       } else {
         // a second file in one sitting is a second land, and the meadow kept
         // from the first one hung in the air over it
-        for (const s of [...this.grass.bands, ...this.trees.scatters, this.rocks, ...this.bushes.scatters]) s.forget();
+        for (const s of [...this.grass.bands, ...this.trees.all, this.rocks, ...this.bushes.scatters]) s.forget();
       }
       // kerbs are laid against the road's actual ground, so they are rebuilt
       // with the land rather than kept from whatever world came before
@@ -1559,20 +1560,28 @@ export class Game {
     this.sky.update(dt, camPos, this.time);
     /* Under the Eld it is darker and greener than the hour says — a
        closed canopy takes most of the sky before it reaches you. */
-    const shade = eldDepth(this.p.x, this.p.z);
+    const deep = eldDepth(this.p.x, this.p.z), over = Math.max(0, Math.min(1, (24 - (camPos.y - heightAt(camPos.x, camPos.z))) / 8));
+    const shade = deep * over;                                      // none of it is so from above the trees
     if (shade > 0.01 || this._shade > 0.01) {
       this._shade = damp(this._shade || 0, shade, 2.2, dt);
-      const k = 1 - this._shade * 0.52;
+      const k = 1 - this._shade * 0.2;              // the roof itself does the rest
       this.sky.sun.intensity *= k;
-      this.sky.hemi.intensity *= 1 - this._shade * 0.34;
+      this.sky.hemi.intensity *= 1 - this._shade * 0.14;
       this.sky.sun.color.offsetHSL(0, this._shade * 0.03, 0);
+      this.sky.hemi.color.lerp(LEAFLIGHT, this._shade * 0.75);        // and what light there is has come through leaves
+      /* And well in, no sky at all. The roof is only leaves, so what is behind
+         the pinholes, and between the last trunks he can see, is made to be
+         more wood: see `inWood`. The ring keeps its piece of the open. */
+      const ring = Math.max(0, Math.min(1, inRing(this.p.x, this.p.z) / 14 + 0.3));
+      this._wood = damp(this._wood || 0, Math.max(0, Math.min(1, (shade - 0.3) / 0.35)) * ring, 1.6, dt);
+      this.sky.inWood(this._wood);
     }
     this.lightTowns(camPos);
     tickFire(this.time);
     tickLook(this.time, this.sky.cloud + this.sky.rain * 0.4, this.camera.position);
     updateEnv(this.renderer, this.sky);
     this.sea.update(dt, camPos, this.sky, this.time);
-    const cold = this.sky.cold = snowfallAt(this.p.x, this.p.z, undefined, this.sky.winter), wet = this.sky.rain * (1 - cold);
+    const cold = this.sky.cold = snowfallAt(this.p.x, this.p.z, undefined, this.sky.winter), wet = this.sky.rain * (1 - cold) * (1 - (this._wood || 0) * 0.7);
     this.rain.update(dt, camPos, wet);
     this.snow.update(dt, camPos, this.sky.rain * cold, this.sky.uniforms.uNight.value);
     this.prints.update(dt, this.sky.rain * cold);
@@ -1692,8 +1701,9 @@ export class Game {
   thinOut() {
     if (!this.trees) return;
     const { sun } = this.sky, view = this._view || (this._view = new View());
+    view.limit((this._wood || 0) > 0.97 && this.mode !== 'delve' ? 200 : Infinity);      // beyond that the air has closed
     view.look(this.camera, sun, this.renderer.shadowMap.enabled ? this.sky.shadowExtent : 0);
-    for (const s of this.trees.scatters) s.thin(view);
+    for (const s of this.trees.all) s.thin(view);
     for (const s of this.bushes.scatters) s.thin(view);
     this.rocks.thin(view);
   }
