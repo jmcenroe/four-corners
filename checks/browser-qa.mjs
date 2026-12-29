@@ -100,6 +100,10 @@ const inPage = seed => {
     const g = window.__g, r = g.renderer, info = r.info, own = Object.hasOwn(g, 'draw') ? g.draw : null, render = r.render;
     g.governQuality = () => {};
     now = now || performance.now();
+    /* A swing is good for 190 ms after the key by the clock on the wall, which a slow
+       machine can spend before the next frame is asked for. A press no frame has seen
+       yet is as new as the frame that is about to see it. */
+    for (const c in g.input.pressed) if (g.input.pressed[c]) g.input.pressAt[c] = performance.now();
     info.autoReset = false;
     for (let i = 0; i < frames; i++) {
       /* A frame nobody looks at asks the card for nothing. While rain comes or
