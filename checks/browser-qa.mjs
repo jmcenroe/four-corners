@@ -100,6 +100,10 @@ const inPage = seed => {
     const g = window.__g, r = g.renderer, info = r.info, own = Object.hasOwn(g, 'draw') ? g.draw : null, render = r.render;
     g.governQuality = () => {};
     now = now || performance.now();
+    /* A swing is good for 190 ms after the key by the clock on the wall, which a slow
+       machine can spend before the next frame is asked for. A press no frame has seen
+       yet is as new as the frame that is about to see it. */
+    for (const c in g.input.pressed) if (g.input.pressed[c]) g.input.pressAt[c] = performance.now();
     info.autoReset = false;
     for (let i = 0; i < frames; i++) {
       /* A frame nobody looks at asks the card for nothing. While rain comes or
@@ -267,6 +271,50 @@ class Sitting {
     }
   }
 
+  /** Up to a door and in at it, then up to somebody and a word out of them. */
+  async uses(press, how) {
+    this.doing = `standing at the door of an inn and ${how}`;
+    const back = await this.ask(() => { const p = window.__g.p; return [p.x, p.z]; });
+    const door = await this.ask(async () => {
+      const g = window.__g, t = (await import('./world.js')).TOWNS.find(t => t.name === 'IMRE');
+      g.setDownAt(t.x, t.z); g.refreshProps(true);
+      let at = null;
+      for (const node of g.propNodes.values()) g.eachVenue(node, (v, x, z) => { if (!at && v.kind !== 'eolian' && Math.hypot(x - t.x, z - t.z) < 130) at = [x + Math.sin(v.yaw) * 0.9, z + Math.cos(v.yaw) * 0.9]; });
+      if (at) g.setDownAt(...at);
+      return at;
+    });
+    if (!door) this.find('should fix', 'Imre has no door to try', { expected: 'an inn', actual: 'none' });
+    else {
+      await this.step(3);
+      const said = await this.ask(() => document.querySelector('#prompt').classList.contains('on') ? document.querySelector('#promptText').textContent : '');
+      try { await press(); } catch (e) { this.find('blocker', `Nothing to press at a door, ${how}`, { expected: 'the button', actual: `prompt "${said}"; ${e.message.split('\n')[0]}` }); }
+      await this.step(3);
+      if (!await this.ask(() => !!window.__g.indoors)) this.find('blocker', `A door does not open: ${how}`, { expected: 'he goes in', actual: `prompt "${said}", and he is still outside` });
+      await this.ask(() => { if (window.__g.mode === 'delve') window.__g.exitDelve(true); window.__g.state = 'play'; });
+    }
+    this.doing = `standing in front of somebody in the street and ${how}`;
+    // somebody plain, who answers with a line over his head and not a counter's worth of choices
+    const who = await this.ask(() => {
+      const g = window.__g, plain = r => r.person && r.obj && !r.named && !r.trade && !r.master && !r.gone && !r.room && !/bast|tinker|changer|farmer|driver/.test(r.person);
+      // they come out a few at a time
+      for (let wait = 0; wait < 10; wait++, window.__step(30)) for (const r of g.townsfolk.filter(plain)) for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        g.setDownAt(r.wx + Math.sin(a) * 1.5, r.wz + Math.cos(a) * 1.5); g.p.yaw = a + Math.PI; r.spook = 0;
+        window.__step(2);
+        if (document.querySelector('#prompt.on') && document.querySelector('#promptText').textContent === 'SPEAK' && g.nearestPerson(2.9) === r) return r.person;
+      }
+      return null;
+    });
+    if (!who) this.find('minor', 'browser-qa.mjs found nobody in Imre to speak to', { expected: 'SPEAK beside somebody', actual: 'nobody' });
+    else {
+      await press(); await this.step(2);
+      if (!await this.ask(() => !!window.__g.ui.say)) this.find('blocker', `Nobody answers: ${how}`, { expected: `the ${who} says something`, actual: 'not a word' });
+      await this.ask(() => window.__g.ui.clearSpeech());
+    }
+    await this.ask(([x, z]) => { const g = window.__g; g.setDownAt(x, z); g.refreshProps(true); g.state = 'play'; }, back);
+    await this.step(3);
+  }
+
   /** Save from the menu, open the page again, and see that it is all there. */
   async saveAndReload(menu) {
     this.doing = 'saving from the menu, reloading the page and pressing BEGIN';
@@ -364,6 +412,7 @@ async function desk(s, browser, { places, reloads, tier }) {
   const key = s.page.keyboard;
   await s.walks(() => key.down('KeyW'), () => key.up('KeyW'), 'holding W');
   await s.map(() => key.press('Tab'), () => key.press('Tab'), 'pressing Tab twice');
+  if (reloads) await s.uses(() => key.press('KeyE'), 'pressing E');
   await s.visitor(key);
   if (reloads) await s.saveAndReload(() => key.press('Escape'));
   if (places.length) await s.visit(places);
@@ -396,6 +445,7 @@ async function phone(s, browser, { reloads }) {
     const pad = await page.locator('#stickPad').boundingBox(), x = pad.x + pad.width / 2, y = pad.y + pad.height / 2;
     await s.walks(async () => { await finger('touchStart', x, y); await finger('touchMove', x, y - 45); await page.waitForTimeout(100); }, () => finger('touchEnd'), `pushing the stick, ${how}`);
     await s.map(() => s.press('#minimapBox'), () => s.press('#btnMapClose'), `tapping the mini map and then CLOSE, ${how}`);
+    if (reloads) await s.uses(() => s.press('#tbUse'), `tapping USE, ${how}`);
   }
   if (reloads) await s.saveAndReload(() => s.press('#tbMenu'));
 }
@@ -501,7 +551,7 @@ Places gone to: ${went.join(', ') || 'only the start'}.
 - How it looks, beyond the picture not being blank.
 - Safari, Firefox and a real phone or graphics card.
 - Saving and reloading on every seed: once at a desk and once on a phone.
-- Sound, fights, trade, riding, and anything said by people.
+- Sound, fights, trade and riding.
 - Saving to a Claude account: this is the save kept in the browser.
 ${places === ALL ? '- Places on the other three seeds: they are gone to on the first only.' : `- Places this change does not touch${places.length ? '' : ' (it touches none)'}.`}
 
