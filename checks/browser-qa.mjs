@@ -99,7 +99,7 @@ const inPage = seed => {
   window.__step = (frames, draw) => {
     const g = window.__g, r = g.renderer, info = r.info, own = Object.hasOwn(g, 'draw') ? g.draw : null, render = r.render;
     g.governQuality = () => {};
-    now = now || performance.now(); window.__diag = window.__diag || []; const t0 = performance.now(); let worst = 0;
+    now = now || performance.now();
     info.autoReset = false;
     for (let i = 0; i < frames; i++) {
       /* A frame nobody looks at asks the card for nothing. While rain comes or
@@ -110,13 +110,13 @@ const inPage = seed => {
       else { r.render = render; if (own) g.draw = own; else delete g.draw; }
       info.reset();
       now += 1000 / 60;
-      const tf = performance.now(); for (const f of due.splice(0)) f(now); worst = Math.max(worst, performance.now() - tf);
+      for (const f of due.splice(0)) f(now);
     }
     if (own) g.draw = own; else delete g.draw;
     r.render = render;
     // and nothing more is asked until it has done what it was
     const gl = r.getContext();
-    const t1 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); window.__diag.push(`${frames}${draw ? 'd' : ''} frames ${(t1 - t0) | 0} worst ${worst | 0} wait ${(performance.now() - t1) | 0}`);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     if (!draw) return null;
     // still the same task, so the picture is still there to be read
     const c = document.createElement('canvas'); c.width = 32; c.height = 18;
@@ -181,6 +181,10 @@ class Sitting {
     await this.page.waitForFunction(() => document.querySelector('#title.on') || /could not start/.test(document.querySelector('#loadstep').textContent), null, { timeout: 180e3, polling: 250 });
     const said = await this.page.textContent('#loadstep');
     if (/could not start/.test(said)) throw new Error(said);
+    /* On a desktop the world is painted at half its size each way, under a page
+       at its full size. At a dot for a dot one picture took GitHub's machine half
+       a minute, and the browser put on memory all the while, once until it closed. */
+    if (!this.phone) await this.page.evaluate(() => { const g = window.__g; if (g) { g.tierPixelRatio = () => 0.5; g.resize(); } });
   }
 
   async begin() {
@@ -229,7 +233,7 @@ class Sitting {
   async walks(start, stop, how) {
     this.doing = how;
     const was = await this.ask(() => [window.__g.p.x, window.__g.p.z]);
-    const T=[Date.now()];await start();T.push(Date.now()); await this.step(50);T.push(Date.now()); await stop();T.push(Date.now()); await this.step(20);T.push(Date.now());console.log('DIAG',how,T.slice(1).map((t,i)=>t-T[i]).join(' '), await this.ask(() => window.__diag.splice(0).join(' | ')));
+    await start(); await this.step(50); await stop(); await this.step(20);
     const is = await this.ask(() => [window.__g.p.x, window.__g.p.z]), far = Math.hypot(is[0] - was[0], is[1] - was[1]);
     if (!(far > 1)) this.find('blocker', `He does not walk: ${how}`, { expected: 'more than a metre in a second', actual: `${far.toFixed(2)} m` });
   }
@@ -347,11 +351,7 @@ async function desk(s, browser, { places, reloads, tier }) {
   await s.walks(() => key.down('KeyW'), () => key.up('KeyW'), 'holding W');
   await s.map(() => key.press('Tab'), () => key.press('Tab'), 'pressing Tab twice');
   if (reloads) await s.saveAndReload(() => key.press('Escape'));
-  if (places.length) {
-    // the same shaders and shapes on a quarter of the dots, which is what takes the time
-    await s.page.setViewportSize({ width: 640, height: 360 });
-    await s.visit(places);
-  }
+  if (places.length) await s.visit(places);
 }
 
 async function phone(s, browser, { reloads }) {
@@ -387,7 +387,7 @@ async function phone(s, browser, { reloads }) {
 
 /** The one-page build, untouched: as far as it can be seen from outside. */
 async function alone(s, browser) {
-  await s.open(browser, { viewport: { width: 640, height: 360 } });      // nor can it be told to skip frames, so give it few dots
+  await s.open(browser, { viewport: { width: 640, height: 360 } });      // nor can it be told to paint less, so it is smaller
   await s.page.addInitScript(() => localStorage.setItem('fourcorners.open.tier', '0'));      // it keeps its own time, so let it be quick
   await s.boot(); await s.begin();
   s.doing = 'playing the built page';
@@ -408,8 +408,6 @@ const plan = [
   ]),
 ].filter(([name]) => name.includes(ONLY));
 const queue = plan.slice();
-import { execSync } from 'node:child_process';
-setInterval(() => { try { console.log('DIAG mem', execSync("ps -eo rss,args | grep -i 'headless' | grep -v grep | awk '{t=\"main\";for(i=2;i<=NF;i++)if($i~/^--type/)t=$i;m[t]+=$1}END{for(k in m)printf \"%s %d  \",k,m[k]/1024}'").toString()); } catch {} }, 5000).unref();
 
 async function worker() {
   while (queue.length) {
@@ -470,6 +468,7 @@ Places gone to: ${went.join(', ') || 'only the start'}.
 
 <details><summary>Not tested</summary>
 
+- The world at full sharpness on a desktop: the page is 1280x720 and the world is painted at half that each way.
 - Speed. This machine draws in software, so its frame rate says nothing.
 - The top graphics setting on more than the first seed's desktop. The others are at the middle one, and phones at theirs.
 - How it looks, beyond the picture not being blank.

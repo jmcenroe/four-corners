@@ -48,7 +48,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then args=(--changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"); fi
           sudo systemd-run --scope --quiet -p MemoryMax=5G -p MemorySwapMax=0 -p CPUQuota=170% \
             --uid="$(id -u)" --gid="$(id -g)" env HOME="$HOME" PATH="$PATH" QA_SHA="$QA_SHA" \
-            DEBUG=pw:browser node checks/browser-qa.mjs --changed haert.js --only "desktop 1280x720, seed 2026" ; sudo dmesg | tail -15
+            node checks/browser-qa.mjs "${args[@]}"
       - if: always()
         run: cat qa/report.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
