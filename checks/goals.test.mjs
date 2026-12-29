@@ -31,7 +31,7 @@ test('a file from before there were goals, or on a path nobody knows, has one', 
 });
 
 test('every goal has words, and somewhere to go is on the map', () => {
-  const game = { nearestWaystone: () => ({ x: 1, z: 2 }), archivesAt: () => [3, 4], bastAt: () => [7, 8], signSpot: () => [9, 9], doorAt: () => [5, 6], nearestCamp: () => [1, 1], outlawSpot: () => [2, 2], enrolled: true };
+  const game = { nearestWaystone: () => ({ x: 1, z: 2 }), archivesAt: () => [3, 4], bastAt: () => [7, 8], signSpot: () => [9, 9], doorAt: () => [5, 6], nearestCamp: () => [1, 1], outlawSpot: () => [2, 2], ambroseAt: () => [3, 3], fisheryAt: () => [3, 5], f: { ...BLANK(), student: { rank: 1, lamps: 3, heard: {} } }, enrolled: true };
   for (const path of Object.values(PATHS)) {
     assert.ok(path.name && path.ending);
     assert.equal(new Set(path.goals.map(g => g.id)).size, path.goals.length, 'two goals with one id');

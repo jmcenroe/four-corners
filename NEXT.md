@@ -53,9 +53,9 @@ for: bigger packs, a coat under the cloak from the smith, a keen edge for a day.
   come by. What is found, goods, parcels and camps all pay about half or less of what
   they did. `checks/balance.test.mjs` holds them against a term's tuition. Shop prices did not move.
 - **The coat and the pack are not seen on him.**
-- University tuition, and Devi to borrow it from, are in `student.js`. After the first
-  term there is a rank of E'lir and dearer terms, and nothing beyond: no sponsor for
-  Re'lar, no Ambrose, no Mews, and Hollows, Mains and the Crucible have no insides.
+- University tuition, Devi to borrow it from, Ambrose and the rank of Re'lar are in
+  `student.js` and `rival.js`. Not built: El'the, the Mews, and insides for Hollows, Mains,
+  the Crucible and Devi's room.
 
 ---
 

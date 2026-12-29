@@ -48,7 +48,7 @@ export function takenFrom(type, armed, had) {
   return had === 'blood' || !has.includes(got) ? had : got;
 }
 /** The Alar one binding takes. */
-export const bindingCost = (link, stone) => SPENT / LINKS[link].keeps * (stone ? STONE : 1);
+export const bindingCost = (link, stone, dal) => SPENT / LINKS[link].keeps * (stone ? STONE : 1) * (dal ? 0.9 : 1);   // `dal`: he spoke for him
 
 export const Sympathy = {
   /** Whoever a binding made now would go to. */
@@ -67,7 +67,7 @@ export const Sympathy = {
     if (this.time < (p.bindNext || 0)) return;
     const e = this.boundFor();
     if (!e) { this.audio.sfx('error'); this.ui.toast('NOTHING NEAR ENOUGH TO BIND'); return; }
-    const link = this.closestLink(e), cost = bindingCost(link, f.stoneHeart), high = e.stats.height * 0.6;
+    const link = this.closestLink(e), cost = bindingCost(link, f.stoneHeart, f.student && f.student.sponsor === 'dal'), high = e.stats.height * 0.6;
     // he has to see it: the way there stops short of whatever he is binding
     const from = new window.THREE.Vector3(p.x, p.y + 1.35, p.z), way = new window.THREE.Vector3(e.x, e.y + high, e.z).sub(from);
     if (this.wallAhead({ kind: 'binding', scene: e.scene, obj: { position: from }, v: way.multiplyScalar(0.9) }, 1)) {

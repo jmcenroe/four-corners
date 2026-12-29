@@ -202,7 +202,7 @@ export const Fight = {
       if (Math.random() < 0.12) at('draught', { strong: Math.random() < 0.4 });
     }
     if (e.type === 'sympathist' && Math.random() < 0.45) at('seed');
-    if (e.named) this.outlawLoot(e, at);
+    if (e.named) { if (!e.named.falls) this.outlawLoot(e, at); }
     else if (s.boss) {
       at('orb');
       for (let i = 0; i < 3; i++) at('talent', { kind: 3 });
@@ -231,7 +231,7 @@ export const Fight = {
     if (this.lockTarget === e) this.lockTarget = null;
 
     this.dropLoot(e);
-    if (e.named) this.outlawFalls(e);
+    if (e.named) this[e.named.falls || 'outlawFalls'](e);
     if (e.campId) {
       const camp = this.enemies.filter(x => x.campId === e.campId && x.alive);
       if (!camp.length) {
@@ -817,7 +817,7 @@ export const Fight = {
         }
       } else if (!dead && pr.from === 'enemy') {
         if (pos.distanceTo(new THREE.Vector3(p.x, p.y + 1.0, p.z)) < 0.9) {
-          this.damagePlayer(pr.dmg, pos.x, pos.z);
+          this.damagePlayer(pr.kind === 'magic' ? this.throughGram(pr.dmg) : pr.dmg, pos.x, pos.z);
           dead = true;
         }
       }

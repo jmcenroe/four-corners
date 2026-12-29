@@ -42,7 +42,7 @@ const PLACES = {
   'trebon.js': 'TREBON', 'haert.js': 'HAERT', 'levinshir.js': 'LEVINSHIR', 'docks.js': 'TARBEAN',
   'severen.js': 'SEVEREN', 'lifts.js': 'SEVEREN', 'gates.js': 'SEVEREN', 'haven.js': 'HAVEN', 'asylum.js': 'HAVEN',
   'college.js': 'THE UNIVERSITY', 'fishery.js': 'THE UNIVERSITY', 'artificers.js': 'THE UNIVERSITY', 'medica.js': 'THE UNIVERSITY',
-  'physickers.js': 'THE UNIVERSITY', 'masters.js': 'THE UNIVERSITY', 'student.js': 'THE UNIVERSITY', 'inns.js': 'THE UNIVERSITY',
+  'physickers.js': 'THE UNIVERSITY', 'masters.js': 'THE UNIVERSITY', 'student.js': 'THE UNIVERSITY', 'rival.js': 'THE UNIVERSITY', 'inns.js': 'THE UNIVERSITY',
   'archives.js': 'THE UNIVERSITY', 'under.js': 'THE UNIVERSITY', 'undermap.js': 'THE UNIVERSITY', 'warren.js': 'THE UNIVERSITY',
 };
 const toVisit = () => {

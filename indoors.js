@@ -725,6 +725,8 @@ export const Indoors = {
     if (inn) opts.push({ label: 'A ROOM FOR THE NIGHT', run: () => this.restAtInn(H.who) });
     opts.push(buy(cup, kind === 'playhouse' ? 'SMALL BEER' : kind === 'eolian' ? 'CINNAMON MEAD' : 'SOMETHING TO DRINK', () => { f.alar = this.alarCap; this.ui.toast('IT WARMS YOU THROUGH'); }));
     opts.push(buy(dish, kind === 'playhouse' ? 'HOT NUTS' : 'SOMETHING TO EAT', () => { f.hearts = Math.min(f.maxHearts, f.hearts + 1); this.ui.toast('BETTER'); }));
+    const song = this.songAt(name);
+    if (song) opts.unshift(song);
     if (inn) {
       if (this.bountyOwed()) opts.unshift({ label: 'ABOUT THE BOUNTY ON ' + this.bountyOwed().name, run: () => this.payBounty() });
       if (this.jobEndsHere()) opts.unshift({ label: f.job.kind === 'camp' ? 'THAT CAMP IS QUIET NOW' : 'I HAVE A PARCEL FOR THIS TOWN', run: () => this.endJob(H.who) });

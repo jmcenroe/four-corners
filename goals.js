@@ -14,7 +14,8 @@
 
 import { POI, FAE_RING } from './world.js';
 import { OUTLAWS } from './outlaws.js';
-import { ENOUGH, heardOf, readyForRank } from './student.js';
+import { ENOUGH, RELAR, SPONSORS, heardOf, readyForRank } from './student.js';
+import { STEP } from './rival.js';
 
 /** How often he has to have seen the world go wrong before Bast will trade. */
 export const SIGNS_FOR_BAST = 3;
@@ -24,6 +25,9 @@ const nextStone = game => { const w = game.nearestWaystone(); return w && [w.x, 
 
 const sat = f => (f.student ? f.student.sat : 0), terms = f => (f.student ? f.student.terms : 0), ranked = f => !!(f.student && f.student.rank);
 const hollows = game => game.doorAt('hollows'), lectures = game => game.doorAt(game.enrolled ? 'mains' : 'hollows');
+const relar = f => !!f.student && f.student.rank > 1;
+/** Has the trouble with Ambrose got past one of its steps? */
+const past = step => f => !!(f.student && f.student.feud && f.student.feud.at > step);
 const down = (f, id) => !!(f.outlaws && f.outlaws[id]);
 const hunt = id => { const o = OUTLAWS.find(o => o.id === id); return { id, title: 'FIND ' + o.name, at: game => game.outlawSpot(id), line: () => o.line, done: f => down(f, id) }; };
 /** What it takes to stand up to whoever is under the oak. */
@@ -58,7 +62,7 @@ export const PATHS = {
      back to Hollows, whichever goal he had come to. */
   student: {
     name: 'THE ARCANUM',
-    ending: 'You have a place in the Arcanum, and a second term paid for',
+    ending: 'You are Re\'lar, and a master spoke for you',
     pick: 'STUDY AT THE UNIVERSITY',
     goals: [
       { id: 'admit', title: 'SIT YOUR ADMISSIONS', at: hollows,
@@ -73,9 +77,30 @@ export const PATHS = {
       { id: 'elir', title: 'ASK FOR A PLACE', at: hollows,
         line: (f, stones, now) => now === false ? LAPSED : 'You know enough. Ask at Hollows for a place in the Arcanum',
         done: ranked },
+      { id: 'ambrose', title: 'SEE WHAT AMBROSE WANTS', at: game => game.ambroseAt(),
+        line: () => 'Ambrose Jakis is saying they let you in for a joke. He stands outside the Golden Pony, by the University',
+        done: past(STEP.MEET) },
+      { id: 'song', title: 'SING THE SONG', at: () => null,
+        line: () => 'Ask at the bar in any taproom, or at the Eolian. Every house pays you for it once',
+        done: past(STEP.SING) },
+      { id: 'men', title: 'WATCH THE ROAD', at: () => null,
+        line: () => 'Ambrose has money, and he does not do his own fighting. Go out on the road, away from any town, and be ready',
+        done: past(STEP.MEN) },
+      { id: 'gram', title: 'MAKE A GRAM', at: game => game.fisheryAt(),
+        line: (f, stones, now) => now === false ? LAPSED : 'Somebody is burning you from far away. A gram stops it. Ask at the stores ledger in the Fishery, by day, with six jots',
+        done: past(STEP.BURNS) },
+      { id: 'charge', title: 'ANSWER FOR IT AT HOLLOWS', at: hollows,
+        line: () => 'You can bring one charge against Ambrose. Think about which one you can prove',
+        done: past(STEP.CHARGE) },
       { id: 'again', title: 'PAY FOR ANOTHER TERM', at: hollows,
         line: () => 'The masters sit again on the last day of the season. The Fishery pays best for deck lamps, now that you are E\'lir',
         done: f => terms(f) > 1 },
+      { id: 'more', title: 'HEAR MORE LECTURES', at: lectures,
+        line: (f, stones, now) => now === false ? LAPSED : `To be Re'lar you have to have heard ${RELAR}. You have heard ${Math.min(heardOf(f.student), RELAR)}`,
+        done: f => relar(f) || heardOf(f.student) >= RELAR },
+      { id: 'relar', title: 'FIND A MASTER TO BACK YOU', at: game => SPONSORS.some(s => s.done(game.f)) ? game.doorAt('hollows') : null,
+        line: (f, stones, now) => now === false ? LAPSED : SPONSORS.some(s => f.student && s.done(f)) ? 'One of them will. Ask at Hollows' : 'Ask at Hollows what each of them wants to see first',
+        done: relar },
     ],
   },
   /* Each further from the University than the last, and into the Eld at the end. */
@@ -113,6 +138,8 @@ export const Goals = {
     const poi = this.pois.find(p => p.kind === POI.UNIVERSITY), node = poi && this.propNodes.get(poi.id);
     return node ? this.archiveDoors(node) : poi && [poi.x, poi.z];
   },
+
+  fisheryAt() { return this.studentSpot([-32, -20]); },
 
   /** The nearest camp still lit that nobody with a name is at. */
   nearestCamp() {
