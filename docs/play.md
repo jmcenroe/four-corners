@@ -223,6 +223,13 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **A path locks nothing.** `askPath` asks once, for a new file and for an old one that was
   never asked, and again from the menu. It only says which goals the flag follows. Admissions,
   lectures, piecework and Devi are open to him on any path.
+- **The trouble with Ambrose cannot kill him or be missed** (`rival.js`). The burning takes
+  half a heart, never below one, never in a fight and never indoors. The hired men come only in open country, 45 m clear
+  of any town, and come again if he runs. `f.student.feud.at` only goes up, and the goals
+  read it. A losing charge costs him the award and nothing else.
+- **Who speaks for him is a choice with a price** (`SPONSORS` in `student.js`). What each
+  master wants is read off the file, so anything done early already counts. Each is worth
+  about a tenth of something.
 - **A term is a season, and it can always be come back from** (`student.js`). Whoever is not
   paid up can sit admissions any day; whoever is, on the last day of the season for the next
   term. A tuition nobody paid is forgotten when the term turns, and the masters ask again.

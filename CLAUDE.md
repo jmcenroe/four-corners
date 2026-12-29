@@ -132,7 +132,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `goals.js` | what he is after: the paths, the goals on each, and which one a file has come to |
 | `outlaws.js` | the four with a price on them: which camp each has, what he drops, the bounty, and the great oak in the Eld |
 | `fae.js` | the other side of the ring in the Eld: the dusk, the dark, what listens there, and the cloak of shadow |
-| `student.js` | being at the University: admissions, tuition, lectures, rank, paid work in the Fishery, and Devi's loans |
+| `student.js` | being at the University: admissions, tuition, lectures, rank, who speaks for him, paid work in the Fishery, and Devi's loans |
+| `rival.js` | the trouble with Ambrose: the song, the hired men, the burning, the gram, and the charge at Hollows |
 | `shops.js` | every counter and its prices, the tinker, the money-changer, a bed at an inn, what the Iron Wheel asks |
 | `signs.js` | the Chandrian's seven signs: which place each happens at, what it looks like, and what comes of going or keeping away |
 | `sympathy.js` | binding heat into an enemy: the links, what each costs in Alar, and Heart of Stone from Elxa Dal |

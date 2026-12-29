@@ -93,7 +93,17 @@ Kvothe a little over two talents. Devi was of the Arcanum herself. She lends up
 a stair behind a butcher's in Imre, four talents at the least (later six), at
 half as much again a term, against three drops of blood.
 
-**Ours:** a term as a season; the sums in between; five questions and all their wording; the
+Re'lar means a speaker, and a master has to sponsor whoever is raised to it; Kvothe's
+was Elodin. Kvothe and Count Threpe make a rude song about Ambrose, and it goes
+round the University. Hired men find him with a compass that has his own hair in it.
+Later somebody works malfeasance on him from far off, which cannot be proved, and he makes
+a gram, which Kilvin will not show an E'lir. Grievances are heard by the
+masters with the student "on the horns", and Ambrose is fined.
+
+**Ours:** a term as a season; the sums in between; the trouble with Ambrose starting when he is E'lir,
+walking away from it, and every word of the song's reception; that Manet draws the gram; the three charges and what each comes to;
+ten lectures for Re'lar, what Kilvin, Elxa Dal and Elodin each want to see, and what each is worth afterwards;
+the arrowcatcher as piecework; five questions and all their wording; the
 lectures, how long they are and which building each is in, naming in Mains excepted; listening at
 the back being offered to everybody; five lectures being enough for E'lir;
 rune rubbings making better heat funnels; and that Devi only waits, however late he is.

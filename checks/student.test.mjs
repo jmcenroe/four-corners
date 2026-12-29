@@ -46,7 +46,7 @@ test('a term asks five different masters, the same five however often he comes b
 });
 
 test('answering better never costs more, and less than nothing happens once', () => {
-  for (const o of [{ first: true }, {}, { rank: 1 }]) for (let n = 1; n <= QUESTIONS; n++) assert.ok(tuitionFor(n, o) < tuitionFor(n - 1, o));
+  for (const o of [{ first: true }, {}, { rank: 1 }, { rank: 2 }]) for (let n = 1; n <= QUESTIONS; n++) assert.ok(tuitionFor(n, o) < tuitionFor(n - 1, o));
   assert.ok(tuitionFor(QUESTIONS, { first: true }) < 0);
   assert.ok(tuitionFor(QUESTIONS) > 0 && tuitionFor(QUESTIONS, { rank: 1 }) > tuitionFor(QUESTIONS));
 });
@@ -80,6 +80,8 @@ test('admissions, the bursar, lectures, a rank and a second term', () => {
   g.pick = () => null;
   assert.equal(at(), 'elir');
   g.raise();
+  assert.equal(at(), 'ambrose');
+  g.f.student.feud = { at: 5, songs: {} };
   assert.equal(at(), 'again');
   g.sky.day = SEASON_DAYS - 1;
   assert.equal(g.sitsFor, 1, 'the masters do not sit on the last day');
@@ -91,7 +93,7 @@ test('admissions, the bursar, lectures, a rank and a second term', () => {
   assert.equal(g.enrolled, false, 'he paid with money he has not got');
   g.f.purse.drabs = 5000;
   g.payBursar();
-  assert.deepEqual([g.enrolled, at()], [true, undefined]);
+  assert.deepEqual([g.enrolled, at()], [true, 'more']);
 });
 
 test('a term that is missed, or never paid for, can always be come back from', () => {

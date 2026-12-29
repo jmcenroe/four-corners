@@ -103,9 +103,9 @@ export const QUESTIONS = 5;
 /* What so many right answers cost, none first. The first time he sits it, all
    five is less than nothing, as it was in the book. */
 const TUITION = [1200, 1000, 800, 650, 500, 397], FIRST = [700, 600, 500, 400, 250, -300];
-const HIGHER = 1.35;           // they ask more of the Arcanum
+const HIGHER = [1, 1.35, 1.5];   // they ask more of the Arcanum, by rank
 export function tuitionFor(right, { first = false, rank = 0 } = {}) {
-  return first ? FIRST[right] : Math.round(TUITION[right] * (rank ? HIGHER : 1));
+  return first ? FIRST[right] : Math.round(TUITION[right] * HIGHER[rank]);
 }
 /** The five questions of a term. The same however often he comes back. */
 export function paperFor(seed, term) {
@@ -129,11 +129,27 @@ export function boardFor(place, day) {
 export const nextOf = (st, by) => of(by).find(l => !st.heard[l.id]);
 
 /* ---------------- rank ---------------- */
-export const RANKS = ['A STUDENT', 'E\'LIR'];
+export const RANKS = ['A STUDENT', 'E\'LIR', 'RE\'LAR'];
 export const ENOUGH = 5;       // lectures before the masters will consider it, both of Dal's among them
 export const heardOf = st => Object.keys((st && st.heard) || {}).length;
 const sympathy = st => of('dal').filter(l => st && st.heard[l.id]).length;
 export const readyForRank = st => !!st && !st.rank && heardOf(st) >= ENOUGH && sympathy(st) === of('dal').length;
+
+/* Re'lar takes more lectures and a master to speak for him, and which one it
+   is stays with him. `wants` is read off the file, never kept. */
+export const RELAR = 10;
+export const SPONSORS = [
+  { id: 'kilvin', name: 'MASTER KILVIN', wants: 'something you made that is sound and is not plain work: a gram, or three deck lamps',
+    done: f => !!(f.student.feud && f.student.feud.gram) || (f.student.lamps || 0) >= 3,
+    gives: 'THE FISHERY PAYS YOU A TENTH MORE', says: 'I have looked at your work. I looked for what was wrong with it, and I was a long time looking. I will speak for you.' },
+  { id: 'dal', name: 'MASTER ELXA DAL', wants: 'to see you keep hold of Heart of Stone, which he teaches on the grounds',
+    done: f => !!f.stoneHeart,
+    gives: 'EVERY BINDING TAKES A TENTH LESS ALAR', says: 'You keep hold of your Alar when somebody swings at you. I have El\'the who cannot. Of course I will speak for you.' },
+  { id: 'elodin', name: 'MASTER ELODIN', wants: 'you to stand by a greystone in the dead of night until you hear something',
+    done: f => !!f.student.heardWind,
+    gives: 'ONE QUESTION FEWER AT ADMISSIONS', says: 'What did you hear? No, do not tell me. If you could tell me, it was not that. Yes, him. I want that one.' },
+];
+export const canBeRelar = st => !!st && st.rank === 1 && heardOf(st) >= RELAR;
 
 /* ---------------- Devi ---------------- */
 export const LOANS = [400, 600];
@@ -152,8 +168,10 @@ export const A_DAY = 2;        // pieces of work he can finish in a day
 export const PIECES = [
   { id: 'plain', name: 'HEAT FUNNELS AND SIPHONS', size: 1, hours: 3, pays: 45, done: 'Four heat funnels, sound, and nobody will ever thank you for one.' },
   { id: 'rune', name: 'THE SAME, WITH A RUNE YOU FOUND', size: 1, hours: 3, pays: 75, rune: 1, done: 'It is an old rune, cut deeper than anybody cuts one now. It holds its heat better for it.' },
-  { id: 'lamp', name: 'A DECK LAMP', size: 2, hours: 10, pays: 238, rank: 1, rests: 2, done: 'It burns steady, and it will burn steady on a ship in a gale. Stores says there is a caravan asking for them.' },
+  { id: 'lamp', name: 'A DECK LAMP', size: 2, hours: 10, pays: 238, rank: 1, rests: 2, lamp: 1, done: 'It burns steady, and it will burn steady on a ship in a gale. Stores says there is a caravan asking for them.' },
+  { id: 'catcher', name: 'AN ARROWCATCHER', size: 2, hours: 12, pays: 390, rank: 2, rests: 3, done: 'It sits by the road and snaps shut on anything quick with an iron head. Kilvin had Cammar shoot at it all afternoon. It missed one, and he has written down why.' },
 ];
+export const GRAM = { hours: 8, costs: 60 };
 
 /* ---------------- where ----------------
    Doors in the plans of the University and Imre, in the plan's metres. */
@@ -168,6 +186,7 @@ const REACH = 2.5;
 const blank = () => ({ rank: 0, terms: 0, paid: -1, set: -1, owes: 0, sat: 0, paper: null, heard: {}, went: {}, made: null, debt: null });
 const say = n => Money.long(Math.abs(n), Money.CEALD).toLowerCase();
 const short = n => Money.short(n, Money.CEALD);
+const plainName = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 /** An answer off a button, said in a sentence. */
 const plain = s => s.toLowerCase().replace(/\b(cealdish|yllish|adem|tomes|fishery)\b/g, w => w[0].toUpperCase() + w.slice(1));
 const LATER = { label: 'LATER', run: () => {} };
@@ -186,9 +205,13 @@ export const Student = {
 
   /** One of `DOORS`, in the world. */
   doorAt(key) {
-    const D = DOORS[key], poi = this.pois.find(q => q.kind === 'town' && q.name === D.town);
+    return this.studentSpot(DOORS[key].at, DOORS[key].town);
+  },
+  /** A place in a town's plan, in the world. */
+  studentSpot([x, z], town = 'THE UNIVERSITY') {
+    const poi = this.pois.find(q => q.kind === 'town' && q.name === town);
     if (!poi) return null;
-    const yaw = this.yawOf(poi), c = Math.cos(yaw), s = Math.sin(yaw), [x, z] = D.at;
+    const yaw = this.yawOf(poi), c = Math.cos(yaw), s = Math.sin(yaw);
     return [poi.x + x * c + z * s, poi.z - x * s + z * c];
   },
 
@@ -233,6 +256,8 @@ export const Student = {
     } else text = 'You are paid up until the end of ' + termName(st.paid) + '. The masters sit again on the last day of the season.';
     if (this.billed) opts.push({ label: st.owes < 0 ? 'SEE THE BURSAR  ·  HE OWES YOU ' + short(-st.owes) : 'PAY THE BURSAR  ·  ' + short(st.owes), run: () => this.payBursar() });
     if (readyForRank(st) && this.enrolled) opts.unshift({ label: 'ASK FOR A PLACE IN THE ARCANUM', run: () => this.raise() });
+    if (canBeRelar(st) && this.enrolled) opts.unshift({ label: 'ASK WHO WOULD SPEAK FOR YOU', run: () => this.askSponsors() });
+    if (this.canCharge) opts.unshift({ label: 'BRING A CHARGE AGAINST AMBROSE', run: () => this.bringCharge() });
     if (heardOf(st)) opts.push({ label: 'READ OVER YOUR NOTES', run: () => this.notes() });
     opts.push(LATER);
     this.ui.choice('HOLLOWS', text, opts);
@@ -248,7 +273,7 @@ export const Student = {
 
   sitAdmissions(term) {
     const f = this.f, st = f.student || (f.student = blank());
-    if (!st.paper || st.paper.term !== term) st.paper = { term, n: 0, right: 0 };
+    if (!st.paper || st.paper.term !== term) st.paper = st.sponsor === 'elodin' ? { term, n: 1, right: 1 } : { term, n: 0, right: 0 };
     const paper = paperFor(f.seed, term), q = paper[st.paper.n];
     if (!q) { this.setTuition(); return; }
     this.ui.choice(COURSES[q.by].who, `Question ${st.paper.n + 1} of ${QUESTIONS}.\n\n${q.asks}`, q.answers.map(a => ({ label: a, run: () => {
@@ -290,6 +315,39 @@ export const Student = {
     this.audio.sfx('discover');
     this.ui.bigTitle('E\'LIR', 'YOU ARE OF THE ARCANUM');
     this.save(false, true);
+  },
+
+  askSponsors() {
+    const f = this.f;
+    this.ui.choice('HOLLOWS', 'To be Re\'lar you need one master to speak for you. The word means somebody who speaks, and it is their word as well as yours.\n\n'
+      + SPONSORS.map(s => plainName(s.name) + ' wants ' + s.wants + '.' + (s.done(f) ? ' You have done it.' : '')).join('\n\n'), [
+      ...SPONSORS.filter(s => s.done(f)).map(s => ({ label: `ASK ${s.name}  ·  ${s.gives}`, run: () => this.raiseRelar(s) })), LATER]);
+  },
+  raiseRelar(s) {
+    const st = this.f.student;
+    st.rank = 2; st.sponsor = s.id;
+    this.audio.sfx('discover');
+    this.save(false, true);
+    this.ui.choice(s.name, s.says, [{ label: 'THANK HIM', run: () => this.ui.bigTitle('RE\'LAR', s.gives) }]);
+  },
+  /** Elodin's errand: a greystone, the middle of the night, and standing still. */
+  listenForWind(dt) {
+    const st = this.f.student, h = this.sky.hour, p = this.p;
+    if (!canBeRelar(st) || st.heardWind || this.mode === 'delve' || (h < 23 && h >= 4)) { this._windT = 0; return; }
+    const w = this.nearestStone(), still = w && Math.hypot(w.x - p.x, w.z - p.z) < 6 && Math.hypot(p.vx, p.vz) < 0.3 && p.grounded;
+    this._windT = still ? (this._windT || 0) + dt : 0;
+    if (this._windT < 8) return;
+    st.heardWind = 1;
+    this.audio.sfx('discover');
+    this.ui.bigTitle('YOU HEAR THE WIND', 'FOR A MOMENT YOU NEARLY KNOW WHAT IT IS CALLED');
+    this.save(false, true);
+  },
+  /** The nearest greystone, whether it is awake or not. */
+  nearestStone() {
+    const { x, z } = this.p;
+    let best = null, bd = 40;
+    for (const q of this.pois) if (q.kind === 'waystone') { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = q; } }
+    return best;
   },
 
   notes() {
@@ -338,7 +396,7 @@ export const Student = {
       return;
     }
     const day = this.sky.day, made = st.made && st.made.day === day ? st.made.n : 0;
-    const work = PIECES.filter(w => (w.rank || 0) <= st.rank && w.size <= A_DAY - made && (!w.rune || f.rune > 0) && (!w.rests || st.lamp === undefined || day - st.lamp >= w.rests));
+    const work = PIECES.filter(w => (w.rank || 0) <= st.rank && w.size <= A_DAY - made && (!w.rune || f.rune > 0) && (!w.rests || st.lamp === undefined || day - st.lamp >= w.rests)).map(w => (st.sponsor === 'kilvin' ? { ...w, pays: Math.round(w.pays * 1.1) } : w));
     const gone = run => () => { if (run() !== false) this.newFaces(); };
     const opts = [...this.lecturesAt('fishery').map(o => ({ ...o, run: gone(o.run) })), ...work.map(w => ({
       label: `${w.name}  ·  ${w.hours} HOURS  ·  FOR ${short(w.pays)}`, run: gone(() => {
@@ -346,13 +404,20 @@ export const Student = {
         st.made = { day, n: made + w.size };
         if (w.rune) f.rune -= w.rune;
         if (w.rests) st.lamp = day;
+        if (w.lamp) st.lamps = (st.lamps || 0) + 1;
         Money.add(f.purse, Money.CEALD, w.pays);
         this.audio.sfx('talent');
         this.save(false, true);
         this.ui.dialog(it.title, w.done + '\n\nYour share is ' + say(w.pays) + '.');
       }) }))];
+    if (this.needsGram) opts.unshift({ label: `A GRAM  ·  ${GRAM.hours} HOURS  ·  COSTS ${short(GRAM.costs)}`, run: gone(() => {
+      if (Money.amount(f.purse, Money.CEALD) < GRAM.costs) { this.tooPoor(); return false; }
+      if (!this.spendHours(GRAM.hours)) return false;
+      Money.pay(f.purse, Money.CEALD, GRAM.costs);
+      this.wearGram();
+    }) });
     opts.push({ label: 'READ THE LEDGER', run: look }, LATER);
-    this.ui.choice(it.title, work.length && st.rank && st.lamp !== undefined && day - st.lamp < 2 ? 'Your last lamp is still being tested, and Kilvin will not let you start another until it has burned for a day. There is plain work.' : work.length ? 'You sign for tin, wire and a bench. What you make goes back to Stores, and your share of the price comes to you.'
+    this.ui.choice(it.title, this.needsGram ? 'Kilvin will not show an E\'lir how to make a gram. Manet draws it for you on the back of a bill, and says that he never did. It wants gold wire, and you pay for that yourself.' : work.length && st.rank && st.lamp !== undefined && day - st.lamp < 2 ? 'Your last lamp is still being tested, and Kilvin will not let you start another until it has burned for a day. There is plain work.' : work.length ? 'You sign for tin, wire and a bench. What you make goes back to Stores, and your share of the price comes to you.'
       : 'You have done a day\'s work here already. Your hands say so.', opts);
   },
 

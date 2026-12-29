@@ -79,6 +79,7 @@ import { Sympathy } from './sympathy.js';
 import { Signs, makeSign } from './signs.js';
 import { Student } from './student.js';
 import { Outlaws } from './outlaws.js';
+import { Rival } from './rival.js';
 import { Fae, makeFae } from './fae.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
@@ -1501,6 +1502,8 @@ export class Game {
     if (!this.atDoor) this.tickGoals(dt);
     this.updateFolkReactions(sdt);
     this.updateSigns(sdt);
+    this.tickFeud(sdt);
+    this.listenForWind(sdt);
     this.updateProjectiles(sdt);
     this.updateEffects(sdt);
     this.updateWreck(sdt);
@@ -3145,4 +3148,4 @@ export class Game {
 
 Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Haggle, Shops, Goals, Student, Outlaws, Fae]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Haggle, Shops, Goals, Student, Rival, Outlaws, Fae]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
