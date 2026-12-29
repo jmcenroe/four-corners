@@ -348,6 +348,45 @@ class Sitting {
     await this.standing('after a reload');
   }
 
+  /** Out of the river by the University and up the steepest bank there is near by,
+      jumping as he goes. He once went on up through the air. */
+  async climbs() {
+    this.doing = 'swimming to a steep bank, jumping, and holding forward';
+    const at = await this.ask(async () => {
+      const W = await import('./world.js'), g = window.__g, U = W.TOWNS.find(t => t.name === 'THE UNIVERSITY'), sea = W.WORLD.seaLevel;
+      let best = null;
+      for (let x = U.x - 450; x < U.x + 450; x += 5) for (let z = U.z - 450; z < U.z + 450; z += 5) {
+        const q = W.slopeAt(x, z, 1.2);
+        if (q.steep < 0.67 || (best && q.steep <= best.steep) || W.heightAt(x, z) < sea + 1) continue;
+        const l = Math.hypot(q.nx, q.nz), dx = -q.nx / l, dz = -q.nz / l;
+        for (let i = 1; i < 25; i++) if (W.heightAt(x - dx * i, z - dz * i) < sea - 1.6) { best = { steep: q.steep, x: x - dx * i, z: z - dz * i, dx, dz }; break; }
+      }
+      if (!best) return null;
+      g.setDownAt(best.x, best.z); g.refreshProps(true); g.setDownAt(best.x, best.z);
+      g.f.alar = g.alarCap; g.f.hearts = g.f.maxHearts; g.p.state = 'idle';
+      g.moveDir = () => ({ x: best.dx, z: best.dz, mag: 1 });
+      return best;
+    });
+    if (!at) return;
+    const [climbed, over, worst] = await this.ask(() => {
+      const g = window.__g, p = g.p, key = type => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
+      let climbed = 0, over = 0, worst = 0;
+      for (let i = 0; i < 130; i++) {
+        if (i < 60 && i % 12 === 5) key('keydown');
+        window.__step(4);
+        if (i < 60 && i % 12 === 5) key('keyup');
+        if (p.state !== 'climb') continue;
+        const gap = p.y - g.standAt(p.x, p.z, p.y);
+        climbed++; worst = Math.max(worst, gap);
+        if (gap > 0.6) over++;
+      }
+      delete g.moveDir;
+      return [climbed, over, worst];
+    });
+    if (over > 3) this.find('blocker', 'He climbs in the air', { expected: 'he keeps to the face, and stands up at the top of it', actual: `${worst.toFixed(1)} m above the ground, still climbing` });
+    if (!climbed) this.find('should fix', 'He does not climb a steep bank', { expected: 'a climb', actual: JSON.stringify(at) });
+  }
+
   /** Nothing he presses may lie under something else, or off the glass. */
   async hud(how, inset) {
     this.doing = how;
@@ -428,6 +467,7 @@ async function desk(s, browser, { places, reloads, tier }) {
   if (reloads) await s.uses(() => key.press('KeyE'), 'pressing E');
   await s.visitor(key);
   if (reloads) await s.saveAndReload(() => key.press('Escape'));
+  if (reloads) await s.climbs();
   if (places.length) await s.visit(places);
 }
 

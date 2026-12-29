@@ -1782,6 +1782,7 @@ export function posePlayer(rig, s) {
     u.hips.rotation.y = c * 0.12;
     u.chest.rotation.set(0.06, -c * 0.16, c * 0.10);
     u.neck.rotation.x = -0.45;
+    u.body.rotation.x = s.face || 0;      // laid along the face
   } else if (s.state === 'swim') {
     swim(u, s);
     over = 0.35;

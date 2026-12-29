@@ -2044,35 +2044,48 @@ export class Game {
     if (p.state === 'climb' || inWater) p.coyote = 0;   // no edge to have just left
     if (p.state === 'climb') {
       const stam = this.f.alar;
-      if (stam <= 0 || inWater) { p.state = 'air'; p.vy = 0; }
+      if (stam <= 0 || inWater) {
+        p.state = 'air'; p.vy = 0;
+        // out of breath as after a sprint, or he would be on and off the face as it trickled back
+        if (stam <= 0) { p.winded = true; this.audio.sfx('alar_empty'); }
+      }
       else {
-        // forward climbs the face, sideways traverses it
-        if (dir) {
-          const climbUp = -(dir.x * slope.nx + dir.z * slope.nz);
-          p.y += clamp(climbUp, -1, 1) * CLIMB_SPEED * dt;
-          const sideX = -slope.nz, sideZ = slope.nx;
-          const sideAmt = (dir.x * sideX + dir.z * sideZ);
-          p.vx = sideX * sideAmt * CLIMB_SPEED; p.vz = sideZ * sideAmt * CLIMB_SPEED;
-          this.moveWithCollision(dt);
-          p.phase += dt * 5;
-        }
-        p.yaw = Math.atan2(-slope.nx, -slope.nz);
+        /* He goes over the face as he would over any ground: forward takes him
+           in and up it, sideways along it, and his height is whatever the land
+           is where he has got to. It used to be added to by itself, so a face
+           he never moved in from went on for ever, up past the top of a bank. */
+        const lean = Math.hypot(slope.nx, slope.nz) || 1, ix = -slope.nx / lean, iz = -slope.nz / lean;
+        const up = dir ? dir.x * ix + dir.z * iz : 0, side = dir ? dir.x * iz - dir.z * ix : 0;
+        const off = Math.max(0, p.y - gy);           // caught out of the air, he has yet to reach it
+        const inward = up * CLIMB_SPEED * slope.ny + Math.min(3, off * slope.ny / lean / Math.max(dt, 1e-3));
+        p.vx = (ix * inward + iz * side * CLIMB_SPEED); p.vz = (iz * inward - ix * side * CLIMB_SPEED);
+        const wx = p.x, wz = p.z;
+        this.moveWithCollision(dt);
+        if (this.standAt(p.x, p.z, p.y) > p.y + 0.8) { p.x = wx; p.z = wz; }      // the Sheer: nobody goes up that in one step
+        p.yaw = Math.atan2(ix, iz);
+        p.face = damp(p.face || 0, Math.asin(clamp(slope.ny, 0, 0.6)), 8, dt);
         this.f.alar -= (dir ? STAM_CLIMB : STAM_CLIMB * 0.1) * dt;
-        p.vy = 0;
-        if (this.time - (p.lastClimbSfx || 0) > 0.55 && dir) { p.lastClimbSfx = this.time; this.audio.sfx('climb'); }
+        p.vy = 0; p.grounded = false;
+        if (dir) {
+          p.phase += dt * 5;
+          if (this.time - (p.lastClimbSfx || 0) > 0.55) { p.lastClimbSfx = this.time; this.audio.sfx('climb'); }
+        }
+        const nowGround = this.standAt(p.x, p.z, p.y), left = p.y - nowGround;
+        if (left < 0.05 || (off < 0.05 && left < 0.5)) p.y = nowGround;
+        else if (left > off - 0.002) { p.state = 'air'; p.slipT = 0.4; }      // over an edge, or kept from the face
+        p.fallFrom = p.y;
+        if (p.state === 'climb' && p.y === nowGround
+            && (this.slopeUnder(p.x, p.z, p.y).steep < 0.5 || (up > 0 && this.faceAbove(ix, iz) < 0.3))) {
+          // the lip, or the foot of it: he stands up
+          p.state = 'idle'; p.grounded = true;
+        }
         if (jumpPressed && this.f.alar > STAM_JUMP_CLIMB) {
           this.f.alar -= STAM_JUMP_CLIMB;
-          p.y += 1.5; p.vy = 4.2;
+          p.y += 0.05; p.vy = JUMP_V;
           this.audio.sfx('jump');
         }
-        const nowGround = this.standAt(p.x, p.z, p.y);
-        if (p.y <= nowGround + 0.05) { p.state = 'idle'; p.y = nowGround; }
-        if (this.slopeUnder(p.x, p.z, p.y).steep < 0.5 && p.y > nowGround + 0.3) {
-          // reached the lip: step over
-          p.state = 'idle';
-        }
         // jump lets go of a wall too, because a phone has no C key
-        if (inp.hit('KeyC') || jumpPressed) p.state = 'air';
+        if (inp.hit('KeyC') || jumpPressed) { p.state = 'air'; p.jumpBuf = 0; }
         this.finishPlayerFrame(dt, gy, inWater);
         return;
       }
@@ -2241,15 +2254,17 @@ export class Game {
         this.audio.sfx('glide');
       }
 
-      // start a climb by walking into a wall
-      if (onGround === false && slope.steep > 0.62 && dir && this.f.alar > 0.03 && this.mode !== 'delve') {
-        const into = -(dir.x * slope.nx + dir.z * slope.nz);
-        if (into > 0.3) p.state = 'climb';
-      }
-      if (onGround && slope.steep > 0.66 && dir && this.mode !== 'delve') {
-        const into = -(dir.x * slope.nx + dir.z * slope.nz);
-        p.climbT = into > 0.35 ? p.climbT + dt : 0;
-        if (p.climbT > 0.18 && this.f.alar > 0.03) { p.state = 'climb'; p.climbT = 0; p.y += 0.25; }
+      /* Start a climb by walking into a wall, or by coming against one in the
+         air. Either way there has to be more of it in front of him: how steep
+         the land is under him says nothing of whether he is up beside it. */
+      p.slipT = Math.max(0, (p.slipT || 0) - dt);
+      const lean = Math.hypot(slope.nx, slope.nz) || 1, ix = -slope.nx / lean, iz = -slope.nz / lean;
+      const into = dir && this.mode !== 'delve' ? dir.x * ix + dir.z * iz : 0;
+      if (!onGround && slope.steep > 0.62 && into > 0.3 && p.vy <= 0 && !p.slipT && !p.winded && this.f.alar > 0.03
+          && this.faceAbove(ix, iz) > 0.1) p.state = 'climb';
+      if (onGround && slope.steep > 0.66 && into > 0.35 && this.faceAbove(ix, iz) > 0.45) {
+        p.climbT += dt;
+        if (p.climbT > 0.18 && !p.winded && this.f.alar > 0.03) { p.state = 'climb'; p.climbT = 0; }
       } else p.climbT = 0;
     }
 
@@ -2369,6 +2384,9 @@ export class Game {
     this.finishPlayerFrame(dt, groundNow, inWater);
   }
 
+  /** How far the land half a metre in front of him, that way, stands above his feet. */
+  faceAbove(ix, iz) { const p = this.p; return this.standAt(p.x + ix * 0.5, p.z + iz * 0.5, p.y) - p.y; }
+
   /** Clear everything the swing owns. Called wherever a swing can be
       interrupted, so its clock can never outlive the state that reads it. */
   cancelSwing() {
@@ -2464,7 +2482,9 @@ export class Game {
     p.sunk = damp(p.sunk || 0, p.grounded ? this.snowUnder(p) * SNOW_SINK : 0, 10, dt);
     this.player.position.set(p.x, p.y - p.sunk + p.rise + (p.state === 'swim' ? this.sea.swell(p.x, p.z, p.y - gy) : 0), p.z);
     this.player.rotation.y = p.yaw;
-    if (p.state === 'climb') this.player.position.y = p.y + 0.1;
+    // on a face he hangs off it by the bend of his knees, or they are in the rock
+    p.hang = damp(p.hang || 0, p.state === 'climb' ? 0.42 : 0, 10, dt);
+    if (p.hang > 0.01) { this.player.position.x -= sy * p.hang; this.player.position.z -= cy * p.hang; }
 
     // the land under each foot, relative to the land under the body
     const under = (fx, fz) => this.aboard ? 0 : this.footAt(p.x + fx * cy + fz * sy, p.z - fx * sy + fz * cy, p.y) - p.y;
@@ -2488,6 +2508,7 @@ export class Game {
       lift, plant, bank: p.bank, crouch: p.grounded ? p.land * 0.24 : 0,
       pitch: plant ? (lift(0, 0.25) - lift(0, -0.25)) / 0.5 : 0,
       t: this.time, dt, speed: p.speed, state: p.state, phase: p.phase,
+      face: p.face,
       lean: p.lean, turn: p.turn, headYaw: p.headYaw, combo: p.combo,
       attackT: p.state === 'dodge' ? (p.dodgeK || 0) : p.attackT,
       drawn: p.state !== 'swim' && (p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin'),
