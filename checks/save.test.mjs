@@ -39,6 +39,53 @@ test('a file comes back as it was written, and a missing field gets its default'
   assert.equal(new SaveStore().loadLocal()[0].used, false);
 });
 
+/** The account's store, holding one document, as `db.collection().doc()` gives it. */
+const account = doc => ({ doc, db: { collection: () => ({ doc: id => ({
+  get: async () => ({ data: () => (id.endsWith('_0') && acct.doc ? structuredClone(acct.doc) : null) }),
+  set: async d => { if (id.endsWith('_0')) acct.doc = d; },
+}) }) } });
+let acct;
+const signedIn = files0 => { const s = new SaveStore(); Object.assign(s, { db: acct.db, uid: 'x', cloud: true }); s.files[0] = files0; return s; };
+const walked = over => ({ ...BLANK(), used: true, name: 'KVOTHE', seed: 777, updated: 100, ...over });
+
+test('a file can be renamed, and only its name changes', async () => {
+  const s = new SaveStore();
+  s.files[1] = walked({ bombs: 3 });
+  assert.equal(await s.rename(1, '  the long road home '), true);
+  const f = new SaveStore().loadLocal()[1];
+  assert.equal(f.name, 'THE LONG R');
+  assert.ok(f.named > 0);
+  assert.deepEqual({ ...f, name: 'KVOTHE', named: 0 }, walked({ bombs: 3 }));
+  assert.equal(await s.rename(1, '   '), false);
+  assert.equal(await s.rename(2, 'NOBODY'), false);           // an empty slot has nothing to name
+  assert.equal(s.files[2].used, false);
+});
+
+test('renaming an old copy does not undo what was played on another device', async () => {
+  acct = account(walked({ updated: 200, bombs: 1 }));
+  const s = signedIn(walked({ bombs: 9 }));
+  await s.rename(0, 'BAST');
+  assert.deepEqual([acct.doc.name, acct.doc.bombs, acct.doc.updated], ['BAST', 1, 200]);
+  assert.deepEqual([s.files[0].name, s.files[0].bombs], ['BAST', 1]);
+});
+
+test('a name given before the account answers is kept, and sent up', async () => {
+  acct = account(walked({ updated: 200, bombs: 1 }));
+  const s = signedIn(walked({ name: 'BAST', named: 5 }));
+  await s.pullAll();
+  assert.deepEqual([s.files[0].name, s.files[0].bombs, acct.doc.name, acct.doc.bombs], ['BAST', 1, 'BAST', 1]);
+  // and a later name from elsewhere is taken, though this copy was played last
+  acct = account(walked({ name: 'ELODIN', named: 9 }));
+  const t = signedIn(walked({ name: 'BAST', named: 5, updated: 300, bombs: 2 }));
+  await t.pullAll();
+  assert.deepEqual([t.files[0].name, t.files[0].bombs], ['ELODIN', 2]);
+  // but not from another adventure that once had the slot
+  acct = account(walked({ name: 'ELODIN', named: 9, seed: 5 }));
+  const u = signedIn(walked({ name: 'NEW', updated: 300 }));
+  await u.pullAll();
+  assert.equal(u.files[0].name, 'NEW');
+});
+
 test('files do not share anything', () => {
   const s = new SaveStore();
   s.files[0].waystones.x = 1;

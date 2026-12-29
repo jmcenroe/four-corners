@@ -87,8 +87,12 @@ export function resettle(f, pois) {
   return true;
 }
 
+/** A name as a file keeps it; '' if there is nothing in it. */
+export const cleanName = s => String(s || '').trim().toUpperCase().slice(0, 10).trim();
+
 export const BLANK = () => ({
   name: '',
+  named: 0,             // when it was last renamed, so that name wins wherever he plays next
   used: false,
   // body
   maxHearts: 3,
@@ -238,18 +242,47 @@ export class SaveStore {
     if (!this.cloud) return this.files;
     for (let i = 0; i < 3; i++) {
       try {
-        const snap = await this._col().doc(this._docId(i)).get();
-        const remote = snap && (snap.data ? (typeof snap.data === 'function' ? snap.data() : snap.data) : null);
-        if (remote && remote.used) {
-          const local = this.files[i];
-          if (!local.used || (remote.updated || 0) >= (local.updated || 0)) {
-            this.files[i] = migrate({ ...BLANK(), ...remote });
-          }
-        }
+        const remote = await this._pull(i);
+        if (remote && remote.name !== this.files[i].name && remote.updated === this.files[i].updated) await this._push(i);
       } catch (e) { /* missing doc == empty file */ }
     }
     this.flushLocal();
     return this.files;
+  }
+
+  _push(i) { return this._col().doc(this._docId(i)).set(JSON.parse(JSON.stringify(this.files[i]))); }
+
+  /** One file from the account: whichever was played last, under whichever
+      name was given last. Resolves to what the account held. */
+  async _pull(i) {
+    const snap = await this._col().doc(this._docId(i)).get();
+    const remote = snap && (snap.data ? (typeof snap.data === 'function' ? snap.data() : snap.data) : null);
+    if (!remote || !remote.used) return null;
+    const local = this.files[i];
+    if (!local.used || (remote.updated || 0) >= (local.updated || 0)) this.files[i] = migrate({ ...BLANK(), ...remote });
+    // the seed says they are one adventure and not two that had the same slot
+    if (local.used && local.seed === remote.seed) {
+      const { name, named } = (local.named || 0) > (remote.named || 0) ? local : remote;
+      Object.assign(this.files[i], { name, named: named || 0 });
+    }
+    return remote;
+  }
+
+  /** `updated` is left alone: a new name is not play, and must not make an
+      old copy on this device look newer than what was played on another. */
+  async rename(slot, to) {
+    const name = cleanName(to), f = this.files[slot];
+    if (!name || !f.used || name === f.name) return false;
+    f.name = name; f.named = Date.now();
+    this.flushLocal();
+    if (this.cloud) {
+      try {
+        await this._pull(slot);          // it may have been played elsewhere since
+        this.flushLocal();
+        await this._push(slot);
+      } catch (e) { /* kept here, and sent up the next time the page opens */ }
+    }
+    return true;
   }
 
   flushLocal() {
