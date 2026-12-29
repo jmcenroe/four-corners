@@ -11,7 +11,7 @@ import { makeLute } from './instruments.js';
 import { solid, isInk } from './look.js';
 import { haul,
   walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim, limber,
-  gallopAlong, horseRate, crawl, lope, shoulder, lumber, flutter, level,
+  gallopAlong, horseRate, crawl, lope, shoulder, HELD, lumber, flutter, level,
 } from './motion.js';
 export { strideRate };
 
@@ -418,7 +418,7 @@ export function makeBandit(tier = 0) {
 const SPAN = 0.30, NOSE_AT = 0.40;
 function buildCrossbow() {
   const g = new THREE.Group(), IRON_BOW = 0x5d6068;
-  const stock = [[-0.34, 0.026, 0.052], [-0.30, 0.028, 0.056], [-0.16, 0.022, 0.036], [0, 0.020, 0.026], [0.14, 0.024, 0.032], [0.36, 0.023, 0.030], [0.43, 0.018, 0.022]].map(([y, rx, rz], i) => ring0(y, rx, rz, i < 2 ? WOOD_DK : WOOD));
+  const stock = [[-0.215, 0.024, 0.048], [-0.18, 0.025, 0.050], [-0.10, 0.021, 0.034], [0, 0.020, 0.026], [0.14, 0.024, 0.032], [0.36, 0.023, 0.030], [0.43, 0.018, 0.022]].map(([y, rx, rz], i) => ring0(y, rx, rz, i < 2 ? WOOD_DK : WOOD));
   const prod = [];
   for (let i = -6; i <= 6; i++) { const t = i / 6; prod.push({ p: [t * SPAN, NOSE_AT - t * t * 0.10, 0.022], rx: 0.017 - Math.abs(t) * 0.007, rz: 0.011 - Math.abs(t) * 0.004, c: IRON_BOW }); }
   const foot = [];
@@ -1453,6 +1453,8 @@ function enemyBody(skin, o) {
     weapon = new THREE.Group();
     inHand(b, 'R', weapon, [0, o.holds || 0, 0], o.armR);
     weapon.add(o.weapon === 'crossbow' ? cross = buildCrossbow() : o.weapon === 'club' ? buildClub() : o.weapon === 'spear' ? buildSpear() : buildEnemyBlade());
+    // across the fingers, nose at the thumb, and its own top side up
+    if (cross) weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-Math.cos(HELD.round), Math.sin(HELD.round), 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(Math.sin(HELD.round), Math.cos(HELD.round), 0)));
     if (o.weapon === 'sword') {
       weapon.rotation.x = Math.PI;      // it is built point up; hold it by the other end
       weapon.position.y -= 0.62;
@@ -1465,7 +1467,7 @@ function enemyBody(skin, o) {
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    crown, weapon, palm: palmOf(o.armR, 1), wrist: o.armR, cross, grip: o.weapon === 'spear' || cross ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
+    crown, weapon, palm: palmOf(o.armR, 1), wrist: o.armR, cross, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
   };
   return root;
 }
@@ -1815,7 +1817,7 @@ export function makeDeserter(tier = 0) {
   const cut = {
     ...FOLK_FRAME, hipY: 0.84, torso: 0.53, thigh: 0.42, shin: 0.38, chest: 0.205, waist: 0.178, shoulderX: 0.194, armR: 0.066, height: 1.8, skirt: 0.34,
     weapon: 'crossbow', skinTone: 0xc7946e, eyeIris: 0x4a5560, pants: 0x3f352b, belt: 0x2c1f16, boot: 0x2a1d15, sleeve: 0x9b8f76, cuff: 0x4a3322,
-    trim: 0x2c1f16, hair: 0x3d3226, hairStyle: 'long', beard: 0x43362a, beardLong: true,
+    trim: 0x2c1f16, hair: 0x3d3226, hairStyle: 'long', beard: 0x43362a, beardLong: true, stern: 1, angry: 1, browColor: 0x241a12,
   };
   return enemyBody(HIDE, { ...cut, extra: y => leathers(HIDE)(cut, y) });
 }
@@ -2107,7 +2109,7 @@ export function poseEnemy(rig, s) {
     const k = s.attack, drawn = k > 0 && k < 0.62;
     walk(u, w, dt);
     u.up = lerp(u.up || 0, s.alert ? 1 : 0, 1 - Math.exp(-7 * dt));
-    shoulder(u, w, u.up, k, u.grip);
+    shoulder(u, w, u.up, k);
     spanCrossbow(u.cross, drawn ? Math.min(1, k / 0.26) : 0, drawn && k > 0.28);
     settle(u, 'cross', 0.14, dt);
     w.armsFree = false; limber(u, w, dt, 0.5);

@@ -421,12 +421,12 @@ export function strike(u, s, which, t, grip) {
 const inChest = (arm, elbow, hand, v) => v.applyQuaternion(hand.quaternion).applyQuaternion(elbow.quaternion).applyQuaternion(arm.quaternion);
 
 /* The other hand on the shaft of a spear, a forearm ahead of the first. */
-function onShaft(u, far = 0.40) {
+function onShaft(u) {
   const f = frame(u), k = (f.upper + f.fore) / HERO.arm;
   _pole.set(-0.6, -0.8, 0);
   u.handL.rotation.set(0, 0, 0);
   if (u.palm) _at.add(inChest(u.armR, u.elbowR, u.handR, _p.copy(u.palm)));     // where the shaft runs
-  _at.addScaledVector(_dir.normalize(), far * k);
+  _at.addScaledVector(_dir.normalize(), 0.40 * k);
   reachHand(u.armL, u.elbowL, u.handL, _at, _pole);
   if (!u.palm) return;
   // the arm is solved to the wrist; bring it back until the palm is there instead
@@ -445,25 +445,52 @@ export function level(u, s, grip) {
   onShaft(u);
 }
 
-/** A crossbow. `up` is 0 with it hung across him and 1 with it at his cheek;
+/* Three ways of having a crossbow: at the shoulder, held low, and nose down to
+   be spanned. Where the palm on the grip is, from between his shoulders and in
+   the chest's own turning; which way the nose goes, across and down; how the
+   chest is turned; where each elbow hangs; how far ahead the other palm is, and
+   how far round the stock. These were searched for, with nothing of it inside
+   him and his wrists nearly straight; a check looks at them again. */
+export const CARRY = {
+  aim: { at: [0.2, 0.05, 0.33], nose: [0, 0], turn: 0.58, pole: [0.04, -1, -0.62], other: [-0.97, -0.44, 0.57], far: 0.21, round: 1.7 },
+  low: { at: [0.12, -0.12, 0.41], nose: [-0.42, -0.9], turn: 0.48, pole: [-0.05, -0.98, 0.14], other: [-0.69, -0.5, -0.05], far: 0.19, round: 1.32 },
+  span: { at: [0.17, -0.06, 0.34], nose: [-0.56, -1.16], turn: 0.18, pole: [0.2, -0.32, -0.8], other: [-1.2, -0.14, -0.4], far: 0.27, round: 1.2 },
+};
+const _way = new THREE.Vector3(), _over = new THREE.Vector3(), _palm = new THREE.Vector3(), _fist = new THREE.Quaternion(), _back = new THREE.Quaternion(), _m2 = new THREE.Matrix4(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
+/* A fist on a bar. A bar lies across the fingers, the hand's own z, thumb end
+   to `_way`; `round` is which side of it the palm is on. The hand is turned
+   first and the arm brought to wherever that leaves the wrist. */
+function fist(arm, elbow, hand, palm, at, round, pole) {
+  _z.copy(_way).normalize(); _u.copy(_over).addScaledVector(_z, -_over.dot(_z)).normalize(); _w.crossVectors(_u, _z);
+  _x.copy(_w).multiplyScalar(Math.cos(round)).addScaledVector(_u, Math.sin(round)); _y.crossVectors(_z, _x);
+  _fist.setFromRotationMatrix(_m2.makeBasis(_x, _y, _z));
+  _palm.copy(palm).applyQuaternion(_fist).negate().add(at);
+  reachHand(arm, elbow, hand, _palm, pole);
+  hand.quaternion.copy(_r.copy(arm.quaternion).multiply(elbow.quaternion).invert().multiply(_fist));
+}
+/** How far round the bar the palm of the hand it hangs from is. */
+export const HELD = { round: 2.618 };
+/** A crossbow. `up` is 0 with it held low and 1 with it at his shoulder;
     `k` is how far through a shot he is: the nose goes down while the other hand
     brings the string back, then up, and it kicks when it goes. */
-export function shoulder(u, s, up, k, grip) {
+export function shoulder(u, s, up, k) {
   const span = k > 0 ? smooth(k / 0.10) * (1 - smooth((k - 0.28) / 0.14)) : 0, kick = k > 0.62 ? Math.exp(-(k - 0.62) * 14) : 0;
-  const aim = up * (1 - span), sway = Math.sin(s.t * 1.7) * 0.006 * aim, turn = 0.42 * aim + 0.10;
-  const f = frame(u), K = (f.upper + f.fore) / HERO.arm, c = Math.cos(turn), n = Math.sin(turn);
-  u.chest.rotation.set(u.chest.rotation.x + span * 0.22 - kick * 0.10, turn, 0);
-  u.neck.rotation.set(u.neck.rotation.x + aim * 0.10 + span * 0.16, -turn, aim * 0.10);
-  // where it goes as seen from in front of him, turned into the chest
-  const x = lerp(0.02, -0.075, aim), z = lerp(0.24, 0.27, aim) - kick * 0.06;
-  _at.set((x * c - z * n) * K, (lerp(-0.34, 0.015, aim) + sway) * K, (x * n + z * c) * K).add(f.shoulder);
-  const dx = lerp(-0.55, 0, aim), dy = lerp(-0.42, 0.01, aim) - span * 0.25 + kick * 0.10;
-  _dir.set(dx * c - n, dy, dx * n + c);
-  reachHand(u.armR, u.elbowR, u.handR, _at, _pole.set(0.7, -0.8, -0.3));
-  aimBlade(u.armR, u.elbowR, u.handR, _dir, _edge.set(-c, 0, -n), grip.along, grip.edge);
-  onShaft(u, span > 0.05 && k < 0.30 ? lerp(0.32, 0.12, smooth((k - 0.06) / 0.20)) : 0.27);
+  const { aim, low, span: down } = CARRY, sway = Math.sin(s.t * 1.7) * 0.004, mix = (f, i) => { const q = c => i === undefined ? c[f] : c[f][i]; return lerp(lerp(q(low), q(aim), up), q(down), span); };
+  const f = frame(u), K = (f.upper + f.fore) / HERO.arm, steady = up * (1 - span);
+  u.chest.rotation.set(u.chest.rotation.x + span * 0.16 - kick * 0.08, mix('turn'), 0);
+  u.neck.rotation.set(u.neck.rotation.x + span * 0.16, -mix('turn'), steady * 0.06);
+  // the way he faces, as his chest sees it
+  _back.copy(u.hips.quaternion).multiply(u.chest.quaternion).invert();       // `limber` shares this out with the spine afterwards
+  const a = mix('nose', 0), b = mix('nose', 1) + kick * 0.10 + sway;
+  _way.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)).applyQuaternion(_back);
+  _over.set(-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)).applyQuaternion(_back);
+  _at.set(mix('at', 0) * K, (mix('at', 1) + sway) * K, (mix('at', 2) - kick * 0.015) * K); _at.y += f.shoulder.y; _at.z += f.shoulder.z;
+  fist(u.armR, u.elbowR, u.handR, u.palm, _at, HELD.round, _pole.set(mix('pole', 0), mix('pole', 1), mix('pole', 2)));
+  // the other one on the stock, or bringing the string back up it
+  const far = lerp(mix('far'), 0.13, k > 0 && k < 0.30 ? smooth((k - 0.10) / 0.16) : span * (k > 0.28 ? 1 : 0));
+  _at.addScaledVector(_way, far);
+  fist(u.armL, u.elbowL, u.handL, _dir.copy(u.palm).setX(-u.palm.x), _at, mix('round'), _pole.set(mix('other', 0), mix('other', 1), mix('other', 2)));
 }
-
 /** Sword drawn and nobody hit yet: point up and forward, rocking with the step. */
 export function guard(u, s, grip) {
   const c = s.phase, m = clamp(s.speed / 4, 0, 1), run = ease(4, 9, s.speed);

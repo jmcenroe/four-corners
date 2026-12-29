@@ -54,6 +54,26 @@ test('a crossbow is level and pointed ahead when it goes off, with both hands to
   assert.equal(u.cross.userData.bolt.visible, false);
 });
 
+test('no part of the crossbow is inside him, whatever he is doing', { skip }, () => {
+  const at = new THREE.Vector3(), ends = [];
+  for (let y = -0.21; y <= 0.43; y += 0.04) for (const [x, z] of [[0, y < -0.12 ? 0.045 : 0.03], [0, y < -0.12 ? -0.045 : -0.03], [0.023, 0], [-0.023, 0]]) if (Math.abs(y) > 0.07) ends.push([x, y, z]);     // but for the grip, which is in his fist
+  for (let t = -1; t <= 1; t += 0.2) ends.push([t * 0.30, 0.40 - t * t * 0.10, 0.022]);
+  const inside = (obj, what) => {
+    const { P, T } = surface(obj), u = obj.userData, his = T.map((q, i) => i).filter(i => !['held', 'hand'].includes(T[i][0]));
+    for (const e of ends) {
+      const { x, y, z } = u.cross.localToWorld(at.set(...e)); let turns = 0;
+      if (at.distanceTo(u.palm.clone().setX(-u.palm.x).applyMatrix4(u.handL.matrixWorld)) < 0.10) continue;      // nor what the other hand has hold of
+      for (const i of his) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(c => P[i * 9 + c] - [x, y, z][c % 3]), a = Math.hypot(ax, ay, az), b = Math.hypot(bx, by, bz), c = Math.hypot(cx, cy, cz);
+        turns += Math.atan2(ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx), a * b * c + (ax * bx + ay * by + az * bz) * c + (bx * cx + by * cy + bz * cz) * a + (cx * ax + cy * ay + cz * az) * b) / (2 * Math.PI);
+      }
+      assert.ok(Math.abs(turns) < 0.6, `${what}: ${e.map(q => q.toFixed(2))} on it is inside him`);
+    }
+  };
+  for (const [what, how] of [['standing', {}], ['walking', { speed: 1.4 }], ['ready', { alert: true }], ['running at him', { alert: true, speed: 3.4 }]]) { const obj = A.makeDeserter(); turn(obj, { n: 90, ...how }); inside(obj, what); }
+  for (const k of [0.08, 0.2, 0.32, 0.4, 0.55, 0.64, 0.8]) { const obj = A.makeDeserter(); turn(obj, { alert: true }); for (let i = 1; i <= 40; i++) A.poseEnemy(obj, { t: 1 + i / 60, dt: 1 / 60, speed: 0, phase: 0, yaw: 0, alert: true, attack: k * i / 40, fwd: 1, side: 0, hurt: 0 }); inside(obj, `${k} of the way through a shot`); }
+});
+
 test('a bolt flies at him, point first', { skip }, async () => {
   const { Fight } = await import('../fight.js'), scene = new THREE.Scene();
   for (const [x, z] of [[0, 9], [-8, 3], [4, -11]]) {

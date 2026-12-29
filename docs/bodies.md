@@ -149,8 +149,12 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   the notch, so keep `cols` at twice `locks`. Wound the wrong way they show only
   their insides, and the head runs the other way from the coat.
 - **A crossbow is spanned, raised and loosed inside the wind-up** (`shoulder`), and
-  goes off at 0.62 because the game does. `far` in `onShaft` is where his other
-  hand is, and it rides back with the string.
+  goes off at 0.62 because the game does. It is held across the fingers (`fist`),
+  not along them as a spear is: held like a spear its stock went through his
+  shoulder and out of his back. The numbers in `CARRY` were searched for by trying
+  thousands and counting what ended up inside him; `checks/enemies.test.mjs` counts again.
+- **`stern` is a cold look and `angry` a snarl.** Lowering the lids further only
+  looks sleepy; anger is the brow down on an open eye, and teeth.
 - **The cloak lies on walls and steps.** `roundHisCloak` hands `cloth.js`
   the boxes and posts beside him and the floor at nine points.
   A box he is inside of is left out: it pushed the cloth out of its far side,
