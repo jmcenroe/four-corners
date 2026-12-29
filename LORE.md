@@ -317,11 +317,13 @@ The reading above is not decoration. It is the game's spine.
   "wake the waystone" is now the central act of the game rather than a
   save point. Each one you wake reveals map and gives you the wind — and
   advances a world counter.
-- **The signs follow you.** The more doors you have opened, the more
-  often the Chandrian signs turn up in the world: blue flame in a
-  campfire, rust on good iron, cold with no wind in it, rot in a tree
-  that was sound yesterday. The game never says who is near. It just
-  gets colder.
+- **The signs happen somewhere.** The more doors you have opened, the
+  oftener one of the seven turns up at a real place near you: a campfire
+  burning blue, iron rusting, cold, rot, silence, blight, or shadows falling
+  wrong. From the second book: that there are seven, that each belongs to one
+  of them, and that a sign means that one is there. Ours: which places, the
+  figure with its back to you, and what going or keeping away leads to. The game
+  never says who it was, because nobody in this world would say it aloud.
 - **The four-plate door** stands under the Archives and never opens. J: that is
   for the third book. Held the box, it answers: one plate turns for each
   quarter of the greystones that are awake, and slips back. With all ten there

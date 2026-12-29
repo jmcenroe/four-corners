@@ -284,7 +284,7 @@ export function makeStatue() {
   mesh(wheel, new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8), toon(0x55585f)).rotation.x = Math.PI / 2;
 
   const orb = mesh(g, new THREE.SphereGeometry(0.18, 10, 8), glow(0xffd79a), 0, 2.95, 0.72);
-  g.userData = { collide: 0, blockers: [solidBox(0, 0, 1.3, 1.3)], orb };
+  g.userData = { collide: 0, blockers: [solidBox(0, 0, 1.3, 1.3)], orb, iron: wheel.children.slice() };
   return g;
 }
 

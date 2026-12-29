@@ -341,6 +341,7 @@ export const Bounds = {
         if (it.y + rock.top * it.scale * 0.72 - drawnAt(it.x, it.z) >= LOW) _rounds.push([it.x, it.z, rock.r * it.scale * 0.96, null]);
       });
       this.wild = _rounds.length;
+      if (this.marks) for (const m of this.marks.values()) if (Math.hypot(x - m.poi.x, z - m.poi.z) < 10 + near) for (const q of m.rounds) _rounds.push(q);     // see signs.js
       for (const node of this.propNodes.values()) {
         const { poi } = node, d = Math.hypot(x - poi.x, z - poi.z);
         if (d > node.reach + near || !node.obj.visible) continue;

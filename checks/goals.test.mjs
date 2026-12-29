@@ -31,7 +31,7 @@ test('a file from before there were goals, or on a path nobody knows, has one', 
 });
 
 test('every goal has words, and somewhere to go is on the map', () => {
-  const game = { nearestWaystone: () => ({ x: 1, z: 2 }), archivesAt: () => [3, 4], bastAt: () => [7, 8], doorAt: () => [5, 6], enrolled: true };
+  const game = { nearestWaystone: () => ({ x: 1, z: 2 }), archivesAt: () => [3, 4], bastAt: () => [7, 8], signSpot: () => [9, 9], doorAt: () => [5, 6], enrolled: true };
   for (const path of Object.values(PATHS)) {
     assert.ok(path.name && path.ending);
     assert.equal(new Set(path.goals.map(g => g.id)).size, path.goals.length, 'two goals with one id');
@@ -48,7 +48,7 @@ test('every goal has words, and somewhere to go is on the map', () => {
 test('a new goal waits its turn to be said, and is said once', () => {
   const said = [], game = Object.create(null, Object.getOwnPropertyDescriptors(Goals));
   Object.assign(game, { f: BLANK(), ui: { bigT: 2, toastT: 0, bigTitle: t => said.push(t) },
-    pois: Array.from({ length: STONES }, () => ({ kind: 'waystone' })), nearestWaystone: () => ({ x: 5, z: 6 }) });
+    pois: Array.from({ length: STONES }, () => ({ kind: 'waystone' })), nearestWaystone: () => ({ x: 5, z: 6 }), signSpot: () => null });
   game.startGoals();
   game.tickGoals(1);
   assert.deepEqual([said, game.goalSpot], [[], [5, 6]]);
@@ -57,6 +57,6 @@ test('a new goal waits its turn to be said, and is said once', () => {
   assert.deepEqual(said, ['WAKE A GREYSTONE']);
   game.f.waystones = woken(1);
   game.tickGoals(1);
-  assert.deepEqual([said[1], game.goalSpot], ['WATCH FOR THE SIGNS', null]);
+  assert.deepEqual([said[1], game.goalSpot], ['SEE WHAT GOES WRONG', null]);
   assert.deepEqual([game.goalCard().did, game.goalCard().all], [1, 5]);
 });

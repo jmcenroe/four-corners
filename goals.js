@@ -34,8 +34,9 @@ export const PATHS = {
       { id: 'wake', title: 'WAKE A GREYSTONE', at: nextStone,
         line: () => 'The old stones by the road are asleep. Put a hand on one',
         done: f => woken(f) > 0 },
-      { id: 'signs', title: 'WATCH FOR THE SIGNS',
-        line: f => `Waking a stone lets something through. Stay out on the road and see what goes wrong. ${Math.min(f.signsSeen || 0, SIGNS_FOR_BAST)} of ${SIGNS_FOR_BAST} seen`,
+      { id: 'signs', title: 'SEE WHAT GOES WRONG', at: game => game.signSpot(),
+        line: f => (f.sign ? `Something is wrong at ${f.sign.where}. Go and see, or keep away and let it pass.` : 'Waking a stone lets something through. Stay out on the road, and it will show itself.')
+          + ` ${Math.min(f.signsSeen || 0, SIGNS_FOR_BAST)} of ${SIGNS_FOR_BAST} seen`,
         done: f => !!f.box || (f.signsSeen || 0) >= SIGNS_FOR_BAST },
       { id: 'box', title: 'TELL BAST WHAT YOU SAW', at: game => game.bastAt(),
         line: () => 'By day he is at the lightning tree, south of Newarre. After dark he is in the yard of the inn. He has kept something of yours',

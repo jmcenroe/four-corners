@@ -390,7 +390,13 @@ export class Score {
       if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
     });
   }
-  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.9; }
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : this.hushed ? 0.04 : 0.9; }
+  /** Everything goes quiet, his own feet too, and comes back. */
+  hush(yes) {
+    if (!!this.hushed === yes) return;
+    this.hushed = yes;
+    if (this.master && !this.muted) this.master.gain.setTargetAtTime(yes ? 0.04 : 0.9, this.ctx.currentTime, yes ? 0.9 : 0.15);
+  }
   setMusicVolume(v) { this.musicVol = v; if (this.musicBus) { this.musicBus.gain.value = v; this.orchBus.gain.value = v * ORCH; } }
 
   _impulse(seconds, decay) {

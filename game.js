@@ -76,6 +76,7 @@ import * as Money from './money.js';
 import { Trade } from './trade.js';
 import { Goals } from './goals.js';
 import { Sympathy } from './sympathy.js';
+import { Signs, makeSign } from './signs.js';
 import { Student } from './student.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
@@ -97,17 +98,6 @@ const DELVES = [
   ['A LOW VAULT', 'THE WHOLE HILL IS RESTING ON IT'],
   ['A CRACKED ROOM', 'A CRACK, AND COLD AIR COMING THROUGH IT'],
   ['A DEEP PLACE', 'OLDER THAN THE ROAD ABOVE IT'],
-];
-
-/* Seven of them, and nobody who talks about them lives where they can be
-   overheard. A sign is never attributed in play — the world simply goes
-   wrong for a moment, and the more doors you have opened, the oftener. */
-const SIGNS = [
-  ['THE FIRE BURNS BLUE', 'NOBODY SAYS ANYTHING ABOUT IT'],
-  ['RUST, ON GOOD IRON', 'IT WAS BRIGHT THIS MORNING'],
-  ['COLD, WITH NO WIND IN IT', 'THE AIR HAS GONE STILL AND WRONG'],
-  ['ROT IN A SOUND TREE', 'IT WAS GREEN YESTERDAY'],
-  ['THE SHADOWS FALL WRONG', 'EVERYTHING LEANS AWAY FROM NOTHING'],
 ];
 
 /* ---------------- tuning ---------------- */
@@ -930,7 +920,7 @@ export class Game {
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
       makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r), makeLightningTree(),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
-      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0),
+      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0), makeSign('rust'), makeSign('rot'),
     ];
     for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 6)) {
       addOutline(o, 0.024);
@@ -1057,6 +1047,7 @@ export class Game {
     this.enemies = []; this._sentFor.length = 0;
     this.travellers = [];
     this.townsfolk = []; this.projectiles = []; this.effects = []; this.pickups = [];
+    this.forgetSigns();
     for (const [, node] of this.propNodes) this.clearProp(node);
     this.propNodes.clear();
   }
@@ -2662,7 +2653,7 @@ export class Game {
       } else if (poi.kind === POI.CHEST) {
         if (d < 2.4 && !this.f.chests[id]) {
           this.ui.setPrompt('OPEN CHEST', 'KeyE');
-          if (inp.hit('KeyE', 'Pad_a')) this.openChest(node);
+          if (inp.hit('KeyE', 'Pad_a')) { if (this.emptied(id)) { this.audio.sfx('error'); this.ui.toast('THERE IS ONLY DUST IN IT  ·  COME BACK TOMORROW'); } else this.openChest(node); }
         }
       } else if (poi.kind === POI.STATUE) {
         if (d < 4.5) {
@@ -2695,14 +2686,14 @@ export class Game {
       // campfire flicker
       if (poi.kind === POI.CAMP) {
         const u = node.obj.userData;
-        const alive = !this.f.camps[id];
+        const blue = !!this.f.sign && this.f.sign.k === 'flame' && this.f.sign.id === id;
+        const alive = blue || (!this.f.camps[id] && !this.emptied(id));
         u.fire.userData.lit.visible = alive;
         u.light.visible = alive;
         if (alive) {
           u.light.intensity = 2.3 * flicker(this.time, poi.x);
-          // nobody at the fire will remark on it, and it passes
-          const blue = this.blueFlameT > 0;
-          burnBlue(blue);
+          // every camp burns with the one flame, so the nearest has the say of it
+          if (d < 200) burnBlue(blue);
           if (u.wasBlue !== blue) { u.wasBlue = blue; u.light.color.setHex(blue ? 0x6fa8ff : 0xffae5a); }
         }
       }
@@ -2843,29 +2834,6 @@ export class Game {
     was.parent.add(now);
     this.player = now;
     this.clearAway(was, was.parent);
-  }
-
-  /* ---------------- the signs ----------------
-     Every door you open is noticed. Nothing is ever named and nobody in
-     the world will discuss it; the air simply goes wrong for a while,
-     and the more waystones you have woken the oftener it happens. */
-  updateSigns(dt) {
-    if (this.mode === 'delve') return;
-    if (this.blueFlameT > 0) this.blueFlameT -= dt;
-    const doors = Object.keys(this.f.waystones || {}).length;
-    if (!doors) return;
-    if (this.signT === undefined) this.signT = 220;
-    this.signT -= dt * (0.7 + doors * 0.3);
-    if (this.signT > 0) return;
-    this.signT = 260 + Math.random() * 280;
-
-    const i = (Math.random() * SIGNS.length) | 0;
-    this.f.signsSeen = (this.f.signsSeen || 0) + 1;
-    this.ui.bigTitle(SIGNS[i][0], SIGNS[i][1]);
-    this.audio.sfx('low_health');
-    if (i === 0) this.blueFlameT = 26;               // the fire burns blue
-    if (i === 2) this.ui.flash('#9fd0ff', 0.22);     // cold, with no wind
-    if (i === 4) this.cam.shake = Math.max(this.cam.shake, 0.25);
   }
 
   /* A hand on the stone and the will to mean it. Nobody else can give
@@ -3176,6 +3144,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Door);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
 for (const part of [Trade, Haggle, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

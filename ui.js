@@ -8,6 +8,7 @@ import { WEAPONS } from './fight.js';
 import * as Money from './money.js';
 import { GOODS, COATS, loadsIn } from './trade.js';
 import { RANKS } from './student.js';
+import { SIGNS } from './signs.js';
 import { recallUnder, underKnown, underPaper, underTitle, underNote, underMarks, makePaper, drawUnder, dialUnder } from './undermap.js';
 
 const $ = id => document.getElementById(id);
@@ -36,6 +37,7 @@ const MARK = {
   // a flag, planted at its foot
   // the same flag in gold: what he is after, where the red one is what he is paid for
   goal: `<path d="M0 0V-19" stroke="#2c2016" stroke-width="2.2" stroke-linecap="round"/><path d="M1 -19L14 -14.5L1 -10Z" fill="#e0a52c" stroke="#2c2016" stroke-width="1.3"/>`,
+  sign: `<path d="M0 0V-19" stroke="#2c2016" stroke-width="2.2" stroke-linecap="round"/><path d="M1 -19L14 -14.5L1 -10Z" fill="#8fb4e8" stroke="#2c2016" stroke-width="1.3"/>`,
   job: `<path d="M0 0V-19" stroke="#2c2016" stroke-width="2.2" stroke-linecap="round"/><path d="M1 -19L14 -14.5L1 -10Z" fill="#d8432c" stroke="#2c2016" stroke-width="1.3"/>`,
   place: `<circle r="2.6" fill="#3a2b1e"/>`,
   you: `<path d="M0 -10 L7 8 L0 3 L-7 8 Z" fill="#9e3426" stroke="#2c2016" stroke-width="1.5"/>`,
@@ -57,6 +59,7 @@ const MARK = {
 const MAP_KEY = [
   ['you', 'You'],
   ['goal', 'What you are after'],
+  ['sign', 'Something has gone wrong'],
   ['job', 'Your work'],
   ['stoneWoken', 'Waystone, woken'],
   ['stoneAsleep', 'Waystone, asleep'],
@@ -1220,7 +1223,7 @@ export class UI {
     /* Where the work is, a red flag, and what he is after, a gold one: kept
        upright, and on the rim of the dial while the place is further off
        than it shows. */
-    for (const [job, cloth] of [[game.goalSpot, '#f0b63c'], [game.jobAt(), '#ff5a3c']]) {
+    for (const [job, cloth] of [[game.signSpot(), '#8fb4e8'], [game.goalSpot, '#f0b63c'], [game.jobAt(), '#ff5a3c']]) {
       if (!job) continue;
       const dx = (job[0] - hx) * scale, dz = (job[1] - hz) * scale, d = Math.hypot(dx, dz), k = Math.min(1, (S / 2 - 32) / (d || 1));
       c.save();
@@ -1324,7 +1327,7 @@ export class UI {
       { icon: 'grave', name: 'DEATHS', val: f.deaths,
         desc: f.deaths ? 'The road endures' : 'Not once' },
       { icon: 'rune', name: 'SIGNS SEEN', val: f.signsSeen || 0, dim: !f.signsSeen,
-        desc: f.signsSeen ? 'Nobody who was there will discuss it'
+        desc: f.signsSeen ? `${Object.keys(f.signs || {}).length} of the seven kinds. Nobody else will discuss it`
                           : 'The world has not gone wrong near you yet' },
       { icon: 'map', name: 'LAND WALKED', val: Object.keys(f.seen).length,
         desc: 'Map squares you have seen with your own eyes' },
@@ -1353,7 +1356,7 @@ export class UI {
     $('mapSub').textContent = under ? `${known.rooms.length} of ${known.all} rooms walked · ${left} ${left === 1 ? 'way' : 'ways'} not taken`
       : `${Object.keys(f.seen).length} squares walked · ${Object.keys(f.delves).length} delves found · ${Object.keys(f.waystones).length} waystones woken`;
     $('mapLegend').innerHTML = (under ? UNDER_KEY : MAP_KEY).map(([k, label]) =>
-      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${k === 'job' || k === 'goal' ? `<g transform="translate(-4 9)">${MARK[k]}</g>` : MARK[k]}</svg>${label}</span>`).join('');
+      `<span><svg viewBox="-12 -12 24 24" width="28" height="28">${k === 'job' || k === 'goal' || k === 'sign' ? `<g transform="translate(-4 9)">${MARK[k]}</g>` : MARK[k]}</svg>${label}</span>`).join('');
     $('mapHint').textContent = game.input.touch ? 'Drag to move · pinch to zoom · tap a symbol for its name'
       : game.input.usingTrackpad ? 'Two fingers to move · pinch to zoom · point at a symbol for its name'
         : 'Drag to move · wheel to zoom · point at a symbol for its name';
@@ -1977,7 +1980,13 @@ export class UI {
     const moving = Math.hypot(game.p.vx, game.p.vz) > 0.6;
     const head = moving ? Math.atan2(game.p.vx, game.p.vz) : game.p.yaw;
     const a = 180 - head * 180 / Math.PI;
-    const goal = game.goalSpot;
+    const wrong = game.signSpot();
+    if (wrong) {
+      const [wx, wy] = toPx(...wrong), s = game.f.sign;
+      add(mark('sign', wx, wy));
+      tips.push({ x: wx + 6 * u, y: wy - 13 * u, r: 10 * u, name: SIGNS[s.k].line.toUpperCase(), note: `At ${s.where}. Go and see, or keep away and let it pass` });
+    }
+    const goal = wrong && game.goalSpot && wrong[0] === game.goalSpot[0] && wrong[1] === game.goalSpot[1] ? null : game.goalSpot;
     if (goal) {
       const [gx, gy] = toPx(...goal), card = game.goalCard();
       add(mark('goal', gx, gy));
