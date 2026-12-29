@@ -842,7 +842,7 @@ export const Indoors = {
         this.ui.bigTitle('SILVER PIPES', 'YOU HAVE A PLACE HERE FOR LIFE');
       } else this.ui.bigTitle('NOT TONIGHT', good + ' OF ' + r.notes.length + '. THEY WANTED YOU TO HAVE IT');
     } else {
-      const pay = Math.round(10 + share * 60);
+      const pay = Math.round(8 + share * 32);
       this.takeCoin(pay, Money.CEALD);
       f.alar = this.alarCap;
       this.ui.bigTitle(won ? 'THEY WANT ANOTHER' : 'KINDLY RECEIVED', good + ' OF ' + r.notes.length);

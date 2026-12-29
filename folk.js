@@ -1232,7 +1232,7 @@ export const Folk = {
 
     // a stranger pays you for news of the road
     if (roll < 0.44) {
-      const paid = 12 + Math.round(Math.random() * 30);
+      const paid = 4 + Math.round(Math.random() * 10);
       this.takeCoin(paid, coinage);
       if (who) this.ui.bark(who, 'You came down the road? What did you see?');
       this.save();

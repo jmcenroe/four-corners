@@ -147,10 +147,12 @@ export function owedOn(debt, term) {
 
 /* ---------------- piecework ---------------- */
 export const A_DAY = 2;        // pieces of work he can finish in a day
+/* `rests` is how many days go by from one of them to the next: a lamp is
+   twenty hours at the bench, and he is only asked to sit through ten. */
 export const PIECES = [
   { id: 'plain', name: 'HEAT FUNNELS AND SIPHONS', size: 1, hours: 3, pays: 45, done: 'Four heat funnels, sound, and nobody will ever thank you for one.' },
   { id: 'rune', name: 'THE SAME, WITH A RUNE YOU FOUND', size: 1, hours: 3, pays: 75, rune: 1, done: 'It is an old rune, cut deeper than anybody cuts one now. It holds its heat better for it.' },
-  { id: 'lamp', name: 'A DECK LAMP', size: 2, hours: 10, pays: 238, rank: 1, done: 'It burns steady, and it will burn steady on a ship in a gale. Stores says there is a caravan asking for them.' },
+  { id: 'lamp', name: 'A DECK LAMP', size: 2, hours: 10, pays: 238, rank: 1, rests: 2, done: 'It burns steady, and it will burn steady on a ship in a gale. Stores says there is a caravan asking for them.' },
 ];
 
 /* ---------------- where ----------------
@@ -336,20 +338,21 @@ export const Student = {
       return;
     }
     const day = this.sky.day, made = st.made && st.made.day === day ? st.made.n : 0;
-    const work = PIECES.filter(w => (w.rank || 0) <= st.rank && w.size <= A_DAY - made && (!w.rune || f.rune > 0));
+    const work = PIECES.filter(w => (w.rank || 0) <= st.rank && w.size <= A_DAY - made && (!w.rune || f.rune > 0) && (!w.rests || st.lamp === undefined || day - st.lamp >= w.rests));
     const gone = run => () => { if (run() !== false) this.newFaces(); };
     const opts = [...this.lecturesAt('fishery').map(o => ({ ...o, run: gone(o.run) })), ...work.map(w => ({
       label: `${w.name}  ·  ${w.hours} HOURS  ·  FOR ${short(w.pays)}`, run: gone(() => {
         if (!this.spendHours(w.hours)) return false;
         st.made = { day, n: made + w.size };
         if (w.rune) f.rune -= w.rune;
+        if (w.rests) st.lamp = day;
         Money.add(f.purse, Money.CEALD, w.pays);
         this.audio.sfx('talent');
         this.save(false, true);
         this.ui.dialog(it.title, w.done + '\n\nYour share is ' + say(w.pays) + '.');
       }) }))];
     opts.push({ label: 'READ THE LEDGER', run: look }, LATER);
-    this.ui.choice(it.title, work.length ? 'You sign for tin, wire and a bench. What you make goes back to Stores, and your share of the price comes to you.'
+    this.ui.choice(it.title, work.length && st.rank && st.lamp !== undefined && day - st.lamp < 2 ? 'Your last lamp is still being tested, and Kilvin will not let you start another until it has burned for a day. There is plain work.' : work.length ? 'You sign for tin, wire and a bench. What you make goes back to Stores, and your share of the price comes to you.'
       : 'You have done a day\'s work here already. Your hands say so.', opts);
   },
 

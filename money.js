@@ -158,6 +158,18 @@ export function changeRate(townRadius = 60) {
   return townRadius >= 72 ? 0.08 : townRadius >= 60 ? 0.12 : 0.18;
 }
 
+/* ---------------- what is found lying about ----------------
+   In the smallest coin of the place. Kept low, and all in one place, because
+   it is dealt out hundreds of times: the worth of anything he has to earn is
+   set by what he can pick up for nothing. `checks/balance.test.mjs` holds the
+   whole of it against a term at the University. */
+export const FOUND = {
+  coins: [1, 5, 10, 40],       // the sizes that fall from a body or a jar; the last is a draccus's
+  chest: { purse: 30, cache: 15, full: 60 },
+  leavings: [15, 30],          // from the box by a camp fire
+  scrap: tier => 5 + 6 * tier, // a blade no better than his own
+};
+
 /** What you walk away with, after the cut. */
 export function changed(n, from, to, cut) {
   return Math.floor(convert(n, from, to) * (1 - cut));

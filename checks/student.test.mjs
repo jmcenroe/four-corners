@@ -148,9 +148,21 @@ test('the Fishery pays students, two pieces a day, and a term of it is worth abo
   g.pick = l => l.startsWith('THE SAME, WITH A RUNE');
   g.storesLedger(it); g.storesLedger(it);
   assert.deepEqual([g.f.rune, g.f.purse.drabs], [0, 165]);
-  const plain = PIECES[0].pays * A_DAY * SEASON_DAYS, lamps = PIECES[2].pays * SEASON_DAYS;
+  const plain = PIECES[0].pays * A_DAY * SEASON_DAYS, lamps = (PIECES[2].pays + PIECES[0].pays * A_DAY) * SEASON_DAYS / 2;
   assert.ok(plain < tuitionFor(QUESTIONS), 'the dullest work pays for everything');
   assert.ok(lamps > tuitionFor(QUESTIONS, { rank: 1 }));
+});
+
+test('a deck lamp is every other day, and plain work goes on between', () => {
+  const g = world(), it = { title: 'T', text: 'x' }, offered = () => { g.sky.time = 0.34; g.storesLedger(it); return g.last.some(o => o.label.startsWith('A DECK LAMP')); };
+  sit(g); g.payBursar(); g.raise();
+  g.pick = l => l.startsWith('A DECK LAMP');
+  g.storesLedger(it);
+  assert.equal(g.f.purse.drabs, 300 + PIECES[2].pays);
+  g.pick = () => null;
+  g.sky.day = 1; assert.equal(offered(), false);
+  assert.ok(g.last.some(o => o.label.startsWith('HEAT FUNNELS')));
+  g.sky.day = 2; assert.equal(offered(), true);
 });
 
 test('nothing takes him past midnight', () => {
