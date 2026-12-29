@@ -153,14 +153,14 @@ export const CRAFT = {
 /* The blanket, over somebody, with a hand's breadth of sheet turned down over
    the top of it. Along z: his head is at -z. */
 let COVER = null, WOOL = null;
-function cover(tint) {
+export function cover(tint) {
   if (!COVER) {
     const nx = 26, nz = 22, half = 0.80, P = [], ix = [];
     const step = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const s = (i / nx * 2 - 1) * half, z = lerp(-0.36, 0.95, j / nz), side = 0.455, over = Math.max(0, Math.abs(s) - side), x = Math.sign(s) * (Math.min(Math.abs(s), side) + Math.min(over, 0.03));
       const legs = step(0.05, 0.45, z), g = (c, w) => Math.exp(-Math.pow((x - c) / w, 2));
-      const body = lerp(0.27 * Math.pow(g(0, 0.30), 0.6), 0.225 * Math.min(1, g(0.11, 0.12) + g(-0.11, 0.12)), legs) + 0.12 * step(0.56, 0.74, z) * (1 - step(0.90, 0.95, z)) * Math.min(1, g(0.1, 0.09) + g(-0.1, 0.09));
+      const body = lerp(0.27 * Math.pow(g(0, 0.30), 0.6), 0.225 * Math.min(1, g(0.11, 0.12) + g(-0.11, 0.12)) * (1 - step(0.90, 0.95, z)), legs) + 0.17 * step(0.56, 0.74, z) * (1 - step(0.90, 0.95, z)) * Math.min(1, g(0.1, 0.09) + g(-0.1, 0.09));
       P.push(x + (over ? Math.sign(s) * 0.012 * Math.sin(z * 17) : 0), 0.012 + body - Math.max(0, over - 0.03) + 0.006 * Math.sin(z * 23 + x * 9) * (over ? 0 : 1), z);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -173,10 +173,10 @@ function cover(tint) {
   mesh.userData.noOutline = true;
   return mesh;
 }
-const BLANKETS = [0x5f7480, 0x6e7a62, 0x7c6a58, 0x64697c];
+export const BLANKETS = [0x5f7480, 0x6e7a62, 0x7c6a58, 0x64697c];
 /** Flat on his back, breathing. His feet are `half` a man from the middle of
     the bed, and what turns him over is the whole of him. */
-function lie(game, g, dt, want) {
+export function lie(game, g, dt, want) {
   const u = g.obj.userData, near = g.look > 0, t = game.time + g.own * 40, breath = Math.sin(t * 1.25), H = u.height * g.obj.scale.y, out = H * 0.5 + (g.up ?? 0.04);
   g.face = g.yaw; g.wx = g.x - Math.sin(g.yaw) * 0.55; g.wz = g.z - Math.cos(g.yaw) * 0.55;
   g.obj.rotation.order = 'YXZ'; g.obj.rotation.set(-PI / 2, g.yaw, 0);

@@ -27,6 +27,7 @@ import { makeHollows } from './hollows.js';
 import { makeMains } from './mains.js';
 import { makeCrucible } from './crucible.js';
 import { makeDevi } from './devi.js';
+import { makeMews } from './mews.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -794,5 +795,5 @@ export function makeTaproom(kind, seed = 1) {
 
 /** The room behind a door, by the kind the town gave it. */
 export function makeRoom(kind, seed) {
-  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : kind === 'hollows' ? makeHollows(seed) : kind === 'mains' ? makeMains(seed) : kind === 'crucible' ? makeCrucible(seed) : kind === 'devi' ? makeDevi(seed) : makeTaproom(kind, seed);
+  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : kind === 'hollows' ? makeHollows(seed) : kind === 'mains' ? makeMains(seed) : kind === 'crucible' ? makeCrucible(seed) : kind === 'mews' ? makeMews(seed) : kind === 'devi' ? makeDevi(seed) : makeTaproom(kind, seed);
 }

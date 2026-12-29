@@ -169,6 +169,11 @@ Read before changing an inn, the Eolian, the Archives, the Underthing, a delve, 
   `hideFromLens` turns it on again. Thirty students were two thirds of what the hall cost to draw.
 - **Whoever he hears is on the stage when he looks up** (`attend`), and he is put at the rail behind the last row.
 - **The window in the old hall opens on `COURT`** (`courtAt` in `world.js`). It is the one way out that is not the door.
+- **No room in the Mews is over another**, though they are on four floors. Everything indoors asks which room he is
+  in by where he is on the plan (`roomAt`), so the wings go out from the well at different heights and never cross. Only the
+  ring of stair is over the well's floor, and `stairAt` in `mews.js` says how high that is. A door may be right over
+  another (`shell` stacks them); `way.top` keeps the front door from being solid on the floor above.
+- **`followLamps` counts height**, because the well's lamps go up four floors.
 - **The Crucible is laid by `halls.js` too; Devi's is one room and a workroom.** Liquids in vats and sinks are
   plaster, not `GLASS`: that sheet has leading in it. Stains are `drips` in `masonry.js`, and a spill is several
   round patches, because one flat shape reads as a mistake.

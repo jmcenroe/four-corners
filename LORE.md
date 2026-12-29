@@ -148,6 +148,23 @@ notice about smells and the chain over the drain; the hours; Anisat's question a
 workroom; which four books she lends, what they say, and that one read well helps at admissions; that she stitches only those
 who owe her; that she and Kvothe are only on good terms; and every line spoken.
 
+### Mews
+
+**From the books:** where most students sleep: a round middle with eight wings out of it like the rose of a
+compass, three and four floors and a great many windows, at the end of a wide lane with trees. There are stone benches, and a
+small garden where Elodin sits under a tree with grapes. A steward puts people down for beds. One talent is a bunk for the
+term and a chit for the Mess, two is a room to share, three is a room. The Mess is a long low building across the
+lawn: soup, beans, bacon and brown bread, three times a day. Those who are not of the Arcanum have bunks two high at the
+top of the east wing, as far as can be from the baths, which are on the ground floor; Basil, from Vintas, has one by his. The
+Arcanum's is the west wing, with single beds, each with a wardrobe, a desk and a trunk, and nobody friendly. Simmon's room is on
+the third floor, and people knock at the wrong doors to find it. Wilem's is small. The two of them sit up over
+Kvothe with their Alar while somebody is burning him. One wing is the women's, and no man goes in alone.
+
+**Ours:** the stair and the well it climbs; which wing is north; the baths and how they look; the steward, his desk and what
+he says; the letters, the draughty wing and the gillers' door; whose room is next to whose; everybody's hours; that a
+bath makes the Alar whole; that whoever shares goes to every lecture and lends his notes once a term; that a room of
+your own is quiet enough to read for admissions in; that a night's watch holds for a day; and every line spoken.
+
 ### The Medica
 
 **From the book:** a large, oddly shaped building past the Archives, like Mains

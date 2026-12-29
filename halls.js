@@ -56,7 +56,6 @@ export function shell(k, rooms, doors, way) {
       // [where, how wide, sill, how high], heights from this room's floor
       const holes = doors.filter(d => (d[0] === 'z') === flat && Math.abs(d[1] - plane) < 0.15 && d[2] > a && d[2] < b).map(d => [d[2], d[3], (d[4] || 0) - Y, OPEN]);
       if (way && name === way.room && side === way.side) holes.push([way.u, way.w, 0, way.h || OPEN]);
-      holes.sort((p, q) => p[0] - q[0]);
       const dim = y => 1 - 0.24 * (y - dado) / (T - dado);              // by height, so that the piece over a door matches the wall beside it
       const piece = (u0, u1, y0, y1) => {
         if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
@@ -71,10 +70,11 @@ export function shell(k, rooms, doors, way) {
           k.solid(x, z, h, 0.05, turn(), Y + y0 - (y0 ? 0 : 1), y1 === T ? Y + T + 4 : Y + y1); k.bars[k.bars.length - 1].bare = true;
         });
       };
-      let u = a;
-      for (const [c, w, sill, tall] of holes) {
-        const top = sill + tall;
-        piece(u, c - w / 2, 0, T); piece(c - w / 2, c + w / 2, 0, sill); piece(c - w / 2, c + w / 2, top, T); u = c + w / 2;
+      let u = a, over = 0;
+      holes.sort((p, q) => p[0] - q[0] || p[2] - q[2]);
+      for (const [n, [c, w, sill, tall]] of holes.entries()) {        // one may be right over another, a floor or more up
+        const top = sill + tall, more = holes[n + 1] && holes[n + 1][0] === c;
+        piece(u, c - w / 2, 0, T); piece(c - w / 2, c + w / 2, over, sill); if (!more) piece(c - w / 2, c + w / 2, top, T); u = c + w / 2; over = more ? top : 0;
         on(name, side, c, () => m.at(0, sill, 0, 0, () => {             // the frame of it, and half the thickness of the wall
           const e = w / 2, tint = r.frame || rail;
           m.quad([-e, 0, 0], [-e, 0, -GAP], [-e, tall, -GAP], [-e, tall, 0], L.BEAM, tint, { sh: 0.8 }); m.quad([e, 0, -GAP], [e, 0, 0], [e, tall, 0], [e, tall, -GAP], L.BEAM, tint, { sh: 0.8 });
@@ -99,7 +99,7 @@ export function shell(k, rooms, doors, way) {
   if (way) on(way.room, way.side, way.u, () => {                 // the door he came in by, standing open on the day
     const w = way.w / 2, h = way.h || OPEN, [x, , z] = world(0, 0, -0.1);
     k.mind([-w, 0, -GAP], [w, 0, -GAP], [w, h, -GAP], [-w, h, -GAP]); k.panes.push([world(-w, 0, -GAP), world(w, 0, -GAP), world(w, h, -GAP), world(-w, h, -GAP)]);
-    k.solid(x, z, w + 0.05, 0.05, turn(), -1, 9); k.bars[k.bars.length - 1].bare = true;
+    k.solid(x, z, w + 0.05, 0.05, turn(), -1, way.top || 9); k.bars[k.bars.length - 1].bare = true;
   });
 
   /* ---------------- things there are several of ---------------- */
@@ -156,7 +156,7 @@ export function painted(w, h, px, x, y, z, yaw) {
 /** Four of a room's lights go about with him, to the nearest lamps in the room
     he is in. A lamp gives its light up by degrees, so none is seen to go out. */
 export function followLamps(u, p, here, from = 1, n = 4) {
-  const near = u.lit.map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) + (q.room === here ? 0 : 5) })).sort((a, b) => a.d - b.d), edge = near[n] ? near[n].d : 99;
+  const near = u.lit.map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z, Math.max(0, Math.abs(q.y - 2.2 - (p.y || 0)) - 1.2)) + (q.room === here ? 0 : 5) })).sort((a, b) => a.d - b.d), edge = near[n] ? near[n].d : 99;
   for (let i = 0; i < n && near[i]; i++) { const { q, d } = near[i], l = u.lights[from + i]; l.position.set(q.x, q.y, q.z); l.userData.full = q.power * Math.max(0, Math.min(1, (edge - d) / 2 + 0.12)); }
 }
 export { WOOD, DARK, BRASS };

@@ -72,7 +72,7 @@ test('admissions, the bursar, lectures, a rank and a second term', () => {
   assert.equal(at(), 'tuition');
   assert.equal(g.sitsFor, null, 'he can sit the same term twice');
   g.payBursar();
-  assert.deepEqual([g.f.purse.drabs, g.enrolled, at()], [300, true, 'lectures']);
+  assert.deepEqual([g.f.purse.drabs, g.enrolled, at()], [300, true, 'bed']);
   for (let day = 0; !S.readyForRank(g.f.student) && day < SEASON_DAYS; day++) {
     g.sky.day = day; g.sky.time = 0.34;
     for (let i = 0; i < 4; i++) { g.pick = l => /HOURS$/.test(l); g.mains('mains'); }
@@ -184,6 +184,6 @@ test('nothing takes him past midnight', () => {
 });
 
 test('the doors are where the plans have a town', () => {
-  for (const D of Object.values(DOORS)) assert.ok(Math.hypot(...D.at) < 80);
+  for (const D of Object.values(DOORS)) assert.ok(Math.hypot(...D.at) < 95);
   assert.equal(termOf(undefined), 0);
 });

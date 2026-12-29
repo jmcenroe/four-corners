@@ -464,7 +464,7 @@ export const Folk = {
        with a fixed script, not a new system. */
     for (const n of NAMED) {
       if (n.town !== town.name) continue;
-      if (n.shift && this.sky.hour >= n.shift[0] && this.sky.hour < n.shift[1]) {      // at work indoors, and nobody sees him go
+      if ((n.shift && this.sky.hour >= n.shift[0] && this.sky.hour < n.shift[1]) || (n.home && (this.sky.hour >= n.home[0] || this.sky.hour < n.home[1]))) {      // at work indoors, and nobody sees him go
         const i = live.findIndex(f => f.named === n.key), f = live[i];
         if (f && Math.hypot(f.x - p.x, f.z - p.z) > 30) { this.clearAway(f.obj); live.splice(i, 1); }
         continue;
