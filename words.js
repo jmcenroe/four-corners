@@ -11,6 +11,8 @@ import { ARTIFICERS, SHOP_LINES, MANET_IN, FELA_IN } from './artificers.js';
 import { PHYSICKERS, WARD_LINES, MOLA_IN } from './physickers.js';
 import { STEWARDS, LINE_LINES } from './hollows.js';
 import { LISTS, LECTURE_LINES } from './mains.js';
+import { ALCHEMISTS, ALCHEMY_LINES, SIMMON_IN } from './alchemists.js';
+import { LENDER } from './devi.js';
 import { MASTERS } from './masters.js';
 import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar, makeAdem, makeShehyn } from './actors.js';
 
@@ -158,7 +160,7 @@ export const NAMED = [
   /* The University. Everybody here has a place the book gives them: the pole
      in the square, the Fishery, the Medica, the grass, a dear inn. */
   {
-    key: 'simmon', town: 'THE UNIVERSITY', plan: [-11.4, 37.2], turn: 2.3, build: () => makeScholar('simmon'),
+    key: 'simmon', town: 'THE UNIVERSITY', plan: [-11.4, 37.2], turn: 2.3, shift: SIMMON_IN, build: () => makeScholar('simmon'),
     name: 'SIMMON',
     note: '<b>A FRIEND</b> · <b>STUDIES ALCHEMY</b>',
     lines: [
@@ -280,7 +282,7 @@ export const NAMED = [
     ],
   },
 ];
-export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS, ...STEWARDS, ...LISTS };
+export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS, ...STEWARDS, ...LISTS, ...ALCHEMISTS, ...LENDER };
 
 /* What a counter says when you walk up to it, and what it says when you
    cannot pay. The trade keys match the signs in props.js. */
@@ -363,7 +365,7 @@ export const BOOKS = [
    twice is not an echo. */
 export const FOLK_LINES = {
   ...ROOM_LINES,
-  artificer: SHOP_LINES, ...WARD_LINES, ...LINE_LINES, ...LECTURE_LINES,
+  artificer: SHOP_LINES, ...WARD_LINES, ...LINE_LINES, ...LECTURE_LINES, ...ALCHEMY_LINES,
   traveller: [
     'Long way yet. The stones hold, at least.',
     'Keep to the paving after dark. The verge is where things wait.',

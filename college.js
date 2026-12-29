@@ -16,7 +16,7 @@
    to the Great Stone Bridge and +x very nearly north.
    ============================================================ */
 
-import { L } from './masonry.js';
+import { L, drips } from './masonry.js';
 
 const PI = Math.PI;
 const OAK = 0x7d6046, IRON = 0x4a4c50, TAR = 0x2a2724;
@@ -34,7 +34,7 @@ const TARRED = { lay: L.PLANK, tints: [0x33302e], pitch: 0.3 }, TIN = { lay: L.I
 const S = {
   hall: hall(), tarred: hall({ roof: TARRED }), tin: hall({ roof: TIN }), tiled: hall({ roof: TILED }),
   works: hall({ walls: [[L.RUBBLE, 0x8e8a82]], base: [L.RUBBLE, 0x7c7872], roof: { lay: L.SLATE, tints: [0x4c4e52], pitch: 0.6 }, storey: 4.2, arch: true, lit: 1, glaze: 1.4 }),
-  brick: hall({ walls: [[L.BRICK, 0x9a6a58]], base: [L.BRICK, 0x80564a], quoin: 0xb0aca0, storey: 3.4 }),
+  stained: hall({ walls: [[L.ASHLAR, 0x8c8b78]], base: [L.ASHLAR, 0x6e6d5c], quoin: 0x9a9684, storey: 3.4 }),
   // the town: small, clean and looked after
   town: {
     walls: [[L.PLASTER, 0xe9e2cf], [L.PLASTER, 0xdfd6bf], [L.PLASTER, 0xd6dccb], [L.PLASTER, 0xe8d7b6], [L.BRICK, 0xb8836a], [L.RUBBLE, 0xb3ada0], [L.PLASTER, 0xcfd6d8]],
@@ -226,9 +226,14 @@ export function collegePlan(K) {
   for (const [x, z, y] of [[-33.6, -28.5, 0.2], [-33.8, -12.6, 1.4]]) { stand(x, z, y, () => { crate(0, 0, 0, 0.9, 0.1); crate(0.95, 0, 0.1, 0.7, 0.4); crate(0.2, 0.9, 0, 0.6, 0.6); barrel(-0.85, 0.1); }); block(x, z, 1.3, 0.55, y, at(x, z), at(x, z) + 1.4); lot(x, z, 1.4, 1.2); }
 
   /* ---- the Crucible, set well apart from everything, for a reason ---- */
-  grey(-40, -64, 0.5, 13, 9.5, S.brick, { floors: 2, doorX: -2, gable: false, extra: ({ eave }) => {
+  grey(-40, -64, 0.5, 13, 9.5, S.stained, { floors: 2, doorX: -2, gable: false, extra: ({ eave }) => {
     [0x6a8a5a, 0x8a6a94, 0xb89a4a].forEach((t, i) => m.turned(-3.6 + i * 3.4, eave, -1.4, [[0.75, 0], [0.62, 4.2 + i * 0.8], [0.8, 4.5 + i * 0.8], [0.6, 5 + i * 0.8]], 9, i & 1 ? L.BRICK : L.PLASTER, mix(t, 0x8a7a70, 0.45), { sh: [0.8, 1, 0.8, 0.5], lid: L.EARTH, lidTint: t }));
+    /* and one for every burner, of any width and any height that was to hand */
+    for (let i = 0; i < 26; i++) { const x = -5.9 + (i % 9) * 1.45 + (i * 7 % 5) * 0.12, z = [-3.4, 0.4, 2.4][i / 9 | 0] + (i * 5 % 7) * 0.14, r = 0.13 + (i * 11 % 6) * 0.03, h = 2.0 + (i * 13 % 9) * 0.26 + (z < 0.5 && z > 0 ? 1.0 : 0); m.turned(x, eave - 0.4, z, [[r, 0], [r * 0.9, h], [r * 1.3, h + 0.08], [r * 1.25, h + 0.26]], 7, i % 3 ? L.IRON : L.BRICK, [0x5a5f64, 0x6a6258, 0x8a6a58][i % 3], { sh: [0.8, 1, 0.9, 0.5], lid: L.EARTH, lidTint: 0x14110f }); }
+    /* what has run down out of the windows over three hundred years */
+    for (const [x, y, w, h, t] of [[-4.4, eave - 0.1, 1.5, 3.0, 0x6e7a62], [1.6, eave - 0.1, 1.1, 2.2, 0x7e7650], [4.6, eave - 0.1, 1.7, 3.6, 0x766a74]]) drips(m, x, y, w, h, t, 4.79);
   } });
+  opens(-39.334, -58.61, 0.5, 'crucible', 'THE CRUCIBLE', -1, true);
 
   /* ---- Mews: a round middle and eight wings, like the rose on a map ---- */
   const [WX, WZ] = [58, -72], wing = 12.6;

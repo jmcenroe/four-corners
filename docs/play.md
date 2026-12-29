@@ -248,8 +248,10 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   term; with a lamp every other day, once he is E'lir, it does.
 - **Admissions, the bursar, charges, rank and the lectures in Mains happen inside**, in front of whoever
   does them: `HOLLOWS.touch` and `MAINS.touch` say where he stands, `masters`, `bursar` and `steward` in
-  `student.js` say what is said. The Crucible and Devi's room are still panels at a door. `DOORS`
-  has them in the plans' own metres. The stair behind the butcher's is solid, so he is asked at the foot of it.
+  `student.js` say what is said. `CRUCIBLE.touch` and `DEVIS.touch` do the same
+  for alchemy and for loans. `DOORS` has the doors in the plans' own metres.
+- **A book of Devi's takes one wrong answer away** from that master's question at admissions (`st.read`), and
+  three hours of the day. It never gives the right answer, so lectures still matter. She stitches him once a day, only while he owes her.
 - **A term's tuition is the yardstick for money** (about four talents for five right answers).
   J found money very easy to come by. The hundred chests alone held over twenty terms, and one
   full pack of lamps to Severen paid for three. What is found is `FOUND` in `money.js`; what is

@@ -236,7 +236,7 @@ export function makeMains(seed = 17) {
 /* ------------------------------------------------------------
    What is on the slates
    ------------------------------------------------------------ */
-function slate(c, w, h) {
+export function slate(c, w, h) {
   c.fillStyle = '#23282a'; c.fillRect(0, 0, w, h);
   let s = 31; const r = () => (s = s * 16807 % 2147483647) / 2147483647;          // years of being wiped with a sleeve
   for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(200,205,200,${0.012 + r() * 0.02})`; c.beginPath(); c.ellipse(r() * w, r() * h, w * (0.05 + r() * 0.16), h * (0.03 + r() * 0.07), r() - 0.5, 0, 7); c.fill(); }
@@ -254,7 +254,7 @@ const FIGURES = {
   herma: [['o', 0.35, 0.5, 0.24], ['o', 0.65, 0.5, 0.24], ['t', 0.24, 0.5, 'TRUE'], ['t', 0.76, 0.5, 'USEFUL']],
   none: [...wheel(0.5, 0.5, 0.2, 6), ['o', 0.5, 0.5, 0.2]],
 };
-function chalk(c, w, h, list) {
+export function chalk(c, w, h, list) {
   c.textAlign = 'center'; c.font = `500 ${Math.round(h * 0.085)}px Georgia, "Times New Roman", serif`;
   const o = (w - h) / 2;                                 // a ring stays round on a long slate
   for (const [k, a, b, d, e] of list) {
@@ -302,7 +302,7 @@ export const ROUND = [
 ];
 
 /* The one on the stage talks with his hands, a little. */
-const TALK = { ...CRAFT, uses: { ...CRAFT.uses, tells: [] }, lean: { ...CRAFT.lean, tells: 0.05 }, does: { ...CRAFT.does, tells(u, tools, s) {
+export const TALK = { ...CRAFT, uses: { ...CRAFT.uses, tells: [] }, lean: { ...CRAFT.lean, tells: 0.05 }, does: { ...CRAFT.does, tells(u, tools, s) {
   const a = Math.sin(s.t * 1.7), b = Math.sin(s.t * 0.83 + 1), k = s.busy;
   clasp(u, 'L', [-0.24 - 0.05 * b * k, 1.06 + (0.10 + 0.07 * a) * k, 0.33 + 0.04 * b], [0.4, 0.3, 1], [0.2, 0.2 + 0.3 * a * k, 1]);
   clasp(u, 'R', [0.20, 1.02 + 0.03 * b * k, 0.30], [-0.5, 0.2, 1], [-0.5, 0.1, 1]);

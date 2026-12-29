@@ -116,6 +116,15 @@ test('leaving in the middle of an examination does not start it again', () => {
   assert.equal(g.f.student.owes, tuitionFor(3, { first: true }));
 });
 
+test('a book read at Devi\'s takes away one wrong answer, and never the right one', () => {
+  const g = world(); sit(g);
+  const again = world(), q = paperFor(5, 0)[0];
+  again.f.student = { ...g.f.student, paper: null, read: { [q.by]: 1 } };
+  again.sitAdmissions(0);
+  const left = again.last.map(o => o.label);
+  assert.deepEqual([left.length, left.includes(q.right), left.includes(q.wrong[0])], [q.answers.length - 1, true, false]);
+});
+
 test('Devi is owed what the book says, and not until he is a student', () => {
   assert.deepEqual(owedOn(null, 3), { all: 0, interest: 0 });
   const debt = { sum: 400, term: 0, paid: 0 };

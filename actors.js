@@ -897,6 +897,12 @@ function spectacles(o, y) {
   return parts;
 }
 
+/** A drop of silver on a wire under each ear. */
+function earrings(o, y) {
+  const hr = y.hr, W = [['head', 1]], SILVER = 0xc8ccd2;
+  return [-1, 1].map(s => along([[-0.30, 0.018], [-0.44, 0.018], [-0.52, 0.060], [-0.60, 0.070], [-0.68, 0.016]].map(([h, r]) => [s * hr * 0.90 * (o.faceWide || 1), y.yHead + h * hr, hr * 0.02, r * hr, r * hr, SILVER, W]), 6, { across: [1, 0, 0] }));
+}
+
 /** Kilvin at his work: a leather apron over a shirt with the sleeves rolled,
     and his hammer and gloves hung from the belt. */
 function forgeApron(o, y) {
@@ -987,6 +993,10 @@ const SCHOLARS = {
   riem: { coat: 0x3a3430, height: 1.62, waist: 0.150, chest: 0.166, neckR: 0.048, shoulderX: 0.166, armR: 0.054, skirt: 0.80, faceWide: 0.86, faceLong: 1.07, stern: 1, aged: 1, skinTone: 0xdcae92, eyeIris: 0x54606a, hair: 0xa8a49a, hairStyle: 'balding', browColor: 0x8c8880, pants: 0x2e2a28, cuff: 0xd8d2c2, belt: 0x241e1a, trim: 0x5a5048 },
   // the steward: a small man like a bird, and nothing gets past him
   jamison: { coat: 0x4a5048, height: 1.52, waist: 0.134, chest: 0.154, neckR: 0.044, shoulderX: 0.154, armR: 0.048, legR: 0.070, skirt: 0.50, faceWide: 0.88, aged: 0.7, skinTone: 0xe2b494, eyeIris: 0x9a7a2c, hair: 0x5c5048, browColor: 0x4a403a, pants: 0x38362f, cuff: 0xe0dac8, belt: 0x2a2018, trim: 0x788070 },
+  // Mandrag's giller: neat, narrow and buttoned to the neck, with every hair where it was put
+  anisat: { over: spectacles, coat: 0x33383c, height: 1.67, waist: 0.142, chest: 0.166, neckR: 0.050, shoulderX: 0.170, armR: 0.052, skirt: 0.86, faceWide: 0.92, faceLong: 1.04, stern: 1, aged: 0.4, skinTone: 0xcf9c78, eyeIris: 0x3a2d22, hair: 0x2c2420, browColor: 0x241c18, pants: 0x26282c, cuff: 0xeae6da, belt: 0x1c1e22, trim: 0x4c5458 },
+  // small, very fair and not much past twenty, in a plain dress that was cut by somebody good
+  devi: { over: earrings, coat: 0x3f5a52, height: 1.50, waist: 0.128, chest: 0.150, shoulderX: 0.148, armR: 0.044, legR: 0.070, neckR: 0.043, skirt: 1.0, faceWide: 0.95, faceLong: 0.94, skinTone: 0xf6d8c6, eyeIris: 0x9cc8e0, hair: 0xd68c58, browColor: 0xb0704a, pants: 0x2c3a36, cuff: 0xf0eadc, belt: 0x2a2420, trim: 0xc8b48a },
   jaxim: { over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
 };
 export const SCHOLAR_KEYS = Object.keys(SCHOLARS);

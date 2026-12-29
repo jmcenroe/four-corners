@@ -555,3 +555,13 @@ export function hideSpans(f, gone) {
   });
 }
 export { METRES };
+
+/** A stain down a wall: narrow runs side by side, no two as long as each other. */
+export function drips(m, x, y, w, h, tint, z) {
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const c = x + ((i + 0.5) / n - 0.5) * w, e = w / n * 0.52, l = h * (0.35 + 0.65 * Math.abs(Math.sin(i * 2.7 + x * 5 + 0.6))) * (1 - 0.5 * Math.abs(i - 4) / 4.5);
+    m.quad([c - e * 0.75, y - l * 0.55, z], [c + e * 0.75, y - l * 0.55, z], [c + e, y, z], [c - e, y, z], L.PLASTER, tint, { sh: [1, 1, 0.9, 0.9] });
+    m.quad([c - e * 0.25, y - l, z], [c + e * 0.25, y - l, z], [c + e * 0.75, y - l * 0.55, z], [c - e * 0.75, y - l * 0.55, z], L.PLASTER, tint, { sh: [1.08, 1.08, 1, 1] });
+  }
+}

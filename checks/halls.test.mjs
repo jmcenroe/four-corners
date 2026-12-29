@@ -1,4 +1,4 @@
-/* The insides of Hollows and Mains: every room and doorway can be walked to
+/* The insides of Hollows, Mains, the Crucible and Devi's room: every room and doorway can be walked to
    from the front door, up and down the stairs, with something solid at every
    edge; whoever has business there can be got at; and nobody is in anybody. */
 import { test } from 'node:test';
@@ -9,8 +9,8 @@ globalThis.document = any;
 const group = function () { return { add() {}, traverse() {}, userData: {}, position: any, rotation: any }; };
 globalThis.window = { THREE: new Proxy({}, { get: (t, k) => k === 'Group' ? group : any }) };
 const { makeRoom } = await import('../rooms.js');
-const HO = await import('../hollows.js'), MA = await import('../mains.js');
-const { boardFor, Student, DOORS: AT } = await import('../student.js');
+const HO = await import('../hollows.js'), MA = await import('../mains.js'), CR = await import('../crucible.js'), AL = await import('../alchemists.js'), DE = await import('../devi.js');
+const { boardFor, COURSES, Student, DOORS: AT } = await import('../student.js');
 const { mastersOut } = await import('../masters.js');
 const { inCourt, courtAt, COURT } = await import('../world.js');
 
@@ -38,9 +38,10 @@ function survey(kind, ROOMS) {
   const places = [...seen.values()];
   return { u, shut, places, falls, ROOMS, to: (x, z, near, y) => places.some(p => Math.hypot(p[0] - x, p[1] - z) < near && (y === undefined || Math.abs(p[2] - y) < 0.7)) };
 }
-const HALLS = { hollows: { ...survey('hollows', HO.ROOMS), DOORS: HO.DOORS, HOUSE: HO.HOLLOWS }, mains: { ...survey('mains', MA.ROOMS), DOORS: MA.DOORS, HOUSE: MA.MAINS } };
+const HALLS = { hollows: { ...survey('hollows', HO.ROOMS), DOORS: HO.DOORS, HOUSE: HO.HOLLOWS }, mains: { ...survey('mains', MA.ROOMS), DOORS: MA.DOORS, HOUSE: MA.MAINS }, crucible: { ...survey('crucible', CR.ROOMS), DOORS: CR.DOORS, HOUSE: AL.CRUCIBLE } };
+const DEVIS = { ...survey('devi', DE.ROOMS), DOORS: DE.DOORS, HOUSE: DE.DEVIS };
 
-for (const [kind, { u, places, falls, to, ROOMS, DOORS }] of Object.entries(HALLS)) test(`every room of ${kind} can be walked to, and nobody falls off anything or out of it`, () => {
+for (const [kind, { u, places, falls, to, ROOMS, DOORS }] of Object.entries({ ...HALLS, devi: DEVIS })) test(`every room of ${kind} can be walked to, and nobody falls off anything or out of it`, () => {
   assert.ok(to(...u.out, 1, 0), 'he cannot get out');
   for (const [name, r] of Object.entries(ROOMS)) assert.ok(places.filter(([x, z]) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1).length > (r.x1 - r.x0) * (r.z1 - r.z0) * 22, `${name} is shut off, or too full`);
   for (const [x, z] of places) assert.ok(Object.values(ROOMS).some(r => x > r.x0 - 0.21 && x < r.x1 + 0.21 && z > r.z0 - 0.21 && z < r.z1 + 0.21), `outside the walls at ${x.toFixed(1)}, ${z.toFixed(1)}`);
@@ -48,12 +49,12 @@ for (const [kind, { u, places, falls, to, ROOMS, DOORS }] of Object.entries(HALL
   assert.deepEqual(falls.slice(0, 3), [], 'a drop with nothing in front of it');
 });
 
-for (const [kind, { u, to }] of Object.entries(HALLS)) test(`everything to look at, sit on and work at in ${kind} can be got to`, () => {
+for (const [kind, { u, to }] of Object.entries({ ...HALLS, devi: DEVIS })) test(`everything to look at, sit on and work at in ${kind} can be got to`, () => {
   assert.ok(u.looks.length >= 5);
   for (const q of u.looks) assert.ok(to(q.x, q.z, q.near - 0.15, q.y), q.label);
   for (const q of u.seats) assert.ok(to(q.x, q.z, 0.9, q.y), 'a bench');
   for (const j of u.jobs) if (j.named !== 'riem') assert.ok(to(j.x, j.z, j.sit ? 1.1 : 0.4, j.y), `${j.named || j.job} at ${j.x.toFixed(1)}, ${j.z.toFixed(1)}`);
-  assert.ok(u.lit.length > 10 && u.lights.length === 5);
+  assert.ok(u.lit.length > (kind === 'devi' ? 6 : 10) && u.lights.length === 5);
 });
 
 /** A game with a file and a clock in it, for asking who is in. */
@@ -131,4 +132,32 @@ test('the window in the oldest room gives on to the courtyard', () => {
   const [x, z] = courtAt(-1.6, 47.8); assert.ok(inCourt(x, z)); assert.ok(inCourt(...courtAt(...COURT.grate)));
 });
 
-test('their doors are gone in at, and not asked at', () => { for (const k of ['hollows', 'mains']) assert.ok(AT[k].at && !AT[k].label); });
+test('in the Crucible he sits down to Mandrag, is shown the pan once, and is asked for the right page', () => {
+  const { CRUCIBLE } = AL, { u, to } = HALLS.crucible, asked = [];
+  u.heard = null; u.by = 'mandrag'; u.burn = 0;
+  const said = [], g = game({ game: { nearestPerson: () => null, guests: [], audio: { sfx() {} }, mains: k => asked.push(k), ui: { dialog: (w, t) => said.push(t), toast() {}, bark() {}, choice: (w, t, o) => (o.find(q => /WATER DOES|POUR|12\.6/.test(q.label)) || o[0]).run() } } });
+  const go = (x, z, named) => { g.p = { x, z, y: 0 }; g.nearestPerson = () => named ? { named, x, z: z - 1.5 } : null; let label = null; CRUCIBLE.touch(g, u, (l, run) => { label = l; run(); }); return label; };
+  assert.equal(go(CR.RAIL.x, CR.RAIL.z), 'FIND A SEAT'); assert.deepEqual(asked, ['crucible']);
+  assert.ok(to(CR.RAIL.x, CR.RAIL.z, 0.3, 0), 'he comes to in a wall');
+  assert.ok(to(CR.PAN.x, CR.PAN.z + 0.9, 0.3), 'he cannot see the pan');
+  assert.equal(go(CR.PAN.x, CR.PAN.z + 1, 'simmon'), 'ASK WHAT IS IN THE PAN'); assert.ok(u.burn > 0 && u.shown);
+  assert.notEqual(go(CR.PAN.x, CR.PAN.z + 1, 'simmon'), 'ASK WHAT IS IN THE PAN');
+  assert.equal(go(0, -2.4, 'anisat'), 'LET HIM ASK YOU SOMETHING'); assert.ok(u.asked && said.length);
+  for (let day = 0; day < 12; day++) for (let hour = 7.5; hour < 19; hour++) { u.heard = null; if (CRUCIBLE.onStage(game({ sky: { day, hour } }), u) === 'mandrag') assert.ok(!mastersOut(day, hour).some(o => o.master.key === 'mandrag')); }
+});
+
+test('Devi is in, at any hour, and what she lends besides money is worth reading', () => {
+  const { DEVIS: HER, LOANED } = DE, { u, to } = DEVIS;
+  assert.equal(HER.crew(game(), u).length, 1); assert.equal(HER.hours, undefined);
+  assert.ok(to(DE.DESK.x, DE.DESK.z, 0.6), 'he cannot get to the desk');
+  for (const b of LOANED) assert.ok(COURSES[b.id] && b.wrong.length === 2 && !b.wrong.includes(b.right), b.title);
+  const st = { sat: 1, debt: { sum: 400 }, rank: 0 }, f = { student: st, hearts: 2, maxHearts: 4 };
+  const g = game({ game: { f, spendHours: () => true, save() {}, devi() {}, audio: { sfx() {} } } }), said = [];
+  let want = null; g.ui = { dialog: (w, t) => said.push(t), choice: (w, t, o) => { const q = o.find(q => want(q.label)); if (q) q.run(); else said.push(o.map(q => q.label)); } };
+  want = l => l.startsWith('LET HER'); HER.call(g, {}); assert.equal(f.hearts, 4);
+  f.hearts = 1; said.length = 0; HER.call(g, {}); assert.ok(!said[0].some(want), 'twice in a day');
+  for (const b of LOANED) { want = l => l.startsWith('ASK TO') || l.startsWith(b.title) || l.startsWith('SHUT') || l === b.right; HER.call(g, {}); assert.equal(st.read[b.id], 1); }
+  said.length = 0; want = () => false; HER.call(g, {}); assert.ok(!said[0].some(l => l.startsWith('ASK TO')), 'she has no more');
+});
+
+test('their doors are gone in at, and not asked at', () => { for (const k of ['hollows', 'mains', 'crucible', 'devi']) assert.ok(AT[k].at && !AT[k].label); });

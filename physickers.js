@@ -90,6 +90,7 @@ const TOOLS = {
   paddle: () => [rod(-0.55, 0.62, 0.014, WOOD), slab(0.10, 0.34, 0.018, 0, 0.72, 0, 0xb09064)],
   pestle: () => [rod(-0.10, 0.08, 0.011, 0xe4e2da), rod(-0.12, -0.08, 0.018, 0xe4e2da)],
   needle: () => [rod(-0.035, 0.012, 0.0016, 0xa8b0b8), rod(-0.17, -0.034, 0.0012, 0x3a2c24)],
+  vial: () => [rod(-0.10, 0.035, 0.017, 0xb8ccd0), rod(0.03, 0.075, 0.009, 0xc8d8da), rod(-0.095, -0.03, 0.0175, 0x4a7ab0)],
   linen: () => [0, 1, 2, 3].map(i => slab(0.38 - i * 0.006, 0.05, 0.27, 0.004 * (i & 1), i * 0.055, 0, i & 1 ? 0xe8e2d0 : LINEN)),
 };
 const AHEAD = [0, -0.35, 1], UNDER = [0, -1, 0.35];
@@ -119,6 +120,12 @@ const DOES = {
     wield(u, 'L', needle, [-0.02 - k * 0.10, H + 0.075 + k * 0.20, 0.46 - k * 0.10], [-0.15, 0.55 + k * 0.5, -0.45 + k * 0.4], [0.3, -0.7, 1]);
     clasp(u, 'R', [0.12, H + 0.055, 0.45], [1, 0, 0], [-0.2, -0.5, 1]);
   },
+  /* Out of a small bottle, a little at a time, into one that stands in front of him. */
+  pour(u, [vial], s) {
+    const q = 0.5 - 0.5 * Math.cos(s.t * 0.9), k = q * q * (3 - 2 * q) * s.busy, H = s.g.high;
+    wield(u, 'L', vial, [-0.085 - 0.02 * (1 - k), H + 0.27 + 0.02 * (1 - k), 0.46], [0.10 + 0.85 * k, 1 - 1.12 * k, 0.05], [0.25, -0.15, 1]);
+    clasp(u, 'R', [0.095, H + 0.10, 0.46], [0.1, 1, 0], [-0.45, 0, 1]);
+  },
   /* He strokes his lip with a finger while he thinks, and holds that elbow. */
   teach(u, tools, s) {
     const p = new THREE.Vector3().copy(u.head.position).applyQuaternion(u.neck.quaternion).add(u.neck.position);
@@ -136,8 +143,8 @@ export const make = what => { const o = buildSolid(TOOLS[what](), MAT || (MAT = 
 /* Hollows and Mains write with the same pens. */
 export const CRAFT = {
   does: DOES, make, blows: {}, ring() {},
-  uses: { write: ['quill'], roll: ['roll'], stir: ['paddle'], grind: ['pestle'], stitch: ['needle'], teach: [], fetch: ['linen'] },
-  lean: { write: 0.24, roll: 0.14, stir: 0.20, grind: 0.18, stitch: 0.36, teach: 0.07, fetch: 0 },
+  uses: { write: ['quill'], roll: ['roll'], stir: ['paddle'], grind: ['pestle'], stitch: ['needle'], teach: [], fetch: ['linen'], pour: ['vial'] },
+  lean: { write: 0.24, roll: 0.14, stir: 0.20, grind: 0.18, stitch: 0.36, teach: 0.07, fetch: 0, pour: 0.18 },
 };
 
 /* ------------------------------------------------------------
