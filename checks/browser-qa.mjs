@@ -271,6 +271,16 @@ class Sitting {
     }
   }
 
+  /** Give the chosen file another name on the title page. */
+  async rename(to) {
+    this.doing = 'renaming the file on the title page';
+    await this.press('#nameInput');
+    await this.page.fill('#nameInput', to);
+    await this.page.press('#nameInput', 'Enter');
+    const says = await this.page.textContent('.file.sel .nm');
+    if (says !== to) this.find('should fix', 'A file cannot be renamed', { expected: to, actual: says });
+  }
+
   /** Up to a door and in at it, then up to somebody and a word out of them. */
   async uses(press, how) {
     this.doing = `standing at the door of an inn and ${how}`;
@@ -323,9 +333,11 @@ class Sitting {
     await menu(); await this.step(2);
     if (await this.state() !== 'pause') this.find('should fix', 'The menu does not open', { expected: 'the menu', actual: 'state is ' + await this.state() });
     await this.press('#btnSave');
-    const kept = () => this.ask(() => { const f = JSON.parse(JSON.stringify(window.__g.f)); for (const k of ['updated', 'playtime', 'timeOfDay', 'seen', 'trail', 'alar']) delete f[k]; return f; });
+    const kept = () => this.ask(() => { const f = JSON.parse(JSON.stringify(window.__g.f)); for (const k of ['updated', 'named', 'playtime', 'timeOfDay', 'seen', 'trail', 'alar']) delete f[k]; return f; });
     const was = await kept();
-    await this.boot(); await this.begin(); await this.step(1);
+    await this.boot();
+    await this.rename(was.name = 'BRAMBLE');
+    await this.begin(); await this.step(1);
     const is = await kept(), gone = [];
     for (const k of new Set([...Object.keys(was), ...Object.keys(is)])) {
       const same = k === 'pos' ? was.pos && is.pos && Math.hypot(was.pos[0] - is.pos[0], was.pos[1] - is.pos[1]) < 3 : k === 'yaw' ? Math.abs(was.yaw - is.yaw) < 0.1 : JSON.stringify(was[k]) === JSON.stringify(is[k]);

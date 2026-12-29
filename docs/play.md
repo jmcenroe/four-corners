@@ -61,6 +61,9 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   when the lid goes up, and from then `die` does not set `nameLost`. While
   `game.atDoor` is set the scene has his feet, his arms and the camera, as
   `recital` does; whatever takes him out of the room calls `stopDoor`.
+- **A new name is not play.** `rename` leaves `updated` alone, or an old copy
+  on one device would win over what was played on another. The name goes by
+  its own time, `named`, and only between copies with the same seed.
 - **Dying is written down at once, but not where.** `save(true)` keeps
   the last place on file, because `reviveAtLastSafe` returns there.
   Underground, `save` writes the delve's mouth: `p.x` and `p.z` are
