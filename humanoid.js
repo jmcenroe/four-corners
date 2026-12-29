@@ -142,7 +142,7 @@ function faceFeatures(skin, stern = 0) {
 
 /** Parts for a human head, ready for buildBody. */
 function humanHead(cfg, C, at) {
-  const hr = cfg.headR, fine = cfg.fine, W = [['head', 1]], parts = [], stern = cfg.stern || 0;
+  const hr = cfg.headR, fine = cfg.fine, W = [['head', 1]], parts = [], stern = cfg.stern || 0, angry = cfg.angry || 0;
   const put = p => [p[0] * hr * (cfg.faceWide || 1), at + p[1] * hr * (cfg.faceLong || 1), p[2] * hr];
   const grid = (cols, rows, closed, fn, more) => parts.push({
     w: W, grid: { cols, rows, closed, at: (u, v) => { const q = fn(u, v); return [...put(q), q[3]]; } }, ...more,
@@ -180,11 +180,11 @@ function humanHead(cfg, C, at) {
       const e = lerp(edge(a * s), far, q), r = eye * (row === 0 && dark ? 1.15 : 1.09);
       return [o[0] + Math.sin(a) * Math.cos(e) * r, o[1] + Math.sin(e) * r, o[2] + Math.cos(a) * Math.cos(e) * r, row < 2 && dark ? (cfg.lashColor || 0x35231b) : shade(C.skin, 0.90)];
     };
-    const n = 4, up = lid(a => 0.40 - 0.18 * a * a + 0.05 * a + stern * (0.17 * a - 0.20), 1.5, true, n), low = lid(a => -0.52 + 0.22 * a * a + 0.05 * a + stern * 0.14, -1.5, false, n);
+    const n = 4, up = lid(a => 0.40 - 0.18 * a * a + 0.05 * a + stern * (0.17 * a - 0.20) + angry * (0.24 * a + 0.04), 1.5, true, n), low = lid(a => -0.52 + 0.22 * a * a + 0.05 * a + stern * 0.14, -1.5, false, n);
     grid(fine ? 12 : 8, n, false, (u, v) => up(u, 1 - v));
     grid(fine ? 12 : 8, n, false, (u, v) => low(u, v));
     // stern: down hard to the nose, and up to a point over the far corner of the eye
-    const brow = (x, y, k, x1, y1, k1) => [s * lerp(x, x1, stern), lerp(y, y1, stern), 0.005, lerp(k, k1, stern), 0.5];
+    const brow = (x, y, k, x1, y1, k1) => [s * lerp(x, x1, stern), lerp(y, y1, stern) - angry * 0.075, 0.005 + angry * 0.02, lerp(k, k1, stern), 0.5];
     line([brow(0.15, 0.245, 0.7, 0.11, 0.125, 1.1), brow(0.29, 0.285, 1.0, 0.29, 0.245, 1.15), brow(0.45, 0.275, 0.8, 0.50, 0.385, 0.85), brow(0.60, 0.175, 0.3, 0.68, 0.285, 0.25)],
       0.050, cfg.browColor || shade(cfg.hair || 0x4a3524, 0.75), { across: [0, 0, 1] });
     // ears: a flattened cup lying back against the skull
@@ -196,9 +196,23 @@ function humanHead(cfg, C, at) {
   }
   /* Mouth: two lips, and the dark between them. */
   const lip = new THREE.Color(C.skin).lerp(new THREE.Color(0xa8483c), 0.38).getHex(), w = 0.23;
-  line([[-w, -0.555, 0, 0.3], [-w * 0.5, -0.515, 0.01, 0.9], [0, -0.520, 0.02, 0.8], [w * 0.5, -0.515, 0.01, 0.9], [w, -0.555, 0, 0.3]], 0.034, shade(lip, 0.88), { across: [0, 1, 0] });
-  line([[-w * 0.9, -0.580, 0, 0.3], [-w * 0.45, -0.620, 0.01, 0.95], [0, -0.632, 0.02, 1.05], [w * 0.45, -0.620, 0.01, 0.95], [w * 0.9, -0.580, 0, 0.3]], 0.038, lip, { across: [0, 1, 0] });
-  line([[-w * 1.06, -0.553, 0.012, 0.6], [-w * 0.5, -0.566, 0.028, 1], [0, -0.572, 0.036, 1], [w * 0.5, -0.566, 0.028, 1], [w * 1.06, -0.553, 0.012, 0.6]], 0.017, 0x5a2a24, { across: [0, 1, 0] });
+  if (angry) {
+    // a snarl: the lip lifted off the teeth, the corners dragged down, and the nose wrinkled over it
+    const deep = shade(C.skin, 0.62), curl = (y, sag, k) => [-1, -0.55, 0, 0.55, 1].map(t => [t * w * 1.08, y - sag * t * t, 0.012 * (1 - t * t), k * (1 - 0.6 * t * t)]);
+    line(curl(-0.570, 0.055, 1), 0.075, 0x3a1614, { across: [0, 1, 0] });
+    line(curl(-0.548, 0.060, 1).map(([x, y, z, k]) => [x * 0.86, y, z + 0.055, k]), 0.036, 0xd9cda8, { across: [0, 1, 0] });
+    for (const x of [-0.13, -0.065, 0, 0.065, 0.13]) line([[x, -0.515 - x * x, 0.086, 1], [x, -0.585 - x * x, 0.086, 1]], 0.007, 0x4a3a2a, { across: [0, 0, 1] });
+    line(curl(-0.488, 0.115, 1).map(([x, y, z, k]) => [x, y, z + 0.03, k]), 0.030, shade(lip, 0.88), { across: [0, 1, 0] });
+    line(curl(-0.645, 0.010, 1).map(([x, y, z, k]) => [x, y, z + 0.02, k]), 0.036, lip, { across: [0, 1, 0] });
+    for (const s of [-1, 1]) {
+      line([[s * 0.17, -0.25, 0, 0.4], [s * 0.28, -0.36, 0.006, 1], [s * 0.34, -0.50, 0.004, 0.5]], 0.018, deep, { across: [0, 0, 1] });
+      line([[s * 0.050, 0.08, 0, 0.4], [s * 0.045, 0.17, 0.006, 1], [s * 0.070, 0.27, 0, 0.3]], 0.016, deep, { across: [0, 0, 1] });
+    }
+  } else {
+    line([[-w, -0.555, 0, 0.3], [-w * 0.5, -0.515, 0.01, 0.9], [0, -0.520, 0.02, 0.8], [w * 0.5, -0.515, 0.01, 0.9], [w, -0.555, 0, 0.3]], 0.034, shade(lip, 0.88), { across: [0, 1, 0] });
+    line([[-w * 0.9, -0.580, 0, 0.3], [-w * 0.45, -0.620, 0.01, 0.95], [0, -0.632, 0.02, 1.05], [w * 0.45, -0.620, 0.01, 0.95], [w * 0.9, -0.580, 0, 0.3]], 0.038, lip, { across: [0, 1, 0] });
+    line([[-w * 1.06, -0.553, 0.012, 0.6], [-w * 0.5, -0.566, 0.028, 1], [0, -0.572, 0.036, 1], [w * 0.5, -0.566, 0.028, 1], [w * 1.06, -0.553, 0.012, 0.6]], 0.017, 0x5a2a24, { across: [0, 1, 0] });
+  }
 
   /* What the years do: from the nose to the corners of the mouth, under the
      eyes, and across the forehead. */
@@ -335,6 +349,7 @@ function humanHead(cfg, C, at) {
      bound: something is tied round his head, and the hair lies flat under it
      hairFall: how far down the falling kind comes, in heads from the middle of his
      stern: 0 to 1, brows drawn down to the nose, narrowed eyes and hollow cheeks
+     angry: 0 to 1, a snarl, brows on the eyelids and teeth showing
      aged: 0 to 1, lines in the face, and hair combed back off it
      stains: colours a hand has picked up, wrist to fingertips
      fine: the hero, who is always close to the camera

@@ -142,7 +142,7 @@ export const CRUCIBLE = {
     game.audio.sfx('text');
     game.ui.choice('SIMMON', 'It is for your hands. You put it on, and you can hold a hot iron until it is used up. Then you are only holding a hot iron.\n\nSweat does not hurt it. A lot of water does. With a lot of water, it burns.', [
       { label: 'WATER DOES NOT BURN', run: () => game.ui.choice('SIMMON', 'That is chemistry. This is not chemistry. All right. There is water in that cup, and I have dipped one finger in it. You pour it into the pan. Lean back.', [
-        { label: 'POUR IT IN', run: () => { done(); u.burn = 3.4; game.audio.sfx('sentry_fire'); const sim = game.guests.find(g => g.named === 'simmon'); if (sim) game.ui.bark(sim, 'Now tell me what you know about alchemy.', 5); game.ui.toast('NOTHING. YOU KNOW NOTHING ABOUT IT'); } },
+        { label: 'POUR IT IN', run: () => { done(); u.burn = 3.4; game.audio.sfx('flare'); const sim = game.guests.find(g => g.named === 'simmon'); if (sim) game.ui.bark(sim, 'Now tell me what you know about alchemy.', 5); game.ui.toast('NOTHING. YOU KNOW NOTHING ABOUT IT'); } },
         { label: 'TAKE HIS WORD FOR IT', run: () => { done(); game.ui.dialog('SIMMON', 'Oh. Nobody ever does that. I was looking forward to it.'); } }]) },
       { label: 'LEAVE IT ALONE', run: done }]);
   },

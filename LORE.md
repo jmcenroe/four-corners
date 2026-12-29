@@ -227,6 +227,8 @@ no sword because you begin with hands and a discipline.
 | **Shamble-man** | Folklore made real at the edges of the map. |
 | **Sympathist** | A ranged caster. Binds heat out of you from across a field. |
 | **Adem mercenary** | In bright blood red, bound close with soft red straps, with sandy hair, pale grey eyes and a face that gives nothing away. Fast, patient, and better than you. Not hostile unless you make them so. |
+| **Wolf** | Only a wolf, common by day and in the marshes. In the books it is what sensible people blame before they will say scrael. |
+| **Deserter** | One man with a crossbow, living in an old cellar. The books have deserters on the road and say a crossbow is a thing the law keeps from ordinary people; putting the two together underground is ours. |
 | **Tehlin enforcer** | Iron wheel on the surcoat. The Church's reach, out where nobody is watching. |
 
 ### Bast's village
