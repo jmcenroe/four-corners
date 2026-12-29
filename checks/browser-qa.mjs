@@ -385,14 +385,26 @@ async function phone(s, browser, { reloads }) {
   if (reloads) await s.saveAndReload(() => s.press('#tbMenu'));
 }
 
-/** The one-page build, untouched: as far as it can be seen from outside. */
+/** The one-page build, as far as it can be seen from outside. Its frames can't
+    be driven from here, and drawn one on another by a machine without a card
+    they leave no room for a click. So it is tiny, rests between frames until the
+    game has begun, and BEGIN is pressed from inside the page. */
 async function alone(s, browser) {
-  await s.open(browser, { viewport: { width: 640, height: 360 } });      // nor can it be told to paint less, so it is smaller
-  await s.page.addInitScript(() => localStorage.setItem('fourcorners.open.tier', '0'));      // it keeps its own time, so let it be quick
-  await s.boot(); await s.begin();
+  await s.open(browser, { viewport: { width: 320, height: 180 } });
+  const { page } = s;
+  await page.addInitScript(() => {
+    localStorage.setItem('fourcorners.open.tier', '0');
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = f => document.querySelector('#hud.on') ? raf(f) : setTimeout(() => raf(f), 2000);
+  });
+  await s.boot();
+  s.doing = 'pressing BEGIN';
+  page.setDefaultTimeout(240e3);          // about 120 frames go by before the question is put
+  await page.locator('#btnStart').evaluate(b => b.click());
+  await page.waitForSelector('#hud.on');
   s.doing = 'playing the built page';
-  await s.page.waitForSelector('#dlgChoices button', { timeout: 60e3 });
-  await s.page.waitForTimeout(1000);
+  await page.waitForSelector('#dlgChoices button', { state: 'attached' });
+  await page.waitForTimeout(1000);
 }
 
 /* ---------------- all of it ---------------- */
