@@ -1,0 +1,105 @@
+name: qa
+# The game played in a real browser: checks/browser-qa.mjs. A pull request gets
+# the findings as one comment, kept up to date; master gets them as one issue,
+# "Latest QA Findings", open while something is wrong and closed when nothing is.
+on:
+  # nothing in a .md can change how the game plays
+  pull_request:
+    paths-ignore: ['**.md']
+  push:
+    branches: [master]
+    paths-ignore: ['**.md']
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions: {}
+env:
+  # the commit somebody pushed, not the trial merge GitHub checks out for a pull request
+  QA_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  # runs the code under test, so it is given nothing it could write with
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix standalone ci && npm --prefix standalone run build
+      - run: npm --prefix checks ci
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: checks
+      # The check runs inside a fence, and is stopped if it goes over. Without one
+      # a browser that ran out of memory took the runner with it, twice, and the
+      # log and the report were lost.
+      # A pull request goes to the places it changed: what is checked out is a
+      # trial merge, and its first parent is the branch it is going into. Master
+      # goes everywhere.
+      - name: Play it
+        timeout-minutes: 23
+        run: |
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then args=(--changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"); fi
+          sudo systemd-run --scope --quiet -p MemoryMax=5G -p MemorySwapMax=0 -p CPUQuota=170% \
+            --uid="$(id -u)" --gid="$(id -g)" env HOME="$HOME" PATH="$PATH" QA_SHA="$QA_SHA" \
+            node checks/browser-qa.mjs "${args[@]}"
+      - if: always()
+        run: cat qa/report.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa
+          path: qa
+          retention-days: 14
+
+  # reads the report and never the code, so it can be let write
+  report:
+    needs: play
+    if: ${{ !cancelled() && !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: Latest QA Findings
+      MARK: <!-- browser-qa -->
+    steps:
+      - id: got
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: qa
+          path: qa
+      - name: Post it
+        run: |
+          set -euo pipefail
+          if [ ! -s qa/report.md ]; then
+            mkdir -p qa
+            printf 'QA: FAIL\n\nCommit `%s`. The check stopped before it could write a report, so nothing is known about the game. See the run.\n' "$QA_SHA" > qa/report.md
+          fi
+          # GitHub takes 65536 characters
+          { head -c 60000 qa/report.md; printf '\n\n[The run, with pictures of what failed](%s)\n\n%s\n' "$RUN" "$MARK"; } > body.md
+          find_mine() { gh api --paginate "$1" --jq "$2" | head -n 1; }
+
+          if [ -n "$PR" ]; then
+            id=$(find_mine "repos/$REPO/issues/$PR/comments?per_page=100" '.[] | select(.user.login == "github-actions[bot]" and (.body | contains(env.MARK))) | .id')
+            if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md --silent
+            else gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md --silent; fi
+            exit
+          fi
+
+          state=open; if [ "$(head -n 1 qa/report.md)" = 'QA: PASS' ]; then state=closed; fi
+          n=$(find_mine "repos/$REPO/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100" '.[] | select(.pull_request == null and .title == env.TITLE) | .number')
+          if [ -z "$n" ]; then n=$(gh api "repos/$REPO/issues" -f title="$TITLE" -F body=@body.md --jq .number); fi
+          gh api -X PATCH "repos/$REPO/issues/$n" -F body=@body.md -f state="$state" --silent

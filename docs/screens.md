@@ -56,3 +56,7 @@ Read before changing the big map, the mini map, the HUD, menus or touch.
   pointing or tapping gives the name and `mapNote`'s one line for all.
 - **Map canvases are kept per heightmap**, not once per page. A second
   file with another seed used to open on the first one's map.
+- **The pointer is only ever held in play.** The browser grants a lock a moment
+  after it is asked for. BEGIN asked as the choice of paths came up, so the
+  mouse was gone and no path could be clicked. `onLockChange` in `ui.js` gives
+  it straight back in any other state.

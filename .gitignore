@@ -12,3 +12,7 @@ assets/manifest.json
 # the standalone build
 standalone/node_modules/
 standalone/dist/
+
+# the browser check: what it needs, and what it writes
+checks/node_modules/
+qa/

@@ -229,6 +229,20 @@ These catch people whatever they are working on:
   `solids.js`, saves, and how everybody in `actors.js` is put together. It
   never opens a browser, so it says little about how the game looks or
   plays. New towns, greystones or save fields belong in it.
+- **GitHub also plays it in a browser** (`.github/workflows/qa.yml`, running
+  `checks/browser-qa.mjs`): four seeds, at a desk and on a phone both ways up,
+  from BEGIN through walking, the map, the touch buttons, and save and reload.
+  A pull request is also taken to the places its files build, and master to all
+  of them. The first line it writes is `QA: PASS` or `QA: FAIL`: as one comment
+  on a pull request, and on master as the issue "Latest QA Findings", which is
+  open while something is wrong.
+  - Whoever opened a pull request fixes what it finds there before asking for a
+    merge. After a merge, wait for master's run before publishing the artifact,
+    and fix a failure in a new pull request.
+  - It puts `window.__g` in as it serves `main.js`; the repo never holds it.
+    How to run it here is at the top of the file. `--only phone` or
+    `--only "seed 777"` is about a minute.
+  - A new town file goes in its `PLACES`, or a change to it goes everywhere.
 - Verify in the browser preview before publishing; drive frames manually
   with `g.update(1/60)` when rAF is throttled.
 - **You cannot measure frame rate in this preview. At all.** An empty
