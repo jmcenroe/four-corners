@@ -155,6 +155,9 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   before he answers it, so closing the page is no use. The smith has always said he does not haggle.
   Loads move by half as much (`onLoads`), and nobody pays more for what is made where they are:
   either would let him buy and sell back at a gain on market day. `checks/haggle.test.mjs` holds it.
+- **`input.hit` uses the press up.** So ask it only once there is something here to do with it, after
+  the prompt is set. The ride once asked first and then looked for a cart, and no door, lift or person
+  asked after it ever heard USE or E.
 - **A ride is the same cart it was** (`rides.js`). `stopAt` on a party is how far along its way it
   pulls up, and `pullUp` in `folk.js` is all the traffic knows of it. `this.aboard.tr` is a ride,
   `.q` a lift: ask which. He is seated in `runRide`, after the traffic has moved, or he sits a frame

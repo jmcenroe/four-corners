@@ -73,19 +73,20 @@ export const Rides = {
 
   /** Asked every frame, before the people near him. True if it had something to say. */
   rideInteraction() {
-    const r = this.aboard, use = this.input.hit('KeyE', 'Pad_a');
+    // asking whether E is down uses the press up, so it is only asked once there is something here to do with it
+    const r = this.aboard, use = () => this.input.hit('KeyE', 'Pad_a');
     if (r && r.tr) {
       if (r.stage !== 'go') return true;
       const left = r.tr.stopAt - travelled(r.tr);
       this.ui.setPrompt('TO ' + r.stop.name + '  ·  ' + Math.max(0, Math.round(left / 10) * 10) + ' M', 'KeyE');
-      if (use) this.onTheWay();
+      if (use()) this.onTheWay();
       return true;
     }
     if (r || !this.p.grounded || this.nearestPerson(2.9)) return false;
     const got = this.hailable();
     if (!got) return false;
     this.ui.setPrompt('HAIL THE ' + kindOf(got.tr).toUpperCase(), 'KeyE');
-    if (use) {
+    if (use()) {
       got.tr.stopAt = got.stop; got.tr.waits = STAND;
       this.audio.sfx('text');
       this.ui.bark(driverOf(got.tr), ['Whoa. Whoa, there.', 'Hold up, hold up. Somebody wants us.', 'Whoa! Mind the wheels.'][(Math.random() * 3) | 0]);

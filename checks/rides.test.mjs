@@ -50,6 +50,16 @@ test('a stop is where a coach can stand, whichever way it is going, and nobody s
   }
 });
 
+test('with nothing to hail, the press is left for the door or the person he is at', { skip: !ready }, async () => {
+  const g = await game(1800, 1);
+  let asked = 0;
+  g.input.hit = () => { asked++; return true; };
+  assert.equal(g.rideInteraction(), false);
+  g.nearestPerson = () => ({});
+  assert.equal(g.rideInteraction(), false);
+  assert.equal(asked, 0, 'it took a press it had no use for');
+});
+
 test('it pulls up beside him, takes the fare, and puts him down off the paving at the stop', { skip: !ready }, async () => {
   const { roadProject } = await import('../world.js'), { less } = await import('../haggle.js');
   for (const seed of [1, 2, 3]) {
