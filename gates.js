@@ -9,6 +9,8 @@
 
    That they shut, and that they are guarded, is the second book's. The penny,
    the hours and every word are ours.
+
+   The doors of halls that keep hours are swung here too: `runDoors`.
    ============================================================ */
 
 import { Hull, pushFromBox } from './solids.js';
@@ -27,6 +29,13 @@ export function leafAt(q, side, k) {
   const c = Math.cos(q.face), s = Math.sin(q.face), R = q.wide / 2, lx = side * R, lz = -q.deep - THICK - 0.01;
   const rot = q.face - side * (1 - k) * PI / 2, x = q.x + c * lx + s * lz, z = q.z - s * lx + c * lz;
   return { hx: x, hz: z, rot, x: x - side * Math.cos(rot) * R / 2, z: z + side * Math.sin(rot) * R / 2, hw: R / 2, hd: THICK };
+}
+/** The same for a door that keeps hours (`opens` in town.js). It has one leaf,
+    and opens outward, a little past square. */
+export function doorAt(q, k) {
+  const c = Math.cos(q.face), s = Math.sin(q.face), hx = q.x + q.side * q.w / 2 * c, hz = q.z - q.side * q.w / 2 * s;
+  const rot = q.face + q.side * (1 - k) * (PI / 2 + 0.16);
+  return { hx, hz, rot, x: hx - q.side * Math.cos(rot) * q.w / 2, z: hz + q.side * Math.sin(rot) * q.w / 2, hw: q.w / 2, hd: THICK };
 }
 /** How far (x, z) is from a box in the plan. */
 const offBox = (b, x, z) => {
@@ -94,18 +103,36 @@ export const Gates = {
     return met;
   },
 
-  setLeaf(node, q, leaf, k) {
-    const a = leafAt(q, leaf.side, k), o = node.obj, c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), b = node.boxes[leaf.box];
+  /** The doors that keep hours: shut when the place is, and nothing seen of the
+      inside. `shut` says whether a kind of place is. Whoever is in the way is moved
+      by the leaf, as by any other door left standing open. */
+  runDoors(dt, shut) {
+    const now = this.sky.day + this.sky.time, leapt = !(Math.abs(now - this._doorClock) < 0.01), p = this.p;
+    this._doorClock = now;
+    for (const node of this.propNodes.values()) for (const q of node.obj.userData.hinged || []) {
+      const want = shut(q.kind, this.sky.hour) ? 1 : 0, from = q.k ?? 0;
+      if (from === want && q.set) continue;
+      const [px, pz] = this.inPlan(node, p.x, p.z), far = Math.hypot(px - q.x, pz - q.z), snap = leapt || !q.set || far > 90;
+      if (!snap && far < 25 && (from === 0 || from === 1)) this.audio.sfx('door');
+      q.k = snap ? want : from + clamp(want - from, -dt / 1.1, dt / 1.1);
+      this.layLeaf(node, q, q, doorAt(q, q.k), q.k);
+    }
+  },
+
+  setLeaf(node, q, leaf, k) { this.layLeaf(node, q, leaf, leafAt(q, leaf.side, k), k); },
+  layLeaf(node, q, leaf, a, k) {
+    const o = node.obj, c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), b = node.boxes[leaf.box];
     leaf.obj.rotation.y = a.rot;
     Object.assign(b, { x: o.position.x + a.x * c + a.z * s, z: o.position.z - a.x * s + a.z * c, hw: a.hw, hd: a.hd, rot: a.rot + o.rotation.y, lo: o.position.y + q.y - 1, hi: o.position.y + q.y + q.high });
     leaf.set = true;
     // the lens and an arrow ask for triangles, and only once it has come to rest
     leaf.hull = k === 0 || k === 1 ? new Hull(trianglesOf(leaf.obj, () => true)) : null;
   },
-  /** What of a town's gates the lens and an arrow can meet. */
+  /** What of a town's gates and doors the lens and an arrow can meet. */
   leafHulls(node) {
     const out = [];
     for (const q of node.obj.userData.gates || []) for (const l of q.leaves) if (l.hull) out.push(l.hull);
+    for (const q of node.obj.userData.hinged || []) if (q.hull) out.push(q.hull);
     return out;
   },
 

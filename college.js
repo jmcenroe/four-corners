@@ -160,7 +160,7 @@ export function collegePlan(K) {
   grey(31, 0, -PI / 2, 24, 15.6, S.hall, { floors: 3, doorX: 0, gable: false, wall: GREYS[1], back: 'wall', extra: ({ top }) => {
     for (const q of [-1, 0, 1]) m.box(-5 + q * 1.7, top - 0.6, 1.5, 0.9, 5 + (q ? 0 : 0.7), 0.9, L.RUBBLE, pick([0xa89a84, 0x9a9184, 0xb0a48e]), { skip: 'd', head: 0.95 });     // three chimneys of fieldstone, for show
   } });
-  opens(23, 0, -PI / 2, 'mains', 'MAINS');
+  opens(23, 0, -PI / 2, 'mains', 'MAINS', -1, true);
   grey(33, 18.2, 0, 21, 11.4, S.tiled, { floors: 2, doorX: 3, gable: false, wall: GREYS[2] });
   grey(49.6, 17.4, 0, 11.6, 9.6, S.tarred, { floors: 3, doorX: -2, gable: false, wall: GREYS[0] });
   grey(38, -18.6, PI, 25, 11.4, S.tin, { floors: 3, doorX: 4, gable: false, wall: GREYS[3] });
@@ -184,7 +184,7 @@ export function collegePlan(K) {
       for (const y of [-1.2, 1.48]) m.box(0, y, 0.12, 3.9, 0.3, 0.34, L.ASHLAR, 0xc6c3b8, { skip: 'b' });
     });
   }) });
-  opens(-31, 12.3, 0, 'hollows', 'HOLLOWS');
+  opens(-31, 12.3, 0, 'hollows', 'HOLLOWS', -1, true);
   const maple = (x, z, tall = 9.5) => {
     stand(x, z, span(0, 6), () => {
       m.turned(0, 0, 0, [[0.7, -0.8], [0.46, 0.1], [0.34, 1.6], [0.3, tall * 0.55]], 9, L.BEAM, 0x7a6e62);

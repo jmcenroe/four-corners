@@ -722,7 +722,7 @@ export const Fight = {
       else met = Math.max(Math.abs(x), Math.abs(z)) > ROOM.half || o.y + v.y * far > ROOM.high
         || !!u && u.bars.some(b => b.mesh.visible && Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd + 0.1 && o.y < b.hi);
     } else for (const node of this.propNodes.values()) {
-      if (node.obj.visible && node.hull && (node.hull.cast(o, v, far) < far || (node.obj.userData.gates && this.leafHulls(node).some(h => h.cast(o, v, far) < far)))) { met = true; break; }
+      if (node.obj.visible && node.hull && (node.hull.cast(o, v, far) < far || ((node.obj.userData.gates || node.obj.userData.hinged) && this.leafHulls(node).some(h => h.cast(o, v, far) < far)))) { met = true; break; }
     }
     if (!met || pr.kind !== 'bomb') return met;
     pr.v.x *= -0.3; pr.v.z *= -0.3;
