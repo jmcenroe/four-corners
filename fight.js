@@ -931,9 +931,8 @@ export const Fight = {
            already rolled a tier, so a bandit carries drabs and jots
            rather than an abstract 2.0 talents. Which metal it is
            depends on whose country you killed him in. */
-        const vals = [1, 5, 20, 50, 100, 300];
         const coinage = it.opts.coinage || this.coinage;
-        const v = vals[it.opts.kind || 0];
+        const v = Money.FOUND.coins[it.opts.kind || 0];
         Money.add(this.f.purse, coinage, v);
         this.audio.sfx('talent');
         this.ui.toast('+' + Money.short(v, coinage));
@@ -973,7 +972,7 @@ export const Fight = {
           this.save();
         } else {
           // no use to you, but the steel is worth something
-          const v = 15 + tier * 20;
+          const v = Money.FOUND.scrap(tier);
           Money.add(this.f.purse, this.coinage, v);
           this.audio.sfx('talent');
           this.ui.toast('SCRAP STEEL  +' + Money.short(v, this.coinage));
@@ -984,9 +983,9 @@ export const Fight = {
         const roll = Math.random();
         if (roll < 0.3) { this.f.arrows += 10; this.ui.toast('ARROW ×10'); }
         else if (roll < 0.55) { this.f.bombs += 5; this.ui.toast('BOMB ×5'); }
-        else if (roll < 0.8) this.takeCoin(50);
+        else if (roll < 0.8) this.takeCoin(Money.FOUND.leavings[0]);
         else if (this.f.weapon < 3) { this.f.weapon++; this.ui.toast(WEAPONS[this.f.weapon].name); }
-        else this.takeCoin(100);
+        else this.takeCoin(Money.FOUND.leavings[1]);
         this.audio.sfx('chest');
         break;
       }

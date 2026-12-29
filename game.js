@@ -2932,16 +2932,16 @@ export class Game {
     if (loot === 0) { this.f.arrows += 10; this.ui.bigTitle('ARROW ×10'); }
     else if (loot === 1) { this.f.bombs += 5; this.ui.bigTitle('BOMB ×5'); }
     else if (loot === 2) {
-      Money.add(this.f.purse, this.coinage, 100);
-      this.ui.bigTitle(Money.long(100, this.coinage));
+      Money.add(this.f.purse, this.coinage, Money.FOUND.chest.purse);
+      this.ui.bigTitle(Money.long(Money.FOUND.chest.purse, this.coinage));
     } else if (loot === 3) {
-      Money.add(this.f.purse, this.coinage, 50); this.f.arrows += 5;
+      Money.add(this.f.purse, this.coinage, Money.FOUND.chest.cache); this.f.arrows += 5;
       this.ui.bigTitle('A TRAVELLER\'S CACHE');
     }
     else if (loot === 4 && this.f.weapon < 3) { this.f.weapon++; this.ui.bigTitle(WEAPONS[this.f.weapon].name); }
     else {
-      Money.add(this.f.purse, this.coinage, 200);
-      this.ui.bigTitle(Money.long(200, this.coinage));
+      Money.add(this.f.purse, this.coinage, Money.FOUND.chest.full);
+      this.ui.bigTitle(Money.long(Money.FOUND.chest.full, this.coinage));
     }
     this.save();
   }

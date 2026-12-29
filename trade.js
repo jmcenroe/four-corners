@@ -41,7 +41,7 @@ export const COATS = [
 
 const EACH = 0.015;            // how far one load moves the price for the next
 const LOW = 0.55;
-const PER_KM = 0.26, WANTED = 0.38;
+const PER_KM = 0.10, WANTED = 0.42;
 
 const townOf = name => TOWNS.find(t => t.name === name);
 const km = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / 1000;
@@ -84,10 +84,10 @@ export const inCoin = (drabs, coinage, up) =>
 export const NEAR = 1.2;          // km: a parcel for the next town, or for a far one
 
 /** What a parcel pays for so many kilometres, and how many days it has. */
-export const parcelPay = d => Math.round(14 + 38 * d);
+export const parcelPay = d => Math.round(10 + 18 * d);
 export const parcelDays = d => (d > 3 ? 2 : 1);
 /** What a camp pays: by the head, and a draccus is a good deal more. */
-export const campPay = poi => 40 + 25 * poi.size + (poi.size >= 4 && poi.y > 110 ? 150 : 0);
+export const campPay = poi => 20 + 12 * poi.size + (poi.size >= 4 && poi.y > 110 ? 80 : 0);
 
 /** The work an inn has on a day: a parcel for near by, one for far off, and
     the nearest camp still lit. The same however often he asks. */

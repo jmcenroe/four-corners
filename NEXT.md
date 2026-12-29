@@ -49,8 +49,9 @@ for: bigger packs, a coat under the cloak from the smith, a keen edge for a day.
 
 **Still open:**
 
-- **The numbers are worked out, not played.** A full pack of four clears
-  2 jots to a talent next door, and half a talent to four and a half across the map.
+- **Prices were set once by sums and once after J played** and found money very easy to
+  come by. What is found, goods, parcels and camps all pay about half or less of what
+  they did. `checks/balance.test.mjs` holds them against a term's tuition. Shop prices did not move.
 - **The coat and the pack are not seen on him.**
 - University tuition, and Devi to borrow it from, are in `student.js`. After the first
   term there is a rank of E'lir and dearer terms, and nothing beyond: no sponsor for
