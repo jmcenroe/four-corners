@@ -11,9 +11,10 @@ Read before changing the big map, the mini map, the HUD, menus or touch.
   wakes any state but 'running': an iPhone says 'interrupted' after a call.
 - **The frame round an artifact answers `confirm()` with no.** ERASE FILE did
   nothing for as long as it asked that way. Ask on the page.
-- **RENAME is a button by the name box**, there only for a slot in use. With
-  nothing typed it opens the box; Enter, or BEGIN with a name typed, does the
-  same as pressing it. Loading files refills the box only if nobody typed in it.
+- **The name box is the chosen file's name, and editing it renames the file**
+  (J: no separate button). Leaving the box is what does it, which comes between
+  a press on a row and its click, so `rename` must not build the rows again.
+  Loading files refills the box only if nobody typed in it.
 - **Overlays carry the safe area, panels fill what is left.** The Claude app
   draws the page under its top bar, and the map's CLOSE was beneath it.
 - **On touch the way out of a panel is sticky**, or RESUME is 2000 px down.

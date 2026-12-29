@@ -292,10 +292,9 @@
   .namerow label { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--ink-dim); }
   #nameInput {
     font-family: var(--display); font-size: 17px; letter-spacing: .18em; text-transform: uppercase;
-    width: 190px; min-width: 0; background: rgba(0,0,0,.4); color: var(--gold);
+    width: 190px; background: rgba(0,0,0,.4); color: var(--gold);
     border: 1px solid var(--edge); padding: 10px 12px; text-align: center;
   }
-  #btnRename { min-height: 44px; padding: 8px 14px; letter-spacing: .1em; }
   #nameInput:focus { outline: none; border-color: var(--gold); }
 
   .btn {
@@ -859,7 +858,6 @@
     <div class="namerow">
       <label for="nameInput">Name</label>
       <input id="nameInput" maxlength="10" value="KVOTHE" autocomplete="off" spellcheck="false" enterkeyhint="done">
-      <button class="btn" id="btnRename" hidden>RENAME</button>
     </div>
 
     <div class="mouseonly schemerow">

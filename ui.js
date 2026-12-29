@@ -521,24 +521,25 @@ export class UI {
   }
 
   selectFile(i) {
+    this.rename();              // a finger on a row need not have left the box first
     this.selFile = i;
     this.disarmErase();
     const files = this.game.store.files;
-    // a name typed first and an empty slot picked second is a name for that slot
+    // a name typed for one empty slot will do for another
     if (files[i].used) this._nameShown = $('nameInput').value = files[i].name || 'KVOTHE';
     this.setFiles(files);
   }
 
-  /** Give the chosen file the name in the box. False if it has it already. */
+  /** Give the chosen file the name in the box, if he has typed one. Leaving the
+      box is what calls this, often between a press on a row and its click, so the
+      rows are written on and not made again: a new row would never be clicked. */
   rename() {
     const { store } = this.game, box = $('nameInput'), f = store.files[this.selFile];
-    if (!f.used || box.value === this._nameShown) return false;
-    const done = store.rename(this.selFile, box.value);      // the name is changed at once, the account after
+    if (!f.used || box.value === this._nameShown) return;
+    store.rename(this.selFile, box.value);      // the name is changed at once, the account after
     this._nameShown = box.value = f.name || 'KVOTHE';
     this.disarmErase();
-    this.setFiles(store.files);
-    done.then(() => this.setFiles(store.files));
-    return true;
+    document.querySelector('.file.sel .nm').textContent = box.value;
   }
 
   disarmErase() {
@@ -570,14 +571,10 @@ export class UI {
     this._nameShown = $('nameInput').value;
     $('nameInput').addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key !== 'Enter' || e.isComposing) return;
-      this.rename();
-      e.target.blur();          // which puts a phone's keyboard away
+      // leaving the box renames, and puts a phone's keyboard away
+      if (e.key === 'Enter' && !e.isComposing) e.target.blur();
     });
-    $('btnRename').onclick = () => {
-      if (this.rename()) return $('nameInput').blur();
-      $('nameInput').focus(); $('nameInput').select();       // nothing typed yet, so ask for it
-    };
+    $('nameInput').addEventListener('change', () => this.rename());     // he has left the box
     addEventListener('keydown', e => {
       const g = this.game;
       if (!g || g.state !== 'title') return;
@@ -669,7 +666,6 @@ export class UI {
     const el = $('files'), box = $('nameInput'), at = files[this.selFile];
     // what is in the box is the chosen file's name, unless he has typed there
     if (box.value === this._nameShown) this._nameShown = box.value = (at.used && at.name) || 'KVOTHE';
-    $('btnRename').hidden = !at.used;
     el.innerHTML = '';
     files.forEach((f, i) => {
       const b = document.createElement('button');

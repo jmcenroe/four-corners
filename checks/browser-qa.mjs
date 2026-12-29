@@ -270,10 +270,9 @@ class Sitting {
   /** Give the chosen file another name on the title page. */
   async rename(to) {
     this.doing = 'renaming the file on the title page';
-    await this.press('#btnRename');           // nothing typed yet, so it goes to the box
-    if (await this.ask(() => document.activeElement.id) !== 'nameInput') this.find('should fix', 'RENAME does not go to the name', { expected: 'the name box, ready to type in', actual: 'the box is not chosen' });
+    await this.press('#nameInput');
     await this.page.fill('#nameInput', to);
-    await this.press('#btnRename');
+    await this.page.press('#nameInput', 'Enter');
     const says = await this.page.textContent('.file.sel .nm');
     if (says !== to) this.find('should fix', 'A file cannot be renamed', { expected: to, actual: says });
   }
