@@ -50,6 +50,12 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **Dying takes your name.** `game.alarCap` — not `f.maxAlar` — is the
   real ceiling, 55% of it while `f.nameLost`. Any waystone gives it
   back. Read Alar through the getter, never the raw field.
+- **The door stays shut and the box opens (`door.js`).** J's choice. `doorAt` is
+  the whole scene as numbers. It needs the box, and says how far along he is by
+  turning a plate for each quarter of the greystones. `f.boxOpened` is written
+  when the lid goes up, and from then `die` does not set `nameLost`. While
+  `game.atDoor` is set the scene has his feet, his arms and the camera, as
+  `recital` does; whatever takes him out of the room calls `stopDoor`.
 - **Dying is written down at once, but not where.** `save(true)` keeps
   the last place on file, because `reviveAtLastSafe` returns there.
   Underground, `save` writes the delve's mouth: `p.x` and `p.z` are
@@ -162,7 +168,7 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   half off-screen. The footer is `game.folkNote(rec)`: what that role
   is actually good for, with a bearing and a distance.
 - **The panel survives only for real choices** (Bast, the Iron Wheel,
-  the Four-Plate Door). It sits at z-index 30, *over* the touch
+  the Four-Plate Door without the box). It sits at z-index 30, *over* the touch
   controls, so on a phone none of the buttons that dismiss it are
   reachable — `armDialogTap` makes a tap anywhere on it count, and
   ignores taps on a choice button so a choice is never a dismissal.
