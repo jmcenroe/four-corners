@@ -132,6 +132,11 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   fire to `breath`, turning slowly while it does, so step sideways.
 - **Steel does half to a scrael and fire half as much again** (`hard`,
   `burns`). `hurtEnemy` is told `how`. They come in threes.
+- **Every enemy is something the books have, or could.** A bouncing blob and a
+  brass machine that shot a beam were here until J asked for them to go. Wolves
+  took the first one's place and numbers, quicker but slower than anybody runs;
+  a deserter with a crossbow took the second's, one in each cellar with a fight in
+  it. `checks/enemies.test.mjs` holds the lists of stats, bodies and links together.
 - **The cutpurse is a person, not a tax.** They carry `stole` and
   `thief`, run for the wall using the movement the crowd already has,
   and `hurtPerson` returns the purse on the *first* hit — before the

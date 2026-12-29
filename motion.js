@@ -445,6 +445,52 @@ export function level(u, s, grip) {
   onShaft(u);
 }
 
+/* Three ways of having a crossbow: at the shoulder, held low, and nose down to
+   be spanned. Where the palm on the grip is, from between his shoulders and in
+   the chest's own turning; which way the nose goes, across and down; how the
+   chest is turned; where each elbow hangs; how far ahead the other palm is, and
+   how far round the stock. These were searched for, with nothing of it inside
+   him and his wrists nearly straight; a check looks at them again. */
+export const CARRY = {
+  aim: { at: [0.2, 0.05, 0.33], nose: [0, 0], turn: 0.58, pole: [0.04, -1, -0.62], other: [-0.97, -0.44, 0.57], far: 0.21, round: 1.7 },
+  low: { at: [0.12, -0.12, 0.41], nose: [-0.42, -0.9], turn: 0.48, pole: [-0.05, -0.98, 0.14], other: [-0.69, -0.5, -0.05], far: 0.19, round: 1.32 },
+  span: { at: [0.17, -0.06, 0.34], nose: [-0.56, -1.16], turn: 0.18, pole: [0.2, -0.32, -0.8], other: [-1.2, -0.14, -0.4], far: 0.27, round: 1.2 },
+};
+const _way = new THREE.Vector3(), _over = new THREE.Vector3(), _palm = new THREE.Vector3(), _fist = new THREE.Quaternion(), _back = new THREE.Quaternion(), _m2 = new THREE.Matrix4(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
+/* A fist on a bar. A bar lies across the fingers, the hand's own z, thumb end
+   to `_way`; `round` is which side of it the palm is on. The hand is turned
+   first and the arm brought to wherever that leaves the wrist. */
+function fist(arm, elbow, hand, palm, at, round, pole) {
+  _z.copy(_way).normalize(); _u.copy(_over).addScaledVector(_z, -_over.dot(_z)).normalize(); _w.crossVectors(_u, _z);
+  _x.copy(_w).multiplyScalar(Math.cos(round)).addScaledVector(_u, Math.sin(round)); _y.crossVectors(_z, _x);
+  _fist.setFromRotationMatrix(_m2.makeBasis(_x, _y, _z));
+  _palm.copy(palm).applyQuaternion(_fist).negate().add(at);
+  reachHand(arm, elbow, hand, _palm, pole);
+  hand.quaternion.copy(_r.copy(arm.quaternion).multiply(elbow.quaternion).invert().multiply(_fist));
+}
+/** How far round the bar the palm of the hand it hangs from is. */
+export const HELD = { round: 2.618 };
+/** A crossbow. `up` is 0 with it held low and 1 with it at his shoulder;
+    `k` is how far through a shot he is: the nose goes down while the other hand
+    brings the string back, then up, and it kicks when it goes. */
+export function shoulder(u, s, up, k) {
+  const span = k > 0 ? smooth(k / 0.10) * (1 - smooth((k - 0.28) / 0.14)) : 0, kick = k > 0.62 ? Math.exp(-(k - 0.62) * 14) : 0;
+  const { aim, low, span: down } = CARRY, sway = Math.sin(s.t * 1.7) * 0.004, mix = (f, i) => { const q = c => i === undefined ? c[f] : c[f][i]; return lerp(lerp(q(low), q(aim), up), q(down), span); };
+  const f = frame(u), K = (f.upper + f.fore) / HERO.arm, steady = up * (1 - span);
+  u.chest.rotation.set(u.chest.rotation.x + span * 0.16 - kick * 0.08, mix('turn'), 0);
+  u.neck.rotation.set(u.neck.rotation.x + span * 0.16, -mix('turn'), steady * 0.06);
+  // the way he faces, as his chest sees it
+  _back.copy(u.hips.quaternion).multiply(u.chest.quaternion).invert();       // `limber` shares this out with the spine afterwards
+  const a = mix('nose', 0), b = mix('nose', 1) + kick * 0.10 + sway;
+  _way.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)).applyQuaternion(_back);
+  _over.set(-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)).applyQuaternion(_back);
+  _at.set(mix('at', 0) * K, (mix('at', 1) + sway) * K, (mix('at', 2) - kick * 0.015) * K); _at.y += f.shoulder.y; _at.z += f.shoulder.z;
+  fist(u.armR, u.elbowR, u.handR, u.palm, _at, HELD.round, _pole.set(mix('pole', 0), mix('pole', 1), mix('pole', 2)));
+  // the other one on the stock, or bringing the string back up it
+  const far = lerp(mix('far'), 0.13, k > 0 && k < 0.30 ? smooth((k - 0.10) / 0.16) : span * (k > 0.28 ? 1 : 0));
+  _at.addScaledVector(_way, far);
+  fist(u.armL, u.elbowL, u.handL, _dir.copy(u.palm).setX(-u.palm.x), _at, mix('round'), _pole.set(mix('other', 0), mix('other', 1), mix('other', 2)));
+}
 /** Sword drawn and nobody hit yet: point up and forward, rocking with the step. */
 export function guard(u, s, grip) {
   const c = s.phase, m = clamp(s.speed / 4, 0, 1), run = ease(4, 9, s.speed);
@@ -674,6 +720,43 @@ export function crawl(u, s, dt) {
     const fold = Math.PI - Math.acos(clamp((U * U + F * F - d * d) / (2 * U * F), -1, 1));
     l.hip.rotation.set(0, -l.sx * Math.atan2(z, out), l.sx * (at + rise), 'YXZ');
     l.knee.rotation.set(0, 0, -l.sx * fold);
+  });
+}
+
+/* A wolf. It walks, trots and runs on the horse's beats, but from a back that
+   bends: at a run the hind feet come down ahead of where the fore feet were.
+   Once it means it the head goes under the shoulders. */
+export function lope(u, s, dt) {
+  const v = s.speed, L = 0.42 + v * 0.30, t = s.t, k = s.attack || 0;
+  stepOn(u, s, v < 0.05 ? 0 : TAU * v / L);
+  const c = u.stride / TAU, go = clamp(v / 0.5, 0, 1), trot = ease(1.1, 1.8, v), run = ease(3.0, 3.9, v);
+  const duty = lerp(lerp(0.64, 0.46, trot), 0.32, run), A = Math.min(0.27, duty * L / 2);
+  u.low = lerp(u.low || 0, s.alert ? 1 : 0, 1 - Math.exp(-5 * dt));
+  // sinks back on its haunches, is through the air at 0.62, and lands
+  const sink = k > 0 ? smooth(k / 0.40) * (1 - smooth((k - 0.48) / 0.12)) : 0, leap = k > 0 ? smooth((k - 0.48) / 0.14) * (1 - smooth((k - 0.68) / 0.30)) : 0;
+  const bend = run * Math.sin(TAU * (c + 0.30)), rock = run * 0.13 * Math.sin(TAU * (c + 0.08)), breath = Math.sin(t * 2.1) * 0.006;
+  const bob = go * (trot * (1 - run) * -0.014 * Math.cos(2 * TAU * c) + run * 0.035 * Math.sin(TAU * (c - 0.1)));
+  const y = bob + breath - u.low * 0.035 - sink * 0.13 + leap * 0.13;
+  u.torso.position.set(0, 0.62 + y, leap * 0.18 - sink * 0.12);
+  u.torso.rotation.set(rock + sink * 0.10 - leap * 0.22, 0, Math.sin(TAU * c) * 0.03 * go * (1 - run));
+  u.croup.rotation.set(bend * 0.26 - sink * 0.08 + leap * 0.20, Math.sin(TAU * c) * 0.09 * go * (1 - run), 0);
+  const calm = (1 - go) * (1 - u.low);
+  u.neck.rotation.set(0.10 + u.low * 0.42 - rock * 0.8 + run * 0.12 - leap * 0.45 + sink * 0.15 + Math.sin(2 * TAU * c) * 0.03 * go, drift(u.seed, t, 2.6, 4) * 0.5 * calm, 0);
+  u.head.rotation.set(0.05 - u.low * 0.34 - rock * 0.2 - run * 0.08 + leap * 0.10, drift(u.seed + 3, t, 1.9, 5) * 0.35 * calm, 0);
+  u.jaw.rotation.x = 0.04 + Math.max(0, Math.sin(t * 7)) * 0.06 * go + u.low * 0.10 + sink * 0.25 + (k > 0 ? smooth((k - 0.44) / 0.08) * (1 - smooth((k - 0.60) / 0.05)) * 0.6 : 0);
+  u.tail.forEach((n, i) => n.rotation.set((i ? 0.10 : -0.42) + u.low * (i ? -0.02 : 0.38) + run * 0.12 - bend * 0.08, Math.sin(TAU * c - i * 0.7) * 0.12 * go + Math.sin(t * 1.4 + u.seed - i * 0.6) * 0.07, 0));
+  u.legs.forEach((l, i) => {
+    // a run is two bounds: both hind feet, then both fore, each a little apart
+    const at = run > 0.5 ? [0.50, 0.62, 0.00, 0.10][i] : lerp(WALK[i], TROT[i] % 1 + (TROT[i] === 1 ? 1 : 0), trot), p = tread(c - at, duty, A * lerp(1, 1.25, run), lerp(0.07, 0.13, trot));
+    let z = p.z * go, up = p.y * go;
+    if (l.front) { z += leap * 0.34 - sink * 0.02; up += leap * 0.26; } else { z -= leap * 0.26 - sink * 0.10; up += leap * 0.05; }
+    // the leg hangs from the body, wherever that has got to
+    l.leg.position.y = (l.hang ??= l.leg.position.y) + y + (l.front ? 1 : -1) * -rock * 0.30;
+    l.leg.position.z = (l.sits ??= l.leg.position.z) + u.torso.position.z;
+    z -= u.torso.position.z * (1 - leap);
+    const j = reach2(l.upper, l.lowerLen, z - (l.front ? 0.01 : 0.05), -(l.leg.position.y - l.sole) + up, l.front ? 1 : -1);
+    l.leg.rotation.x = j.root; l.lower.rotation.x = j.mid;
+    l.foot.rotation.x = -(j.root + j.mid) + p.up * 0.8 * go + leap * 0.5;
   });
 }
 

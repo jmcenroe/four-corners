@@ -46,11 +46,12 @@ const ENEMY_STATS = {
   /* Hard as stone and nothing inside: a blade does `hard` of its work, an
      arrow the same, and fire does more than its own. They come in threes. */
   scrael: { hp: 18, dmg: 4, speed: 5.4, sight: 38, reach: 1.9, windup: 0.4, talent: 0.7, height: 1.0, hard: 0.5, burns: 1.5 },
-  creeper: { hp: 9, dmg: 2, speed: 2.1, sight: 20, reach: 1.4, windup: 0.6, talent: 0.3, height: 1.0 },
+  wolf: { hp: 9, dmg: 2, speed: 4.6, sight: 24, reach: 1.6, windup: 0.6, talent: 0, height: 0.9 },
   nightwing: { hp: 4, dmg: 1, speed: 6.2, sight: 26, reach: 1.2, windup: 0.3, talent: 0.2, height: 0.5, fly: true },
   husk: { hp: 10, dmg: 3, speed: 3.9, sight: 30, reach: 1.9, windup: 0.45, talent: 0.4, height: 1.5 },
   sympathist: { hp: 28, dmg: 6, speed: 0, sight: 42, reach: 26, windup: 1.1, talent: 1.0, height: 1.9, ranged: true, fly: true },
-  sentry: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
+  /* Down in an old cellar, with a crossbow. */
+  deserter: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
   /* Six feet at the shoulder, fifteen long and five tons: the book's own
      figures. It eats trees and wants to be left alone, so it notices you at
      `shy` metres and not at `sight` until you have hurt it. It bites what
@@ -160,9 +161,9 @@ export const Fight = {
     e.alert = true;
     e.stagger = 0.3;
     e.vx += fx * 7; e.vz += fz * 7;
-    this.audio.sfx(e.type === 'sentry' || hard ? 'hit_metal' : 'hit_flesh');
+    this.audio.sfx(hard ? 'hit_metal' : 'hit_flesh');
     this.ui.damageNumber(e.x, e.y + e.stats.height, e.z, dmg, this);
-    const burst = makeBurst(e.type === 'sentry' ? 0xff9a4a : s.hard ? 0x8c8c90 : 0xff5a5a, 6);
+    const burst = makeBurst(s.hard ? 0x8c8c90 : 0xff5a5a, 6);
     burst.position.set(e.x, e.y + e.stats.height * 0.6, e.z);
     this.scene.add(burst);
     this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.5 });
@@ -178,11 +179,11 @@ export const Fight = {
     const coinage = Money.coinageAt(e.x, e.z);
     const at = (k, o) => this.dropPickup(k, e.x + rnd(-0.9, 0.9), e.y + 1,
       e.z + rnd(-0.9, 0.9), k === 'talent' ? { coinage, ...o } : o);
-    const human = e.type === 'bandit' || e.type === 'mercenary' || e.type === 'sympathist';
+    const human = e.type === 'bandit' || e.type === 'mercenary' || e.type === 'sympathist' || e.type === 'deserter';
     const roll = Math.random();
 
     // coin: everything drops some, men drop more
-    const purse = (human ? 2 : 1) * (1 + tier) * (s.talent || 0.4);
+    const purse = (human ? 2 : 1) * (1 + tier) * (s.talent ?? 0.4);
     const coins = Math.round(purse * (0.6 + Math.random() * 0.9));
     for (let i = 0; i < Math.min(4, coins); i++) {
       at('talent', { kind: Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2 });
@@ -197,7 +198,7 @@ export const Fight = {
       if (Math.random() < 0.2) at('draught', { strong: false });
       if (Math.random() < 0.07 + tier * 0.03) at('draught', { strong: true });
       if (Math.random() < 0.22) at('chestLoot');          // arrows, bombs, coin
-    } else {
+    } else if (e.type !== 'wolf') {
       // things out of the Fae leave stranger salvage
       if (Math.random() < 0.12) at('draught', { strong: Math.random() < 0.4 });
     }
@@ -405,9 +406,9 @@ export const Fight = {
         const b = biomeAt(x, z, h, 0);
         let type;
         if (night) type = roll < 0.22 ? 'husk' : roll < 0.4 ? 'nightwing' : roll < 0.5 ? 'sympathist' : 'bandit';
-        else if (b === BIOME.MARSH || b === BIOME.OCEAN) type = 'creeper';
+        else if (b === BIOME.MARSH || b === BIOME.OCEAN) type = 'wolf';
         else if (h > 140) type = 'scrael';
-        else type = roll < 0.18 ? 'creeper' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
+        else type = roll < 0.18 ? 'wolf' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
         // the further from a town, the worse whoever is met
         const wild = wildness(x, z);
         if (type === 'bandit' && wild > 0.6 && hash2(cx, cz, 53) < 0.4) type = 'mercenary';
@@ -462,7 +463,7 @@ export const Fight = {
       hp: Math.round(stats.hp * tierScale), maxHp: Math.round(stats.hp * tierScale),
       dmg: Math.round(stats.dmg * tierScale),
       alive: true, alert: false, alertT: 0, attackT: 0, cooldown: rnd(0.5, 2),
-      phase: Math.random() * TAU, hurtT: 0, stagger: 0, squash: 0, hop: 0,
+      phase: Math.random() * TAU, hurtT: 0, stagger: 0,
       radius: 0.5 + stats.height * 0.2, campId: opts.campId, cellKey: opts.cellKey,
       named: opts.named || null,
       home: opts.home || [x, z], wander: rnd(0, TAU), wanderT: 0, sleep: false,
@@ -567,7 +568,7 @@ export const Fight = {
           e.attackT = 0.001;
           e.hitDone = false;
           e.breathing = !!s.breath && (off > s.reach + 0.4 || Math.random() < 0.3);
-          if (s.ranged) this.audio.sfx(e.type === 'sentry' ? 'sentry_charge' : 'swing', { vol: 0.5 });
+          if (s.ranged) this.audio.sfx(e.type === 'deserter' ? 'crossbow_span' : 'swing', { vol: 0.5 });
         } else if (dist > (s.ranged ? s.reach * 0.65 : s.reach - 0.3)) {
           speed = s.speed * (e.type === 'nightwing' ? (1 + Math.sin(this.time * 4 + e.phase) * 0.3) : 1);
           const ax = Math.sin(toPlayer), az = Math.cos(toPlayer);
@@ -614,29 +615,18 @@ export const Fight = {
         if (wasDown && e.vy <= 0 && e.y > gy && e.y - gy <= snap) { e.y = gy; e.vy = 0; }
         if (e.y <= gy) { e.y = gy; e.vy = 0; e.grounded = true; } else e.grounded = false;
       }
-      if (e.type === 'creeper') {
-        /* 0.66 s in the air is what gravity gives a hop this high; only the
-           wait on the ground changes with pace. Its own clock: `phase` runs
-           with speed, and hopped it eight times a second. */
-        const AIR = 0.66, wait = lerp(0.8, 0.3, Math.min(1, Math.hypot(e.vx, e.vz) / s.speed));
-        e.beat = (e.beat ?? Math.random() * 2) + dt / (e.beat % 2 < 1 ? AIR : wait);
-        const k = e.beat % 1, up = e.beat % 2 < 1;
-        e.hop = up ? 4 * k * (1 - k) * 0.55 : 0;
-        // long on the way up and down, flat where it lands
-        e.squash = up ? -0.25 * Math.abs(Math.sin(k * TAU)) : 0.5 * Math.sin(k * Math.PI);
-      }
 
       const sp = Math.hypot(e.vx, e.vz);
       e.phase += dt * (3 + sp * 1.6);
       e.sunk = damp(e.sunk || 0, e.grounded ? deep * SNOW_SINK * Math.min(1, s.height) : 0, 10, dt);
-      e.obj.position.set(e.x, e.y - e.sunk + (e.hop || 0), e.z);
+      e.obj.position.set(e.x, e.y - e.sunk, e.z);
       e.obj.rotation.y = e.yaw;
       poseEnemy(e.obj, {
         t: this.time, dt, speed: sp, phase: e.phase, alert: e.alert,
         // which way he is going against the way he faces: circling is not walking
         fwd: sp > 0.2 ? (e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw)) / sp : 1,
         side: sp > 0.2 ? (e.vx * Math.cos(e.yaw) - e.vz * Math.sin(e.yaw)) / sp : 0,
-        attack: e.attackT, breathing: e.breathing, squash: e.squash, hop: 0, yaw: 0, hurt: e.hurtT,
+        attack: e.attackT, breathing: e.breathing, yaw: 0, hurt: e.hurtT,
       });
 
       // hit flash
@@ -686,16 +676,17 @@ export const Fight = {
   enemyShoot(e) {
     const p = this.p;
     const scene = e.scene;
-    const from = new THREE.Vector3(e.x, e.y + e.stats.height * 0.75, e.z);
+    const from = new THREE.Vector3(e.x, e.y + e.stats.height * 0.75, e.z);      // his cheek, or the hand it leaves
     const to = new THREE.Vector3(p.x, p.y + 1.1, p.z);
     const dir = to.sub(from).normalize();
-    if (e.type === 'sentry') {
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 6),
-        new THREE.MeshBasicMaterial({ color: 0xff6a3a }));
-      beam.position.copy(from);
-      scene.add(beam);
-      this.projectiles.push({ kind: 'beam', obj: beam, from: 'enemy', scene, v: dir.multiplyScalar(60), t: 0, life: 1.6, dmg: e.dmg });
-      this.audio.sfx('sentry_fire');
+    if (e.type === 'deserter') {
+      const bolt = makeArrow();
+      from.addScaledVector(dir, 0.7);
+      bolt.scale.set(1.3, 1.3, 0.5);
+      bolt.position.copy(from); bolt.lookAt(from.add(dir));
+      scene.add(bolt);
+      this.projectiles.push({ kind: 'bolt', obj: bolt, from: 'enemy', scene, v: dir.multiplyScalar(60), t: 0, life: 1.6, dmg: e.dmg });
+      this.audio.sfx('crossbow_loose');
     } else {
       const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1),
         new THREE.MeshBasicMaterial({ color: e.tier % 4 === 1 ? 0x6fc8ff : 0xff8a3a }));
@@ -734,7 +725,7 @@ export const Fight = {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.t += dt;
-      if (pr.kind !== 'beam' && pr.kind !== 'fire') pr.v.y -= (pr.kind === 'bomb' ? GRAVITY : GRAVITY * 0.35) * dt;
+      if (pr.kind !== 'bolt' && pr.kind !== 'fire') pr.v.y -= (pr.kind === 'bomb' ? GRAVITY : GRAVITY * 0.35) * dt;
       const wall = this.wallAhead(pr, dt);
       pr.obj.position.addScaledVector(pr.v, dt);
       if (pr.kind === 'arrow') pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
@@ -745,11 +736,6 @@ export const Fight = {
         pr.obj.scale.set(fat, fat, fat * lerp(3.2, 1.5, k));
         pr.obj.lookAt(pr.obj.position.x + pr.v.x, pr.obj.position.y + pr.v.y, pr.obj.position.z + pr.v.z);
         pr.obj.material.opacity = 0.6 * (1 - k * k);
-      }
-      if (pr.kind === 'beam') {
-        pr.obj.scale.set(1, 3.4, 1);
-        pr.obj.lookAt(pr.obj.position.clone().add(pr.v));
-        pr.obj.rotateX(Math.PI / 2);
       }
       if (pr.kind === 'bomb') {
         pr.obj.rotation.x += dt * 3; pr.obj.rotation.z += dt * 2;

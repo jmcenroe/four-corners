@@ -11,7 +11,7 @@ import { makeLute } from './instruments.js';
 import { solid, isInk } from './look.js';
 import { haul,
   walk, brace, strideRate, legScale, stepOn, settle, strike, guard, windUp, whirl, drawBow, swim, limber,
-  gallopAlong, horseRate, crawl, lumber, flutter, level,
+  gallopAlong, horseRate, crawl, lope, shoulder, HELD, lumber, flutter, level,
 } from './motion.js';
 export { strideRate };
 
@@ -413,6 +413,35 @@ export function makeBandit(tier = 0) {
   });
 }
 
+/* A crossbow lies along +y with the bolt on its +z side: butt, grip at the
+   origin, nose. An iron bow across the nose, and a string that comes back. */
+const SPAN = 0.30, NOSE_AT = 0.40;
+function buildCrossbow() {
+  const g = new THREE.Group(), IRON_BOW = 0x5d6068;
+  const stock = [[-0.215, 0.024, 0.048], [-0.18, 0.025, 0.050], [-0.10, 0.021, 0.034], [0, 0.020, 0.026], [0.14, 0.024, 0.032], [0.36, 0.023, 0.030], [0.43, 0.018, 0.022]].map(([y, rx, rz], i) => ring0(y, rx, rz, i < 2 ? WOOD_DK : WOOD));
+  const prod = [];
+  for (let i = -6; i <= 6; i++) { const t = i / 6; prod.push({ p: [t * SPAN, NOSE_AT - t * t * 0.10, 0.022], rx: 0.017 - Math.abs(t) * 0.007, rz: 0.011 - Math.abs(t) * 0.004, c: IRON_BOW }); }
+  const foot = [];
+  for (let i = 0; i <= 10; i++) { const a = -0.35 + i / 10 * (Math.PI + 0.7); foot.push({ p: [Math.cos(a) * 0.052, 0.455 + Math.sin(a) * 0.055, 0], rx: 0.007, rz: 0.007, c: IRON_BOW }); }
+  g.add(inked([{ rings: stock, radial: 10 }, { rings: prod, radial: 7, path: true, across: [0, 0, 1] }, { rings: foot, radial: 6, path: true, across: [0, 0, 1] }], gearMat(), 0.004, 0x14100a));
+  const cord = new THREE.CylinderGeometry(0.0035, 0.0035, 1, 4), string = [1, -1].map(() => new THREE.Mesh(cord, toon(0xe8e4d2)));
+  const bolt = new THREE.Group(), shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.30, 6), toon(WOOD)), head = new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.013, 0.055, 6), toon(STEEL_DK));
+  shaft.position.y = 0.15; head.position.y = 0.325; bolt.add(shaft, head);
+  g.add(...string, bolt);
+  g.userData = { string, bolt, noOutline: true };
+  spanCrossbow(g, 0, false);
+  return g;
+}
+/** `back` is 0 with the string slack against the bow and 1 with it on the nut. */
+export function spanCrossbow(g, back, loaded) {
+  const { string, bolt } = g.userData, tip = NOSE_AT - 0.10, at = lerp(tip, 0.10, back);
+  string.forEach((m, i) => {
+    const x = (i ? -1 : 1) * SPAN * (1 - back * 0.06), dy = tip - at, len = Math.hypot(x, dy);
+    m.position.set(x / 2, (tip + at) / 2, 0.034); m.scale.y = len; m.rotation.z = -Math.atan2(x, dy);
+  });
+  bolt.visible = loaded; bolt.position.set(0, at, 0.040);
+}
+
 /* ============================================================
    Travellers
 
@@ -487,6 +516,7 @@ export function makeBast() {
   });
 }
 
+const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const smooth01 = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 /** Trapis: grey before his time, barefoot, in the one robe he owns, which is
     by now mostly patches. */
@@ -1418,12 +1448,14 @@ function enemyBody(skin, o) {
   crown.scale.setScalar(o.headR / 0.165);
   b.head.add(crown);
 
-  let weapon = null;
+  let weapon = null, cross = null;
   if (o.weapon) {
     weapon = new THREE.Group();
     inHand(b, 'R', weapon, [0, o.holds || 0, 0], o.armR);
-    weapon.add(o.weapon === 'club' ? buildClub() : o.weapon === 'spear' ? buildSpear() : buildEnemyBlade());
-    if (o.weapon !== 'club' && o.weapon !== 'spear') {
+    weapon.add(o.weapon === 'crossbow' ? cross = buildCrossbow() : o.weapon === 'club' ? buildClub() : o.weapon === 'spear' ? buildSpear() : buildEnemyBlade());
+    // across the fingers, nose at the thumb, and its own top side up
+    if (cross) weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-Math.cos(HELD.round), Math.sin(HELD.round), 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(Math.sin(HELD.round), Math.cos(HELD.round), 0)));
+    if (o.weapon === 'sword') {
       weapon.rotation.x = Math.PI;      // it is built point up; hold it by the other end
       weapon.position.y -= 0.62;
     }
@@ -1435,7 +1467,7 @@ function enemyBody(skin, o) {
     legL: b.hipL, legR: b.hipR, kneeL: b.kneeL, kneeR: b.kneeR,
     armL: b.shoulderL, armR: b.shoulderR, elbowL: b.elbowL, elbowR: b.elbowR,
     handL: b.handL, handR: b.handR, footL: b.footL, footR: b.footR,
-    crown, weapon, palm: palmOf(o.armR, 1), wrist: o.armR, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
+    crown, weapon, palm: palmOf(o.armR, 1), wrist: o.armR, cross, grip: o.weapon === 'spear' ? GRIP_UP : GRIP_DOWN, pole: o.weapon === 'spear', height: o.height,
   };
   return root;
 }
@@ -1509,19 +1541,144 @@ export function makeScrael(tier = 0) {
   return root;
 }
 
-export function makeCreeper(tier = 0) {
-  const colors = [0x6fd6c8, 0xff7a4a, 0x7ab6ff, 0xffe24a];
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const blob = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 20), toon(colors[tier % 4]));
-  blob.position.y = 0.46; blob.castShadow = true;
-  body.add(blob);
-  blob.material = solid(colors[tier % 4], 'chitin', { transparent: true, opacity: 0.86 });
+/* A wolf, after photographs of grey ones. A broad head low on a thick neck,
+   cheeks that stand out wider than the skull, small round ears, a dark saddle
+   over tawny sides, pale legs, big feet, and a brush with a black tip. */
+const WOLVES = [
+  { back: 0x2b2826, side: 0x7d7264, tan: 0xa37c52, cream: 0xd9ccb2 }, { back: 0x2f2620, side: 0x7e6a56, tan: 0x9a744c, cream: 0xd4c2a2 },
+  { back: 0x1b1a1b, side: 0x4a4541, tan: 0x6e573f, cream: 0x9c8d78 }, { back: 0x4b4641, side: 0xa09686, tan: 0xb8986e, cream: 0xe6dcc6 },
+];
+const _fur = new THREE.Color();
+/** Fur on a body that runs through `rows` of [x, y, z, across, deep, weights],
+    root to tip. With `locks`, a sleeve from `from` to `to` along it whose far
+    edge hangs in points; without, the skin underneath. `paint` is given where a
+    point is, how much it faces up and ahead, and a number of its lock's own. */
+function pelt(rows, paint, { from = 0, to = 1, locks = 0, lift = 0, seed = 0, cols = locks ? locks * 2 : 14, steps = locks ? 2 : rows.length } = {}) {
+  const n = rows.length - 1;
+  const on = t => {
+    const f = Math.max(0, Math.min(n - 1e-6, t * n)), i = Math.floor(f), q = f - i, P = [rows[Math.max(0, i - 1)], rows[i], rows[i + 1], rows[Math.min(n, i + 2)]];
+    // a curve through them, so nothing has a corner in it
+    const g = j => 0.5 * (2 * P[1][j] + (P[2][j] - P[0][j]) * q + (2 * P[0][j] - 5 * P[1][j] + 4 * P[2][j] - P[3][j]) * q * q + (3 * P[1][j] - P[0][j] - 3 * P[2][j] + P[3][j]) * q * q * q);
+    return { p: [g(0), g(1), g(2)], rx: Math.max(0.001, g(3)), rz: Math.max(0.001, g(4)), i, q };
+  };
+  const at = (u, v) => {
+    const c = u * locks + (seed % 2) * 0.5, saw = locks ? 1 - Math.abs((c % 1) * 2 - 1) : 0, own = hash((Math.floor(c) % (locks || 1)) * 1.7 + seed * 31);
+    const t = locks ? from + (to - from) * v * (0.60 + saw * (0.30 + 0.35 * own) * v) : v;
+    return { t: Math.min(1, t), saw, own };
+  };
+  return {
+    w: (u, v) => {
+      const { i, q } = on(at(u, v).t), sum = new Map();
+      for (const [list, k] of [[rows[i][5], 1 - q], [rows[i + 1][5], q]]) for (const [bone, w] of list) sum.set(bone, (sum.get(bone) || 0) + w * k);
+      return [...sum].filter(e => e[1] > 0.01);
+    },
+    grid: { cols, rows: steps, closed: true, at: (u, v) => {
+      const { t, saw, own } = at(u, v), { p, rx, rz } = on(t), h = on(Math.min(1, t + 0.02)).p, g = on(Math.max(0, t - 0.02)).p;
+      const L = Math.hypot(h[1] - g[1], h[2] - g[2]) || 1, ty = (h[1] - g[1]) / L, tz = (h[2] - g[2]) / L, phi = -u * Math.PI * 2, x = Math.sin(phi), d = Math.cos(phi);
+      const k = locks ? 0.98 + (0.03 + lift * (0.35 + 0.65 * saw)) * Math.sin(v * 1.9) : 1, uy = tz * d, uz = -ty * d;
+      const X = p[0] + x * rx * k, Y = p[1] + uy * rz * k, Z = p[2] + uz * rz * k;
+      return [X, Y, Z, paint(_fur, X, Y, Z, uy, uz, locks ? own : 0.5, locks ? saw * v : 0, x).getHex()];
+    } },
+  };
+}
+export function makeWolf(tier = 0) {
+  const [BACK, SIDE, TAN, CREAM] = Object.values(WOLVES[tier % 4]).map(c => new THREE.Color(c)), NOSE = 0x141110, Y = 0.62, hex = c => c.getHex();
+  const defs = [
+    { name: 'torso', parent: 'base', pos: [0, Y, 0] }, { name: 'croup', parent: 'torso', pos: [0, 0.02, -0.12] },
+    { name: 'neck', parent: 'torso', pos: [0, 0.07, 0.34] }, { name: 'head', parent: 'neck', pos: [0, 0.13, 0.20] }, { name: 'jaw', parent: 'head', pos: [0, -0.040, 0.06] },
+  ];
+  for (let i = 0; i < 3; i++) defs.push({ name: 'tail' + i, parent: i ? 'tail' + (i - 1) : 'croup', pos: i ? [0, -0.05, -0.13] : [0, 0.05, -0.38] });
+  const T = [['torso', 1]], G = [['croup', 1]], N = [['neck', 1]], H = [['head', 1]], J = [['jaw', 1]], mix = (p, q, k = 0.5) => [[p, 1 - k], [q, k]];
+  const parts = [], ramp = (a, b, v) => smooth01((v - a) / (b - a));
+
+  /* The trunk, cheeks to rump. Dark along the top and down behind the shoulder,
+     grey and then tawny on the side, cream underneath and on the throat. */
+  const trunk = [
+    [0, Y + 0.215, 0.625, 0.086, 0.082, H], [0, Y + 0.200, 0.560, 0.118, 0.116, mix('head', 'neck', 0.4)], [0, Y + 0.155, 0.470, 0.134, 0.150, N], [0, Y + 0.085, 0.370, 0.146, 0.180, mix('neck', 'torso', 0.6)], [0, Y + 0.030, 0.250, 0.154, 0.200, T],
+    [0, Y + 0.010, 0.110, 0.150, 0.192, T], [0, Y + 0.015, -0.040, 0.138, 0.168, mix('torso', 'croup', 0.3)], [0, Y + 0.025, -0.190, 0.130, 0.150, mix('torso', 'croup', 0.75)], [0, Y + 0.025, -0.330, 0.134, 0.152, G], [0, Y + 0.020, -0.450, 0.104, 0.122, G], [0, Y + 0.030, -0.540, 0.040, 0.050, G],
+  ];
+  const coat = (c, x, y, z, up, ahead, own, tip) => {
+    const stripe = Math.exp(-((z - 0.17) ** 2) / 0.004) * 0.55 + Math.exp(-((z - 0.40) ** 2) / 0.003) * 0.35, light = Math.exp(-((z - 0.29) ** 2) / 0.003) * 0.45, h = up + (own - 0.5) * 0.55 + stripe - light;
+    c.copy(CREAM).lerp(TAN, ramp(-0.85, -0.30, h)).lerp(SIDE, ramp(-0.35, 0.15, h)).lerp(BACK, ramp(0.25, 0.85, h));
+    if (z > 0.50) c.lerp(up < 0.15 ? CREAM : SIDE, 0.65 * ramp(0.50, 0.58, z));
+    return c.multiplyScalar(0.86 + own * 0.22 + tip * 0.10);
+  };
+  parts.push(pelt(trunk, coat));
+  [[0.02, 0.17, 15, 0.30], [0.09, 0.26, 17, 0.26], [0.17, 0.34, 19, 0.18], [0.25, 0.42, 20, 0.12], [0.33, 0.50, 21, 0.09], [0.41, 0.58, 21, 0.09], [0.49, 0.66, 20, 0.09], [0.57, 0.74, 19, 0.10], [0.65, 0.82, 18, 0.10], [0.73, 0.90, 17, 0.10], [0.81, 0.97, 15, 0.10]]
+    .forEach(([from, to, locks, lift], i) => parts.push(pelt(trunk, coat, { from, to, locks, lift, seed: i + 1 })));
+
+  /* The head: a wide skull, a step down at the eyes, and a square muzzle. Rows
+     of [z, middle, half across, up, down]. */
+  const SKULL = [[0.500, 0.212, 0.060, 0.060, 0.060], [0.550, 0.222, 0.096, 0.080, 0.084], [0.600, 0.224, 0.102, 0.082, 0.082], [0.640, 0.218, 0.092, 0.074, 0.070], [0.675, 0.204, 0.068, 0.058, 0.050], [0.710, 0.193, 0.052, 0.045, 0.034], [0.755, 0.187, 0.046, 0.039, 0.028], [0.800, 0.182, 0.040, 0.035, 0.026], [0.828, 0.180, 0.030, 0.028, 0.022], [0.838, 0.180, 0.004, 0.004, 0.004]];
+  const c1 = new THREE.Color();
+  parts.push({ w: H, grid: { cols: 24, rows: 22, closed: true, at: (u, v) => {
+    const f = v * (SKULL.length - 1), i = Math.min(SKULL.length - 2, Math.floor(f)), q = f - i, at = k => lerp(SKULL[i][k], SKULL[i + 1][k], q), a = u * Math.PI * 2, sx = Math.sin(a), up = -Math.cos(a), z = at(0);
+    // squarer than round, muzzle most of all
+    const e = lerp(1, 0.80, ramp(0.62, 0.70, z)), X = Math.sign(sx) * Math.pow(Math.abs(sx), e) * at(2), V = Math.sign(up) * Math.pow(Math.abs(up), e) * at(up > 0 ? 3 : 4), side = Math.abs(sx);
+    // the brow stands up over the eyes, with a furrow between
+    const brow = Math.exp(-((z - 0.645) ** 2) / 0.0006) * ramp(0.35, 0.75, up) * (0.010 * Math.min(1, side * 2.2) - 0.003);
+    c1.copy(CREAM).lerp(SIDE, ramp(0.05, 0.45, up + (z < 0.66 ? 0 : 0.10)));
+    if (z > 0.655) c1.lerp(TAN, 0.50 * ramp(0.25, 0.7, up) * ramp(0.655, 0.70, z));
+    c1.lerp(BACK, ramp(0.70, 1, up) * lerp(0.62, 0.38, ramp(0.62, 0.70, z)));                 // a dark crown, and a line down to the nose
+    c1.lerp(BACK, 0.65 * Math.exp(-((side - 0.80) ** 2) / 0.02) * Math.exp(-((z - 0.664) ** 2) / 0.0007) * ramp(0, 0.3, up));
+    if (z > 0.67 && up < -0.45) c1.setHex(0x221a18);                                      // the lip
+    return [X, Y + at(1) + V + brow, z, hex(c1)];
+  } } });
+  parts.push(
+    along([[0, Y + 0.148, 0.610, 0.050, 0.030, hex(CREAM), J], [0, Y + 0.142, 0.680, 0.042, 0.019, hex(CREAM), J], [0, Y + 0.142, 0.750, 0.034, 0.015, hex(CREAM), J], [0, Y + 0.145, 0.795, 0.024, 0.011, hex(CREAM), J], [0, Y + 0.147, 0.810, 0.008, 0.005, hex(CREAM), J]], 12),
+    along([[0, Y + 0.158, 0.650, 0.034, 0.005, 0x221a18, J], [0, Y + 0.155, 0.750, 0.032, 0.005, 0x221a18, J], [0, Y + 0.154, 0.798, 0.020, 0.004, 0x221a18, J]], 10),
+    ball(0.018, 0x8a3a42, J, 0, Y + 0.160, 0.715, 1.0, 0.3, 2.6, 8),
+    ball(0.0195, NOSE, H, 0, Y + 0.194, 0.828, 1.1, 0.85, 0.75, 10));
+  const inner = hex(new THREE.Color().copy(CREAM).lerp(SIDE, 0.35)), rufous = hex(new THREE.Color().copy(TAN).lerp(BACK, 0.25)), PAW = hex(new THREE.Color().copy(CREAM).lerp(TAN, 0.45));
   for (const s of [-1, 1]) {
-    sphere(body, 0.07, 0x1b2230, s * 0.17, 0.56, 0.37, 2).userData.noOutline = true;
+    // ears: short, thick with fur, round at the top, tipped a little out
+    const ear = [[0.058, 0.272, 0.570, 0.044, 0.026], [0.066, 0.308, 0.572, 0.040, 0.019], [0.074, 0.340, 0.576, 0.028, 0.013], [0.079, 0.358, 0.579, 0.014, 0.008]];
+    parts.push(along(ear.map(([x, y, z, rx, rz]) => [s * x, Y + y, z, rx, rz, rufous, H]), 12, { smooth: 3 }));
+    parts.push(along(ear.slice(0, 4).map(([x, y, z, rx, rz]) => [s * (x + 0.002), Y + y - 0.004, z + rz * 0.72, rx * 0.66, rz * 0.45, inner, H]), 8));
+    // amber, narrow, dark round the edge, with the brow drawn down toward the nose
+    parts.push(ball(0.0170, 0x171210, H, s * 0.0615, Y + 0.2370, 0.6690, 1, 0.66, 0.85, 10), ball(0.0135, 0xe0a236, H, s * 0.0645, Y + 0.2375, 0.6735, 0.95, 0.66, 0.85, 10), ball(0.0060, 0x0b0908, H, s * 0.0672, Y + 0.2380, 0.6825, 0.9, 1, 0.6, 8));
+    parts.push(along([[s * 0.036, Y + 0.2400, 0.694, 0.003, 0.003, hex(BACK), H], [s * 0.054, Y + 0.2495, 0.679, 0.009, 0.007, hex(BACK), H], [s * 0.076, Y + 0.2550, 0.656, 0.009, 0.008, hex(SIDE), H], [s * 0.092, Y + 0.2480, 0.630, 0.003, 0.003, hex(SIDE), H]], 7));
+    parts.push(spike(0.0075, 0.034, 0xece4d0, H, s * 0.026, Y + 0.146, 0.788, Math.PI, 0, 6), spike(0.0065, 0.028, 0xece4d0, J, s * 0.021, Y + 0.168, 0.782, 0, 0, 6));
+    for (let i = 0; i < 3; i++) parts.push(spike(0.006, 0.016, 0xe0d6c0, H, s * (0.037 + i * 0.003), Y + 0.153, 0.755 - i * 0.022, Math.PI, 0, 4));
   }
-  root.userData = { body, blob, height: 0.95 };
+
+  // the brush
+  const tw = i => [['tail' + i, 1]], brush = [[0, Y + 0.075, -0.47, 0.040, 0.044, G], [0, Y + 0.055, -0.54, 0.060, 0.064, tw(0)], [0, Y + 0.020, -0.63, 0.078, 0.082, mix('tail0', 'tail1')], [0, Y - 0.020, -0.73, 0.084, 0.088, tw(1)], [0, Y - 0.065, -0.84, 0.072, 0.074, tw(2)], [0, Y - 0.105, -0.93, 0.040, 0.042, tw(2)], [0, Y - 0.135, -1.00, 0.004, 0.004, tw(2)]];
+  const bushy = (c, x, y, z, up, ahead, own, tip) => c.copy(TAN).lerp(CREAM, ramp(0.1, 0.9, -up) * 0.6).lerp(BACK, ramp(0.1, 0.9, up + (own - 0.5) * 0.7) * 0.75).lerp(BACK, ramp(-0.82, -0.91, z)).multiplyScalar(0.86 + own * 0.24 + tip * 0.08);
+  parts.push(pelt(brush, bushy, { cols: 10 }));
+  [[0.04, 0.32], [0.18, 0.47], [0.33, 0.62], [0.48, 0.78], [0.62, 0.94]].forEach(([from, to], i) => parts.push(pelt(brush, bushy, { from, to, locks: 11, lift: 0.14, seed: i + 40 })));
+
+  const legs = [];
+  [[-1, 1], [1, 1], [-1, 0], [1, 0]].forEach(([sx, front], i) => {
+    const upper = front ? 0.27 : 0.29, lowerLen = front ? 0.27 : 0.30, x = sx * (front ? 0.096 : 0.098), y = front ? 0.585 : 0.60, z = front ? 0.27 : -0.33;
+    const [A, B, C] = ['leg' + i, 'low' + i, 'foot' + i], up = [[A, 1]], lo = [[B, 1]], ft = [[C, 1]], k = [[A, 0.5], [B, 0.5]], own = front ? 'torso' : 'croup';
+    defs.push({ name: A, parent: 'base', pos: [x, y, z] }, { name: B, parent: A, pos: [0, -upper, 0] }, { name: C, parent: B, pos: [0, -lowerLen, 0] });
+    const kn = y - upper, F = kn - lowerLen;
+    const limb = front ? [
+      [x * 0.70, y + 0.12, z - 0.01, 0.040, 0.060, [[own, 1]]], [x * 0.92, y + 0.03, z, 0.062, 0.092, [[own, 0.4], [A, 0.6]]], [x, y - 0.07, z, 0.062, 0.086, up], [x, y - 0.17, z, 0.048, 0.060, up], [x, kn, z, 0.036, 0.042, k],
+      [x, kn - 0.12, z, 0.030, 0.034, lo], [x, F + 0.03, z, 0.031, 0.034, [[B, 0.7], [C, 0.3]]], [x, F - 0.02, z + 0.008, 0.035, 0.036, ft],
+    ] : [
+      [x * 0.70, y + 0.10, z + 0.01, 0.045, 0.080, [[own, 1]]], [x * 0.92, y + 0.01, z + 0.01, 0.068, 0.124, [[own, 0.4], [A, 0.6]]], [x, y - 0.09, z + 0.008, 0.066, 0.116, up], [x, y - 0.19, z, 0.050, 0.078, up], [x, kn, z - 0.006, 0.035, 0.048, k],
+      [x, kn - 0.11, z, 0.028, 0.034, lo], [x, F + 0.03, z, 0.030, 0.034, [[B, 0.7], [C, 0.3]]], [x, F - 0.02, z + 0.008, 0.034, 0.036, ft],
+    ];
+    const dun = (c, X, H1, Z, u, ahead, own1, tip, across) => {
+      const out = across * sx, high = ramp(kn - 0.05, y + 0.02, H1);
+      c.copy(CREAM).lerp(TAN, ramp(-0.5, 0.5, out + ahead * 0.35) * (0.55 + 0.35 * high)).lerp(SIDE, ramp(0, 0.8, out) * high * 0.75);
+      if (front) c.lerp(BACK, 0.40 * ramp(0.86, 1, ahead) * (1 - Math.abs(H1 - kn) * 5 > 0 ? 1 - Math.abs(H1 - kn) * 5 : 0));       // the dark bar down a foreleg
+      return c.multiplyScalar(0.86 + own1 * 0.22 + tip * 0.08);
+    };
+    parts.push(pelt(limb, dun, { cols: 12, steps: 14 }));
+    [[0.02, 0.30], [0.14, 0.42], [0.26, 0.54], [0.38, 0.66]].forEach(([from, to], j) => parts.push(pelt(limb, dun, { from, to, locks: 10, lift: front ? 0.10 : 0.12, seed: 60 + i * 5 + j })));
+    // big feet: a pad and four toes
+    parts.push(along([[x, F - 0.016, z - 0.030, 0.022, 0.018, PAW, ft], [x, F - 0.018, z + 0.012, 0.042, 0.029, PAW, ft], [x, F - 0.025, z + 0.050, 0.042, 0.021, PAW, ft], [x, F - 0.030, z + 0.070, 0.028, 0.013, PAW, ft]], 12));
+    for (const q of [-1.5, -0.5, 0.5, 1.5]) parts.push(ball(0.0145, PAW, ft, x + q * 0.019, F - 0.029, z + 0.074 - Math.abs(q) * 0.010, 0.9, 0.85, 1.35, 7), spike(0.0055, 0.022, NOSE, ft, x + q * 0.020, F - 0.034, z + 0.098 - Math.abs(q) * 0.010, 1.85, 0, 5));
+    legs.push({ A, B, C, front, upper, lowerLen, sole: F + upper + lowerLen - y + 0.045 });
+  });
+  const { root, body, b } = beast(defs, parts, 0x14110e);
+  root.userData = {
+    skinned: true, wolf: true, body, torso: b.torso, croup: b.croup, neck: b.neck, head: b.head, jaw: b.jaw,
+    legs: legs.map(l => ({ ...l, leg: b[l.A], lower: b[l.B], foot: b[l.C] })), tail: [0, 1, 2].map(i => b['tail' + i]), seed: Math.random() * 20, height: 0.95,
+  };
   return root;
 }
 
@@ -1618,54 +1775,51 @@ export function makeCaptain() {
   });
 }
 
-/* A clockwork sentry: a brass drum on four jointed legs, with a lens where
-   a face would be. Somebody built it, and it has outlasted them. */
-export function makeSentry() {
-  const BRASS = 0x9c7a3e, BRASS_DK = 0x6d5428, IRON = 0x4e4a44;
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.6, 28), toon(BRASS));
-  drum.position.y = 1.0;
-  drum.castShadow = true;
-  body.add(drum);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.52, 0.2, 28), toon(BRASS_DK));
-  lid.position.y = 1.34;
-  body.add(lid);
-  for (const y of [0.78, 1.22]) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 8, 32), toon(IRON));
-    band.rotation.x = Math.PI / 2;
-    band.position.y = y;
-    body.add(band);
-  }
-  // rivets, which is most of what says machine at this size
-  for (let i = 0; i < 8; i++) {
-    const a2 = i / 8 * Math.PI * 2;
-    sphere(body, 0.042, IRON, Math.cos(a2) * 0.54, 1.0, Math.sin(a2) * 0.54);
-  }
-  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.22, 20), toon(IRON));
-  housing.rotation.x = Math.PI / 2;
-  housing.position.set(0, 1.0, 0.5);
-  body.add(housing);
-  const eye = sphere(body, 0.12, 0xff8a4a, 0, 1.0, 0.6, 1);
-  eye.material = new THREE.MeshBasicMaterial({ color: 0xff8a4a });
-  eye.userData.noOutline = true;
-  const legs = [];
-  for (let i = 0; i < 4; i++) {
-    const a2 = i / 4 * Math.PI * 2 + 0.78;
-    const leg = new THREE.Group();
-    leg.position.set(Math.cos(a2) * 0.42, 0.95, Math.sin(a2) * 0.42);
-    body.add(leg);
-    cap(leg, 0.055, 0.5, BRASS_DK, 0, -0.3, 0);
-    const knuckle = sphere(leg, 0.07, IRON, 0, -0.6, 0);
-    const foot = new THREE.Group();
-    foot.position.y = -0.6;
-    leg.add(foot);
-    cap(foot, 0.042, 0.4, IRON, 0, -0.22, 0);
-    legs.push({ leg, foot, a: a2 });
-  }
-  root.userData = { body, eye, legs, height: 1.7, sentry: true };
-  return root;
+/* Leathers somebody has slept in for a year: a jerkin laced up the front over a
+   dirty shirt, split skirts, caps on the shoulders and guards on the forearms,
+   rubbed pale where they rub and black where they are never dry. */
+const stain = (x, y) => {
+  const i = Math.floor(x), j = Math.floor(y), u = smooth01(x - i), v = smooth01(y - j), g = (p, q) => hash(p * 7.3 + q * 57.1);
+  return lerp(lerp(g(i, j), g(i + 1, j), u), lerp(g(i, j + 1), g(i + 1, j + 1), u), v);
+};
+function leathers(HIDE) {
+  const RUBBED = new THREE.Color(HIDE).lerp(new THREE.Color(0xb08a5c), 0.55), DARK = new THREE.Color(HIDE).multiplyScalar(0.42), STRAP = 0x2c1f16, LACE = 0xb59b72, SHIRT = 0x9b8f76, c = new THREE.Color();
+  const hide = (a, h, edge = 0) => {
+    const blot = (stain(a * 1.7 + 9, h * 5) * 0.65 + stain(a * 4.3 + 40, h * 13) * 0.35) * 2 - 1, crease = Math.pow(Math.abs(Math.sin(h * 31 + Math.sin(a * 4) * 1.6)), 10);
+    return c.set(HIDE).lerp(blot > 0 ? RUBBED : DARK, Math.min(0.85, Math.abs(blot) * 1.5)).lerp(DARK, crease * 0.25).lerp(RUBBED, edge).getHex();
+  };
+  return (o, y) => {
+    const parts = [], on = (phi, k, out) => { const q = onTrunk(o, y, phi, k, out); return [...q.p, q.w]; };
+    parts.push({ is: 'worn', w: (u, v) => onTrunk(o, y, -u * Math.PI * 2, lerp(0.87, 0.02, v), 0.014).w, grid: { cols: 36, rows: 11, closed: true, at: (u, v) => {
+      const phi = -(u > 0.5 ? u - 1 : u) * Math.PI * 2, k = lerp(0.87, 0.02, v), open = lerp(0.20, 0.02, Math.min(1, v * 1.5)), gap = Math.abs(phi) < open;
+      return [...onTrunk(o, y, phi, k, gap ? 0.008 : 0.016).p, gap ? SHIRT : hide(phi, k, Math.abs(phi) < open + 0.10 || v < 0.05 ? 0.6 : 0)];
+    } } });
+    // laced across the opening
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const k = 0.80 - i * 0.095; parts.push(along([[-1, 0], [0, 0.5], [1, 1]].map(([a, t]) => { const [x, h, z, w] = on(a * s * 0.17, k - t * 0.085, 0.022); return [x, h, z, 0.004, 0.004, LACE, w]; }), 5, { across: [0, 1, 0.001] })); }
+    // two skirts, front and back, split at the hips
+    for (const mid of [0, Math.PI]) parts.push(...lined(12, 5, (u, v, out) => onSkirt(o, y, mid + (1 - 2 * u) * 1.40, v, 0.022 + out, o.torso * o.skirt), (u, v) => hide(mid + u * 3, v * 0.6 + 0.3, v > 0.9 || u < 0.05 || u > 0.95 ? 0.5 : 0)));
+    // a strap from the shoulder to the hip
+    parts.push(along([[-0.66, 0.86], [-0.56, 0.78], [-0.44, 0.70], [-0.31, 0.62], [-0.16, 0.54], [0.01, 0.46], [0.20, 0.38], [0.42, 0.30], [0.66, 0.22], [0.92, 0.14]].map(([phi, k]) => { const [x, h, z, w] = on(phi, k, 0.030); return [x, h, z, 0.006, 0.019, STRAP, w]; }), 6, { across: [0, 1, 0.001] }));
+    for (const s of [-1, 1]) {
+      const K = s < 0 ? 'L' : 'R', cap = [['shoulder' + K, 0.8], ['chest', 0.2]], te = o.upper / (o.upper + o.fore);
+      for (let i = 0; i < 2; i++) parts.push({ w: cap, c: hide(i * 2 + s, i * 0.3, i ? 0.1 : 0.35), shape: new THREE.SphereGeometry(o.armR * (1.50 - i * 0.06), 12, 6, 0, Math.PI * 2, 0, 1.30),
+        at: new THREE.Matrix4().makeTranslation(s * (o.shoulderX + 0.004 + i * 0.012), y.yShoulder - 0.012 - i * 0.034, 0).multiply(new THREE.Matrix4().makeRotationZ(-s * (0.45 + i * 0.12))) });
+      const low = [['elbow' + K, 1]], guard = (t, r, col) => ({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: o.armR * r, rz: o.armR * r, c: col, w: low });
+      parts.push({ radial: 12, smooth: 2, capTop: false, capBottom: false, rings: [guard(te + 0.08, 0.98, STRAP), guard(te + 0.09, 1.16, hide(1, 0.2, 0.4)), guard(te + 0.18, 1.10, hide(2, 0.5)), guard(te + 0.28, 1.00, hide(3, 0.1)), guard(te + 0.38, 0.95, hide(1.4, 0.7, 0.4)), guard(te + 0.39, 0.72, STRAP)] });
+    }
+    return parts;
+  };
+}
+/* Somebody who walked away from an army with its crossbow and has been living
+   in a cellar since. Bareheaded, and nobody has cut his hair. */
+export function makeDeserter(tier = 0) {
+  const HIDE = [0x5e3f28, 0x4a382b, 0x6b4a2c][tier % 3];
+  const cut = {
+    ...FOLK_FRAME, hipY: 0.84, torso: 0.53, thigh: 0.42, shin: 0.38, chest: 0.205, waist: 0.178, shoulderX: 0.194, armR: 0.066, height: 1.8, skirt: 0.34,
+    weapon: 'crossbow', skinTone: 0xc7946e, eyeIris: 0x4a5560, pants: 0x3f352b, belt: 0x2c1f16, boot: 0x2a1d15, sleeve: 0x9b8f76, cuff: 0x4a3322,
+    trim: 0x2c1f16, hair: 0x3d3226, hairStyle: 'long', beard: 0x43362a, beardLong: true, stern: 1, angry: 1, browColor: 0x241a12,
+  };
+  return enemyBody(HIDE, { ...cut, extra: y => leathers(HIDE)(cut, y) });
 }
 
 /* Draccus: a great lizard, squat rather than long. A thick body slung low on
@@ -1892,23 +2046,12 @@ export function poseEnemy(rig, s) {
   const t = s.t, run = Math.min(1, s.speed / 4);
   const stride = s.phase;
 
-  if (u.blob) {               // creeper
-    const sq = s.squash;
-    // from the feet, so a flattened one still sits on the ground, eyes and all
-    u.body.scale.set(1 + sq * 0.3, 1 - sq * 0.4, 1 + sq * 0.3);
+  if (u.wolf) {
+    lope(u, s, s.dt || 1 / 60);
     u.body.rotation.y = s.yaw;
     return;
   }
   if (u.wingL) { flutter(u, s, s.dt || 1 / 60); return; }      // nightwing
-  if (u.sentry) {
-    for (const l of u.legs) {
-      l.leg.rotation.x = Math.sin(stride + l.a) * 0.4 * run;
-      l.foot.rotation.x = 0.5 + Math.cos(stride + l.a) * 0.3 * run;
-    }
-    u.body.position.y = Math.sin(t * 2.4) * 0.07;
-    if (u.eye) u.eye.material.color.setHex(s.alert ? 0xff3a2a : 0xff8a4a);
-    return;
-  }
   if (u.orb) {                // sympathist: held up by what he is holding
     const dt = s.dt || 1 / 60, k = s.attack, up = k > 0 ? Math.min(1, k / 0.45) : 0, throwIt = k > 0.5 ? Math.min(1, (k - 0.5) / 0.12) : 0;
     const w = Math.sin(t * 1.3), y = Math.sin(t * 0.9 + 1);
@@ -1960,6 +2103,18 @@ export function poseEnemy(rig, s) {
   w.crouch = u.low = lerp(u.low || 0, ready ? 0.055 * legScale(u) : 0, 1 - Math.exp(-6 * dt));
   u.body.rotation.set(0, 0, 0);
   u.body.position.set(0, 0, 0);
+  if (u.cross) {
+    /* He spans it, brings it up and looses at 0.62, when the game does. Until
+       then it hangs across him, slack. */
+    const k = s.attack, drawn = k > 0 && k < 0.62;
+    walk(u, w, dt);
+    u.up = lerp(u.up || 0, s.alert ? 1 : 0, 1 - Math.exp(-7 * dt));
+    shoulder(u, w, u.up, k);
+    spanCrossbow(u.cross, drawn ? Math.min(1, k / 0.26) : 0, drawn && k > 0.28);
+    settle(u, 'cross', 0.14, dt);
+    w.armsFree = false; limber(u, w, dt, 0.5);
+    return;
+  }
   if (s.attack > 0) {
     /* The game lands an enemy's blow at 0.62 and a stroke bites at 0.34, so
        the time before it goes on the wind-up, which is the part you read. */
@@ -1984,11 +2139,11 @@ export const ENEMY_BUILDERS = {
   bandit: makeBandit,
   mercenary: makeMercenary,
   scrael: makeScrael,
-  creeper: makeCreeper,
+  wolf: makeWolf,
   nightwing: makeNightwing,
   husk: makeHusk,
   sympathist: makeSympathist,
-  sentry: makeSentry,
+  deserter: makeDeserter,
   draccus: makeDraccus,
   captain: makeCaptain,
 };
