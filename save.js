@@ -153,6 +153,9 @@ export const BLANK = () => ({
   draughts: 0,          // and the blue one, which fills your Alar
   faeSeen: 0,           // the ring of greystones in the Eld
   faeOpen: 0,
+  faeBack: 0,           // times he has come back through it
+  shaed: 0,             // the cloak of shadow from the other side
+  outlaws: {},          // the ones with names: id -> 1 brought down, 2 and paid for
   student: null,        // being at the University: see student.js
   path: '',             // which path he is on, in goals.js; '' was never asked
   closeBinds: 0,        // bindings made through a good link; Elxa Dal waits for ten

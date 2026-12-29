@@ -4,7 +4,7 @@
    so walking back somewhere finds the same meadow you left.
    ============================================================ */
 
-import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, outsideDoors, inCourt, trodden, tended, wheatAt, trebonWood } from './world.js';
+import { heightAt, slopeAt, biomeAt, BIOME, hash2, washAt, treeDensity, grassDensity, roadDist, townDist, PAVED, TOWNS, eldDepth, oakDist, OAK_OPEN, outsideDoors, inCourt, trodden, tended, wheatAt, trebonWood } from './world.js';
 import { surfaceRaw, surface } from './look.js';
 import { leafAtlas, onAtlas } from './textures.js';
 
@@ -1455,6 +1455,7 @@ export function makeTrees(scene, gradient) {
       if (h < 2.2) continue;
       if (roadDist(x, z) < 11.0) continue;   // verges are kept clear
       if (townDist(x, z) < 10) continue;     // nothing grows inside the walls
+      if (oakDist(x, z) < OAK_OPEN) continue;       // nor in the shade of the great oak
       const sl = slopeAt(x, z, 3).steep;
       if (sl > 0.5) continue;
       const b = biomeAt(x, z, h, sl);

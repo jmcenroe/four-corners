@@ -54,6 +54,7 @@ let FLOW = null;       // how much water passes through each cell
 let FLOW_MAX = 1;
 let ROADW = null;      // 0..255 — how much a cell belongs to the graded road
 let SHORE = null;      // metres in from the water, below zero out in it
+let OAK = null;        // where the great oak in the Eld stands, see `oakSite`
 let SURVEYS = null;    // the surveyed height of the road and the lane, station by station
 
 export function hash2(x, y, salt = 0) {
@@ -91,7 +92,7 @@ let n1, n2, n3, n4;
     reads the land — heights, biomes, POI placement — goes through these. */
 export function reseed(seed) {
   SEED = (seed >>> 0) || 1;
-  FIELD = null; FLOW = null; ROADW = null; SHORE = null; SURVEYS = null; FLIGHT = null;
+  FIELD = null; FLOW = null; ROADW = null; SHORE = null; SURVEYS = null; FLIGHT = null; OAK = null;
   WORLD.seed = SEED;
   n1 = makeNoise(SEED);
   n2 = makeNoise(SEED ^ 0x9e3779b9);
@@ -1804,6 +1805,8 @@ export function buildPOIs() {
     }
   }
   nameSites(list);
+  const oak = oakSite(list);
+  if (oak) push(POI.CAMP, oak.x, oak.z, { title: 'The Camp Under the Oak', size: 4, oak: true, yaw: 0 });
   return list;
 }
 
@@ -1846,6 +1849,35 @@ export function eldDepth(x, z) {
 /* Where the old forest is oldest there is a ring of greystones with
    nothing growing inside it, and the air is wrong. It is on no map. */
 export const FAE_RING = { ...onSheet(1258, 702), r: 11 };
+
+/* The great oak, and the camp under it. It is the flattest ground there is some
+   way off the road in the old wood, clear of the ring and of everything else
+   that was put down there. Found after the rest, so that nothing else moves. */
+export const OAK_OPEN = 15;                   // metres kept clear of other trees
+export const OAK_AT = [0, -7.5];              // where it stands from the fire
+function oakSite(list) {
+  let best = null, least = Infinity;
+  for (let r = 150; r <= 390; r += 30) for (let i = 0; i < 36; i++) {
+    const a = i / 36 * Math.PI * 2, x = FAE_RING.x + Math.sin(a) * r, z = FAE_RING.z + Math.cos(a) * r;
+    if (eldDepth(x, z) < 0.5 || roadDist(x, z) < 70) continue;
+    const h = heightAt(x, z);
+    if (h < 5 || h > 105) continue;
+    const bad = Math.max(slopeAt(x, z, 5.5).steep, slopeAt(x + OAK_AT[0], z + OAK_AT[1], 4).steep, slopeAt(x, z, 11).steep);
+    if (bad >= least || list.some(p => Math.hypot(p.x - x, p.z - z) < 26)) continue;
+    least = bad; best = { x, z };
+  }
+  return OAK = best;
+}
+/** How far a place is from the middle of that camp. */
+export const oakDist = (x, z) => (OAK ? Math.hypot(x - OAK.x, z - OAK.z) : Infinity);
+
+/** How wild the country is: 0 within sight of a town, 1 a long way from any or
+    deep in the Eld. What is met there is that much worse. */
+export function wildness(x, z) {
+  let d = Infinity;
+  for (const t of TOWNS) if (!t.still) d = Math.min(d, townEdge(t, x, z));
+  return Math.max(smooth(350, 1900, d), eldDepth(x, z));
+}
 
 /** The woods round the University and its town, which the Archives stand up out
     of: 1 in them, 0 in the streets and beyond. */

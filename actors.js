@@ -139,7 +139,10 @@ export const CLOAKS = [
   { name: 'YOUR CLOAK, DYED BURGUNDY', cost: 60, mid: 0x6a2430, dark: 0x4a1822, light: 0x8a3642, trim: 0xb0904e },
   { name: 'YOUR CLOAK, DYED BLUE', cost: 60, mid: 0x2c3f66, dark: 0x1e2c4a, light: 0x40588a, trim: 0xb8b4a4 },
   { name: 'YOUR CLOAK, DYED BLACK', cost: 75, mid: 0x26262c, dark: 0x1a1a1f, light: 0x3a3a42, trim: 0x5c5a62 },
+  // the one he was given and no tailor made: see fae.js
+  { name: 'YOUR CLOAK OF SHADOW', cost: 0, mid: 0x0d0d14, dark: 0x060609, light: 0x1a1a26, trim: 0x2a2a3a, given: true },
 ];
+export const SHADOW = CLOAKS.length - 1;
 const cowl = dye => y => {
   const { mid: CLOAK, dark: CLOAK_DK, light: CLOAK_LT } = dye;
   const w = [['chest', 1]], ny = y.yNeck;
@@ -1590,6 +1593,17 @@ export function makeWatcher(which = 0) {
   });
 }
 
+/* The man under the great oak: bright mail to the knee, a coif, white hair and
+   black eyes. The second book describes him from a long way off, in the rain. */
+export function makeCaptain() {
+  const MAIL = 0xa9b2be, DARK = 0x7a8390;
+  return enemyBody(MAIL, {
+    ...FOLK_FRAME, hipY: 0.92, torso: 0.55, thigh: 0.45, shin: 0.41, chest: 0.21, shoulderX: 0.198, armR: 0.066, height: 1.92, skirt: 0.52,
+    weapon: 'sword', hood: DARK, sleeve: MAIL, cuff: DARK, trim: DARK, belt: 0x2a2a30, pants: 0x3a3a42, boot: 0x1e1c1c,
+    skinTone: 0xe6dcd2, eyeIris: 0x050506, eyeWhite: 0x050506, hair: 0xf2f2ee, hairStyle: 'long',
+  });
+}
+
 /* A clockwork sentry: a brass drum on four jointed legs, with a lens where
    a face would be. Somebody built it, and it has outlasted them. */
 export function makeSentry() {
@@ -1961,4 +1975,5 @@ export const ENEMY_BUILDERS = {
   sympathist: makeSympathist,
   sentry: makeSentry,
   draccus: makeDraccus,
+  captain: makeCaptain,
 };

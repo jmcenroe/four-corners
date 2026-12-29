@@ -26,6 +26,7 @@ export const LIKENESS = {
   mercenary: ['iron', 'hair', 'blood'],
   sympathist: ['hair', 'blood'],          // he knows better than to carry iron
   nightwing: ['hair', 'blood'],
+  captain: ['iron'],                      // it is only the mail that answers
   draccus: ['iron', 'blood'],             // there is iron in its scales
   sentry: ['iron'],
 };

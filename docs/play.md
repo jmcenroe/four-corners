@@ -240,3 +240,17 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   full pack of lamps to Severen paid for three. What is found is `FOUND` in `money.js`; what is
   earned is in `trade.js`. `checks/balance.test.mjs` fails when a new way of earning is too good.
 - **A deck lamp is every other day.** It is twenty hours at the bench in the book.
+- **The outlaws hold camps that are there anyway** (`outlaws.js`). Which camp is worked out from
+  the land, so nothing about the land moved; only `f.outlaws` is saved, 1 for down and 2 for paid.
+  They come back to a camp he had already cleared, until they are down. The camp under the oak is
+  the one new place. `oakSite` finds it after everything else is put down, for the same reason.
+- **Country is wilder further out** (`wildness` in `world.js`): 0 by a town, 1 deep in the Eld or two
+  kilometres from anybody. It sets the tier of whoever is met on open ground, not in camps.
+- **The man in bright mail is told by his mail and never named.** Arrows do nothing to him and
+  there is no body, as in the second book. His line in the menu does not say who he is.
+- **In the Fae the danger is noise** (`hears` in `fae.js`). It fills while he moves in the dark and
+  empties while he stands, so the way through is to stop when the stars go out. It is the same for
+  J and for visitors, who run slower. It costs a heart and throws him back, and nothing is lost.
+- **Felurian is not at home.** Kvothe is not grown, so she is never met. Only her pavilion is there.
+- **The shadow is a cloak the tailor cannot sell** (`given` in `CLOAKS`). With it on, anybody sees
+  him from three fifths as far (`unseen`). The tailor gives it back for nothing after a change.

@@ -59,7 +59,7 @@ export function chooseSign(pois, x, z, seen, not = () => false, r = Math.random)
   const all = [];
   for (const poi of pois) {
     const d = Math.hypot(poi.x - x, poi.z - z);
-    if (d < NEAR || d > FAR || !KINDS.some(k => SIGNS[k].at.includes(poi.kind)) || not(poi)) continue;
+    if (d < NEAR || d > FAR || !KINDS.some(k => SIGNS[k].at.includes(poi.kind)) || poi.oak || not(poi)) continue;
     if (onCampus(poi.x, poi.z) || TOWNS.some(t => townEdge(t, poi.x, poi.z) < (t.safe ? 90 : 25))) continue;
     for (const k of KINDS) if (SIGNS[k].at.includes(poi.kind)) all.push({ k, poi });
   }

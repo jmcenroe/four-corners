@@ -134,8 +134,8 @@ export const Shops = {
         return out;
       }
       case 'tailor':
-        return CLOAKS.map((c, i) => ({ id: 'cloak', label: c.name, cost: p('cloak', c.cost), i,
-          run: () => { f.cloak = i; this.dressPlayer(); } })).filter(c => c.i !== (f.cloak || 0));
+        return CLOAKS.map((c, i) => ({ id: 'cloak', label: c.name, cost: c.given ? 0 : p('cloak', c.cost), i,
+          run: () => { f.cloak = i; this.dressPlayer(); } })).filter(c => c.i !== (f.cloak || 0) && (!CLOAKS[c.i].given || f.shaed));
       case 'glassblower':
         return [
           { id: 'bomb', label: 'FLASKS, FILLED  ×5', cost: p('bomb', 38), run: () => { f.bombs += 5; } },
