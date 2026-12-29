@@ -144,8 +144,10 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   delve skip both.
 - **A wolf runs on the horse's beats from a back that bends** (`lope`). Its legs
   hang from the body, so they are moved with it: `l.hang` and `l.sits` keep where
-  each began. The coat is nine sleeves with ragged hems, one over the next; loose
-  cones for fur look like spikes. Wound the wrong way they show only their insides.
+  each began. The coat (`pelt`) is sleeves with ragged hems, one over the next; loose
+  cones for fur look like spikes. A lock is two columns, one on its point and one in
+  the notch, so keep `cols` at twice `locks`. Wound the wrong way they show only
+  their insides, and the head runs the other way from the coat.
 - **A crossbow is spanned, raised and loosed inside the wind-up** (`shoulder`), and
   goes off at 0.62 because the game does. `far` in `onShaft` is where his other
   hand is, and it rides back with the string.
