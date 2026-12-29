@@ -176,8 +176,8 @@ export const GRAM = { hours: 8, costs: 60 };
 /* ---------------- where ----------------
    Doors in the plans of the University and Imre, in the plan's metres. */
 export const DOORS = {
-  hollows: { town: 'THE UNIVERSITY', at: [-31, 13.4], label: 'HOLLOWS', open: [7, 20] },
-  mains: { town: 'THE UNIVERSITY', at: [22.2, 0], label: 'THE LECTURE HALLS  ·  MAINS', open: [7, 19] },
+  hollows: { town: 'THE UNIVERSITY', at: [-31, 13.4] },             // these two are gone into: `hollows.js`, `mains.js`
+  mains: { town: 'THE UNIVERSITY', at: [22.2, 0] },
   crucible: { town: 'THE UNIVERSITY', at: [-39, -58], label: 'THE CRUCIBLE', open: [7, 19] },
   devi: { town: 'IMRE', at: [-17.05, -24.6], label: 'GO UP THE STAIR  ·  OVER THE BUTCHER\'S' },
 };
@@ -220,7 +220,7 @@ export const Student = {
     const p = this.p, town = this.nearestTown();
     if (!town) return false;
     for (const key of Object.keys(DOORS)) {
-      if (DOORS[key].town !== town.name) continue;
+      if (DOORS[key].town !== town.name || !DOORS[key].label) continue;
       const at = this.doorAt(key);
       if (!at || Math.hypot(at[0] - p.x, at[1] - p.z) > REACH || Math.abs(p.y - this.standAt(at[0], at[1], p.y)) > 1.6) continue;
       const open = DOORS[key].open, h = this.sky.hour, shut = open && (h < open[0] || h >= open[1]);
@@ -240,35 +240,57 @@ export const Student = {
   },
   tooPoor() { this.audio.sfx('error'); this.ui.toast('NOT WITH WHAT YOU ARE CARRYING'); },
 
-  /* ---------------- Hollows ---------------- */
-  hollows() {
-    const f = this.f, st = f.student, sits = this.sitsFor, opts = [];
-    let text;
-    if (sits !== null) {
-      text = (st && st.paper ? 'Your name is still on the table. The masters are waiting to finish with you.'
-        : 'The masters are sitting at a long table with two horns, and there is a line at the door. They will ask you ' + QUESTIONS + ' questions. The better you answer, the less you pay for ' + (sits > this.term ? 'next term.' : 'the term.'));
-      opts.push({ label: st && st.paper ? 'GO BACK IN' : 'SIT YOUR ADMISSIONS', run: () => this.sitAdmissions(sits) });
-      if (!st || !st.sat) opts.push({ label: 'LISTEN AT THE BACK FIRST', run: () => this.listen(sits) });
-    } else if (this.billed) {
-      text = st.owes < 0 ? 'They have set your tuition at less than nothing. The bursar has it in writing, and he has read it twice.'
-        : 'Your tuition is ' + say(st.owes) + '. The bursar is in the basement, and he does not give credit.\n\nYou are carrying ' + Money.carrying(f.purse, Money.CEALD).toLowerCase() + '.'
-          + (Money.amount(f.purse, Money.CEALD) < st.owes && !st.debt ? ' There is a woman in Imre who lends to students, over the butcher\'s shop.' : '');
-    } else text = 'You are paid up until the end of ' + termName(st.paid) + '. The masters sit again on the last day of the season.';
-    if (this.billed) opts.push({ label: st.owes < 0 ? 'SEE THE BURSAR  ·  HE OWES YOU ' + short(-st.owes) : 'PAY THE BURSAR  ·  ' + short(st.owes), run: () => this.payBursar() });
-    if (readyForRank(st) && this.enrolled) opts.unshift({ label: 'ASK FOR A PLACE IN THE ARCANUM', run: () => this.raise() });
-    if (canBeRelar(st) && this.enrolled) opts.unshift({ label: 'ASK WHO WOULD SPEAK FOR YOU', run: () => this.askSponsors() });
-    if (this.canCharge) opts.unshift({ label: 'BRING A CHARGE AGAINST AMBROSE', run: () => this.bringCharge() });
-    if (heardOf(st)) opts.push({ label: 'READ OVER YOUR NOTES', run: () => this.notes() });
-    opts.push(LATER);
-    this.ui.choice('HOLLOWS', text, opts);
+  /* ---------------- Hollows ----------------
+     Each of these is a place to stand in there, and `hollows.js` says where. */
+
+  /** In the light, with whoever is behind the table. */
+  masters() {
+    const st = this.f.student, sits = this.sitsFor, opts = [];
+    if (canBeRelar(st) && this.enrolled) opts.push({ label: 'ASK WHO WOULD SPEAK FOR YOU', run: () => this.askSponsors() });
+    if (readyForRank(st) && this.enrolled) opts.push({ label: 'ASK FOR A PLACE IN THE ARCANUM', run: () => this.raise() });
+    if (sits !== null) opts.push({ label: st && st.paper ? 'GO ON WITH IT' : 'SIT YOUR ADMISSIONS', run: () => this.sitAdmissions(sits) });
+    if (!opts.length) {
+      this.ui.dialog('MASTER HERMA', this.billed ? 'We have finished with you, I think. The bursar is down the stair in the hall. It is him you want now.'
+        : 'You are paid up until the end of ' + termName(st.paid) + '. We sit again on the last day of the season. Go and learn something.');
+      return;
+    }
+    this.ui.choice('THE MASTERS', sits === null ? 'You stand in the light. Nine people look down at you, and one of them is smiling.\n\nMaster Herma asks what you have come for.'
+      : st && st.paper ? 'You step back into the light. The masters have not moved. They are waiting to finish with you.'
+        : 'You stand in the light, and you cannot see anything outside it but nine faces, higher up than yours.\n\nThey will ask you ' + QUESTIONS + ' questions. The better you answer, the less you pay for ' + (sits > this.term ? 'next term.' : 'the term.')
+          + (st && st.sat ? '' : ' If you would like to hear somebody else do it first, there is room at the back.'), [...opts, LATER]);
+  },
+
+  /** At his window, in the basement. */
+  bursar() {
+    const st = this.f.student, who = 'THE BURSAR';
+    if (!this.billed) {
+      this.ui.dialog(who, this.sitsFor !== null ? 'You have no tuition set. Go up the stair and see the masters, and come back when they have told you what you cost.'
+        : 'You are paid until the end of ' + termName(st.paid) + '. I have it written down here. Was there something else? No? Good.');
+      return;
+    }
+    const less = st.owes < 0;
+    this.ui.choice(who, less ? 'It says here that I am to pay you ' + say(st.owes) + '. I have read it twice. I sent a boy up to ask if it was a joke, and he says that it is not.'
+      : 'Your tuition is ' + say(st.owes) + '. I do not give credit.\n\nYou are carrying ' + Money.carrying(this.f.purse, Money.CEALD).toLowerCase() + '.'
+        + (Money.amount(this.f.purse, Money.CEALD) < st.owes && !st.debt ? ' If you are short, I hear that there is a woman in Imre who lends to students, over the butcher\'s shop. I did not tell you that.' : ''), [
+      { label: less ? 'HOLD OUT YOUR HAND  ·  HE OWES YOU ' + short(-st.owes) : 'PAY HIM  ·  ' + short(st.owes), run: () => this.payBursar() }, LATER]);
+  },
+
+  /** The steward knows where everybody should be. */
+  steward() {
+    const st = this.f.student, there = 'The masters are through the big doors in the hall. ';
+    this.ui.dialog('JAMISON', this.canCharge ? 'You are the one with the complaint against Ambrose Jakis. I have your letter. It is the next room, through that door. Stand where the floor is worn, and say only what you can prove.'
+      : this.sitsFor !== null ? there + (st && st.sat ? 'They are sitting now. ' : 'You are new, so there will be questions. ') + 'Walk until you are in the light, and wait to be spoken to.'
+        : this.billed ? (st.owes < 0 ? 'The bursar has been up here to ask me about you. He is not pleased. Go down and see him.' : 'You have a tuition to pay. The bursar is down the stair, on the other side of the hall.')
+          : this.enrolled && (readyForRank(st) || canBeRelar(st)) ? there + 'I think that they may have something for you, if you ask.'
+            : 'Your name is on the list and your tuition is paid. There is nothing you need from me, which is how I like it. The lectures are in Mains.');
   },
 
   /** He sits where he is not seen, and hears three of what he will be asked. */
   listen(term) {
     const heard = paperFor(this.f.seed, term).slice(0, 3);
-    this.ui.choice('AT THE BACK OF THE HALL', 'Nobody looks up here. You hear three people questioned, one after another.\n\n'
+    this.ui.choice('AT THE BACK', 'Nobody looks up here. You hear three people questioned, one after another.\n\n'
       + heard.map(q => COURSES[q.by].who[0] + COURSES[q.by].who.slice(1).toLowerCase().replace(/ (\w)/g, (_, c) => ' ' + c.toUpperCase()) + ' asks: ' + q.asks + ' The answer is: ' + plain(q.right) + '.').join('\n\n'),
-      [{ label: 'THAT IS ENOUGH', run: () => this.hollows() }]);
+      [{ label: 'THAT IS ENOUGH', run: () => {} }]);
   },
 
   sitAdmissions(term) {
@@ -295,7 +317,7 @@ export const Student = {
     this.ui.choice('MASTER HERMA', `${right} of ${QUESTIONS}. ` + (st.owes < 0
       ? 'We have talked it over, and some of us talked loudly. Your tuition is set at less ' + say(st.owes) + '. Yes, less. Go and see the bursar, and be kind to him.'
       : 'Your tuition is set at ' + say(st.owes) + '. ' + (term > this.term ? 'Pay the bursar before the new term, or during it.' : 'Pay the bursar, and the lecture halls are open to you.')),
-      [{ label: 'SEE THE BURSAR', run: () => this.hollows() }, LATER]);
+      [{ label: 'THANK THEM', run: () => this.ui.toast('THE BURSAR IS DOWN THE STAIR IN THE HALL') }]);
   },
 
   payBursar() {
@@ -319,7 +341,7 @@ export const Student = {
 
   askSponsors() {
     const f = this.f;
-    this.ui.choice('HOLLOWS', 'To be Re\'lar you need one master to speak for you. The word means somebody who speaks, and it is their word as well as yours.\n\n'
+    this.ui.choice('MASTER HERMA', 'To be Re\'lar you need one master to speak for you. The word means somebody who speaks, and it is their word as well as yours.\n\n'
       + SPONSORS.map(s => plainName(s.name) + ' wants ' + s.wants + '.' + (s.done(f) ? ' You have done it.' : '')).join('\n\n'), [
       ...SPONSORS.filter(s => s.done(f)).map(s => ({ label: `ASK ${s.name}  ·  ${s.gives}`, run: () => this.raiseRelar(s) })), LATER]);
   },
@@ -363,11 +385,13 @@ export const Student = {
   lecturesAt(place) {
     const st = this.f.student, day = this.sky.day;
     return boardFor(place, day).filter(by => nextOf(st, by) && st.went[by] !== day + 1).map(by => ({
-      label: `${COURSES[by].name}  ·  ${HOURS} HOURS`, run: () => {
+      by, label: `${COURSES[by].name}  ·  ${HOURS} HOURS`, run: () => {
         const l = nextOf(st, by);
         if (!this.spendHours(HOURS)) return;
         st.heard[l.id] = 1; st.went[by] = day + 1;
         this.save(false, true);
+        const room = place === 'mains' && this.indoors && this.delveRoom.userData.house;
+        if (room) room.attend(this, by);            // and there they are, on the stage
         this.ui.dialog(COURSES[by].who, l.says);
       } }));
   },
@@ -384,7 +408,7 @@ export const Student = {
       this.ui.dialog(who, done ? 'There is nothing on the board you have not heard.' : 'That is all there is for you today. There will be more tomorrow.');
       return;
     }
-    this.ui.choice(who, key === 'crucible' ? 'It smells of vinegar and burnt sugar in here. There are stools round a long stone table.' : 'The day\'s lectures are chalked on a board inside the door.', [...opts, LATER]);
+    this.ui.choice(who, key === 'crucible' ? 'It smells of vinegar and burnt sugar in here. There are stools round a long stone table.' : 'Which of today\'s will you sit through? They are chalked on the board in the hall.', [...opts, LATER]);
   },
 
   /* ---------------- the Fishery ---------------- */

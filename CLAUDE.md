@@ -118,6 +118,9 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `undermap.js` | the map of the Underthing, drawn from that plan as he walks it |
 | `medica.js` | the inside of the Medica: the hall, the ward, the theatre, the dispensary, the linen room and Arwyl's study |
 | `physickers.js` | who works and who lies in the Medica, and when; their lines, being mended, and paying for it |
+| `halls.js` | the shell the University's halls are laid with: rooms, doors in line with one another, floors at several heights, lamps that follow him |
+| `hollows.js` | the inside of Hollows: the hall, the theatre and the nine masters, the hearing room, the steward, the bursar's counting room; who is in there and when |
+| `mains.js` | the inside of Mains: the slate of lectures, the lecture theatre, the wrong turnings, the window into the courtyard; who is in there and when |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `door.js` | the Four-Plate Door: what it does when the Lackless box is held up to it, and the box opening |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |

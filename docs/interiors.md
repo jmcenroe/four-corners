@@ -158,3 +158,14 @@ Read before changing an inn, the Eolian, the Archives, the Underthing, a delve, 
   and does the same for copper, which the iron sheet covered in rust.
 - **A door opens away from whoever pushes it.** Whin's opened into the hall at first
   and swept Kvothe into the corner behind Timothy.
+- **Hollows and Mains are laid by `halls.js`.** A hall is a list of rooms and a list of doors as numbers; the
+  shell cuts the walls, and `baseOf` answers what is underfoot. Floors never lie over one another in either, so
+  a sunk room only needs a `y`, or a `rise` where it is stairs all over (the lecture theatre).
+- **The masters are one set of nine, and move while he is in another room**: the theatre to sit, the hearing room
+  when he has a charge to bring, Herma alone otherwise. At certain hours some may be seen out on the grounds too.
+- **A room the sun does not reach is dark because its walls are**, not for want of a lamp: the theatre in Hollows
+  has dark planks and one light on the pale stage.
+- **The class in Mains is `away` when he cannot see it** (`g.away`). Setting `visible` alone does not last:
+  `hideFromLens` turns it on again. Thirty students were two thirds of what the hall cost to draw.
+- **Whoever he hears is on the stage when he looks up** (`attend`), and he is put at the rail behind the last row.
+- **The window in the old hall opens on `COURT`** (`courtAt` in `world.js`). It is the one way out that is not the door.

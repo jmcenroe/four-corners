@@ -22,6 +22,8 @@ import {
 } from './actors.js';
 import { FISHERY } from './artificers.js';
 import { MEDICA } from './physickers.js';
+import { HOLLOWS } from './hollows.js';
+import { MAINS } from './mains.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -117,7 +119,7 @@ const HOSTS = {
 };
 /* A place that is not an inn says for itself who is in it and what there is to
    do: `crew`, `pose`, `tick` and `touch`, with a `mood` and how much `talk`. */
-const HOUSES = { fishery: FISHERY, medica: MEDICA };
+const HOUSES = { fishery: FISHERY, medica: MEDICA, hollows: HOLLOWS, mains: MAINS };
 const hostOf = v => HOSTS[v.kind];
 /* People inside with a name. The same shape as `NAMED` in game.js, which
    takes these in as well. */
@@ -245,6 +247,8 @@ export function arm(obj, what) {
 }
 
 export const Indoors = {
+  poseSeated: poseGuest,
+
   /* ---------------- in and out ---------------- */
 
   /** The doors of a prop, in the world: [venue, x, z]. */
@@ -263,7 +267,8 @@ export const Indoors = {
       });
     }
     if (!at) return false;
-    const name = at.name || at.node.poi.title.toUpperCase();
+    const name = at.name || at.node.poi.title.toUpperCase(), hours = HOUSES[at.kind] && HOUSES[at.kind].hours;
+    if (hours && (this.sky.hour < hours[0] || this.sky.hour >= hours[1])) { this.ui.setPrompt('SHUT UNTIL MORNING', 'KeyE'); return true; }
     this.ui.setPrompt('GO IN  ·  ' + name, 'KeyE');
     if (this.input.hit('KeyE', 'Pad_a')) this.enterVenue({ ...at, name });
     return true;

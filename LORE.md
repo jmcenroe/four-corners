@@ -108,6 +108,27 @@ lectures, how long they are and which building each is in, naming in Mains excep
 the back being offered to everybody; five lectures being enough for E'lir;
 rune rubbings making better heat funnels; and that Devi only waits, however late he is.
 
+### Hollows and Mains
+
+**From the books, Hollows:** short, square and simple, with two big trees in front and coloured
+glass that shows Teccam barefoot in the mouth of his cave, talking to students. Admissions are in an
+otherwise empty theatre, dark but for a wide circle of light on a raised table shaped like a crescent.
+The Chancellor is in the middle, Hemme at his left, Brandeur and Arwyl at the ends. Charges are heard in a
+large room with no windows and the same shape of table, level with whoever stands at it, while
+Jamison writes at a small table of his own. He is a nervous, birdlike man who runs everything the
+masters do not, with errand boys. Riem is elderly, balding and pinched in the face; his counting room is
+down a flight of stairs, with a room behind it. There is a back way in, and Elodin has an office he never uses.
+
+**From the books, Mains:** the oldest building, grown over smaller ones. Its passages turn oddly
+and stop dead, and those who know it cut through workrooms and lecture halls. Some rooms are said to be
+bricked up with students in them. The lecture hall is a small theatre: seats in rising half circles,
+a stage with three steps, a stone worktable, a lectern, a big slate, and a lower door the masters use.
+A high window in one lecture hall gives on a courtyard with no door. It is locked at night.
+
+**Ours:** both plans and their sizes; where Ledgers and Lists has its desk; the line waiting indoors (it winds
+through the courtyard in the books); the order of the other masters at the table; the hours; the old hall's
+carving; the small room and its tutor; who lectures at which hour; and every line spoken.
+
 ### The Medica
 
 **From the book:** a large, oddly shaped building past the Archives, like Mains

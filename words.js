@@ -9,6 +9,8 @@
 import { INSIDE, ROOM_LINES } from './indoors.js';
 import { ARTIFICERS, SHOP_LINES, MANET_IN, FELA_IN } from './artificers.js';
 import { PHYSICKERS, WARD_LINES, MOLA_IN } from './physickers.js';
+import { STEWARDS, LINE_LINES } from './hollows.js';
+import { LISTS, LECTURE_LINES } from './mains.js';
 import { MASTERS } from './masters.js';
 import { makeNoble, makeTrapis, makeDeoch, makeThrepe, makeNina, makeElder, makeSwineherd, makePorter, makeHouseholder, makeScholar, makeAdem, makeShehyn } from './actors.js';
 
@@ -278,7 +280,7 @@ export const NAMED = [
     ],
   },
 ];
-export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS };
+export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n => [n.key, n])), ...INSIDE, ...ARTIFICERS, ...PHYSICKERS, ...STEWARDS, ...LISTS };
 
 /* What a counter says when you walk up to it, and what it says when you
    cannot pay. The trade keys match the signs in props.js. */
@@ -361,7 +363,7 @@ export const BOOKS = [
    twice is not an echo. */
 export const FOLK_LINES = {
   ...ROOM_LINES,
-  artificer: SHOP_LINES, ...WARD_LINES,
+  artificer: SHOP_LINES, ...WARD_LINES, ...LINE_LINES, ...LECTURE_LINES,
   traveller: [
     'Long way yet. The stones hold, at least.',
     'Keep to the paving after dark. The verge is where things wait.',

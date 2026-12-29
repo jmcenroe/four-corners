@@ -240,7 +240,9 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **Only two pieces of work a day in the Fishery**, because the hours pass at once for the
   player. Without the limit he would click until he was rich. Plain work does not quite cover a
   term; with a lamp every other day, once he is E'lir, it does.
-- **Hollows, Mains, the Crucible and Devi's room are panels at a door**, not rooms. `DOORS`
+- **Admissions, the bursar, charges, rank and the lectures in Mains happen inside**, in front of whoever
+  does them: `HOLLOWS.touch` and `MAINS.touch` say where he stands, `masters`, `bursar` and `steward` in
+  `student.js` say what is said. The Crucible and Devi's room are still panels at a door. `DOORS`
   has them in the plans' own metres. The stair behind the butcher's is solid, so he is asked at the foot of it.
 - **A term's tuition is the yardstick for money** (about four talents for five right answers).
   J found money very easy to come by. The hundred chests alone held over twenty terms, and one
