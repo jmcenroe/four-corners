@@ -82,7 +82,7 @@ export function resettle(f, pois) {
     for (let i = 1; i < OLD_STONES.length; i++) if (off(...f.pos, i) < off(...f.pos, near)) near = i;
     if (stones[near]) f.pos = [stones[near].x + 6, stones[near].z + 6];
   }
-  f.seen = {}; f.trail = []; f.cleared = {}; f.smashed = {}; f.felled = {}; f.job = null;
+  f.seen = {}; f.trail = []; f.cleared = {}; f.smashed = {}; f.felled = {}; f.job = null; f.sign = null; f.struck = {};
   f.land = LAND;
   return true;
 }
@@ -120,7 +120,11 @@ export const BLANK = () => ({
   seen: {},             // coarse map cells walked
   trail: [],            // x,z pairs of the route actually taken
   folkSlain: 0,         // travellers and townsfolk struck down; the towns thin out
-  signsSeen: 0,         // how often the world has gone wrong near you
+  signsSeen: 0,         // how many of the signs he went to and saw
+  signs: {},            // which of the seven kinds, in signs.js
+  sign: null,           // the one going on: {k, id, left, where}
+  struck: {},           // place -> [playtime, kind, whether he saw]; forgotten in a day
+  passed: 0,            // how many running he has kept away from
   marketDay: 0,         // a town's counters are cheap until dusk
   wheelCoin: 0,         // times the Iron Wheel was paid in coin; its price climbs
   priceHeat: {},        // 'TOWN:line' -> times bought today; burns off at dusk

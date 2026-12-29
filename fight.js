@@ -348,7 +348,7 @@ export const Fight = {
     // camps
     for (const [id, node] of this.propNodes) {
       if (node.poi.kind !== POI.CAMP) continue;
-      if (this.f.camps[id]) continue;
+      if (this.f.camps[id] || this.touched(id)) continue;
       if (this.enemies.some(e => e.campId === id)) continue;
       if (Math.hypot(node.poi.x - px, node.poi.z - pz) > 170) continue;
       const n = node.poi.size;

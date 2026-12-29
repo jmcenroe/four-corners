@@ -64,8 +64,15 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **Waystones are doors.** Waking one is the central act, not a save
   point: it advances a counter that the four-plate door at the
   University reports against, and that drives how often the Chandrian
-  signs land (`updateSigns`). No sign is ever attributed in play — the
-  fire just burns blue and nobody at it says anything.
+  signs land (`signs.js`). No sign is ever attributed in play.
+- **A sign is at a place, and he chooses.** They were messages at random,
+  anywhere, and J saw no point in them. `beginSign` picks a place 130 to 460 m
+  off, out of any town, for five minutes, and it is on the map. Going within 12 m
+  counts for Bast and takes his breath and half a heart (never the last), with husks
+  and a find. Keeping
+  away costs nothing, but the place is empty for a day, and the second time
+  running something comes to him, so that waiting is a choice and not a way out.
+  `touched(id)` keeps the camp's own men away. Its clock stands still indoors.
 - **An enemy counts your height.** `off` in `updateEnemies` is distance with
   height in it, for noticing, striking and giving up. `contends` is what the
   music and the camera ask: somebody you are gliding over is not a fight

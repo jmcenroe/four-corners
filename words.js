@@ -674,6 +674,14 @@ export const FOLK_LINES = {
 };
 
 /* What somebody says when you walk straight into them. */
+/* What somebody on the road says of a place that has gone wrong since
+   yesterday. They will say to keep off it, and never why. */
+export const KEEP_OFF = [
+  'I would not go by % just now. Do not ask me why.',
+  'Everybody is walking the long way round %. So should you.',
+  'Something was at % last night. I did not look, and I am glad of it.',
+  'If you are going by %, go by it quickly.',
+];
 export const BUMP_LINES = {
   traveller: [
     'Oi — eyes up.',

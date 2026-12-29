@@ -1579,6 +1579,17 @@ export function makeSympathist(tier = 0) {
   return rig;
 }
 
+/** Whoever is standing where the world has gone wrong. Hooded in grey, or with
+    `which` 1 bareheaded, with white hair and eyes that are black all through. */
+export function makeWatcher(which = 0) {
+  const c = which ? 0x23262c : 0x2b2a30;
+  return enemyBody(c, {
+    ...FOLK_FRAME, hipY: 0.90, torso: 0.54, thigh: 0.44, shin: 0.40, height: 1.88, robe: true, hood: which ? 0 : 0x1d1c22,
+    skinTone: which ? 0xe6dcd2 : 0x8f867c, eyeIris: 0x050506, eyeWhite: which ? 0x050506 : undefined, hair: which ? 0xf2f2ee : 0x1a1816, hairStyle: which ? 'long' : 'short',
+    belt: 0x17161a, trim: 0x3a3840,
+  });
+}
+
 /* A clockwork sentry: a brass drum on four jointed legs, with a lens where
    a face would be. Somebody built it, and it has outlasted them. */
 export function makeSentry() {

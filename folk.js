@@ -18,7 +18,7 @@ import { tickDocks, DERRICK } from './docks.js';
 import { gradeMul, TRAFFIC } from './bounds.js';
 import { FARES } from './lifts.js';
 import { SIGNS_FOR_BAST } from './goals.js';
-import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES } from './words.js';
+import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES, KEEP_OFF } from './words.js';
 import { MASTERS_DOORS, mastersOut } from './masters.js';
 import * as Money from './money.js';
 
@@ -29,6 +29,7 @@ const TAU = Math.PI * 2;
 const going = kind => TRAFFIC[kind][0] + Math.random() * TRAFFIC[kind][1];
 const KERB = 2.7;          // clear of the widest coach, where people stand to let it by
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+const TELLS = new Set(['traveller', 'farmer', 'driver', 'trouper', 'townsfolk', 'tinker', 'student']);      // who will say to keep off a place
 
 /* ---------------- the ends of the road ----------------
    Traffic goes round at either end and comes back on the other side. They
@@ -868,6 +869,10 @@ export const Folk = {
     const table = kind === 'bump' ? BUMP_LINES : FOLK_LINES;
     const pool = table[rec.person] || table.traveller;
     const key = kind === 'bump' ? 'bumpDeck' : 'talkDeck';
+    if (kind === 'talk' && TELLS.has(rec.person) && !rec.told) {
+      const place = this.talkedOf();
+      if (place) { rec.told = 1; return KEEP_OFF[Math.random() * KEEP_OFF.length | 0].replace('%', place); }
+    }
     let deck = rec[key];
     if (!deck || !deck.length) {
       deck = pool.map((_, i) => i);
