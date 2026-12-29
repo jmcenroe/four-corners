@@ -3,9 +3,12 @@ name: qa
 # the findings as one comment, kept up to date; master gets them as one issue,
 # "Latest QA Findings", open while something is wrong and closed when nothing is.
 on:
+  # nothing in a .md can change how the game plays
   pull_request:
+    paths-ignore: ['**.md']
   push:
     branches: [master]
+    paths-ignore: ['**.md']
 concurrency:
   group: qa-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -17,7 +20,7 @@ jobs:
   # runs the code under test, so it is given nothing it could write with
   play:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -32,18 +35,17 @@ jobs:
       - run: npm --prefix checks ci
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: checks
-      # Drawing in software takes all it can get, and twice the runner itself was
-      # squeezed until it never answered again, its log and report lost with it.
-      # So the check runs inside a fence of its own, and is stopped if it goes over.
+      # The check runs inside a fence, and is stopped if it goes over. Without one
+      # the browsers twice squeezed the runner itself until it never answered
+      # again, and its log and report were lost with it.
       # A pull request goes to the places it changed: what is checked out is a
       # trial merge, and its first parent is the branch it is going into. Master
       # goes everywhere.
       - name: Play it
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           args=()
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then args=(--changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"); fi
-          (while sleep 20; do date +%T; free -m | sed -n 2,3p; ps -eo rss,pcpu,args --sort=-rss | head -5 | cut -c1-110; done) &
           sudo systemd-run --scope --quiet -p MemoryMax=5G -p MemorySwapMax=0 -p CPUQuota=170% \
             --uid="$(id -u)" --gid="$(id -g)" env HOME="$HOME" PATH="$PATH" QA_SHA="$QA_SHA" \
             node checks/browser-qa.mjs "${args[@]}"

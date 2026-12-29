@@ -9,6 +9,7 @@
      npm --prefix checks ci && npx --prefix checks playwright install chromium
      node checks/browser-qa.mjs                 everything
      node checks/browser-qa.mjs --only phone    sittings with that in the name
+     node checks/browser-qa.mjs --at-once 2      on a machine with room for it
      node checks/browser-qa.mjs --changed a.js,b.js    and the places those build
 
    out: qa/report.md, and a picture of whatever went wrong. Leaves 1 on FAIL.
@@ -33,7 +34,7 @@ const SEEDS = [20261204, 12345, 777, 20260101];
 const arg = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? null : process.argv[i + 1] || ''; };
 const ONLY = arg('only') || '', SHA = process.env.QA_SHA || 'the working copy';
 const CHANGED = arg('changed') === null ? null : arg('changed').split(/[\s,]+/).filter(Boolean);
-const SITTING = 5 * 60e3, ALL_OF_IT = 13 * 60e3;          // nothing honest takes longer
+const SITTING = 8 * 60e3, ALL_OF_IT = 18 * 60e3;          // nothing honest takes longer
 
 /* ---------------- what a changed file is worth going to look at ---------------- */
 const ALL = 'everywhere';
@@ -386,10 +387,10 @@ rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT);
 const began = Date.now(), places = toVisit();
 const [repo, built] = await Promise.all([serve(ROOT, asPlayed), serve(join(ROOT, 'standalone/dist'))]);
 const plan = [
-  // the land is made afresh by a reload, the slowest thing here: once for each seed
+  // the land is made afresh by a reload, the slowest thing here: once at a desk and once on a phone
   ...SEEDS.flatMap((seed, i) => [
-    [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, { places: i ? [] : places, reloads: i % 2 === 0, tier: i ? 2 : 4 })],
-    [`phone 414x896 and 896x414, seed ${seed}`, seed, repo.url, (s, b) => phone(s, b, { reloads: i % 2 === 1 })],
+    [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, { places: i ? [] : places, reloads: i === 0, tier: i ? 2 : 4 })],
+    [`phone 414x896 and 896x414, seed ${seed}`, seed, repo.url, (s, b) => phone(s, b, { reloads: i === 1 })],
   ]),
   ['standalone build, desktop', 0, built.url, alone],
 ].filter(([name]) => name.includes(ONLY));
@@ -418,9 +419,11 @@ async function worker() {
     console.log(`${s.done ? 'played ' : 'stopped'} ${name} in ${s.took.toFixed(0)} s: ${s.laps.join(', ')}`);
   }
 }
-/* Making the land is one long thread and drawing takes the rest, so half as
-   many at once as there are processors, and never one alone. */
-await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, worker));
+/* One at a time on GitHub's two processors. Two browsers drawing in software
+   there got in each other's way until a frame took minutes, and each took half
+   a gigabyte more every minute, till the machine was lost. */
+const atOnce = Number(arg('at-once')) || Math.max(1, Math.floor(availableParallelism() / 4));
+await Promise.all(Array.from({ length: atOnce }, worker));
 
 /* ---------------- the report ---------------- */
 const list = [...found.values()].sort((a, b) => RANK.indexOf(a.severity) - RANK.indexOf(b.severity));
@@ -458,7 +461,7 @@ Places gone to: ${went.join(', ') || 'only the start'}.
 - The top graphics setting on more than the first seed's desktop. The others are at the middle one, and phones at theirs.
 - How it looks, beyond the picture not being blank.
 - Safari, Firefox and a real phone or graphics card.
-- Saving and reloading at both a desk and a phone on every seed: each seed has it on one of them.
+- Saving and reloading on every seed: once at a desk and once on a phone.
 - Sound, fights, trade, riding, and anything said by people.
 - Saving to a Claude account: this is the save kept in the browser.
 ${places === ALL ? '- Places on the other three seeds: they are gone to on the first only.' : `- Places this change does not touch${places.length ? '' : ' (it touches none)'}.`}

@@ -421,7 +421,12 @@ export class UI {
       if (b) this.setTab(b.dataset.tab);
     });
 
-    game.input.onLockChange = locked => this.renderHint();
+    game.input.onLockChange = locked => {
+      /* A lock is asked for as play resumes and granted a moment later, when a
+         question may already be up. It would take the pointer that answers it. */
+      if (locked && game.state !== 'play') document.exitPointerLock();
+      this.renderHint();
+    };
     this.armDialogTap();
     this.armMap(game);
     this.setScheme(this.detectScheme(), false);
