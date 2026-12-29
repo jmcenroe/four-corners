@@ -129,13 +129,15 @@ test('the Fishery stands open, on University ground, and somebody has a room for
   assert.ok(source('rooms.js').includes("kind === 'fishery' ?") && /HOUSES = \{[^}]*fishery:/.test(source('indoors.js')));
 });
 
-test('the Medica stands open, on University ground, and somebody has a room for it', () => {
-  assert.deepEqual(plan.opened.map(v => v.kind), ['medica']);
-  const [v] = plan.opened;
-  assert.ok(inCampus(v.x, v.z));
-  // the door is on the front of a house, not in the middle of a wall or out in the grass
-  assert.ok(plan.houses.some(h => inside(h, v.x, v.z - 0.6)) && !plan.houses.some(h => inside(h, v.x, v.z + 0.6)));
-  assert.ok(source('rooms.js').includes("kind === 'medica' ?") && /HOUSES = \{[^}]*medica:/.test(source('indoors.js')));
+test('the Medica, Hollows and Mains stand open, on University ground, and somebody has a room for each', () => {
+  assert.deepEqual(plan.opened.map(v => v.kind).sort(), ['hollows', 'mains', 'medica']);
+  for (const v of plan.opened) {
+    assert.ok(inCampus(v.x, v.z), v.kind);
+    // the door is on the front of a house, not in the middle of a wall or out in the grass
+    const [fx, fz] = [Math.sin(v.yaw) * 0.6, Math.cos(v.yaw) * 0.6];
+    assert.ok(plan.houses.some(h => inside(h, v.x - fx, v.z - fz)) && !plan.houses.some(h => inside(h, v.x + fx, v.z + fz)), v.kind);
+    assert.ok(source('rooms.js').includes(`kind === '${v.kind}' ?`) && new RegExp(`HOUSES = \\{[^}]*${v.kind}:`).test(source('indoors.js')), v.kind);
+  }
 });
 
 test('no inn is too far from the middle for its door to work', () => {

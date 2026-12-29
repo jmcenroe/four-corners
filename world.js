@@ -1936,6 +1936,8 @@ const court = (x, z) => {
   const a = UNIVERSITY.yaw + COURT.turn, dx = x - UNIVERSITY.x, dz = z - UNIVERSITY.z;
   return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
 };
+/** The other way about: a place in the courtyard's own metres, in the world. */
+export const courtAt = (u, v) => { const a = UNIVERSITY.yaw + COURT.turn, c = Math.cos(a), s = Math.sin(a); return [UNIVERSITY.x + u * c + v * s, UNIVERSITY.z - u * s + v * c]; };
 export const inCourt = (x, z) => { const [u, v] = court(x, z); return Math.abs(u) < 7.6 && v > 39.4 && v < 52.6; };
 
 /** 0 down the ride cut from the gate of the University's town toward the

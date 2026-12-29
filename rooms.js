@@ -23,6 +23,8 @@ import { makeFire } from './fire.js';
 import { COLLEGE_ROOMS, hangs } from './inns.js';
 import { makeFishery } from './fishery.js';
 import { makeMedica } from './medica.js';
+import { makeHollows } from './hollows.js';
+import { makeMains } from './mains.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -332,11 +334,12 @@ function hall(k, n, a) {
   return H;
 }
 
-/* Which way is up from a place, for whoever is `from` high already. */
-function floorOf(k) {
+/* Which way is up from a place, for whoever is `from` high already. `base` is
+   the lowest floor there, where that is not the ground. */
+export function floorOf(k, base) {
   return (x, z, from, foot) => {
     const top = from + STRIDE, r = Math.hypot(x, z), a = Math.atan2(x, z);
-    let y = 0;
+    let y = base ? base(x, z, top, foot) : 0;
     const up = h => { if (h <= top && h > y) y = h; };
     for (const q of k.discs) if (Math.hypot(x - q.x, z - q.z) < q.r) up(q.y);
     for (const q of k.slabs || []) if (Math.abs(x - q.x) < q.hw && Math.abs(z - q.z) < q.hd) up(q.y);
@@ -786,5 +789,5 @@ export function makeTaproom(kind, seed = 1) {
 
 /** The room behind a door, by the kind the town gave it. */
 export function makeRoom(kind, seed) {
-  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : makeTaproom(kind, seed);
+  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : kind === 'hollows' ? makeHollows(seed) : kind === 'mains' ? makeMains(seed) : makeTaproom(kind, seed);
 }

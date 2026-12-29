@@ -160,6 +160,7 @@ export function collegePlan(K) {
   grey(31, 0, -PI / 2, 24, 15.6, S.hall, { floors: 3, doorX: 0, gable: false, wall: GREYS[1], back: 'wall', extra: ({ top }) => {
     for (const q of [-1, 0, 1]) m.box(-5 + q * 1.7, top - 0.6, 1.5, 0.9, 5 + (q ? 0 : 0.7), 0.9, L.RUBBLE, pick([0xa89a84, 0x9a9184, 0xb0a48e]), { skip: 'd', head: 0.95 });     // three chimneys of fieldstone, for show
   } });
+  opens(23, 0, -PI / 2, 'mains', 'MAINS');
   grey(33, 18.2, 0, 21, 11.4, S.tiled, { floors: 2, doorX: 3, gable: false, wall: GREYS[2] });
   grey(49.6, 17.4, 0, 11.6, 9.6, S.tarred, { floors: 3, doorX: -2, gable: false, wall: GREYS[0] });
   grey(38, -18.6, PI, 25, 11.4, S.tin, { floors: 3, doorX: 4, gable: false, wall: GREYS[3] });
@@ -170,11 +171,12 @@ export function collegePlan(K) {
   /* ---- Hollows: square, short and plain, with coloured glass over the door
      and a pair of maples in front ---- */
   grey(-31, 5, 0, 14, 14, S.hall, { floors: 2, tall: 1.15, hip: 5.6, gable: false, doorX: 0, bare: 2.4, wall: GREYS[3], extra: ({ eave }) => m.at(0, eave * 0.54, 7, 0, () => {
-    /* A teacher sitting at the mouth of a cave with his shoes off. */
+    /* A teacher standing at the mouth of a cave with his shoes off, and those who came to listen. */
     const G = (x, y, w, h, t, lit = 1) => m.quad([x - w / 2, y - h / 2, 0.05], [x + w / 2, y - h / 2, 0.05], [x + w / 2, y + h / 2, 0.05], [x - w / 2, y + h / 2, 0.05], L.GLASS, t, { glow: 0.9 * lit });
     for (const [i, t] of [[-3, 0x3f6a9a], [-2, 0x4a7aa8], [-1, 0x6a5a8a], [0, 0x8a5a4a], [1, 0x6a5a8a], [2, 0x4a7aa8], [3, 0x3f6a9a]]) for (let j = 0; j < 5; j++) G(i * 0.46, j * 0.46 - 0.8, 0.44, 0.44, j ? mix(t, 0xd8b060, j * 0.12) : 0x5a7a48);
     m.quad([-0.85, -0.6, 0.06], [0.85, -0.6, 0.06], [0.5, 0.75, 0.06], [-0.5, 0.75, 0.06], L.GLASS, 0x241c2a, { glow: 0.2 });
-    for (const [x, y, w, h, t] of [[0, 0.32, 0.22, 0.24, 0xd8a880], [0, -0.06, 0.42, 0.5, 0xc8b070], [-0.22, -0.42, 0.4, 0.16, 0xc8b070], [-0.48, -0.44, 0.16, 0.1, 0xd8a880], [0.24, -0.46, 0.3, 0.14, 0xc8b070], [0.44, -0.5, 0.14, 0.09, 0xd8a880]]) m.quad([x - w / 2, y - h / 2, 0.075], [x + w / 2, y - h / 2, 0.075], [x + w / 2, y + h / 2, 0.075], [x - w / 2, y + h / 2, 0.075], L.GLASS, t, { glow: 1 });
+    for (const [x, y, w, h, t] of [[0, 0.42, 0.21, 0.24, 0xd8a880], [0, 0.31, 0.17, 0.12, 0xe4e0d8], [0, -0.08, 0.34, 0.70, 0xc8b070], [0.27, 0.14, 0.26, 0.12, 0xc8b070], [0.44, 0.15, 0.11, 0.10, 0xd8a880], [-0.09, -0.47, 0.12, 0.09, 0xd8a880], [0.09, -0.47, 0.12, 0.09, 0xd8a880],
+      ...[[-1.28, 0x7a3a34], [-0.92, 0x34507a], [-0.56, 0x5a4a78], [0.62, 0x7a3a34], [0.98, 0x3a6a5a], [1.34, 0x34507a]].flatMap(([x, t], i) => [[x, -0.80, 0.28, 0.36, t], [x, -0.55, 0.15, 0.17, i % 2 ? 0x4a3020 : 0x8a5a30]])]) m.quad([x - w / 2, y - h / 2, 0.075], [x + w / 2, y - h / 2, 0.075], [x + w / 2, y + h / 2, 0.075], [x - w / 2, y + h / 2, 0.075], L.GLASS, t, { glow: 1 });
     m.as('trim', () => {
       for (let i = -3.5; i <= 3.5; i++) m.box(i * 0.46, 0.12, 0.09, 0.04, 2.4, 0.05, L.IRON, 0x2c2c30, { skip: 'b' });
       for (let j = 0; j <= 5; j++) m.box(0, j * 0.46 - 1.03, 0.09, 3.3, 0.04, 0.05, L.IRON, 0x2c2c30, { skip: 'b' });
@@ -182,6 +184,7 @@ export function collegePlan(K) {
       for (const y of [-1.2, 1.48]) m.box(0, y, 0.12, 3.9, 0.3, 0.34, L.ASHLAR, 0xc6c3b8, { skip: 'b' });
     });
   }) });
+  opens(-31, 12.3, 0, 'hollows', 'HOLLOWS');
   const maple = (x, z, tall = 9.5) => {
     stand(x, z, span(0, 6), () => {
       m.turned(0, 0, 0, [[0.7, -0.8], [0.46, 0.1], [0.34, 1.6], [0.3, tall * 0.55]], 9, L.BEAM, 0x7a6e62);

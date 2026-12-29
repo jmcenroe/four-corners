@@ -132,8 +132,9 @@ const DOES = {
   },
 };
 let MAT = null;
-const make = what => { const o = buildSolid(TOOLS[what](), MAT || (MAT = bodyMaterial({ kind: 'wood' }))); o.castShadow = false; return o; };
-const CRAFT = {
+export const make = what => { const o = buildSolid(TOOLS[what](), MAT || (MAT = bodyMaterial({ kind: 'wood' }))); o.castShadow = false; return o; };
+/* Hollows and Mains write with the same pens. */
+export const CRAFT = {
   does: DOES, make, blows: {}, ring() {},
   uses: { write: ['quill'], roll: ['roll'], stir: ['paddle'], grind: ['pestle'], stitch: ['needle'], teach: [], fetch: ['linen'] },
   lean: { write: 0.24, roll: 0.14, stir: 0.20, grind: 0.18, stitch: 0.36, teach: 0.07, fetch: 0 },

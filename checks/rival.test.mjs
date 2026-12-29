@@ -69,7 +69,7 @@ for (const song of [1, 0]) test(song ? 'he sings, and two men come' : 'he walks 
   assert.deepEqual([g.at(), purse(g), g.throughGram(6)], ['charge', 0, 3]);
   g.f.hearts = 3; g.wait(1000);
   assert.equal(g.f.hearts, 3);
-  choose(g, 'BRING A CHARGE', 'hollows');
+  assert.ok(g.canCharge);
   choose(g, CHARGES[0].label, 'bringCharge');
   assert.equal(purse(g), AWARD - song * SONG_COSTS);
   assert.deepEqual([g.canCharge, g.at()], [false, 'more']);

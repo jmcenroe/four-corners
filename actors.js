@@ -983,6 +983,10 @@ const SCHOLARS = {
   felaAtWork: { over: tail, coat: 0xe2d9c6, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 0.16, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, browColor: 0x241812, pants: 0xa8987c, sleeve: 0xd8a27c, cuff: 0xd8a27c, belt: 0x4a3626 },
   // Kilvin's second, and a warning to everybody
   cammar: { ...TALL, over: (o, y) => [...forgeApron(o, y), ...burntSide(o, y)], belted: false, coat: 0x5a5f58, height: 1.92, waist: 0.172, chest: 0.216, neckR: 0.070, shoulderX: 0.212, armR: 0.074, skinTone: 0xd29a76, eyeIris: 0x3a2d22, hair: 0x1a1614, beard: 0x1c1816, browColor: 0x1a1614, sleeve: 0xd29a76, cuff: 0xd29a76, pants: 0x35302c, belt: 0x3c281b, trim: 0x74796f, aged: 0.4 },
+  // the bursar: old, going bald, and pinched about the face as if something smelled
+  riem: { coat: 0x3a3430, height: 1.62, waist: 0.150, chest: 0.166, neckR: 0.048, shoulderX: 0.166, armR: 0.054, skirt: 0.80, faceWide: 0.86, faceLong: 1.07, stern: 1, aged: 1, skinTone: 0xdcae92, eyeIris: 0x54606a, hair: 0xa8a49a, hairStyle: 'balding', browColor: 0x8c8880, pants: 0x2e2a28, cuff: 0xd8d2c2, belt: 0x241e1a, trim: 0x5a5048 },
+  // the steward: a small man like a bird, and nothing gets past him
+  jamison: { coat: 0x4a5048, height: 1.52, waist: 0.134, chest: 0.154, neckR: 0.044, shoulderX: 0.154, armR: 0.048, legR: 0.070, skirt: 0.50, faceWide: 0.88, aged: 0.7, skinTone: 0xe2b494, eyeIris: 0x9a7a2c, hair: 0x5c5048, browColor: 0x4a403a, pants: 0x38362f, cuff: 0xe0dac8, belt: 0x2a2018, trim: 0x788070 },
   jaxim: { over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
 };
 export const SCHOLAR_KEYS = Object.keys(SCHOLARS);
