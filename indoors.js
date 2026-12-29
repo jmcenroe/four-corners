@@ -24,6 +24,8 @@ import { FISHERY } from './artificers.js';
 import { MEDICA } from './physickers.js';
 import { HOLLOWS } from './hollows.js';
 import { MAINS } from './mains.js';
+import { CRUCIBLE } from './alchemists.js';
+import { DEVIS } from './devi.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -119,7 +121,7 @@ const HOSTS = {
 };
 /* A place that is not an inn says for itself who is in it and what there is to
    do: `crew`, `pose`, `tick` and `touch`, with a `mood` and how much `talk`. */
-const HOUSES = { fishery: FISHERY, medica: MEDICA, hollows: HOLLOWS, mains: MAINS };
+const HOUSES = { fishery: FISHERY, medica: MEDICA, hollows: HOLLOWS, mains: MAINS, crucible: CRUCIBLE, devi: DEVIS };
 /** Does a kind of place keep hours, and is it shut at this one? */
 export const isShut = (kind, hour) => { const h = HOUSES[kind] && HOUSES[kind].hours; return !!h && (hour < h[0] || hour >= h[1]); };
 const hostOf = v => HOSTS[v.kind];
@@ -271,7 +273,7 @@ export const Indoors = {
     if (!at) return false;
     const name = at.name || at.node.poi.title.toUpperCase();
     if (isShut(at.kind, this.sky.hour)) { this.ui.setPrompt('SHUT UNTIL MORNING', 'KeyE'); return true; }
-    this.ui.setPrompt('GO IN  ·  ' + name, 'KeyE');
+    this.ui.setPrompt((at.knock ? 'KNOCK  ·  ' : 'GO IN  ·  ') + name, 'KeyE');
     if (this.input.hit('KeyE', 'Pad_a')) this.enterVenue({ ...at, name });
     return true;
   },
@@ -300,7 +302,7 @@ export const Indoors = {
     if (v.kind === 'haven') { this.enterHaven(v); return; }
     const seed = Math.round(Math.abs(v.x * 7 + v.z * 13)) + 1;
     if (v.kind === 'eolian' && !this.payTheDoor()) return;
-    const room = makeRoom(v.kind, seed), u = room.userData, out = [v.x + Math.sin(v.yaw) * 1.3, v.z + Math.cos(v.yaw) * 1.3];
+    const room = makeRoom(v.kind, seed), u = room.userData, far = v.step || 1.3, out = [v.x + Math.sin(v.yaw) * far, v.z + Math.cos(v.yaw) * far];
     this.inArchive = false; this.delveId = ''; this.indoors = v; u.house = HOUSES[v.kind];
     this.stepInto(room, ...u.start, [...out, this.p.y]);
     if (this.p.drawn) this.p.drawn = false;          // nobody walks into a taproom with a blade out

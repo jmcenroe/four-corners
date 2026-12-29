@@ -174,14 +174,14 @@ export const PIECES = [
 export const GRAM = { hours: 8, costs: 60 };
 
 /* ---------------- where ----------------
-   Doors in the plans of the University and Imre, in the plan's metres. */
+   Doors in the plans of the University and Imre, in the plan's metres. Each
+   is gone into, and the file with its name has the inside of it. */
 export const DOORS = {
-  hollows: { town: 'THE UNIVERSITY', at: [-31, 13.4] },             // these two are gone into: `hollows.js`, `mains.js`
+  hollows: { town: 'THE UNIVERSITY', at: [-31, 13.4] },
   mains: { town: 'THE UNIVERSITY', at: [22.2, 0] },
-  crucible: { town: 'THE UNIVERSITY', at: [-39, -58], label: 'THE CRUCIBLE', open: [7, 19] },
-  devi: { town: 'IMRE', at: [-17.05, -24.6], label: 'GO UP THE STAIR  ·  OVER THE BUTCHER\'S' },
+  crucible: { town: 'THE UNIVERSITY', at: [-39, -58] },
+  devi: { town: 'IMRE', at: [-16.9, -25.2] },                    // the foot of her stair
 };
-const REACH = 2.5;
 
 const blank = () => ({ rank: 0, terms: 0, paid: -1, set: -1, owes: 0, sat: 0, paper: null, heard: {}, went: {}, made: null, debt: null });
 const say = n => Money.long(Math.abs(n), Money.CEALD).toLowerCase();
@@ -213,22 +213,6 @@ export const Student = {
     if (!poi) return null;
     const yaw = this.yawOf(poi), c = Math.cos(yaw), s = Math.sin(yaw);
     return [poi.x + x * c + z * s, poi.z - x * s + z * c];
-  },
-
-  /** At one of the doors? True if he is. */
-  studentInteraction() {
-    const p = this.p, town = this.nearestTown();
-    if (!town) return false;
-    for (const key of Object.keys(DOORS)) {
-      if (DOORS[key].town !== town.name || !DOORS[key].label) continue;
-      const at = this.doorAt(key);
-      if (!at || Math.hypot(at[0] - p.x, at[1] - p.z) > REACH || Math.abs(p.y - this.standAt(at[0], at[1], p.y)) > 1.6) continue;
-      const open = DOORS[key].open, h = this.sky.hour, shut = open && (h < open[0] || h >= open[1]);
-      this.ui.setPrompt(shut ? 'SHUT UNTIL MORNING' : DOORS[key].label, 'KeyE');
-      if (!shut && this.input.hit('KeyE', 'Pad_a')) { this.audio.sfx('text'); this[key === 'crucible' ? 'mains' : key](key); }
-      return true;
-    }
-    return false;
   },
 
   /** So many hours gone. False if that would take him past midnight. */
@@ -298,7 +282,7 @@ export const Student = {
     if (!st.paper || st.paper.term !== term) st.paper = st.sponsor === 'elodin' ? { term, n: 1, right: 1 } : { term, n: 0, right: 0 };
     const paper = paperFor(f.seed, term), q = paper[st.paper.n];
     if (!q) { this.setTuition(); return; }
-    this.ui.choice(COURSES[q.by].who, `Question ${st.paper.n + 1} of ${QUESTIONS}.\n\n${q.asks}`, q.answers.map(a => ({ label: a, run: () => {
+    this.ui.choice(COURSES[q.by].who, `Question ${st.paper.n + 1} of ${QUESTIONS}.\n\n${q.asks}`, q.answers.filter(a => !((st.read || {})[q.by] && a === q.wrong[0])).map(a => ({ label: a, run: () => {
       const good = a === q.right;
       st.paper.n++; st.paper.right += good ? 1 : 0;
       this.audio.sfx(good ? 'talent' : 'error');
@@ -390,7 +374,7 @@ export const Student = {
         if (!this.spendHours(HOURS)) return;
         st.heard[l.id] = 1; st.went[by] = day + 1;
         this.save(false, true);
-        const room = place === 'mains' && this.indoors && this.delveRoom.userData.house;
+        const room = place !== 'fishery' && this.indoors && this.delveRoom.userData.house;
         if (room) room.attend(this, by);            // and there they are, on the stage
         this.ui.dialog(COURSES[by].who, l.says);
       } }));
@@ -408,7 +392,7 @@ export const Student = {
       this.ui.dialog(who, done ? 'There is nothing on the board you have not heard.' : 'That is all there is for you today. There will be more tomorrow.');
       return;
     }
-    this.ui.choice(who, key === 'crucible' ? 'It smells of vinegar and burnt sugar in here. There are stools round a long stone table.' : 'Which of today\'s will you sit through? They are chalked on the board in the hall.', [...opts, LATER]);
+    this.ui.choice(who, key === 'crucible' ? 'It smells of vinegar and burnt sugar in here. There is room on a bench near the front, for some reason.' : 'Which of today\'s will you sit through? They are chalked on the board in the hall.', [...opts, LATER]);
   },
 
   /* ---------------- the Fishery ---------------- */
@@ -453,7 +437,7 @@ export const Student = {
       return;
     }
     if (!debt) {
-      this.ui.choice('DEVI', 'Come in, and let me bolt the door. It is four talents at the least, and half as much again each term. I do not want your name on anything. I want three drops of your blood, in a bottle, until we are even.\n\nYou are carrying ' + Money.carrying(f.purse, Money.CEALD).toLowerCase() + '.', [
+      this.ui.choice('DEVI', 'It is four talents at the least, and half as much again each term. I do not want your name on anything. I want three drops of your blood, in a bottle, until we are even.\n\nYou are carrying ' + Money.carrying(f.purse, Money.CEALD).toLowerCase() + '.', [
         ...LOANS.map(n => ({ label: 'BORROW ' + short(n), run: () => {
           st.debt = { sum: n, term: this.term, paid: 0 };
           Money.add(f.purse, Money.CEALD, n);

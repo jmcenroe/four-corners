@@ -169,3 +169,9 @@ Read before changing an inn, the Eolian, the Archives, the Underthing, a delve, 
   `hideFromLens` turns it on again. Thirty students were two thirds of what the hall cost to draw.
 - **Whoever he hears is on the stage when he looks up** (`attend`), and he is put at the rail behind the last row.
 - **The window in the old hall opens on `COURT`** (`courtAt` in `world.js`). It is the one way out that is not the door.
+- **The Crucible is laid by `halls.js` too; Devi's is one room and a workroom.** Liquids in vats and sinks are
+  plaster, not `GLASS`: that sheet has leading in it. Stains are `drips` in `masonry.js`, and a spill is several
+  round patches, because one flat shape reads as a mistake.
+- **The flare in Simmon's pan borrows the hearth's lamp** for three seconds, so no light is added. Much over 1.5 and the room goes white.
+- **A door that is not on the ground has `step` on its venue** (how far out he comes to), and `exitDelve` then
+  looks for standing room at the height he went in. Without it he came out under Devi's stair.

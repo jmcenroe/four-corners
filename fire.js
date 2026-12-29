@@ -291,6 +291,16 @@ function heap() {
   };
 }
 
+/** Flames and nothing burnt under them, `tall` metres high: what goes up when
+    somebody pours the wrong thing into a hot pan. */
+export function makeFlare(tall = 1) {
+  const g = new THREE.Group(), M = materials('hearth');
+  const add = (o, order) => { o.renderOrder = order; o.castShadow = o.receiveShadow = false; o.userData.noOutline = true; o.frustumCulled = false; g.add(o); };
+  add(new THREE.Mesh(cards([[0, 0, tall * 0.9, tall * 1.6, 0, 1]], tall * 2), M.halo), 1);
+  add(new THREE.Mesh(cards([[0, -0.05, 0.26, 1, 0.2, 1.3], [-0.08, 0.04, 0.20, 0.85, 0.5, 1.5], [0.09, 0.03, 0.19, 0.78, 0.8, 1.4], [0, 0.08, 0.24, 0.55, 0.35, 1.6]].map(q => [q[0], q[1], q[2] * tall, q[3] * tall * 1.25, q[4], q[5]]), tall * 2), M.flame), 3);
+  return g;
+}
+
 /** A fire laid and lit. `where` is 'hearth', logs across a pair of irons
     with the wall behind it, 'camp', logs leant together in the open, or
     'forge', a deep bed of coals with hardly a flame.

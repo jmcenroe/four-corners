@@ -54,8 +54,7 @@ for: bigger packs, a coat under the cloak from the smith, a keen edge for a day.
   they did. `checks/balance.test.mjs` holds them against a term's tuition. Shop prices did not move.
 - **The coat and the pack are not seen on him.**
 - University tuition, Devi to borrow it from, Ambrose and the rank of Re'lar are in
-  `student.js` and `rival.js`. Not built: El'the, the Mews, and insides for
-  the Crucible and Devi's room.
+  `student.js` and `rival.js`. Not built: El'the and the Mews.
 
 ---
 
@@ -192,7 +191,7 @@ inns included (`rooms.js`, `indoors.js`).
 ---
 
 **The University and its town are built** (`college.js`). Still open: the insides
-of the Crucible, the Mews and the Mess. The Fishery, the Medica, Hollows and Mains are built. At the Medica he can only work off what he owes, and only the ground floor is built.
+of the Mews and the Mess. The Fishery, the Medica, Hollows, Mains and the Crucible are built. At the Medica he can only work off what he owes, and only the ground floor is built.
 
 ## 6. Seasons
 

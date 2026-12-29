@@ -2527,11 +2527,11 @@ export class Game {
   /** The nearest place to (x, z) a person can stand: out of the water, clear
       of anything solid, and not on a face he would slide off. Where he
       already is counts however steep it is. */
-  standingGround(x, z) {
+  standingGround(x, z, from) {
     const spot = [0, 0], limX = WORLD.halfX - RIM, limZ = WORLD.halfZ - RIM;
     const clear = (px, pz) => {
       if (heightAt(px, pz) < WORLD.seaLevel - 0.3) return false;
-      return this.pushOutOfSolids(px, pz, PLAYER_R, spot) && Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
+      return this.pushOutOfSolids(px, pz, PLAYER_R, spot, from) && Math.hypot(spot[0] - px, spot[1] - pz) < 0.02;
     };
     let found = clear(x, z) ? [x, z] : null;
     for (let r = 2; !found && r < 2000; r += r < 60 ? 2 : 6) {
@@ -2765,7 +2765,7 @@ export class Game {
       }
     }
 
-    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.studentInteraction()) this.folkInteraction();
+    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -3123,9 +3123,9 @@ export class Game {
     const node = this.propNodes.get(this.delveId);
     if (node && this.f.delves[this.delveId]) this.litDelve(node);
     if (node && node.obj.userData.entry && !below) { node.obj.userData.entry.put(1); node.obj.userData.entry.want = 0; }      // and they swing to behind him
-    const [x, z] = this.savedOverworldPos || [START.x, START.z];
-    // where he was standing when he went down, with the way in behind him
-    [this.p.x, this.p.z] = this.standingGround(x, z);
+    const [x, z, y] = this.savedOverworldPos || [START.x, START.z];
+    // where he was standing when he went down, with the way in behind him; a door up a stair keeps its height
+    [this.p.x, this.p.z] = this.standingGround(x, z, venue && venue.step ? y : undefined);
     this.p.y = this.standAt(this.p.x, this.p.z);
     this.p.vx = this.p.vy = this.p.vz = 0;
     this.cancelSwing();

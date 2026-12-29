@@ -129,6 +129,25 @@ A high window in one lecture hall gives on a courtyard with no door. It is locke
 through the courtyard in the books); the order of the other masters at the table; the hours; the old hall's
 carving; the small room and its tutor; who lectures at which hour; and every line spoken.
 
+### The Crucible and Devi's room
+
+**From the books, the Crucible:** the alchemists' hall, with more chimneys than anybody could want. Mandrag is
+the Master Alchemist, with stained hands, and lectures on the plum bob in every class. Anisat, his giller, teaches
+chemistry to thirty in the middle of the hall, and will have a titration done over when its notes are wrong. Whoever
+spills cleans the floor before himself. Simmon has a room with a table of bottles, coal-gas burners and a shallow
+iron pan, and shows there that alchemy is not chemistry: a little of what he makes, in a lot of water, burns. A
+steel water tank stands in the corner like those in the Fishery.
+
+**From the books, Devi's:** up a narrow stair behind a butcher's in Imre, over a smell of old fat, behind a heavy
+door with a bolt. One room with no window, well lit and smelling of lavender: hangings, a canopy bed with its
+curtains drawn, a chest of drawers, a fire, a desk with a black ring burnt in it, and a second bookshelf still
+mostly bare. She has been of the Arcanum, lends books and likes to argue about them, and can stitch a wound.
+
+**Ours:** every room of the Crucible but Simmon's, and the plan of both; the stained stone; the storekeeper, the
+notice about smells and the chain over the drain; the hours; Anisat's question about a page of notes; Devi's
+workroom; which four books she lends, what they say, and that one read well helps at admissions; that she stitches only those
+who owe her; that she and Kvothe are only on good terms; and every line spoken.
+
 ### The Medica
 
 **From the book:** a large, oddly shaped building past the Archives, like Mains

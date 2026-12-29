@@ -25,6 +25,8 @@ import { makeFishery } from './fishery.js';
 import { makeMedica } from './medica.js';
 import { makeHollows } from './hollows.js';
 import { makeMains } from './mains.js';
+import { makeCrucible } from './crucible.js';
+import { makeDevi } from './devi.js';
 
 const THREE = window.THREE;
 const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
@@ -43,7 +45,7 @@ export function kit(seed) {
   let s = (seed >>> 0) || 7;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const k = {
-    g, m, rnd, pick: a => a[(rnd() * a.length) | 0], bars: [], rounds: [], tris: [], lamps: [], lights: [], spots: [], flames: [], panes: [],
+    g, m, rnd, pick: a => a[(rnd() * a.length) | 0], bars: [], rounds: [], tris: [], lamps: [], lights: [], spots: [], flames: [], burners: [], panes: [],
     discs: [], levels: [], flights: [], ramps: [], spirals: [], fires: [],
   };
   /* A solid box or a solid post, between two heights. */
@@ -57,6 +59,7 @@ export function kit(seed) {
   };
   k.wall = (a, b, c, d, lay, tint, o) => { m.quad(a, b, c, d, lay, tint, o); k.mind(a, b, c, d); };
   k.flame = (x, y, z, size = 0.035) => k.flames.push([m.o[0] + x * m.c + z * m.s, m.o[1] + y, m.o[2] - x * m.s + z * m.c, size]);
+  k.burner = (x, y, z, size = 0.018) => { k.flame(x, y, z, size); k.burners.push(k.flames.pop()); };       // the same, burning gas
   k.light = (x, y, z, power, reach, color = 0xffc487) => k.lights.push([x, y, z, power, reach, color]);
   k.spot = (x, z, yaw, o = {}) => k.spots.push({ x, z, yaw, y: 0, ...o });
 
@@ -371,7 +374,8 @@ const FLAME = new THREE.SphereGeometry(1, 7, 6).scale(1, 1.7, 1);
    of a thumb then covers a quarter of the picture. So it dwindles to nothing
    over the last metre before the eye. */
 const FLAMELIGHT = new THREE.MeshBasicMaterial({ color: 0xffd48c });      // one for every room; `letGo` leaves it be
-FLAMELIGHT.onBeforeCompile = s => {
+const GASLIGHT = new THREE.MeshBasicMaterial({ color: 0x7cb4ff });
+GASLIGHT.onBeforeCompile = FLAMELIGHT.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <project_vertex>',
     'transformed *= smoothstep(0.35, 1.0, length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz));\n#include <project_vertex>');
 };
@@ -397,9 +401,10 @@ export function makeShade(n) {
 export function finish(k, o) {
   const { g, m } = k;
   m.finish(g);
-  if (k.flames.length) {
-    const f = new THREE.InstancedMesh(FLAME, FLAMELIGHT, k.flames.length), M = new THREE.Matrix4();
-    k.flames.forEach(([x, y, z, s], i) => f.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)));
+  for (const [list, light] of [[k.flames, FLAMELIGHT], [k.burners, GASLIGHT]]) {
+    if (!list.length) continue;
+    const f = new THREE.InstancedMesh(FLAME, light, list.length), M = new THREE.Matrix4();
+    list.forEach(([x, y, z, s], i) => f.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)));
     f.frustumCulled = false; g.add(f);
   }
   /* No sun comes in to throw a shadow, so whatever stands on a floor is given
@@ -789,5 +794,5 @@ export function makeTaproom(kind, seed = 1) {
 
 /** The room behind a door, by the kind the town gave it. */
 export function makeRoom(kind, seed) {
-  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : kind === 'hollows' ? makeHollows(seed) : kind === 'mains' ? makeMains(seed) : makeTaproom(kind, seed);
+  return kind === 'eolian' ? makeEolian() : kind === 'playhouse' ? makePlayhouse() : kind === 'fishery' ? makeFishery(seed) : kind === 'medica' ? makeMedica(seed) : kind === 'hollows' ? makeHollows(seed) : kind === 'mains' ? makeMains(seed) : kind === 'crucible' ? makeCrucible(seed) : kind === 'devi' ? makeDevi(seed) : makeTaproom(kind, seed);
 }

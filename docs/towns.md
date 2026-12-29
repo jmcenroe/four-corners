@@ -52,7 +52,9 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   road a town holds level when that is less than `r`. Its greystone is
   between the bridge and the town, and small places keep 14 m from any
   greystone. `LAMPS` gives the court its reddish sympathy lamps, `CROWDS` its
-  players. The outside stair at the butcher's is solid, not climbed.
+  players. The outside stair at the butcher's is climbed (`m.tread`). It has no
+  blocker under its treads: one there stops him at the first step, because a tread rides up before a block
+  lets go. The rail keeps people from walking in underneath. Its door has `step`, so he comes out on the landing.
 - **Trebon is the week after the wedding, before the draccus.** So the wheel is
   still on the church, the farm is burnt, the harvest fire is stacked and unlit,
   and the shamble-men are still at the doors. Nobody there says what happened.

@@ -1602,14 +1602,18 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
       m.box(2.2, up - 0.05, 0.55, 2.2, 0.1, 1.0, L.PLANK, 0x8a6c4a); m.box(2.2, up + 0.92, 1.02, 2.2, 0.08, 0.08, L.BEAM, DARK_OAK);
       for (const e of [1.2, 2.2, 3.25]) m.box(e, up / 2 + 0.4, 1.02, 0.11, up + 1.1, 0.11, L.BEAM, DARK_OAK);
       m.box(2.3, up + 1.0, 0.04, 0.95, 2.0, 0.1, L.PLANK, 0x5c4a62); m.box(2.3, up + 2.08, 0.06, 1.25, 0.18, 0.16, L.BEAM, DARK_OAK); lantern(1.45, up + 1.6, 0.34, true);
+      m.tread([-3.06, 0, 1.05], [1.1, up, 1.05], [1.1, up, 0.05], [-3.06, 0, 0.05]); m.tread([1.1, up, 1.05], [3.3, up, 1.05], [3.3, up, 0.05], [1.1, up, 0.05]);
+      const c = at(-17.6, -28.6), T = q => q < 1.1 ? up * (q + 3.06) / 4.16 : up;             // the rail along the outside, which also keeps anybody from walking in under it
+      for (let q = -2.3; q < 3.3; q += 0.8) { const w = Math.min(0.4, (3.35 - q) / 2), z = -28.6 - q - w; block(-16.48, z, 0.05, w, 0, c - 1, c + T(q + w) + 0.95); }
+      block(-17.05, -31.93, 0.55, 0.05, 0, c - 1, c + up + 0.95);
     }) });
-    block(-17.05, -28.6, 0.6, 3.35, 0, at(-17, -28.6) - 1, at(-17, -28.6) + 4.4);
 
     musicHall(0, -29.4, 9.4);
     opens(0, -29.4 + 9.4 + 0.45, 0, 'eolian', 'THE EOLIAN');
 
     playhouse(27.6, -7, 7.6, 6);
     opens(27.6 - 7.6 - 0.3, -7, -PI / 2, 'playhouse', 'THE PLAYHOUSE');
+    venues.push({ x: -17.6, z: -30.9, yaw: PI / 2, kind: 'devi', name: 'OVER THE BUTCHER\'S', knock: true, step: 0.6, wide: 1.0 });
     // the court itself
     chase(0, -5);
     for (const [x, z] of [[-11, -13], [11, -13], [-11, 3.5], [11, 3.5], [16.2, -15.5], [16.2, 2.2]]) lime(x, z);

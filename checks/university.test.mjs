@@ -129,8 +129,8 @@ test('the Fishery stands open, on University ground, and somebody has a room for
   assert.ok(source('rooms.js').includes("kind === 'fishery' ?") && /HOUSES = \{[^}]*fishery:/.test(source('indoors.js')));
 });
 
-test('the Medica, Hollows and Mains stand open, on University ground, and somebody has a room for each', () => {
-  assert.deepEqual(plan.opened.map(v => v.kind).sort(), ['hollows', 'mains', 'medica']);
+test('the Medica, Hollows, Mains and the Crucible stand open, on University ground, and somebody has a room for each', () => {
+  assert.deepEqual(plan.opened.map(v => v.kind).sort(), ['crucible', 'hollows', 'mains', 'medica']);
   for (const v of plan.opened) {
     assert.ok(inCampus(v.x, v.z), v.kind);
     // the door is on the front of a house, not in the middle of a wall or out in the grass

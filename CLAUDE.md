@@ -121,6 +121,9 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `halls.js` | the shell the University's halls are laid with: rooms, doors in line with one another, floors at several heights, lamps that follow him |
 | `hollows.js` | the inside of Hollows: the hall, the theatre and the nine masters, the hearing room, the steward, the bursar's counting room; who is in there and when |
 | `mains.js` | the inside of Mains: the slate of lectures, the lecture theatre, the wrong turnings, the window into the courtyard; who is in there and when |
+| `crucible.js` | the inside of the Crucible: the long laboratory, the stills, the stores, the lecture room, Simmon's bench, the scrubbing room |
+| `alchemists.js` | who works in the Crucible, and when; their lines, the thing in Simmon's pan, Anisat's one question |
+| `devi.js` | Devi's room over the butcher's in Imre, and what she does there: loans, stitches, and books that are read and not taken away |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `door.js` | the Four-Plate Door: what it does when the Lackless box is held up to it, and the box opening |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
@@ -135,7 +138,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `goals.js` | what he is after: the paths, the goals on each, and which one a file has come to |
 | `outlaws.js` | the four with a price on them: which camp each has, what he drops, the bounty, and the great oak in the Eld |
 | `fae.js` | the other side of the ring in the Eld: the dusk, the dark, what listens there, and the cloak of shadow |
-| `student.js` | being at the University: admissions, tuition, lectures, rank, who speaks for him, paid work in the Fishery, and Devi's loans |
+| `student.js` | being at the University: admissions, tuition, lectures, rank, who speaks for him, paid work in the Fishery, and what Devi's loans come to |
 | `rival.js` | the trouble with Ambrose: the song, the hired men, the burning, the gram, and the charge at Hollows |
 | `shops.js` | every counter and its prices, the tinker, the money-changer, a bed at an inn, what the Iron Wheel asks |
 | `signs.js` | the Chandrian's seven signs: which place each happens at, what it looks like, and what comes of going or keeping away |
