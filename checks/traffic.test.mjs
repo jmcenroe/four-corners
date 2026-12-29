@@ -1,7 +1,7 @@
 /* The road's traffic, driven for ten minutes at each end of it. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ready } from './figures.mjs';
+import { ready, dice } from './figures.mjs';
 
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -32,7 +32,8 @@ test('whoever comes to the end of the road goes round and back without a break',
 test('nothing on the road stands still for long, with someone there to see', { skip: !ready }, async () => {
   const { Folk } = await import('../folk.js');
   const { ROAD_LENGTH, roadPointAt } = await import('../world.js');
-  for (const s of [40, ROAD_LENGTH - 40]) {
+  for (const [s, seed] of [[40, 1], [40, 2], [ROAD_LENGTH - 40, 3], [ROAD_LENGTH - 40, 4]]) {
+    dice(Folk, seed);
     const at = roadPointAt(s);
     const g = Object.assign(Object.create(Folk), {
       mode: 'field', time: 0, scene: { add() {} }, travellers: [], townsfolk: [], enemies: [], clearAway() {}, standAt: () => 0,

@@ -96,3 +96,19 @@ export function look({ P, T }, turn, high, each, dot = 0.01) {
   for (const [k, hits] of dots) { hits.sort((p, r) => p[0] - r[0]); each(hits, (k % 4096 - 2048) * dot, (Math.floor(k / 4096) - 2048) * dot); }
   return dots.size;
 }
+
+/** Roll the same dice every time from here on, so that a check either always
+    fails or never does. What is made once and kept rolls them as well, so the
+    first time everybody on the road is made and put away. Each file of checks
+    runs by itself, so nobody else gets these dice. */
+let made = false;
+export function dice(Folk, seed) {
+  const roll = n => { let a = n | 0; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+  if (!made) {
+    roll(1);
+    const g = Object.assign(Object.create(Folk), { scene: { add() {} } });
+    for (let i = 0; i < 150; i++) g.makeRoadParty(500);
+    made = true;
+  }
+  roll(seed);
+}
