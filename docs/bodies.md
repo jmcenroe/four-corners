@@ -110,6 +110,15 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   alone let a trickle of refill buy a sprint every other frame, so he took
   five seconds to fade and never went slower than a run. A sprint drains in
   the air as well, or a string of hops is a free one.
+- **A climb goes over the land, like a walk.** Forward moves him in and up the
+  face and `p.y` is `standAt` where he has got to. It used to raise `p.y` alone:
+  he never moved in, so the land under him stayed steep and he went on up
+  through the air, 32 m over a bank at worst, until his Alar was gone. It
+  only showed when he met the face in the air; begun on foot, the climb
+  ended the frame after it started, which looked like toiling. He catches a face
+  out of the air only if `faceAbove` finds land ahead higher than his feet, and
+  not on the way up. Climbing till the wheel is empty winds him, as a sprint does.
+  The figure is drawn 0.42 m out from the face, or his knees are in the rock.
 - **Ground snapping.** Running downhill the land drops away roughly ten
   times faster than gravity pulls you into it over one frame, so a
   descent used to be a string of little hops. If the frame began
