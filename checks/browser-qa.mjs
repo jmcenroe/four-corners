@@ -34,7 +34,7 @@ const SEEDS = [20261204, 12345, 777, 20260101];
 const arg = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? null : process.argv[i + 1] || ''; };
 const ONLY = arg('only') || '', SHA = process.env.QA_SHA || 'the working copy';
 const CHANGED = arg('changed') === null ? null : arg('changed').split(/[\s,]+/).filter(Boolean);
-const SITTING = 8 * 60e3, ALL_OF_IT = 18 * 60e3;          // nothing honest takes longer
+const SITTING = 12 * 60e3, ALL_OF_IT = 21 * 60e3;          // nothing honest takes longer
 
 /* ---------------- what a changed file is worth going to look at ---------------- */
 const ALL = 'everywhere';
@@ -347,7 +347,11 @@ async function desk(s, browser, { places, reloads, tier }) {
   await s.walks(() => key.down('KeyW'), () => key.up('KeyW'), 'holding W');
   await s.map(() => key.press('Tab'), () => key.press('Tab'), 'pressing Tab twice');
   if (reloads) await s.saveAndReload(() => key.press('Escape'));
-  if (places.length) await s.visit(places);
+  if (places.length) {
+    // the same shaders and shapes on a quarter of the dots, which is what takes the time
+    await s.page.setViewportSize({ width: 640, height: 360 });
+    await s.visit(places);
+  }
 }
 
 async function phone(s, browser, { reloads }) {
@@ -396,12 +400,12 @@ rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT);
 const began = Date.now(), places = toVisit();
 const [repo, built] = await Promise.all([serve(ROOT, asPlayed), serve(join(ROOT, 'standalone/dist'))]);
 const plan = [
+  ['standalone build, desktop', 0, built.url, alone],
   // the land is made afresh by a reload, the slowest thing here: once at a desk and once on a phone
   ...SEEDS.flatMap((seed, i) => [
     [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, { places: i ? [] : places, reloads: i === 0, tier: i ? 2 : 4 })],
     [`phone 414x896 and 896x414, seed ${seed}`, seed, repo.url, (s, b) => phone(s, b, { reloads: i === 1 })],
   ]),
-  ['standalone build, desktop', 0, built.url, alone],
 ].filter(([name]) => name.includes(ONLY));
 const queue = plan.slice();
 

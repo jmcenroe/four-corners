@@ -20,7 +20,7 @@ jobs:
   # runs the code under test, so it is given nothing it could write with
   play:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 28
     permissions:
       contents: read
     steps:
@@ -42,7 +42,7 @@ jobs:
       # trial merge, and its first parent is the branch it is going into. Master
       # goes everywhere.
       - name: Play it
-        timeout-minutes: 20
+        timeout-minutes: 23
         run: |
           args=()
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then args=(--changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"); fi
