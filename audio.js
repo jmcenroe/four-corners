@@ -1013,6 +1013,15 @@ export class Score {
         this._voice(46, t, 1.2, { type: 'triangle', vol: 0.12 * v, attack: 0.2, release: 0.5, slide: 0.85 });
         this._noiseHit(t + 1.2, 0.25, { vol: 0.3 * v, hp: 40, lp: 500 });
         break;
+      case 'plate_turn':                         // copper dragged round in stone, and the click of it stopping
+        this._noiseHit(t, 0.75, { vol: 0.13 * v, hp: 90, lp: 900 });
+        this._voice(92, t, 0.75, { type: 'triangle', vol: 0.05 * v, attack: 0.1, release: 0.25, slide: 1.15 });
+        this._voice(415, t + 0.74, 0.7, { type: 'triangle', vol: 0.05 * v, attack: 0.001, release: 0.6 });
+        break;
+      case 'door_knock':                         // something heavy, on the far side of a lot of stone
+        this._voice(44, t, 1.1, { type: 'sine', vol: 0.3 * v, attack: 0.004, release: 0.95, slide: 0.7 });
+        this._noiseHit(t, 0.5, { vol: 0.3 * v, hp: 30, lp: 320 });
+        break;
       case 'chop':
         this._noiseHit(t, 0.07, { vol: 0.22 * v, hp: 300, lp: 2200 });
         this._voice(210 + Math.random() * 50, t, 0.09, { type: 'triangle', vol: 0.12 * v, attack: 0.001, release: 0.08, slide: 0.6 });

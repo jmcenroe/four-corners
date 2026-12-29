@@ -1012,6 +1012,13 @@ export const Folk = {
      a box you once had him lock in a chest and not hand back too soon. */
   bastTrade() {
     this.audio.sfx('text');
+    if (this.f.boxOpened) {
+      this.ui.dialog('BAST',
+        'You got it open.\n\nNo, do not hold it out to me. Keep the glass, and '
+        + 'keep it on you. A name is a hard thing to get back.\n\nAnd the door? '
+        + 'Still shut? Good.');
+      return;
+    }
     if (this.f.box) {
       this.ui.dialog('BAST',
         'You still have it, then. Good.\n\nI would not open it, if I were '

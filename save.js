@@ -133,8 +133,8 @@ export const BLANK = () => ({
   worked: {},           // inn -> the day after the one work was last taken there on
   jobsDone: 0,
   nameLost: 0,          // dying costs your name; a greystone gives it back
-  box: 0,               // the Lackless box — carried, never opened
-  doorOpened: 0,        // the four-plate door, and what it was holding
+  box: 0,               // the Lackless box — carried, and shut until `boxOpened`
+  boxOpened: 0,      // the Lackless box, in front of the four-plate door; what is in it keeps his name
   under: {},            // the Underthing: what was found and given, the key, whether the last door is open, and `seen`, his map of it
   pipes: 0,             // the silver pipes of the Eolian
   eolianDay: 0,         // the day after the one he last paid at its door on, and
