@@ -347,6 +347,9 @@ class Sitting {
         g.setDownAt(d.x, d.z); g.refreshProps(true); g.enterDelve(g.propNodes.get(d.id));
       });
       await out();
+      await go('the camp under the oak', async () => { const g = window.__g, o = g.pois.find(p => p.oak); g.setDownAt(o.x, o.z + 14); g.refreshProps(true); g.f.hearts = g.f.maxHearts; });
+      await go('the other side of the ring', async () => { const g = window.__g, r = g.pois.find(p => p.kind === 'faering'); g.setDownAt(r.x, r.z); g.refreshProps(true); g.enterFae(); });
+      await out();
     }
   }
 }

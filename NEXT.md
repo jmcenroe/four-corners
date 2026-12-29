@@ -324,3 +324,13 @@ about 340 draw calls, 650k triangles, 85-115 MB of graphics memory.
 - Remove `window.__g` from `main.js` before publishing.
 - Commit and push as you go. The remote is private and is the only
   backup.
+
+## The adventure path, still to fill out
+
+Built: three outlaws with bounties, the camp under the oak, the other side of the ring, the cloak.
+
+- Somebody to hear of them from: a notice on the inn wall, or talk on the road.
+- More men with a price on them, with places of their own rather than a camp.
+- The six tents and the stream at the oak, and what the tax men lost.
+- More of the Fae, and a reason to go back.
+- How hard the four are has been worked out, not played.

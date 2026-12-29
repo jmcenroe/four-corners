@@ -12,7 +12,8 @@
    and how many greystones the world has.
    ============================================================ */
 
-import { POI } from './world.js';
+import { POI, FAE_RING } from './world.js';
+import { OUTLAWS } from './outlaws.js';
 import { ENOUGH, heardOf, readyForRank } from './student.js';
 
 /** How often he has to have seen the world go wrong before Bast will trade. */
@@ -23,6 +24,10 @@ const nextStone = game => { const w = game.nearestWaystone(); return w && [w.x, 
 
 const sat = f => (f.student ? f.student.sat : 0), terms = f => (f.student ? f.student.terms : 0), ranked = f => !!(f.student && f.student.rank);
 const hollows = game => game.doorAt('hollows'), lectures = game => game.doorAt(game.enrolled ? 'mains' : 'hollows');
+const down = (f, id) => !!(f.outlaws && f.outlaws[id]);
+const hunt = id => { const o = OUTLAWS.find(o => o.id === id); return { id, title: 'FIND ' + o.name, at: game => game.outlawSpot(id), line: () => o.line, done: f => down(f, id) }; };
+/** What it takes to stand up to whoever is under the oak. */
+export const FIT = { weapon: 3, hearts: 4 };
 const LAPSED = 'This term is not paid for. See the masters at Hollows, and then the bursar';
 
 export const PATHS = {
@@ -73,6 +78,26 @@ export const PATHS = {
         done: f => terms(f) > 1 },
     ],
   },
+  /* Each further from the University than the last, and into the Eld at the end. */
+  adventure: {
+    name: 'THE TAX ROAD',
+    pick: 'HUNT OUTLAWS ON THE ROAD',
+    ending: 'The road is safer than it was, and you wear a shadow for a cloak',
+    goals: [
+      { id: 'camp', title: 'PUT OUT A CAMPFIRE', at: game => game.nearestCamp(),
+        line: () => 'Bandits camp off the road. Clear out one camp. Any inn has word of them, and pays for it',
+        done: f => Object.keys(f.camps || {}).length > 0 },
+      hunt('pell'), hunt('dorn'), hunt('voss'),
+      { id: 'fit', title: 'GET READY FOR THE ELD', at: () => null,
+        line: f => `You want Ademic steel${f.weapon >= FIT.weapon ? ' (you have it)' : ', from a smith or off a body'}, and ${FIT.hearts} hearts${f.maxHearts >= FIT.hearts ? ' (you have them)' : '. An iron wheel by the road gives one for Alar or for coin'}`,
+        done: f => (f.weapon >= FIT.weapon && f.maxHearts >= FIT.hearts) || down(f, 'mail') },
+      hunt('mail'),
+      { id: 'ring', title: 'GO THROUGH THE RING', at: () => [FAE_RING.x, FAE_RING.z],
+        line: f => f.shaed ? 'You have what you came for. Walk round the two tall stones to get home'
+          : 'He went somewhere. There is a ring of greystones in the Eld, not far from the oak. Stand in it, go through, and bring something back',
+        done: f => !!f.shaed && !!f.faeBack },
+    ],
+  },
 };
 
 /** The path a file is on. One that was never asked is on the first there was. */
@@ -89,6 +114,14 @@ export const Goals = {
     return node ? this.archiveDoors(node) : poi && [poi.x, poi.z];
   },
 
+  /** The nearest camp still lit that nobody with a name is at. */
+  nearestCamp() {
+    const [x, z] = this.here;
+    let best = null, bd = Infinity;
+    for (const p of this.pois) if (p.kind === POI.CAMP && !p.oak && !this.f.camps[p.id] && !this.outlawAt(p.id)) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = [p.x, p.z]; } }
+    return best;
+  },
+
   /** What he is after, for the menu: its name, a line on it, and how far along. */
   goalCard() {
     const path = pathOf(this.f), stones = this.stoneCount, goal = goalOf(this.f, stones), all = path.goals.length;
@@ -100,7 +133,7 @@ export const Goals = {
   askPath() {
     const now = this.f.path;
     this.ui.choice('WHAT ARE YOU AFTER?',
-      'The old stones by the road have started to wake, and something is coming through. Or there is the University, if you can pay for it.\n\nNothing is closed to you either way. You can choose again from the menu.',
+      'The old stones by the road have started to wake, and something is coming through. There is the University, if you can pay for it. And there are men with a price on them.\n\nNothing is closed to you either way. You can choose again from the menu.',
       Object.keys(PATHS).map(id => ({ label: PATHS[id].pick + (id === now ? '  ·  AS YOU ARE' : ''), run: () => { this.f.path = id; this.startGoals(); this.save(false, true); } })));
   },
 

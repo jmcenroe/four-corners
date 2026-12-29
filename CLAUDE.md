@@ -130,6 +130,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `orchestra.js` | the orchestra: strings, winds, harp and drums worked out as samples, and the hall |
 | `trade.js` | goods by the load, work from the inns, the smith's coats, and what each pays |
 | `goals.js` | what he is after: the paths, the goals on each, and which one a file has come to |
+| `outlaws.js` | the four with a price on them: which camp each has, what he drops, the bounty, and the great oak in the Eld |
+| `fae.js` | the other side of the ring in the Eld: the dusk, the dark, what listens there, and the cloak of shadow |
 | `student.js` | being at the University: admissions, tuition, lectures, rank, paid work in the Fishery, and Devi's loans |
 | `shops.js` | every counter and its prices, the tinker, the money-changer, a bed at an inn, what the Iron Wheel asks |
 | `signs.js` | the Chandrian's seven signs: which place each happens at, what it looks like, and what comes of going or keeping away |

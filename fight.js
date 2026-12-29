@@ -9,7 +9,7 @@
    ============================================================ */
 
 import {
-  TOWNS, POI, BIOME, heightAt, slopeAt, biomeAt, hash2, townEdge,
+  TOWNS, POI, BIOME, heightAt, slopeAt, biomeAt, hash2, townEdge, wildness,
 } from './world.js';
 import { poseEnemy, addOutline, ENEMY_BUILDERS } from './actors.js';
 import {
@@ -55,6 +55,8 @@ const ENEMY_STATS = {
      figures. It eats trees and wants to be left alone, so it notices you at
      `shy` metres and not at `sight` until you have hurt it. It bites what
      is close and breathes fire as far as `breath`. */
+  /* The one under the oak. An arrow does nothing to him. */
+  captain: { hp: 190, dmg: 7, speed: 4.3, sight: 44, reach: 2.3, windup: 0.42, talent: 1, height: 1.9, boss: true, noArrow: true },
   draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, shy: 11, reach: 3.4, breath: 10, windup: 0.55, talent: 3, height: 1.9, scale: 0.95, boss: true },
 };
 
@@ -144,6 +146,12 @@ export const Fight = {
   hurtEnemy(e, dmg, fx, fz, how = 'steel') {
     if (!e || !e.alive || !soundBlow(dmg + fx + fz)) return;
     const s = e.stats, hard = !!s.hard && how !== 'fire';
+    if (s.noArrow && how === 'arrow') {
+      e.alert = true;
+      this.audio.sfx('hit_metal');
+      this.ui.toast('IT GOES IN, AND HE DOES NOT LOOK DOWN');
+      return;
+    }
     dmg = Math.max(1, Math.round(dmg * (hard ? s.hard : how === 'fire' && s.burns || 1)));
     if (hard && !this._toldHard) { this._toldHard = 1; this.ui.toast('STEEL BARELY MARKS IT  ·  FIRE WILL'); }
     e.hurt = 1;
@@ -194,7 +202,8 @@ export const Fight = {
       if (Math.random() < 0.12) at('draught', { strong: Math.random() < 0.4 });
     }
     if (e.type === 'sympathist' && Math.random() < 0.45) at('seed');
-    if (s.boss) {
+    if (e.named) this.outlawLoot(e, at);
+    else if (s.boss) {
       at('orb');
       for (let i = 0; i < 3; i++) at('talent', { kind: 3 });
       at('blade', { tier: 3 });
@@ -222,6 +231,7 @@ export const Fight = {
     if (this.lockTarget === e) this.lockTarget = null;
 
     this.dropLoot(e);
+    if (e.named) this.outlawFalls(e);
     if (e.campId) {
       const camp = this.enemies.filter(x => x.campId === e.campId && x.alive);
       if (!camp.length) {
@@ -348,22 +358,24 @@ export const Fight = {
     // camps
     for (const [id, node] of this.propNodes) {
       if (node.poi.kind !== POI.CAMP) continue;
-      if (this.f.camps[id] || this.touched(id)) continue;
+      const outlaw = this.outlawAt(id);
+      if ((this.f.camps[id] && !outlaw) || this.touched(id)) continue;
       if (this.enemies.some(e => e.campId === id)) continue;
       if (Math.hypot(node.poi.x - px, node.poi.z - pz) > 170) continue;
-      const n = node.poi.size;
+      if (outlaw) this.sendOutlaw(outlaw, node.poi);
+      const n = outlaw ? outlaw.men : node.poi.size;
       for (let i = 0; i < n; i++) {
         const a = i / n * TAU + hash2(i, n, 5) * 1.2;
         const r = 3 + hash2(i, n, 7) * 5;
         const roll = hash2(Math.round(node.poi.x) + i, Math.round(node.poi.z), 13);
         let type = 'bandit';
-        if (roll > 0.88) type = 'mercenary';
+        if (roll > 0.88 && !(outlaw && outlaw.type === 'bandit')) type = 'mercenary';
         else if (night && roll < 0.25) type = 'husk';
         const tier = Math.min(3, Math.floor(hash2(i, Math.round(node.poi.x), 17) * 3));
         this.sendFor(type, node.poi.x + Math.cos(a) * r, node.poi.z + Math.sin(a) * r, { tier, campId: id, home: [node.poi.x, node.poi.z] });
       }
       // the biggest fires, high up, bring a draccus down to put them out
-      if (node.poi.size >= 4 && node.poi.y > 110) {
+      if (node.poi.size >= 4 && node.poi.y > 110 && !outlaw) {
         this.sendFor('draccus', node.poi.x + 6, node.poi.z + 6, { campId: id, home: [node.poi.x, node.poi.z] });
       }
     }
@@ -396,10 +408,13 @@ export const Fight = {
         else if (b === BIOME.MARSH || b === BIOME.OCEAN) type = 'creeper';
         else if (h > 140) type = 'scrael';
         else type = roll < 0.18 ? 'creeper' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
+        // the further from a town, the worse whoever is met
+        const wild = wildness(x, z);
+        if (type === 'bandit' && wild > 0.6 && hash2(cx, cz, 53) < 0.4) type = 'mercenary';
         const count = type === 'nightwing' || type === 'scrael' ? 3 : 1 + Math.floor(hash2(cx, cz, 43) * 2);
         for (let k = 0; k < count; k++) {
           this.sendFor(type, x + rnd(-6, 6), z + rnd(-6, 6), {
-            tier: Math.floor(hash2(cx + k, cz, 47) * 3), cellKey: key, home: [x, z],
+            tier: Math.min(3, Math.floor(hash2(cx + k, cz, 47) * 2 + wild * 2)), cellKey: key, home: [x, z],
           });
         }
       }
@@ -420,7 +435,7 @@ export const Fight = {
   sendFor(...who) { this._sentFor.push(who); },
 
   spawnEnemy(type, x, z, opts = {}) {
-    const stats = ENEMY_STATS[type];
+    const stats = opts.named ? { ...ENEMY_STATS[type], ...opts.named.stats } : ENEMY_STATS[type];
     if (!stats) return null;
     // a hard cap keeps the draw-call budget (and the frame) honest
     if (!opts.scene && this.enemies.length >= 14) return null;
@@ -449,6 +464,7 @@ export const Fight = {
       alive: true, alert: false, alertT: 0, attackT: 0, cooldown: rnd(0.5, 2),
       phase: Math.random() * TAU, hurtT: 0, stagger: 0, squash: 0, hop: 0,
       radius: 0.5 + stats.height * 0.2, campId: opts.campId, cellKey: opts.cellKey,
+      named: opts.named || null,
       home: opts.home || [x, z], wander: rnd(0, TAU), wanderT: 0, sleep: false,
     };
     obj.scale.setScalar(tierScale * (stats.scale || 1));
@@ -470,8 +486,9 @@ export const Fight = {
     const count = WORD[blows] || blows + ' BLOWS';
     this.audio.sfx('error');
     this.ui.flash('#e8465a', 0.35);
-    this.ui.bigTitle('A DRACCUS',
+    this.ui.bigTitle(e.named ? e.named.name : 'A DRACCUS',
       blows <= 2 ? count + ' AND YOU ARE DEAD' : count + ' IN YOU');
+    if (e.named) { this.ui.toast(e.named.warn); return; }
     if (blows <= 2) {
       this.ui.toast(this.f.maxHearts < 6
         ? 'THE IRON WHEEL SELLS HEARTS  ·  ALAR OR COIN'
@@ -513,7 +530,7 @@ export const Fight = {
       }
 
       // notice
-      const sight = s.shy && !e.hurt ? s.shy : s.sight;
+      const sight = (s.shy && !e.hurt ? s.shy : s.sight) * this.unseen;
       if (!e.alert && off < sight && p.state !== 'swim') {
         const facing = Math.abs(angDiff(e.yaw, toPlayer)) < 1.5;
         if (facing || off < sight * 0.4) {
@@ -792,8 +809,8 @@ export const Fight = {
           if (girthOf(e).length > 1 ? gapTo(e, pos.x, pos.z) > 0.2 || pos.y > e.y + e.stats.height
             : pos.distanceTo(new THREE.Vector3(e.x, e.y + e.stats.height * 0.6, e.z)) > e.radius + 0.5) continue;
           const head = pos.y > e.y + e.stats.height * 0.78;
-          this.hurtEnemy(e, Math.round(pr.dmg * (head ? 2.4 : 1)), pr.v.x * 0.1, pr.v.z * 0.1);
-          if (head) this.ui.toast('HEADSHOT');
+          this.hurtEnemy(e, Math.round(pr.dmg * (head ? 2.4 : 1)), pr.v.x * 0.1, pr.v.z * 0.1, 'arrow');
+          if (head && !e.stats.noArrow) this.ui.toast('HEADSHOT');
           this.audio.sfx('arrow_hit');
           dead = true;
           break;

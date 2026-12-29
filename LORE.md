@@ -328,6 +328,16 @@ The reading above is not decoration. It is the game's spine.
   for the third book. Held the box, it answers: one plate turns for each
   quarter of the greystones that are awake, and slips back. With all ten there
   is light round the edge, something leans on it, and it holds.
+- **The tax road, and the other side of the ring.** From the second book: tax
+  men robbed on the road through the Eld, a camp under a great oak with a
+  stream by it, a leader in bright mail whom an arrow does not trouble and who
+  is gone when it is over; that the Fae has no north, is dusk in one part and
+  full night in another, with a pool and a pavilion in the dusk; that something
+  hunts over the dark part; that a cloak can be sewn out of shadow; and that the
+  way back is round two tall stones. Ours: Long Pell, Captain Dorn and Master
+  Voss, every bounty, that a ring near the oak leads there, that it hunts by
+  ear, and that he finds the cloak hung up and takes it. Felurian made it for
+  him in the book. Here she is out, and he never meets her.
 - **The Lackless box** stays shut until the door has answered it with all ten
   greystones awake. Then it opens. What is in it is ours, not the books': a
   piece of dark glass that keeps your name.

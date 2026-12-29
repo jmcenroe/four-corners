@@ -78,6 +78,8 @@ import { Goals } from './goals.js';
 import { Sympathy } from './sympathy.js';
 import { Signs, makeSign } from './signs.js';
 import { Student } from './student.js';
+import { Outlaws } from './outlaws.js';
+import { Fae, makeFae } from './fae.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
 import { SaveStore, BLANK, LAND, ownerHere, resettle } from './save.js';
@@ -1164,7 +1166,7 @@ export class Game {
         break;
       }
       case POI.STATUE: obj = modelFor('statue') || makeStatue(); break;
-      case POI.CAMP: obj = makeCamp(); break;
+      case POI.CAMP: obj = makeCamp(); if (poi.oak) this.plantOak(obj); break;
       case POI.INN: {
         const c = Math.cos(this.yawOf(poi)), si = Math.sin(this.yawOf(poi));
         obj = modelFor('inn') || makeWayside(Math.round(Math.abs(poi.x * 3 + poi.z)),
@@ -2687,7 +2689,7 @@ export class Game {
       if (poi.kind === POI.CAMP) {
         const u = node.obj.userData;
         const blue = !!this.f.sign && this.f.sign.k === 'flame' && this.f.sign.id === id;
-        const alive = blue || (!this.f.camps[id] && !this.emptied(id));
+        const alive = blue || ((!this.f.camps[id] || !!this.outlawAt(id)) && !this.emptied(id));
         u.fire.userData.lit.visible = alive;
         u.light.visible = alive;
         if (alive) {
@@ -2847,8 +2849,9 @@ export class Game {
     this.save();
   }
 
-  /* The ring in the Eld. Nothing in the world points you at it; you
-     find it by walking far enough into the old wood. */
+  /* The ring in the Eld. Only the adventure path points at it; anybody may
+     find it by walking far enough into the old wood. The first time it warns
+     him, and after that it lets him through: see fae.js. */
   faeRing() {
     this.audio.sfx('waystone_rise');
     if (!this.f.faeSeen) {
@@ -2859,20 +2862,13 @@ export class Game {
         'Eight stones, leaning, and the grass inside them has not grown '
         + 'in a long time.\n\nStanding in the middle, the light comes from '
         + 'the wrong direction and the wood has gone quiet in a way woods '
-        + 'do not.\n\nThere is a door here. It is not open, and you are '
-        + 'fairly sure you do not want it to be.');
+        + 'do not.\n\nThere is a door here. If you stand here again it will '
+        + 'let you through.');
       this.save();
       return;
     }
-    this.ui.flash('#9ff0e0', 0.9);
-    this.ui.bigTitle('THE WAY IS OPEN', 'AND YOU ARE EXPECTED');
-    this.ui.dialog('A RING OF GREYSTONES',
-      'The stones are warm this time.\n\nStep through and the Eld is still '
-      + 'there, but the colours are all slightly wrong and the sun is in a '
-      + 'part of the sky it has no business being in.\n\nSomewhere not far '
-      + 'off, something is glad you came.');
     this.f.faeOpen = 1;
-    this.save();
+    this.enterFae();
   }
 
   activateWaystone(node) {
@@ -2950,7 +2946,7 @@ export class Game {
      ============================================================ */
   enterDelve(node) {
     const poi = node.poi, archive = this.inArchive = poi.kind === POI.UNIVERSITY;
-    this.inUnder = false;
+    this.inUnder = this.inFae = false;
     this.delveId = poi.id;
     this.delveDone = !!this.f.delves[poi.id];
     this.audio.sfx('warp');
@@ -3007,6 +3003,7 @@ export class Game {
     if (this.inArchive) { this.updateArchive(dt); return; }
     if (this.inUnder) { this.updateUnder(dt); return; }
     if (this.inHaven) { this.updateHaven(dt); return; }
+    if (this.inFae) { this.updateFae(dt); return; }
     const pieces = room.userData.pieces;
     // rolling ball onto the plate
     for (const b of pieces.balls) {
@@ -3057,6 +3054,7 @@ export class Game {
     if (this.inArchive) { this.archiveInteractions(); return; }
     if (this.inUnder) { this.underInteractions(); return; }
     if (this.inHaven) { this.havenInteractions(); return; }
+    if (this.inFae) { this.faeInteractions(); return; }
     const altarD = Math.hypot(p.x - 0, p.z + 9.5);
     if (altarD < 4.2 && this.delvePuzzleDone) {
       if (this.f.delves[this.delveId]) {
@@ -3084,9 +3082,9 @@ export class Game {
     this.stopDoor();
     const venue = this.indoors;
     if (venue) this.shutRoom();
-    const below = this.inUnder && !venue, haven = this.inHaven && !venue;
-    this.inUnder = this.inHaven = false;
-    if ((this.inArchive || below || haven) && !venue) { this.undressRoom(); this.ui.clearSpeech(); }
+    const below = this.inUnder && !venue, haven = this.inHaven && !venue, fae = this.inFae && !venue;
+    this.inUnder = this.inHaven = this.inFae = false;
+    if ((this.inArchive || below || haven || fae) && !venue) { this.undressRoom(); this.ui.clearSpeech(); }
     this.mode = null;
     this.delveScene.remove(this.player);
     this.scene.add(this.player);
@@ -3139,6 +3137,7 @@ export class Game {
     if (this.indoors) return this.indoors.name;
     if (this.mode === 'delve' && this.inUnder) return nameOf(this.p.x, this.p.z);
     if (this.mode === 'delve' && this.inArchive) return (archiveRoom(this.p.x, this.p.z) || { name: 'THE ARCHIVES' }).name;
+    if (this.mode === 'delve' && this.inFae) return 'THE FAE';
     if (this.mode === 'delve' && this.inHaven) return (havenRoom(this.p.x, this.p.z) || { name: 'HAVEN' }).name;
     return placeNameAt(...this.here, this.pois);
   }
@@ -3146,4 +3145,4 @@ export class Game {
 
 Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Haggle, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Haggle, Shops, Goals, Student, Outlaws, Fae]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

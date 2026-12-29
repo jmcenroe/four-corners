@@ -99,7 +99,7 @@ export function workAt({ inn, town, x, z }, { seed, day, pois, camps }) {
     const { t, d } = list[Math.floor(roll(k) * list.length)];
     out.push({ kind: 'parcel', to: t.name, pay: parcelPay(d), days: parcelDays(d), inn, x, z });
   }
-  const camp = pois.filter(q => q.kind === POI.CAMP && !camps[q.id]).map(q => ({ q, d: km(q, { x, z }) }))
+  const camp = pois.filter(q => q.kind === POI.CAMP && !q.oak && !camps[q.id]).map(q => ({ q, d: km(q, { x, z }) }))
     .filter(o => o.d < 1.8).sort((a, b) => a.d - b.d)[0];
   if (camp) out.push({ kind: 'camp', worse: camp.q.size >= 4 && camp.q.y > 110, camp: camp.q.id, to: camp.q.title || 'THE CAMP', pay: campPay(camp.q), inn, x, z });
   return out;
