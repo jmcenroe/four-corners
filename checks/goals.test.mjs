@@ -16,7 +16,7 @@ test('the story goes from the first stone to the door', () => {
   assert.equal(at({ waystones: woken(1), signsSeen: SIGNS_FOR_BAST, box: 1 }), 'stones');
   assert.equal(at({ waystones: woken(9), box: 1 }), 'stones');
   assert.equal(at({ waystones: woken(10), box: 1 }), 'door');
-  assert.equal(at({ waystones: woken(10), box: 1, doorOpened: 1 }), undefined);
+  assert.equal(at({ waystones: woken(10), box: 1, boxOpened: 1 }), undefined);
 });
 
 test('what was done out of turn is not asked for again', () => {

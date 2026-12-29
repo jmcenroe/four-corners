@@ -99,6 +99,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `docks.js` | the docks of Tarbean: quay, jetties, ships, cranes and warehouses, and the lanes of Waterside behind them, laid with the kit in `town.js`; the derrick's round |
 | `severen.js` | the plan of Severen: the Sheer and its two stairs, the city below, the Maer's house and the streets above, laid with the kit in `town.js` |
 | `lifts.js` | riding the two lifts up the Sheer, their fares, and the horses on the walk |
+| `rides.js` | hailing a cart or a coach on the Great Stone Road, the fare, the seat, and being put down |
+| `haggle.js` | asking for it cheaper: who will come down, how far, and what comes of asking too much |
 | `gates.js` | Severen's three gates: shut at sundown, open at sunrise, and being let through between |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `asylum.js` | the inside of Haven: the hall, the second floor, Whin's room, the copper room, and who is in them |
@@ -117,6 +119,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `medica.js` | the inside of the Medica: the hall, the ward, the theatre, the dispensary, the linen room and Arwyl's study |
 | `physickers.js` | who works and who lies in the Medica, and when; their lines, being mended, and paying for it |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
+| `door.js` | the Four-Plate Door: what it does when the Lackless box is held up to it, and the box opening |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |

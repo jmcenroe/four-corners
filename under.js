@@ -643,7 +643,7 @@ export const Under = {
 
   /** Through the last door in Billows, into the oldest of the Stacks. */
   outOfBillows() {
-    const node = this.propNodes.get(this.delveId), room = makeArchive(this.f.doorOpened);
+    const node = this.propNodes.get(this.delveId), room = makeArchive(this.f.boxOpened);
     this.inUnder = false; this.inArchive = true; this._leaving = false; this._archiveRoom = '';
     this.ui.clearSpeech();
     this.audio.setWeather(0, 0.4);

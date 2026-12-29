@@ -8,7 +8,7 @@
    ============================================================ */
 
 import {
-  WORLD, TREBON, HAERT, LEVINSHIR, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
+  WORLD, TREBON, HAERT, LEVINSHIR, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, BRIDGE, onCampus, docksDist,
 } from './world.js';
 import {
   poseEnemy, addOutline, makeTraveller, makeAdem, makeAdemPlain, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
@@ -37,12 +37,42 @@ const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if
    A party measures its way from the end it is coming from, whichever that
    is, and the turn is more of the same way: out to its own side a little,
    right round, and in again, no tighter than a coach can follow a pair. */
-const NEAR_END = 14, FAR_END = ROAD_LENGTH - 14, TURN = 4.5;
-const along = (dir, on) => dir > 0 ? on : ROAD_LENGTH - on;       // and the same sum back again
-const travelled = tr => along(tr.dir, tr.s);
+export const NEAR_END = 14;
+export const FAR_END = ROAD_LENGTH - 14;
+const TURN = 4.5;
+export const along = (dir, on) => dir > 0 ? on : ROAD_LENGTH - on;       // and the same sum back again
+export const travelled = tr => along(tr.dir, tr.s);
 function turnOf(tr) {
   const keep = tr.lane * tr.dir, swing = Math.acos(Math.min(1, (keep + TURN) / (2 * TURN)));
   return { keep, swing, first: swing * TURN, out: 2 * TURN * Math.sin(swing), long: (Math.PI + 4 * swing) * TURN };
+}
+
+/* A cart and its horse swing wide going in, over the ground that whoever is
+   coming out swings back across. So they stop short of there (`MOUTH` is how
+   far in a nose may go) until nobody is on the way out and there is room to go
+   straight through. Riders and people on foot are narrow enough to go in. */
+const MOUTH = 4;
+function mouthTaken(b, a) {
+  const nose = travelled(b) + b.fore - FAR_END, tail = travelled(b) + b.aft;
+  if (b.foot && a.wide < 0.95) return false;                   // a farm cart has room beside a walker
+  if (b.dir !== a.dir) return tail < NEAR_END + (b.foot ? 0.5 : 2);       // out, and only just
+  return nose > (b.foot ? 27 : 24) || (nose > MOUTH && tail - FAR_END < 9);
+}
+/* Somebody has hailed it, or is being put down (`rides.js`). `stopAt` is how
+   far along its way it pulls up, and `waits` how long it stands there. */
+function pullUp(tr, dt) {
+  if (tr.stopAt == null) return 1;
+  const left = tr.stopAt - travelled(tr);
+  if (left > 0.25) return clamp(Math.sqrt(4.4 * left) / tr.speed, 0.08, 1);
+  if ((tr.waits -= dt) <= 0) tr.stopAt = null;
+  return 0;
+}
+/** How far it is from whoever is in front to where there is no kerb to stand
+    on: the bridge, or the turn at the end. Nothing or less if they are there. */
+function kerbLeft(t) {
+  const on = travelled(t) + t.fore, bridge = along(t.dir, BRIDGE.s) - BRIDGE.half;
+  if (bridgeGrade(t.s)) return 0;
+  return (travelled(t) < bridge ? bridge : FAR_END) - on;
 }
 
 /* ---------------- the people on the road ----------------
@@ -130,26 +160,31 @@ export const Folk = {
        kerb to step to on the bridge. */
     for (const b of live) {
       if (!b.foot) continue;
-      /* The turn is drawn from the line they come into it on, so they are back
-         on their own before it: near it only a team already beside them counts. */
-      const left = FAR_END - travelled(b) - b.fore;
-      if (left < 0) continue;
-      const heard = (left > 12 || b.aside === 1) && !bridgeGrade(b.s) && live.some(a => !a.foot && a.dir === b.dir
+      /* The turn is drawn from the line they come into it on, and the bridge has
+         no kerb, so they are back on their own before either: near it only a
+         team already beside them counts. */
+      if (travelled(b) + b.fore > FAR_END) continue;
+      const left = kerbLeft(b);
+      const heard = (left > 12 || b.aside === 1) && live.some(a => !a.foot && a.dir === b.dir
         && (b.s - a.s) * a.dir > -8 && this.roadGap(a, b) < (left > 12 ? 26 : 2));
       b.aside = clamp((b.aside || 0) + (heard ? dt : -dt) / 1.4, 0, 1);
       b.lane = lerp(b.keeps, b.dir * (KERB + b.wide), b.aside);
     }
     for (const a of live) {
-      // and people still over at the kerb wait there for the turn
-      a.hold = a.aside > 0 ? clamp((FAR_END - travelled(a) - a.fore - 1) / 6, 0, 1) : 1;
+      // and people still over at the kerb wait there for the turn, or the bridge
+      a.hold = a.aside > 0 ? clamp((kerbLeft(a) - 1) / 6, 0, 1) : 1;
+      const nose = travelled(a) + a.fore - FAR_END;
       for (const b of live) {
         if (a === b) continue;
         // past people standing aside, on the straight: in the turn their ways cross
         if (!a.foot && b.aside === 1 && a.dir === b.dir && travelled(b) + b.fore < FAR_END) continue;
+        if (a.fore > 2 && nose < MOUTH && nose > -8 && mouthTaken(b, a)) a.hold = Math.min(a.hold, clamp((MOUTH - nose) / 6, 0, 1));
         const gap = this.roomBehind(a, b);
+        const least = nose > 0 ? 2 : 1.2;   // and in the turn a long one cuts the corner
         const room = a.foot ? 7 : 12;       // horses want longer to pull up in
-        if (gap < room) a.hold = Math.min(a.hold, clamp((gap - 1.2) / (room - 1.2), 0, 1));
+        if (gap < room) a.hold = Math.min(a.hold, clamp((gap - least) / (room - least), 0, 1));
       }
+      a.hold = Math.min(a.hold, pullUp(a, dt));
     }
 
     for (const tr of live) {
@@ -964,6 +999,7 @@ export const Folk = {
     if (rec.named === 'dal') { this.askDal(rec); return; }
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
+    if ((rec.person === 'farmer' || rec.person === 'driver') && this.askRide(rec)) return;
     this.audio.sfx('text');
     if (rec.work) rec.look = 5;                    // he puts his work down for as long as it takes to say it
     if (rec.master) { rec.wait = Math.max(rec.wait, 7); rec.look = 7; }      // he stops, and turns to see who it is
@@ -976,6 +1012,13 @@ export const Folk = {
      a box you once had him lock in a chest and not hand back too soon. */
   bastTrade() {
     this.audio.sfx('text');
+    if (this.f.boxOpened) {
+      this.ui.dialog('BAST',
+        'You got it open.\n\nNo, do not hold it out to me. Keep the glass, and '
+        + 'keep it on you. A name is a hard thing to get back.\n\nAnd the door? '
+        + 'Still shut? Good.');
+      return;
+    }
     if (this.f.box) {
       this.ui.dialog('BAST',
         'You still have it, then. Good.\n\nI would not open it, if I were '

@@ -23,6 +23,7 @@
 import { solid } from './look.js';
 import { Mason, L } from './masonry.js';
 import { makeStudent, poseEnemy } from './actors.js';
+import { doorWorks, showDoor } from './door.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -314,7 +315,7 @@ export function stoneLeaf(g, w, h, side) {
 const STONE = 0xe2dfda, DARKER = 0xcbc8c4, FLAGS = 0xcfcac4, OAK = 0xc08e60, DARK_OAK = 0x96694a;
 const box = (x, z, hw, hd, lo, hi) => ({ x, z, hw, hd, rot: 0, lo, hi });
 
-export function makeArchive(open) {
+export function makeArchive(answered) {
   const g = new THREE.Group(), m = new Fine(24), books = new Books();
   const bars = [], rounds = [], lamps = [], doors = [], people = [], bulbs = [];
   let seed = 3;
@@ -601,19 +602,13 @@ export function makeArchive(open) {
     face(0, DH / 2, DW - LINE, DH - LINE, L.PLASTER, SAME);
     for (const x of [-1, 1]) for (const y of [0.95, 2.55]) face(x * 0.68, y, 0.46, 0.46, L.PLASTER, 0xffa468, 0.009);
   });
-  const door = new THREE.Group(), dark = glow(0x050403);
+  const door = new THREE.Group();
   door.position.set(PLATES.x, D, PLATES.z); door.rotation.y = -PI / 2;
   g.add(door);
-  for (const x of [-1, 1]) for (const y of [0.95, 2.55]) part(door, new THREE.CircleGeometry(0.045, 16), dark, x * 0.68, y, 0.012).castShadow = false;
   const word = carved('VALARITAS', 1.72, 0.32, 150);
   word.position.set(0, 1.75, 0.012); door.add(word);
-  // what shows round the edge of it once it is no longer holding
-  const seam = new THREE.Group();
-  for (const [x, y, w, h] of [[-DW / 2, DH / 2, 0.035, DH], [DW / 2, DH / 2, 0.035, DH], [0, DH, DW, 0.035]]) {
-    part(seam, new THREE.PlaneGeometry(w, h), glow(0xfff4d8), x, y, 0.014).castShadow = false;
-  }
-  seam.visible = !!open;
-  door.add(seam);
+  const works = doorWorks(door, DW, DH, 'VALARITAS');
+  showDoor(works, null, answered);
 
   /* ---- light it, and put it up ---- */
   m.finish(g);
@@ -656,12 +651,12 @@ export function makeArchive(open) {
   person(-16.4, -24.6, PI, 6, 'shelver', false);
 
   g.userData = {
-    archive: true, pieces: { walls: [], plates: [], balls: [], crackedWall: null }, altar: g, seam,
+    archive: true, pieces: { walls: [], plates: [], balls: [], crackedWall: null }, altar: g, works, plates: PLATES,
     lamps: [], lit: lamps, lent, rounds, bars: [...bars, ...doors.flatMap(d => d.bars)], doors, people, reading, side: SIDE, frails: [],
     // what a room has that is not the size of a delve: its own floor, and its own walls
     floor: archiveFloor, own: true,
     amb: [0xffe6da, 0.68], key: [0xffc8ae, 0.2, [5, 14, 9]], fog: [0x100c0a, 18, 90],
-    fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door,
+    fixed: o => !!o.geometry.attributes.aTile || o === pages || o.parent === door || o.parent?.parent === door,
   };
   return g;
 }
@@ -748,6 +743,7 @@ export const Archive = {
     const u = this.delveRoom.userData, p = this.p;
     for (const d of u.doors) d.tick(dt);
     lendLamps(u, p.x, p.y + 1.2, p.z);
+    if (this.atDoor) this.runDoor(dt);
     for (const rec of u.people) {
       const dx = p.x - rec.wx, dz = p.z - rec.wz;
       if (rec.look > 0) {
@@ -771,7 +767,7 @@ export const Archive = {
   /** The one thing in reach that is nearest: a door, a person, a shelf. */
   archiveInteractions() {
     const u = this.delveRoom.userData, p = this.p, can = [];
-    if (this._leaving) return;
+    if (this._leaving || this.atDoor) return;
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     /* What he faces counts for more than what is behind him. */
     const offer = (x, z, reach, label, run) => {
@@ -791,7 +787,7 @@ export const Archive = {
       if (this.f.under.open && node) this.enterUnder(node, true);
       else { this.audio.sfx('error'); this.ui.toast('LOCKED, AND THERE IS WIND UNDER IT'); }
     });
-    offer(PLATES.x, PLATES.z, 2.6, 'THE FOUR-PLATE DOOR', () => this.fourPlateDoor());
+    offer(PLATES.x, PLATES.z, 2.6, this.f.box ? 'HOLD UP THE BOX' : 'THE FOUR-PLATE DOOR', () => this.fourPlateDoor());
     for (const z of u.reading.spots) offer(u.reading.x, z, 2.1, 'TAKE DOWN A BOOK', () => {
       const i = this._volume = ((this._volume ?? Math.floor(Math.random() * VOLUMES.length)) + 1) % VOLUMES.length;
       this.ui.dialog(...VOLUMES[i]);

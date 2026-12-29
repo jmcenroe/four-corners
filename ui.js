@@ -1287,7 +1287,8 @@ export class UI {
       { icon: 'pack', name: 'YOUR PACK', val: `${loadsIn(f.goods)}<small>/${game.packHolds}</small>`, dim: !loadsIn(f.goods),
         desc: Object.keys(f.goods || {}).map(id => `${f.goods[id]} ${GOODS[id].name.toLowerCase()}`).join(', ') || 'No goods in it. A provisioner sells what the town makes, by the load' },
       { icon: 'rune', name: 'THE LACKLESS BOX', val: f.box ? '1' : '—', dim: !f.box,
-        desc: f.box ? 'Dark wood with a red grain, no hinge and no lid. It will not open for you'
+        desc: f.boxOpened ? 'Open, with a piece of dark glass in it. It keeps your name, so dying does not cost you that now'
+             : f.box ? 'Dark wood with a red grain, no hinge and no lid. It will not open for you'
                     : 'Somebody is keeping it, and it is not you' },
       { icon: 'talent', name: 'CEALDISH COIN',
         val: Money.short(Money.amount(f.purse, Money.CEALD), Money.CEALD),

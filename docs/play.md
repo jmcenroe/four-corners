@@ -10,6 +10,8 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   People on foot step over to the kerb for horses behind them (`aside`), but
   not on the bridge, where there is none, and not in
   the turn at the end, which is drawn from the line they come into it on.
+  So at the kerb they wait for either (`kerbLeft`), or they step back into
+  whatever is passing.
 - **Only J outruns a horse.** J's rule. `OWNER`, `VISITOR` and `TRAFFIC` in
   `bounds.js` are one decision: anybody else sprints at 6.8 m/s and the
   slowest cart goes at 7.4, on any hill, so no `load` on the road is above 1.
@@ -25,6 +27,9 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   They used to stand until nobody was looking, with the rest queued behind,
   and the west end is just outside the University: J found "most carts and
   coaches" frozen. A cart points at its horse (`reach`), not along the curve.
+  Going in, a cart swings over the ground the last one comes out across, so
+  it waits short of there (`mouthTaken`) until that is clear. The distance
+  along the road cannot see this: they are 20 m apart by it, and touching.
 - **People are solid, speakable and mortal.** Travellers, their horses
   and townsfolk all carry `bulk`, `hp` and (for people) a `person` role.
   `eachPerson` walks them; `moveWithCollision`, `swingHit`, the arrow
@@ -45,6 +50,12 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **Dying takes your name.** `game.alarCap` — not `f.maxAlar` — is the
   real ceiling, 55% of it while `f.nameLost`. Any waystone gives it
   back. Read Alar through the getter, never the raw field.
+- **The door stays shut and the box opens (`door.js`).** J's choice. `doorAt` is
+  the whole scene as numbers. It needs the box, and says how far along he is by
+  turning a plate for each quarter of the greystones. `f.boxOpened` is written
+  when the lid goes up, and from then `die` does not set `nameLost`. While
+  `game.atDoor` is set the scene has his feet, his arms and the camera, as
+  `recital` does; whatever takes him out of the room calls `stopDoor`.
 - **Dying is written down at once, but not where.** `save(true)` keeps
   the last place on file, because `reviveAtLastSafe` returns there.
   Underground, `save` writes the delve's mouth: `p.x` and `p.z` are
@@ -121,6 +132,20 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   price rises 20% a step to a cap of double, and `tickDayClock` burns
   it off at dusk along with market day. Line ids are shared across
   counters on purpose — arrows are arrows.
+- **He can haggle once, and it can go wrong** (`haggle.js`). Everybody has a `mark`, the most they
+  take off, and a `temper` he is told of in a line that is true but not exact. At the mark or under
+  he gets what he asked for and no more, one step over they name a smaller figure, further over the
+  price stands. A counter's mark is dealt from the file, the day and the counter, and kept in
+  `f.haggled` until dusk; people on the road carry theirs (`rec.deal`). A counter-offer is on file
+  before he answers it, so closing the page is no use. The smith has always said he does not haggle.
+  Loads move by half as much (`onLoads`), and nobody pays more for what is made where they are:
+  either would let him buy and sell back at a gain on market day. `checks/haggle.test.mjs` holds it.
+- **A ride is the same cart it was** (`rides.js`). `stopAt` on a party is how far along its way it
+  pulls up, and `pullUp` in `folk.js` is all the traffic knows of it. `this.aboard.tr` is a ride,
+  `.q` a lift: ask which. He is seated in `runRide`, after the traffic has moved, or he sits a frame
+  behind the bench. His cloak is carried along with him whole, with the bench for a floor.
+  A stop is the nearest the road goes to a town, never on the bridge or in the turn at an end.
+  The fares, and that he can sleep on a coach and not on a cart, are Claude's choices.
 - **A load is worth more the further it has come.** `going` in `trade.js` makes a
   price out of the distance between two towns, so there is no table of prices and
   moving a town moves them. Each town makes one thing (`GOODS`), sold and bought at
@@ -157,7 +182,7 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   half off-screen. The footer is `game.folkNote(rec)`: what that role
   is actually good for, with a bearing and a distance.
 - **The panel survives only for real choices** (Bast, the Iron Wheel,
-  the Four-Plate Door). It sits at z-index 30, *over* the touch
+  the Four-Plate Door without the box). It sits at z-index 30, *over* the touch
   controls, so on a phone none of the buttons that dismiss it are
   reachable — `armDialogTap` makes a tap anywhere on it count, and
   ignores taps on a choice button so a choice is never a dismissal.

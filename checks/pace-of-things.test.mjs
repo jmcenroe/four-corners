@@ -1,7 +1,7 @@
 /* Who is faster than whom on the road, and whose legs he has. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ready } from './figures.mjs';
+import { ready, dice } from './figures.mjs';
 
 globalThis.window = globalThis.window || {};
 const { ownerHere } = await import('../save.js');
@@ -47,8 +47,13 @@ test('horses go past people on foot, and never through them, on the straight or 
     const dx = x - q.wx, dz = z - q.wz, s = Math.sin(q.heading), c = Math.cos(q.heading), v = dx * s + dz * c;
     return Math.abs(dx * c - dz * s) < q.box[0] && v > q.box[1] && v < q.box[2];
   }));
+  /* The same traffic every time. By chance, this failed one run in eight and
+     passed the rest. These are ones where a cart met somebody coming out of the
+     turn, or somebody stepped back off the kerb into one at the bridge. */
   let passed = 0;
-  for (const s of [40, 2000, ROAD_LENGTH - 40]) for (let run = 0; run < 3; run++) {
+  const near = 40, far = ROAD_LENGTH - 40;
+  for (const [s, seed] of [[near, 5], [near, 13], [near, 37], [near, 96], [near, 131], [near, 170], [near, 185], [far, 74], [far, 1031], [2000, 1], [2000, 2]]) {
+    dice(Folk, seed * 7919 + Math.round(s));
     const at = roadPointAt(s), ahead = new Map();
     const g = Object.assign(Object.create(Folk), {
       mode: 'field', time: 0, scene: { add() {} }, travellers: [], townsfolk: [], enemies: [], clearAway() {}, standAt: () => 0,
@@ -61,7 +66,7 @@ test('horses go past people on foot, and never through them, on the straight or 
       const live = g.travellers, at = live.map(corners);
       live.forEach((a, i) => live.forEach((b, j) => {
         if (a === b) return;
-        assert.ok(!inside(a, at[j]), `one through another at ${a.s.toFixed(0)} m`);
+        assert.ok(!inside(a, at[j]), `one through another at ${a.s.toFixed(0)} m, seed ${seed}`);
         if (a.foot || !b.foot || a.dir !== b.dir) return;
         const key = i * 8 + j, now = (a.s - b.s) * a.dir > 0, was = ahead.get(key);
         if (was && was[0] === a && was[1] === b && !was[2] && now) passed++;

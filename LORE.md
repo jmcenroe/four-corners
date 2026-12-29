@@ -322,15 +322,18 @@ The reading above is not decoration. It is the game's spine.
   campfire, rust on good iron, cold with no wind in it, rot in a tree
   that was sound yesterday. The game never says who is near. It just
   gets colder.
-- **The four-plate door** stands under the Archives and does not open for
-  anything you can carry at the start. It is the long thread.
-- **The Lackless box** is the key, and it is the one item in the game you
-  can hold but not use.
+- **The four-plate door** stands under the Archives and never opens. J: that is
+  for the third book. Held the box, it answers: one plate turns for each
+  quarter of the greystones that are awake, and slips back. With all ten there
+  is light round the edge, something leans on it, and it holds.
+- **The Lackless box** stays shut until the door has answered it with all ten
+  greystones awake. Then it opens. What is in it is ours, not the books': a
+  piece of dark glass that keeps your name.
 - **The Ketan** is why you start unarmed, and remains a real fighting
   option rather than a penalty.
 - **Dying takes your name.** The death penalty is a cap on your Alar
   until you reclaim it at a waystone — a small, playable version of what
-  Kvothe did to himself.
+  Kvothe did to himself. The glass out of the box ends it.
 - **Newarre is safe.** Nothing hostile spawns there, nobody can be
   attacked without the village turning on you, and Bast will trade you
   anything for a secret.

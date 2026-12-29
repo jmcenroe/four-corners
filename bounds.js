@@ -235,6 +235,18 @@ function eachStone(scatter, x, z, r, fn) {
   }
 }
 
+/* On a cart or a coach (`rides.js`): the seat all round him, and, on a coach,
+   the front of the cab behind it. */
+const _cab = { x: 0, z: 0, hw: 0.75, hd: 1.15, rot: 0, lo: 0, hi: 0 };
+function seatOf(tr, p, k) {
+  const w = tr.parts.find(q => q.wheels), y = w.obj.position.y;
+  // the bench of a coach; on a cart the tops of the boards, or it hangs through them
+  k.floor.fill(w.obj.userData.coach ? p.y + 0.80 : y + 1.37);
+  if (!w.obj.userData.coach) return;
+  Object.assign(_cab, { x: w.wx, z: w.wz, rot: w.heading, lo: y + 0.8, hi: y + 2.3 });
+  k.boxes.push(_cab);
+}
+
 export const Bounds = {
   /* ---------------- what is underfoot ---------------- */
 
@@ -394,6 +406,8 @@ export const Bounds = {
     /* On a lift there is the car and nothing else. What the town has there is the
        shut shaft, which he is inside of, and the street a long way down. */
     k.carried = !!this.aboard;
+    k.seated = !!(this.aboard && this.aboard.tr) && p.state === 'seat';
+    if (k.seated) { seatOf(this.aboard.tr, p, k); return k; }
     if (k.carried) { k.floor.fill(p.y); return k; }
     this.gatherSolids(p.x, p.z, 1.5, p.y);
     // a box he is in the middle of is not a wall at his back, and would throw the cloth out of its far side

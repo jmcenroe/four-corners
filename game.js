@@ -53,9 +53,12 @@ import { Indoors } from './indoors.js';
 import { pushFromRound } from './solids.js';
 import { Asylum, havenRoom } from './asylum.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
+import { Door } from './door.js';
 import { Under } from './under.js';
 import { hiddenShelves } from './severen.js';
 import { Lifts } from './lifts.js';
+import { Rides } from './rides.js';
+import { Haggle } from './haggle.js';
 import { Gates } from './gates.js';
 import { nameOf } from './warren.js';
 import { Folk } from './folk.js';
@@ -1486,16 +1489,17 @@ export class Game {
     const sdt = dt * this.slowmo;
 
     this.ui.clearPrompt();
-    if (this.recital) this.watchRecital(dt); else this.updateCamera(dt);
+    if (this.recital) this.watchRecital(dt); else if (this.atDoor) this.watchDoor(dt); else this.updateCamera(dt);
     if (this.mode === 'delve') this.updateDelve(sdt);
     if (this.mode !== 'delve') { this.runLifts(sdt); this.runGates(sdt); }
     this.updatePlayer(sdt);
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);
+    this.runRide(sdt);
     this.updateTownsfolk(sdt);
     this.tickDayClock();
     this.updateTownEvents(sdt);
-    this.tickGoals(dt);
+    if (!this.atDoor) this.tickGoals(dt);
     this.updateFolkReactions(sdt);
     this.updateSigns(sdt);
     this.updateProjectiles(sdt);
@@ -1955,7 +1959,7 @@ export class Game {
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.wetT = Math.max(0, p.wetT - dt);
-    if (this.aboard) { this.finishPlayerFrame(dt, p.y, false); return; }       // the lift has him
+    if (this.aboard) { if (!this.aboard.tr) this.finishPlayerFrame(dt, p.y, false); return; }       // the lift has him, or a cart that has yet to move
 
     const gy = this.standAt(p.x, p.z, p.y);
     const slope = this.mode === 'delve' ? { steep: 0, nx: 0, nz: 0 } : this.slopeUnder(p.x, p.z, p.y);
@@ -1976,7 +1980,7 @@ export class Game {
 
     /* Where he is asked to go, and where he goes: round whatever is in the
        way, and back onto the line he was given once he is past it. */
-    const dir = this.recital ? null : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder || this.inHaven)), unarmed = !quiet && this.unarmed();
+    const dir = this.recital ? null : this.atDoor ? this.toTheDoor() : this.moveDir(), house = !!this.indoors, quiet = house || (this.mode === 'delve' && (this.inArchive || this.inUnder || this.inHaven)), unarmed = !quiet && this.unarmed();
     p.skirtT = Math.max(0, (p.skirtT || 0) - dt);
     if (dir && p.state !== 'climb') {
       p.askYaw = Math.atan2(dir.x, dir.z);
@@ -1998,7 +2002,7 @@ export class Game {
     const attackPressed = inp.buffered(...ATTACK);
     const attackHeld = inp.down('Mouse0', 'KeyJ', 'KeyZ') || (inp.pad && inp.pad.y);
     const bowHeld = (inp.down('KeyR') || (inp.pad && inp.pad.rt)) && this.f.hasBow && this.f.arrows > 0;
-    const jumpPressed = !this.recital && inp.hit('Space', 'Pad_a');
+    const jumpPressed = !this.recital && !this.atDoor && inp.hit('Space', 'Pad_a');
     const jumpDown = inp.down('Space') || !!(inp.pad && inp.pad.a);
     if (jumpPressed) { p.jumpBuf = JUMP_EARLY; p.jumpHeld = jumpDown; }
     else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
@@ -2489,6 +2493,7 @@ export class Game {
       hasSword: this.f.weapon > 0 && !this.onGrounds, ground: p.grounded, near: this.roundHisCloak(),
     });
     if (this.recital) this.holdLute();
+    if (this.atDoor) this.holdBox();
 
     if (this.f.hearts <= 1 && this.f.hearts > 0) {
       this._beep = (this._beep || 0) - dt;
@@ -2597,7 +2602,7 @@ export class Game {
     this.audio.sfx('die');
     this.audio.setMood('night');
     this.f.deaths++;
-    this.f.nameLost = 1;
+    if (!this.f.boxOpened) this.f.nameLost = 1;
     // written down at once, or a reload is the cheap way to keep your name
     this.save(true);
     this.ui.showGameOver(this);
@@ -2737,7 +2742,7 @@ export class Game {
       }
     }
 
-    if (!this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.studentInteraction()) this.folkInteraction();
+    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.studentInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -2855,42 +2860,6 @@ export class Game {
     if (i === 0) this.blueFlameT = 26;               // the fire burns blue
     if (i === 2) this.ui.flash('#9fd0ff', 0.22);     // cold, with no wind
     if (i === 4) this.cam.shake = Math.max(this.cam.shake, 0.25);
-  }
-
-  /* Down in the Archives, under everything: copper plates, a word, and
-     no hinge or handle anywhere on it. It does not open for
-     anything you are carrying yet. */
-  fourPlateDoor() {
-    const woken = Object.keys(this.f.waystones || {}).length;
-    const total = this.pois.filter(p => p.kind === POI.WAYSTONE).length || 10;
-    if (woken >= total && this.f.box) {
-      this.f.doorOpened = 1;
-      if (this.delveRoom?.userData.seam) this.delveRoom.userData.seam.visible = true;
-      this.audio.sfx('waystone_rise');
-      this.ui.flash('#ffffff', 0.9);
-      this.ui.bigTitle('THE DOOR IS OPEN', 'IT WAS NEVER KEEPING YOU OUT');
-      this.save();
-      this.ui.dialog('THE FOUR-PLATE DOOR',
-        'Every greystone in the Four Corners stands open a crack. The box '
-        + 'is in your hand and it is warm, which it has never been.\n\n'
-        + 'The plates turn. Not one of the four keyholes ever had a key, '
-        + 'because it was never locked — the door was holding, and you have stopped '
-        + 'it holding.\n\nSomething on the other side has been waiting a '
-        + 'very long time, and it is not surprised to see you.');
-      return;
-    }
-    if (woken >= total) {
-      this.ui.dialog('THE FOUR-PLATE DOOR',
-        'Every greystone in the Four Corners stands open a crack, and the '
-        + 'door knows it.\n\nThere is still a small box, shut tighter than '
-        + 'this is, and you do not have it with you.\n\nNot yet.');
-      return;
-    }
-    this.ui.dialog('THE FOUR-PLATE DOOR',
-      'Four copper plates, and a keyhole in each. No hinge, no handle, and one word '
-      + 'cut into the stone that you can read and cannot say.\n\nYou have '
-      + 'woken ' + woken + ' of ' + total + ' greystones. The door is '
-      + 'patient about it.');
   }
 
   /* A hand on the stone and the will to mean it. Nobody else can give
@@ -3014,7 +2983,7 @@ export class Game {
     this.audio.setMood(archive ? 'archives' : 'delve', archive);
     this.ui.flash('#e8c89a', 0.8);
 
-    this.stepInto(archive ? makeArchive(this.f.doorOpened) : makeDelveRoom(poi.variant), 0, archive ? START_IN.z : ROOM.start, Math.PI);
+    this.stepInto(archive ? makeArchive(this.f.boxOpened) : makeDelveRoom(poi.variant), 0, archive ? START_IN.z : ROOM.start, Math.PI);
     if (archive) { this.dressRoom(this.delveRoom.userData); this._leaving = false; this._archiveRoom = ''; this.p.drawn = false; }
     (this.delveRoom.userData.frails || []).forEach((q, i) => this.setBroken({}, q, (this.f.smashed || {})[poi.id + '#' + i] !== undefined));
 
@@ -3138,6 +3107,7 @@ export class Game {
   }
 
   exitDelve(silent) {
+    this.stopDoor();
     const venue = this.indoors;
     if (venue) this.shutRoom();
     const below = this.inUnder && !venue, haven = this.inHaven && !venue;
@@ -3200,6 +3170,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Gates, Sympathy);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Haggle, Shops, Goals, Student]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
