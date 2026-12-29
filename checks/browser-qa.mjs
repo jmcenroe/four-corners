@@ -33,7 +33,7 @@ const SEEDS = [20261204, 12345, 777, 20260101];
 const arg = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? null : process.argv[i + 1] || ''; };
 const ONLY = arg('only') || '', SHA = process.env.QA_SHA || 'the working copy';
 const CHANGED = arg('changed') === null ? null : arg('changed').split(/[\s,]+/).filter(Boolean);
-const SITTING = 8 * 60e3;          // nothing honest takes longer
+const SITTING = 5 * 60e3, ALL_OF_IT = 13 * 60e3;          // nothing honest takes longer
 
 /* ---------------- what a changed file is worth going to look at ---------------- */
 const ALL = 'everywhere';
@@ -119,7 +119,11 @@ const inPage = seed => {
 
 /* ---------------- a sitting: one seed on one device ---------------- */
 class Sitting {
-  constructor(name, seed, url) { Object.assign(this, { name, seed, url, doing: 'opening the page', errors: 0, warnings: 0, frames: [] }); }
+  constructor(name, seed, url) { Object.assign(this, { name, seed, url, errors: 0, warnings: 0, frames: [], laps: [], doing: 'opening the page' }); }
+
+  /** What he is at, for the report, and how long the last thing took, for the log. */
+  set doing(what) { const t = Date.now(); if (this._doing) this.laps.push(`${((t - this._since) / 1000).toFixed(0)} ${this._doing}`); this._doing = what; this._since = t; }
+  get doing() { return this._doing; }
 
   find(severity, title, o) { find(this.name, severity, title, { steps: o.steps || `Open the game (${this.name}); ${this.doing}.`, ...o }); }
 
@@ -323,7 +327,7 @@ class Sitting {
 }
 
 /* ---------------- the sittings ---------------- */
-async function desk(s, browser, places) {
+async function desk(s, browser, { places, reloads }) {
   await s.open(browser, { viewport: { width: 1280, height: 720 } });
   await s.boot(); await s.begin();
   await s.choosePath(); await s.step(30);
@@ -331,11 +335,11 @@ async function desk(s, browser, places) {
   const key = s.page.keyboard;
   await s.walks(() => key.down('KeyW'), () => key.up('KeyW'), 'holding W');
   await s.map(() => key.press('Tab'), () => key.press('Tab'), 'pressing Tab twice');
-  await s.saveAndReload(() => key.press('Escape'));
+  if (reloads) await s.saveAndReload(() => key.press('Escape'));
   if (places.length) await s.visit(places);
 }
 
-async function phone(s, browser) {
+async function phone(s, browser, { reloads }) {
   s.phone = true;
   await s.open(browser, { viewport: { width: 414, height: 896 }, hasTouch: true, isMobile: true });
   const cdp = await s.context.newCDPSession(s.page), page = s.page;
@@ -363,7 +367,7 @@ async function phone(s, browser) {
     await s.walks(async () => { await finger('touchStart', x, y); await finger('touchMove', x, y - 45); await page.waitForTimeout(100); }, () => finger('touchEnd'), `pushing the stick, ${how}`);
     await s.map(() => s.press('#minimapBox'), () => s.press('#btnMapClose'), `tapping the mini map and then CLOSE, ${how}`);
   }
-  await s.saveAndReload(() => s.press('#tbMenu'));
+  if (reloads) await s.saveAndReload(() => s.press('#tbMenu'));
 }
 
 /** The one-page build, untouched: as far as it can be seen from outside. */
@@ -381,9 +385,10 @@ rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT);
 const began = Date.now(), places = toVisit();
 const [repo, built] = await Promise.all([serve(ROOT, asPlayed), serve(join(ROOT, 'standalone/dist'))]);
 const plan = [
+  // the land is made afresh by a reload, the slowest thing here: once for each seed
   ...SEEDS.flatMap((seed, i) => [
-    [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, i ? [] : places)],
-    [`phone 414x896 and 896x414, seed ${seed}`, seed, repo.url, phone],
+    [`desktop 1280x720, seed ${seed}`, seed, repo.url, (s, b) => desk(s, b, { places: i ? [] : places, reloads: i % 2 === 0 })],
+    [`phone 414x896 and 896x414, seed ${seed}`, seed, repo.url, (s, b) => phone(s, b, { reloads: i % 2 === 1 })],
   ]),
   ['standalone build, desktop', 0, built.url, alone],
 ].filter(([name]) => name.includes(ONLY));
@@ -392,10 +397,13 @@ const queue = plan.slice();
 async function worker() {
   while (queue.length) {
     const [name, seed, url, play] = queue.shift(), s = new Sitting(name, seed, url), t = Date.now();
+    const left = Math.min(SITTING, began + ALL_OF_IT - t);
     let browser, bell;
+    console.log(`playing ${name}`);
     try {
+      if (left < 60e3) throw new Error('no time was left for this one');
       browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-      await Promise.race([play(s, browser), new Promise((_, no) => { bell = setTimeout(() => no(new Error(`not done after ${SITTING / 60e3} minutes`)), SITTING); })]);
+      await Promise.race([play(s, browser), new Promise((_, no) => { bell = setTimeout(() => no(new Error(`not done after ${(left / 60e3).toFixed(1)} minutes`)), left); })]);
       s.done = true;
     } catch (e) {
       s.find('blocker', `Could not go on, ${s.doing}`, { expected: 'the sitting is played to its end', actual: e.message.split('\n').slice(0, 6).join('\n') });
@@ -403,9 +411,9 @@ async function worker() {
     clearTimeout(bell);
     if ([...found.values()].some(f => f.on.includes(name))) await s.page?.screenshot({ path: join(OUT, name.replace(/\W+/g, '-') + '.png'), timeout: 20e3 }).catch(() => {});
     await Promise.race([browser?.close(), new Promise(r => setTimeout(r, 5e3))]);
-    s.took = (Date.now() - t) / 1000;
+    s.took = (Date.now() - t) / 1000; s.doing = 'done';
     table.push(s);
-    console.log(`${s.done ? 'played ' : 'stopped'} ${name} in ${s.took.toFixed(0)} s`);
+    console.log(`${s.done ? 'played ' : 'stopped'} ${name} in ${s.took.toFixed(0)} s: ${s.laps.join(', ')}`);
   }
 }
 /* Making the land is one long thread and drawing takes the rest, so half as
@@ -447,6 +455,7 @@ Places gone to: ${went.join(', ') || 'only the start'}.
 - Speed. This machine draws in software, so its frame rate says nothing.
 - How it looks, beyond the picture not being blank.
 - Safari, Firefox and a real phone or graphics card.
+- Saving and reloading at both a desk and a phone on every seed: each seed has it on one of them.
 - Sound, fights, trade, riding, and anything said by people.
 - Saving to a Claude account: this is the save kept in the browser.
 ${places === ALL ? '- Places on the other three seeds: they are gone to on the first only.' : `- Places this change does not touch${places.length ? '' : ' (it touches none)'}.`}

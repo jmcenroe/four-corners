@@ -32,13 +32,18 @@ jobs:
       - run: npm --prefix checks ci
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: checks
+      # Drawing in software takes every processor there is, and on the first try
+      # the runner was starved until it was lost, report and log with it: hence `nice`.
+      - run: nproc && free -m
       # A pull request goes to the places it changed: what is checked out is a
       # trial merge, and its first parent is the branch it is going into.
       - if: github.event_name == 'pull_request'
-        run: node checks/browser-qa.mjs --changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"
+        timeout-minutes: 15
+        run: nice -n 19 node checks/browser-qa.mjs --changed "$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')"
       # and master goes everywhere
       - if: github.event_name == 'push'
-        run: node checks/browser-qa.mjs
+        timeout-minutes: 15
+        run: nice -n 19 node checks/browser-qa.mjs
       - if: always()
         run: cat qa/report.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
@@ -51,7 +56,7 @@ jobs:
   # reads the report and never the code, so it can be let write
   report:
     needs: play
-    if: always() && needs.play.result != 'cancelled' && !github.event.pull_request.head.repo.fork
+    if: ${{ !cancelled() && !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
