@@ -29,7 +29,7 @@ export const PATHS = {
   story: {
     name: 'THE DOORS',
     pick: 'FOLLOW THE OLD STONES',
-    ending: 'The Four-Plate Door is open',
+    ending: 'The box is open, and the Four-Plate Door is still shut',
     goals: [
       { id: 'wake', title: 'WAKE A GREYSTONE', at: nextStone,
         line: () => 'The old stones by the road are asleep. Put a hand on one',
@@ -43,9 +43,9 @@ export const PATHS = {
       { id: 'stones', title: 'WAKE EVERY GREYSTONE', at: nextStone,
         line: (f, stones) => `${woken(f)} of ${stones} are awake`,
         done: (f, stones) => woken(f) >= stones },
-      { id: 'door', title: 'OPEN THE FOUR-PLATE DOOR', at: game => game.archivesAt(),
-        line: () => 'It is deep in the Stacks, under the Archives. Take the box with you',
-        done: f => !!f.doorOpened },
+      { id: 'door', title: 'TAKE THE BOX TO THE DOOR', at: game => game.archivesAt(),
+        line: () => 'The Four-Plate Door is deep in the Stacks, under the Archives. Hold the box up to it',
+        done: f => !!f.boxOpened },
     ],
   },
   /* `now` is whether this term is paid for: whoever lets one lapse is sent
