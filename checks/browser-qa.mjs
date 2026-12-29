@@ -192,7 +192,7 @@ class Sitting {
   /** Press a thing the way he would, with a finger or the mouse. */
   async press(what) {
     const el = this.page.locator(what).first();
-    if (this.phone) await el.tap({ timeout: 8e3 }); else await el.click({ timeout: 8e3 });
+    if (this.phone) await el.tap(); else await el.click();
   }
 
   /** The question a new file opens with. */
@@ -387,7 +387,7 @@ async function phone(s, browser, { reloads }) {
 
 /** The one-page build, untouched: as far as it can be seen from outside. */
 async function alone(s, browser) {
-  await s.open(browser, { viewport: { width: 1280, height: 720 } });
+  await s.open(browser, { viewport: { width: 640, height: 360 } });      // nor can it be told to skip frames, so give it few dots
   await s.page.addInitScript(() => localStorage.setItem('fourcorners.open.tier', '0'));      // it keeps its own time, so let it be quick
   await s.boot(); await s.begin();
   s.doing = 'playing the built page';
