@@ -195,7 +195,7 @@ const CONTROLS = [
       { act: 'Move', keys: ['W', 'A', 'S', 'D'], pad: 'Left stick', touch: 'The thumbstick', note: 'Always relative to where the camera looks' },
       { act: 'Sprint', keys: ['Shift'], pad: 'L3', touch: 'Double-tap the stick and hold', note: 'Spends your Alar while you hold it' },
       { act: 'Jump', keys: ['Space'], pad: 'A', touch: 'JUMP' },
-      { act: 'Call the wind', keys: ['Space'], pad: 'A', touch: 'JUMP again', note: 'Press again in the air — you need a woken waystone first' },
+      { owned: true, act: 'Call the wind', keys: ['Space'], pad: 'A', touch: 'JUMP again', note: 'Press again in the air — you need a woken waystone first' },
       { act: 'Climb', gesture: 'Walk into a cliff', note: 'Keep pushing forward; your Alar drains as you go' },
       { act: 'Let go of a wall', keys: ['C'], touch: 'JUMP' },
       { act: 'Swim', gesture: 'Wade in', note: 'Run the bar dry out there and you wash ashore' },
@@ -204,7 +204,7 @@ const CONTROLS = [
   {
     group: 'Fighting', icon: 'sword', rows: [
       { act: 'Attack', mouse: ['LMB'], trackpad: ['Tap'], alt: ['J', 'Z'], pad: 'Y', touch: 'HIT', note: 'Three swings in a row if you keep going' },
-      { act: 'Spin attack', mouseGesture: 'Hold, then release', trackpadGesture: 'Hold, then release', touch: 'Hold HIT, then let go', note: 'Costs Alar; hits everything around you' },
+      { owned: true, act: 'Spin attack', mouseGesture: 'Hold, then release', trackpadGesture: 'Hold, then release', touch: 'Hold HIT, then let go', note: 'Costs Alar; hits everything around you' },
       { act: 'Lock on', keys: ['Q'], mouse: ['RMB'], trackpadGesture: 'Two-finger tap', pad: 'LB', touch: 'LOCK', note: 'The camera frames the target and you strafe' },
       { act: 'Dodge', keys: ['Space'], pad: 'A', touch: 'JUMP', note: 'While locked on, with a direction. Time it and the world slows' },
       { act: 'Bow', keys: ['R'], pad: 'RT', touch: 'Hold BOW', note: 'Hold to aim, let go to loose. Headshots hit for 2.4×' },
@@ -267,10 +267,11 @@ function controlRow(r, trackpad, touch) {
   </div>`;
 }
 
-function renderControls(el, trackpad, touch) {
+/* `owned` rows are only for the owner of the page: see `ownerHere` in save.js. */
+function renderControls(el, trackpad, touch, owned) {
   el.innerHTML = CONTROLS.map(g => `<div class="ctrl-group">
     <div class="ctrl-head">${icon(g.icon, 17)}${esc(g.group)}</div>
-    ${g.rows.map(r => controlRow(r, trackpad, touch)).join('')}
+    ${g.rows.filter(r => owned || !r.owned).map(r => controlRow(r, trackpad, touch)).join('')}
   </div>`).join('');
 }
 
@@ -451,8 +452,9 @@ export class UI {
   renderAllControls() {
     const trackpad = this.game ? this.game.input.usingTrackpad : false;
     const touch = this.game ? this.game.input.touch : false;
-    renderControls($('titleControls'), trackpad, touch);
-    renderControls($('pauseControls'), trackpad, touch);
+    const owned = !!(this.game && this.game.owned);
+    renderControls($('titleControls'), trackpad, touch, owned);
+    renderControls($('pauseControls'), trackpad, touch, owned);
   }
 
   /** Macs and most laptops are trackpad-first; start them there rather than
@@ -1264,20 +1266,20 @@ export class UI {
     renderCards($('pauseGear'), [
       { icon: 'sword', name: w.name, val: w.dmg, dim: !f.weapon,
         desc: f.weapon
-          ? `${w.dmg} damage${game.keen ? ', and a quarter more while it is keen' : ''} · ${w.reach.toFixed(1)} m reach · tap to swing, hold to spin`
+          ? `${w.dmg} damage${game.keen ? ', and a quarter more while it is keen' : ''} · ${w.reach.toFixed(1)} m reach · tap to swing${game.owned ? ', hold to spin' : ''}`
           : 'You walked out with nothing. There are blades in the chests out here' },
       { icon: 'bow', name: 'TRAVELLER\'S BOW', val: f.arrows,
         desc: (touch ? 'Hold BOW' : 'Hold R') + ' to aim · a shot to the head lands for 2.4×' },
       { icon: 'bomb', name: 'REMOTE BOMB', val: f.bombs,
         desc: (touch ? 'BOMB' : 'G') + ' to throw · the only thing that opens a cracked wall' },
-      { icon: 'glider', name: 'CALLING THE WIND', val: f.hasGlider ? '' : '—', dim: !f.hasGlider,
+      ...(game.owned ? [{ icon: 'glider', name: 'CALLING THE WIND', val: f.hasGlider ? '' : '—', dim: !f.hasGlider,
         desc: f.hasGlider ? `Jump, then ${touch ? 'JUMP' : 'Space'} again in the air — your Alar is your altitude`
-          : 'Wake any waystone and the trick is yours' },
+          : 'Wake any waystone and the trick is yours' }] : []),
       { icon: 'heart', name: 'CONSTITUTION', val: f.maxHearts,
         desc: 'Each one is four quarters of life' },
       { icon: 'alar', name: f.nameLost ? 'ALAR  ·  NAME LOST' : 'ALAR',
         val: game.alarCap.toFixed(1) + '×', dim: !!f.nameLost,
-        desc: 'The will you spend climbing, running, binding and calling the wind; it returns when you stand still' },
+        desc: `The will you spend climbing, running${game.owned ? ', binding and calling the wind' : ' and binding'}; it returns when you stand still` },
       { icon: 'rune', name: 'HEART OF STONE', val: f.stoneHeart ? '−33%' : `${Math.min(PRACTICE, f.closeBinds || 0)}<small>/${PRACTICE}</small>`, dim: !f.stoneHeart,
         desc: f.stoneHeart ? 'You keep hold of it in a fight now. Every binding takes a third less Alar'
           : (f.closeBinds || 0) >= PRACTICE ? 'Master Elxa Dal will teach you to hold it in a fight. He walks the University grounds'

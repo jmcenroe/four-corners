@@ -238,6 +238,17 @@ class Sitting {
     if (!(far > 1)) this.find('blocker', `He does not walk: ${how}`, { expected: 'more than a metre in a second', actual: `${far.toFixed(2)} m` });
   }
 
+  /** Here nobody owns the page, so nobody may spin or glide. */
+  async visitor(key) {
+    this.doing = 'holding J and letting go, then jumping in the air';
+    const did = new Set(), watch = async n => { for (let i = 0; i < n; i++) { await this.step(4); did.add(await this.ask(() => window.__g.p.state)); } };
+    await key.down('KeyJ'); await watch(20); await key.up('KeyJ'); await watch(15);
+    if (!did.has('attack')) this.find('blocker', 'He does not swing', { expected: 'a swing', actual: [...did].join(', ') });
+    await this.ask(() => { const g = window.__g; g.f.hasGlider = true; g.f.alar = 1; g.p.y += 12; g.p.vy = 0; g.p.grounded = false; });
+    await this.step(6); await key.down('Space'); await this.step(2); await key.up('Space'); await watch(30);
+    for (const no of ['charge', 'spin', 'glide']) if (did.has(no)) this.find('should fix', `A visitor can ${no}`, { expected: 'only for the owner of the page', actual: [...did].join(', ') });
+  }
+
   async map(open, shut, how) {
     this.doing = how;
     await open(); await this.step(2);
@@ -350,6 +361,7 @@ async function desk(s, browser, { places, reloads, tier }) {
   const key = s.page.keyboard;
   await s.walks(() => key.down('KeyW'), () => key.up('KeyW'), 'holding W');
   await s.map(() => key.press('Tab'), () => key.press('Tab'), 'pressing Tab twice');
+  await s.visitor(key);
   if (reloads) await s.saveAndReload(() => key.press('Escape'));
   if (places.length) await s.visit(places);
 }
