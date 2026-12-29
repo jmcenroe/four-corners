@@ -1,0 +1,8 @@
+{
+  "name": "four-corners-checks",
+  "private": true,
+  "description": "Only the browser check needs this. The rest run on node alone.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
