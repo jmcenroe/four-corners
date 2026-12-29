@@ -41,7 +41,7 @@ export const Lifts = {
 
   runLifts(dt) {
     const node = this.liftNode();
-    if (!node) { this.aboard = null; return; }
+    if (!node) { if (this.aboard && this.aboard.q) this.aboard = null; return; }       // a ride on a cart is not ours
     const p = this.p, base = node.obj.position.y;
     for (const q of node.obj.userData.lifts) {
       if (q.k === undefined) { q.k = q.want = q.kind === 'horse' ? 1 : 0; q.idle = 0; q.v = 0; }
@@ -60,7 +60,7 @@ export const Lifts = {
       setLift(q, q.k, q.v ? Math.sin(this.time * 1.7) * 0.006 * Math.abs(q.v) / 4 : 0);
       if (q.team) this.walkTeam(node, q, dt, near);
     }
-    if (this.aboard) this.ride(node, dt);
+    if (this.aboard && this.aboard.q) this.ride(node, dt);
   },
 
   /* A few of the twenty: the ones that fit on the walk. They go out as the car

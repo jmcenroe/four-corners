@@ -37,9 +37,11 @@ const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if
    A party measures its way from the end it is coming from, whichever that
    is, and the turn is more of the same way: out to its own side a little,
    right round, and in again, no tighter than a coach can follow a pair. */
-const NEAR_END = 14, FAR_END = ROAD_LENGTH - 14, TURN = 4.5;
-const along = (dir, on) => dir > 0 ? on : ROAD_LENGTH - on;       // and the same sum back again
-const travelled = tr => along(tr.dir, tr.s);
+export const NEAR_END = 14;
+export const FAR_END = ROAD_LENGTH - 14;
+const TURN = 4.5;
+export const along = (dir, on) => dir > 0 ? on : ROAD_LENGTH - on;       // and the same sum back again
+export const travelled = tr => along(tr.dir, tr.s);
 function turnOf(tr) {
   const keep = tr.lane * tr.dir, swing = Math.acos(Math.min(1, (keep + TURN) / (2 * TURN)));
   return { keep, swing, first: swing * TURN, out: 2 * TURN * Math.sin(swing), long: (Math.PI + 4 * swing) * TURN };
@@ -55,6 +57,15 @@ function mouthTaken(b, a) {
   if (b.foot && a.wide < 0.95) return false;                   // a farm cart has room beside a walker
   if (b.dir !== a.dir) return tail < NEAR_END + (b.foot ? 0.5 : 2);       // out, and only just
   return nose > (b.foot ? 27 : 24) || (nose > MOUTH && tail - FAR_END < 9);
+}
+/* Somebody has hailed it, or is being put down (`rides.js`). `stopAt` is how
+   far along its way it pulls up, and `waits` how long it stands there. */
+function pullUp(tr, dt) {
+  if (tr.stopAt == null) return 1;
+  const left = tr.stopAt - travelled(tr);
+  if (left > 0.25) return clamp(Math.sqrt(4.4 * left) / tr.speed, 0.08, 1);
+  if ((tr.waits -= dt) <= 0) tr.stopAt = null;
+  return 0;
 }
 /** How far it is from whoever is in front to where there is no kerb to stand
     on: the bridge, or the turn at the end. Nothing or less if they are there. */
@@ -173,6 +184,7 @@ export const Folk = {
         const room = a.foot ? 7 : 12;       // horses want longer to pull up in
         if (gap < room) a.hold = Math.min(a.hold, clamp((gap - least) / (room - least), 0, 1));
       }
+      a.hold = Math.min(a.hold, pullUp(a, dt));
     }
 
     for (const tr of live) {
@@ -987,6 +999,7 @@ export const Folk = {
     if (rec.named === 'dal') { this.askDal(rec); return; }
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
+    if ((rec.person === 'farmer' || rec.person === 'driver') && this.askRide(rec)) return;
     this.audio.sfx('text');
     if (rec.work) rec.look = 5;                    // he puts his work down for as long as it takes to say it
     if (rec.master) { rec.wait = Math.max(rec.wait, 7); rec.look = 7; }      // he stops, and turns to see who it is

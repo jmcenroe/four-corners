@@ -124,6 +124,7 @@ export const BLANK = () => ({
   marketDay: 0,         // a town's counters are cheap until dusk
   wheelCoin: 0,         // times the Iron Wheel was paid in coin; its price climbs
   priceHeat: {},        // 'TOWN:line' -> times bought today; burns off at dusk
+  haggled: {},          // 'TOWN:trade' -> how the talk about the price went there, until dusk
   goods: {},            // what is in his pack, in loads: see trade.js
   pack: 0,              // which size of pack, 0 the one he set out with
   coat: 0,              // what he wears under the cloak, 0 nothing

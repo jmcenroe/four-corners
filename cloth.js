@@ -149,7 +149,8 @@ export function moveCloak(k, rig, dt, s) {
   const jumped = root.distanceTo(k.home) > 2.5 + dt * 60;
   const near = s.near || null;            // what stands round him, from `roundHisCloak`
   // on a lift the air in the car goes with him, or the cloak is over his head all the way down
-  if (near && near.carried && !jumped) { const up = root.y - k.home.y; for (let i = 1; i < at.length; i += 3) { at[i] += up; was[i] += up; } }
+  if (near && near.seated && !jumped) for (let i = 0; i < at.length; i++) { const d = root.getComponent(i % 3) - k.home.getComponent(i % 3); at[i] += d; was[i] += d; }
+  else if (near && near.carried && !jumped) { const up = root.y - k.home.y; for (let i = 1; i < at.length; i += 3) { at[i] += up; was[i] += up; } }
   k.home.copy(root);
   const m = k.chest.matrixWorld, floor = root.y + 0.03;
   const swim = s.state === 'swim', surface = root.y + 0.03;
