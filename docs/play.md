@@ -10,6 +10,8 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   People on foot step over to the kerb for horses behind them (`aside`), but
   not on the bridge, where there is none, and not in
   the turn at the end, which is drawn from the line they come into it on.
+  So at the kerb they wait for either (`kerbLeft`), or they step back into
+  whatever is passing.
 - **Only J outruns a horse.** J's rule. `OWNER`, `VISITOR` and `TRAFFIC` in
   `bounds.js` are one decision: anybody else sprints at 6.8 m/s and the
   slowest cart goes at 7.4, on any hill, so no `load` on the road is above 1.
@@ -25,6 +27,9 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   They used to stand until nobody was looking, with the rest queued behind,
   and the west end is just outside the University: J found "most carts and
   coaches" frozen. A cart points at its horse (`reach`), not along the curve.
+  Going in, a cart swings over the ground the last one comes out across, so
+  it waits short of there (`mouthTaken`) until that is clear. The distance
+  along the road cannot see this: they are 20 m apart by it, and touching.
 - **People are solid, speakable and mortal.** Travellers, their horses
   and townsfolk all carry `bulk`, `hp` and (for people) a `person` role.
   `eachPerson` walks them; `moveWithCollision`, `swingHit`, the arrow

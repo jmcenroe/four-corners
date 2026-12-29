@@ -8,7 +8,7 @@
    ============================================================ */
 
 import {
-  WORLD, TREBON, HAERT, LEVINSHIR, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, onCampus, docksDist,
+  WORLD, TREBON, HAERT, LEVINSHIR, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, BRIDGE, onCampus, docksDist,
 } from './world.js';
 import {
   poseEnemy, addOutline, makeTraveller, makeAdem, makeAdemPlain, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
@@ -43,6 +43,25 @@ const travelled = tr => along(tr.dir, tr.s);
 function turnOf(tr) {
   const keep = tr.lane * tr.dir, swing = Math.acos(Math.min(1, (keep + TURN) / (2 * TURN)));
   return { keep, swing, first: swing * TURN, out: 2 * TURN * Math.sin(swing), long: (Math.PI + 4 * swing) * TURN };
+}
+
+/* A cart and its horse swing wide going in, over the ground that whoever is
+   coming out swings back across. So they stop short of there (`MOUTH` is how
+   far in a nose may go) until nobody is on the way out and there is room to go
+   straight through. Riders and people on foot are narrow enough to go in. */
+const MOUTH = 4;
+function mouthTaken(b, a) {
+  const nose = travelled(b) + b.fore - FAR_END, tail = travelled(b) + b.aft;
+  if (b.foot && a.wide < 0.95) return false;                   // a farm cart has room beside a walker
+  if (b.dir !== a.dir) return tail < NEAR_END + (b.foot ? 0.5 : 2);       // out, and only just
+  return nose > (b.foot ? 27 : 24) || (nose > MOUTH && tail - FAR_END < 9);
+}
+/** How far it is from whoever is in front to where there is no kerb to stand
+    on: the bridge, or the turn at the end. Nothing or less if they are there. */
+function kerbLeft(t) {
+  const on = travelled(t) + t.fore, bridge = along(t.dir, BRIDGE.s) - BRIDGE.half;
+  if (bridgeGrade(t.s)) return 0;
+  return (travelled(t) < bridge ? bridge : FAR_END) - on;
 }
 
 /* ---------------- the people on the road ----------------
@@ -130,25 +149,29 @@ export const Folk = {
        kerb to step to on the bridge. */
     for (const b of live) {
       if (!b.foot) continue;
-      /* The turn is drawn from the line they come into it on, so they are back
-         on their own before it: near it only a team already beside them counts. */
-      const left = FAR_END - travelled(b) - b.fore;
-      if (left < 0) continue;
-      const heard = (left > 12 || b.aside === 1) && !bridgeGrade(b.s) && live.some(a => !a.foot && a.dir === b.dir
+      /* The turn is drawn from the line they come into it on, and the bridge has
+         no kerb, so they are back on their own before either: near it only a
+         team already beside them counts. */
+      if (travelled(b) + b.fore > FAR_END) continue;
+      const left = kerbLeft(b);
+      const heard = (left > 12 || b.aside === 1) && live.some(a => !a.foot && a.dir === b.dir
         && (b.s - a.s) * a.dir > -8 && this.roadGap(a, b) < (left > 12 ? 26 : 2));
       b.aside = clamp((b.aside || 0) + (heard ? dt : -dt) / 1.4, 0, 1);
       b.lane = lerp(b.keeps, b.dir * (KERB + b.wide), b.aside);
     }
     for (const a of live) {
-      // and people still over at the kerb wait there for the turn
-      a.hold = a.aside > 0 ? clamp((FAR_END - travelled(a) - a.fore - 1) / 6, 0, 1) : 1;
+      // and people still over at the kerb wait there for the turn, or the bridge
+      a.hold = a.aside > 0 ? clamp((kerbLeft(a) - 1) / 6, 0, 1) : 1;
+      const nose = travelled(a) + a.fore - FAR_END;
       for (const b of live) {
         if (a === b) continue;
         // past people standing aside, on the straight: in the turn their ways cross
         if (!a.foot && b.aside === 1 && a.dir === b.dir && travelled(b) + b.fore < FAR_END) continue;
+        if (a.fore > 2 && nose < MOUTH && nose > -8 && mouthTaken(b, a)) a.hold = Math.min(a.hold, clamp((MOUTH - nose) / 6, 0, 1));
         const gap = this.roomBehind(a, b);
+        const least = nose > 0 ? 2 : 1.2;   // and in the turn a long one cuts the corner
         const room = a.foot ? 7 : 12;       // horses want longer to pull up in
-        if (gap < room) a.hold = Math.min(a.hold, clamp((gap - 1.2) / (room - 1.2), 0, 1));
+        if (gap < room) a.hold = Math.min(a.hold, clamp((gap - least) / (room - least), 0, 1));
       }
     }
 
