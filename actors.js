@@ -1543,7 +1543,7 @@ export function makeScrael(tier = 0) {
    cheeks that stand out wider than the skull, small round ears, a dark saddle
    over tawny sides, pale legs, big feet, and a brush with a black tip. */
 const WOLVES = [
-  { back: 0x2b2826, side: 0x7d7264, tan: 0xa37c52, cream: 0xd9ccb2 }, { back: 0x33271f, side: 0x86694c, tan: 0xa8713f, cream: 0xd6c09c },
+  { back: 0x2b2826, side: 0x7d7264, tan: 0xa37c52, cream: 0xd9ccb2 }, { back: 0x2f2620, side: 0x7e6a56, tan: 0x9a744c, cream: 0xd4c2a2 },
   { back: 0x1b1a1b, side: 0x4a4541, tan: 0x6e573f, cream: 0x9c8d78 }, { back: 0x4b4641, side: 0xa09686, tan: 0xb8986e, cream: 0xe6dcc6 },
 ];
 const _fur = new THREE.Color();
