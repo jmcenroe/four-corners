@@ -87,3 +87,21 @@ test('a price is never rounded against him, and never nothing', () => {
     assert.ok(less(n, off) >= 1 && less(n, off) <= n && more(n, off) >= n);
   }
 });
+
+test('the Iron Wheel says which thing he is short of, and where the nearest delve is', async () => {
+  const { Shops } = await import('../shops.js'), { POI } = await import('../world.js');
+  const says = (orbs, drabs, delves = {}, vp = 300) => {
+    const g = Object.create(Object.create(null, Object.getOwnPropertyDescriptors(Shops)), Object.getOwnPropertyDescriptors({
+      f: { orbs, delves, purse: { drabs, bits: 0 } }, here: [0, 0], compass: () => 'N',
+      pois: [{ kind: POI.DELVE, id: 'a', title: 'Near Sink', x: 0, z: -50 }, { kind: POI.DELVE, id: 'b', title: 'Far Well', x: 0, z: -90 }] }));
+    Object.defineProperty(g, 'coinage', { value: M.CEALD });
+    return g.wheelRefusal(360, vp);
+  };
+  assert.match(says(0, 974), /0 measures of Alar and 9 TALENTS, 7 JOTS, 4 DRABS\. You have enough coin, but you need at least 1 measure of Alar\./);
+  assert.match(says(0, 5), /at least 1 measure of Alar, and more coin/);
+  assert.match(says(1, 5), /1 measure of Alar and 5 DRABS\. You need more coin, or more Alar/);
+  assert.match(says(0, 974), /NEAR SINK, 50M N\.$/);
+  assert.match(says(0, 974, { a: 1 }), /FAR WELL, 90M N\.$/);
+  assert.doesNotMatch(says(0, 974, { a: 1, b: 1 }), /delve/);
+  assert.doesNotMatch(says(0, 974, {}, 0), /vessel/);
+});

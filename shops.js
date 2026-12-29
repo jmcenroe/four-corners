@@ -344,6 +344,31 @@ export const Shops = {
     return Math.max(1, Math.round(n * (this.coinage === Money.VINT ? 0.75 : 1)));
   },
 
+  /* Said when he can afford nothing here. It names the thing he is short of:
+     J read "You have 0 and 9 TALENTS" as the Wheel failing to see his money. */
+  wheelRefusal(hp, vp) {
+    const f = this.f, coinage = this.coinage, n = f.orbs, [hx, hz] = this.here;
+    const rich = this.localPurse >= (vp || hp);
+    let s = 'A heart container costs 4 measures of Alar, or 1 measure and ' + Money.long(hp, coinage) + '.';
+    if (vp) s += ' An Alar vessel costs 4 measures, or 1 measure and ' + Money.long(vp, coinage) + '.';
+    s += '\n\nYou have ' + n + (n === 1 ? ' measure' : ' measures') + ' of Alar and '
+      + Money.carrying(f.purse, coinage) + '. '
+      + (n >= 1 ? 'You need more coin, or more Alar.'
+        : rich ? 'You have enough coin, but you need at least 1 measure of Alar.'
+          : 'You need at least 1 measure of Alar, and more coin.');
+    let best = null, near = Infinity;
+    for (const q of this.pois) {
+      if (q.kind !== POI.DELVE || f.delves[q.id]) continue;
+      const d = Math.hypot(q.x - hx, q.z - hz);
+      if (d < near) { near = d; best = q; }
+    }
+    if (best) {
+      s += '\n\nThere is a measure at the bottom of every delve. The nearest you have not finished is '
+        + (best.title || best.name).toUpperCase() + ', ' + Math.round(near) + 'M ' + this.compass(best.x - hx, best.z - hz) + '.';
+    }
+    return s;
+  },
+
   pray(node) {
     const f = this.f, coinage = this.coinage;
     const have = this.localPurse;
@@ -386,11 +411,7 @@ export const Shops = {
     }
 
     if (!opts.length) {
-      this.ui.dialog('THE IRON WHEEL',
-        'Four measures of Alar will buy you something lasting. One measure '
-        + 'and ' + Money.long(hp, coinage) + ' will buy the same thing, and '
-        + 'the Wheel does not care which.\n\nYou have ' + f.orbs + ' and '
-        + Money.carrying(f.purse, coinage) + '.');
+      this.ui.dialog('THE IRON WHEEL', this.wheelRefusal(hp, vesselFull ? 0 : vp));
       return;
     }
     opts.push({ label: 'NOT YET', run: () => {} });
