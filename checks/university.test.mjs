@@ -26,7 +26,7 @@ function lay() {
     house: (x, z, yaw, w, d, S, o) => { out.houses.push([x, z, w / 2, d / 2, yaw]); if (o.gate) out.gates.push({ ...o.gate, x: x + Math.sin(yaw) * d / 2, z: z + Math.cos(yaw) * d / 2 }); return { floor: 0, eave: 6, top: 8, dx: o.doorX ?? 0 }; },
     shopfront: (x, z, yaw, kind) => { out.shops.push({ kind, x: x + Math.sin(yaw) * 5.2, z: z + Math.cos(yaw) * 5.2 }); },
     tavern: (x, z, kind, name) => { out.venues.push({ kind, name, x, z }); },
-    opens: (x, z, yaw, kind, name) => { out.opened.push({ kind, name, x, z, yaw }); },
+    opens: (x, z, yaw, kind, name, side, shuts) => { out.opened.push({ kind, name, x, z, yaw, shuts: !!shuts }); },
     clutter: nil, floorOf: (r, paint) => { out.paint = paint; }, ramp: (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
     flag: nil, roof: nil, lime: nil, washing: nil, haunts: out.haunts, posts: out.posts, over: out.over,
   });
@@ -137,6 +137,21 @@ test('the Medica, Hollows and Mains stand open, on University ground, and somebo
     const [fx, fz] = [Math.sin(v.yaw) * 0.6, Math.cos(v.yaw) * 0.6];
     assert.ok(plan.houses.some(h => inside(h, v.x - fx, v.z - fz)) && !plan.houses.some(h => inside(h, v.x + fx, v.z + fz)), v.kind);
     assert.ok(source('rooms.js').includes(`kind === '${v.kind}' ?`) && new RegExp(`HOUSES = \\{[^}]*${v.kind}:`).test(source('indoors.js')), v.kind);
+  }
+});
+
+test('a door that keeps hours can shut, and is flat across the doorway when it has', async () => {
+  const { isShut } = await import('../indoors.js'), { doorAt } = await import('../gates.js');
+  for (const v of plan.opened) {
+    const hours = Array.from({ length: 48 }, (_, i) => isShut(v.kind, i / 2));
+    assert.equal(hours.includes(true), v.shuts, `${v.kind} keeps hours and its door cannot shut, or the other way about`);
+    assert.ok(hours.includes(false), v.kind);
+  }
+  for (const side of [-1, 1]) for (const face of [0, 0.7, -Math.PI / 2]) {
+    const q = { x: 5, z: -3, face, side, w: 1.2 }, shut = doorAt(q, 1), open = doorAt(q, 0);
+    assert.ok(Math.hypot(shut.x - q.x, shut.z - q.z) < 1e-9 && Math.abs(shut.rot - face) < 1e-9);
+    const out = (open.x - q.x) * Math.sin(face) + (open.z - q.z) * Math.cos(face);
+    assert.ok(out > 0.5, 'it opens into the house');
   }
 });
 

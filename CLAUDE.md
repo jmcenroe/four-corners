@@ -101,7 +101,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `lifts.js` | riding the two lifts up the Sheer, their fares, and the horses on the walk |
 | `rides.js` | hailing a cart or a coach on the Great Stone Road, the fare, the seat, and being put down |
 | `haggle.js` | asking for it cheaper: who will come down, how far, and what comes of asking too much |
-| `gates.js` | Severen's three gates: shut at sundown, open at sunrise, and being let through between |
+| `gates.js` | Severen's three gates: shut at sundown, open at sunrise, and being let through between; the doors of halls that keep hours |
 | `haven.js` | the plan of Haven, the asylum in the woods: the manor, its fence and its grounds |
 | `asylum.js` | the inside of Haven: the hall, the second floor, Whin's room, the copper room, and who is in them |
 | `rooms.js` | the insides: the Eolian, the playhouse and every taproom, each one built whole |

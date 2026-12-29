@@ -33,7 +33,7 @@ import { havenPlan } from './haven.js';
 import { haertPlan } from './haert.js';
 import { levinshirPlan } from './levinshir.js';
 import { severenPlan } from './severen.js';
-import { leafAt } from './gates.js';
+import { leafAt, doorAt as doorLeafAt } from './gates.js';
 import { docksPlan, fromQuay, waterside, watersideFloor } from './docks.js';
 
 const THREE = window.THREE;
@@ -149,17 +149,29 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   const homes = [], venues = [], haunts = [], over = [], posts = [];      // `haunts` is where people go; `posts`, where one stands who has no counter; `over`, what a plan had no room for
   const ajar = [];                        // the leaves of open doors: solid, but not there while the town is laid out
   /* A place that can be gone into, by its door, which stands open. That is how
-     it is told from the houses either side of it. `side` hangs the leaf. */
-  const opens = (x, z, yaw, kind, name, side = -1) => {
+     it is told from the houses either side of it. `side` hangs the leaf. One that
+     `shuts` has hours: its leaf is a thing of its own, and `runDoors` swings it. */
+  const opens = (x, z, yaw, kind, name, side = -1, shuts = false) => {
     venues.push({ x, z, yaw, kind, name });
     const h = homes.find(q => { const c = Math.cos(q.face), si = Math.sin(q.face); return Math.hypot(q.x + q.dx * c + q.front * si - x, q.z - q.dx * si + q.front * c - z) < 0.8; });
     if (!h) return;                       // the two music houses have doors of their own
     const { w, h: high, deep, leaf } = h.door;
     m.unlay(leaf);
     m.place(h.x, h.z);
-    m.at(h.x, h.floor, h.z, h.face, () => m.at(h.dx, 0, h.front, 0, () => { within(w, high, -deep); swung(side * w / 2, side, w, high, (a, b, c) => m.box(a, b, c, w - 0.05, high - 0.18, 0.07, L.PLANK, h.door.tint)); }));
+    m.at(h.x, h.floor, h.z, h.face, () => m.at(h.dx, 0, h.front, 0, () => { within(w, high, -deep); if (!shuts) swung(side * w / 2, side, w, high, (a, b, c) => m.box(a, b, c, w - 0.05, high - 0.18, 0.07, L.PLANK, h.door.tint)); }));
     const c = Math.cos(h.face), si = Math.sin(h.face), a = h.dx + side * (w / 2 + 0.08), b = h.front + w / 2;
     ajar.push({ x: h.x + a * c + b * si, z: h.z - a * si + b * c, hw: 0.09, hd: w / 2, rot: h.face + side * 0.16, lo: h.floor - 1, hi: h.floor + high });
+    if (shuts) {
+      const q = { kind, side, w, high, y: h.floor, face: h.face, x: h.x + h.dx * c + (h.front + 0.02) * si, z: h.z - h.dx * si + (h.front + 0.02) * c, box: ajar[ajar.length - 1] };
+      const n = new Mason(999), was = new THREE.Group(), obj = new THREE.Group(), at = doorLeafAt(q, 0);
+      n.box(-side * w / 2, high / 2 + 0.07, 0, w, high - 0.14, 0.07, L.PLANK, h.door.tint);
+      for (const f of [0.18, 0.78]) n.box(-side * w * 0.46, high * f + 0.06, 0, w * 0.8, 0.07, 0.11, L.IRON, IRON);
+      n.box(-side * w * 0.86, high * 0.48, 0, 0.06, 0.14, 0.2, L.IRON, 0x8a7a50);
+      n.finish(was);
+      for (const p of [...was.children]) { p.userData.noOutline = true; p.castShadow = p.receiveShadow = true; obj.add(p); }
+      obj.position.set(at.hx, h.floor, at.hz); obj.rotation.y = at.rot; g.add(obj);
+      (over.doors || (over.doors = [])).push({ ...q, obj });
+    }
   };
   /* What is seen through an open door `w` wide: boards, a warm wall, and a
      lamp on it. The room itself is somewhere else altogether. */
@@ -1800,11 +1812,13 @@ export function makeTown(seed = 1, radius = 74, plan = 'grid', ground = null, th
   }
 
   blockers.push(...ajar);
+  for (const q of over.doors || []) q.box = blockers.indexOf(q.box);
   m.finish(g);
   for (const f of frails) f.spans = f.spans.map(([h, a, b]) => [h.mesh, a, b]);
   g.userData = { town: plan !== 'wayside', lit: true, lights, blockers, shops, venues, haunts, posts, over, frails, collide: 0, treads: new Float32Array(m.treads) };
   if (over.lifts) g.userData.lifts = over.lifts;
   if (over.gates) g.userData.gates = over.gates;
+  if (over.doors) g.userData.hinged = over.doors;
   if (plan === 'docks') Object.assign(g.userData, { span: true, level: true, rig: over.rig, rounds: [over.rig.round] });
   return g;
 }

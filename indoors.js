@@ -120,6 +120,8 @@ const HOSTS = {
 /* A place that is not an inn says for itself who is in it and what there is to
    do: `crew`, `pose`, `tick` and `touch`, with a `mood` and how much `talk`. */
 const HOUSES = { fishery: FISHERY, medica: MEDICA, hollows: HOLLOWS, mains: MAINS };
+/** Does a kind of place keep hours, and is it shut at this one? */
+export const isShut = (kind, hour) => { const h = HOUSES[kind] && HOUSES[kind].hours; return !!h && (hour < h[0] || hour >= h[1]); };
 const hostOf = v => HOSTS[v.kind];
 /* People inside with a name. The same shape as `NAMED` in game.js, which
    takes these in as well. */
@@ -267,8 +269,8 @@ export const Indoors = {
       });
     }
     if (!at) return false;
-    const name = at.name || at.node.poi.title.toUpperCase(), hours = HOUSES[at.kind] && HOUSES[at.kind].hours;
-    if (hours && (this.sky.hour < hours[0] || this.sky.hour >= hours[1])) { this.ui.setPrompt('SHUT UNTIL MORNING', 'KeyE'); return true; }
+    const name = at.name || at.node.poi.title.toUpperCase();
+    if (isShut(at.kind, this.sky.hour)) { this.ui.setPrompt('SHUT UNTIL MORNING', 'KeyE'); return true; }
     this.ui.setPrompt('GO IN  ·  ' + name, 'KeyE');
     if (this.input.hit('KeyE', 'Pad_a')) this.enterVenue({ ...at, name });
     return true;

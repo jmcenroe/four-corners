@@ -486,7 +486,7 @@ export const Bounds = {
       if (!h || !node.obj.visible || x + R < h.x0 || x - R > h.x1 || z + R < h.z0 || z - R > h.z1) continue;
       if (node.cover && !node.cover.visible) continue;
       L.hulls.push(h);
-      if (node.obj.userData.gates) L.hulls.push(...this.leafHulls(node));
+      if (node.obj.userData.gates || node.obj.userData.hinged) L.hulls.push(...this.leafHulls(node));
       if (node.town) for (const b of node.boxes) {
         // a barrel is not worth a lurch, and nor is a lamp post
         if (b.hi - b.lo > 2.4 && Math.min(b.hw, b.hd) > 0.3 && Math.hypot(b.x - x, b.z - z) < R + b.hw + b.hd) L.towns.push(b);

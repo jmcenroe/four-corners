@@ -49,7 +49,7 @@ import {
 import { makeTown } from './town.js';
 import { deckAt } from './docks.js';
 import { TOWN_MUSIC } from './scores.js';
-import { Indoors } from './indoors.js';
+import { Indoors, isShut } from './indoors.js';
 import { pushFromRound } from './solids.js';
 import { Asylum, havenRoom } from './asylum.js';
 import { makeArchive, archiveRoom, START_IN, Archive } from './archives.js';
@@ -1491,7 +1491,7 @@ export class Game {
     this.ui.clearPrompt();
     if (this.recital) this.watchRecital(dt); else if (this.atDoor) this.watchDoor(dt); else this.updateCamera(dt);
     if (this.mode === 'delve') this.updateDelve(sdt);
-    if (this.mode !== 'delve') { this.runLifts(sdt); this.runGates(sdt); }
+    if (this.mode !== 'delve') { this.runLifts(sdt); this.runGates(sdt); this.runDoors(sdt, isShut); }
     this.updatePlayer(sdt);
     this.updateEnemies(sdt);
     this.updateTravellers(sdt);

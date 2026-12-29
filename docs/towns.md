@@ -130,6 +130,10 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
   Archives' porch. Plants and grass read it, so move it there and nowhere else.
 - **A tavern in a town takes a house that was there** (`tavern` in `town.js`),
   the nearest to where it is wanted whose door is clear, and rolls no dice.
+- **A place that keeps hours has a door that shuts.** J: "if Mains is closed, so too should the door". Give
+  `opens` its last argument (`shuts`) when the place has `hours` in `HOUSES`; a check fails if only one is there.
+  The leaf is then its own object in `userData.hinged` (`userData.doors` is the Archives'), and `runDoors` in
+  `gates.js` swings it, with its box, by `isShut` in `indoors.js`. The prompt asks the same `isShut`.
 - **`gate` on a `house` is a hole wide enough for a cart**, with two leaves
   standing open and a view of what is inside. It lists the venue by itself. The
   leaves' collision is the pair of `block`s in the plan beside it. It takes no
