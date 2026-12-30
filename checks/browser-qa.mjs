@@ -39,7 +39,7 @@ const SITTING = 12 * 60e3, ALL_OF_IT = 21 * 60e3;          // nothing honest tak
 /* ---------------- what a changed file is worth going to look at ---------------- */
 const ALL = 'everywhere';
 const PLACES = {
-  'trebon.js': 'TREBON', 'haert.js': 'HAERT', 'levinshir.js': 'LEVINSHIR', 'docks.js': 'TARBEAN',
+  'trebon.js': 'TREBON', 'farm.js': 'TREBON', 'barrow.js': 'TREBON', 'haert.js': 'HAERT', 'levinshir.js': 'LEVINSHIR', 'docks.js': 'TARBEAN', 'eaters.js': 'TARBEAN',
   'severen.js': 'SEVEREN', 'lifts.js': 'SEVEREN', 'gates.js': 'SEVEREN', 'haven.js': 'HAVEN', 'asylum.js': 'HAVEN',
   'college.js': 'THE UNIVERSITY', 'fishery.js': 'THE UNIVERSITY', 'artificers.js': 'THE UNIVERSITY', 'medica.js': 'THE UNIVERSITY',
   'physickers.js': 'THE UNIVERSITY', 'masters.js': 'THE UNIVERSITY', 'student.js': 'THE UNIVERSITY', 'rival.js': 'THE UNIVERSITY', 'inns.js': 'THE UNIVERSITY',
@@ -306,7 +306,7 @@ class Sitting {
     this.doing = `standing in front of somebody in the street and ${how}`;
     // somebody plain, who answers with a line over his head and not a counter's worth of choices
     const who = await this.ask(() => {
-      const g = window.__g, plain = r => r.person && r.obj && !r.named && !r.trade && !r.master && !r.gone && !r.room && !/bast|tinker|changer|farmer|driver/.test(r.person);
+      const g = window.__g, plain = r => r.person && r.obj && !r.named && !r.trade && !r.master && !r.gone && !r.room && !/bast|tinker|changer|farmer|driver|sweeteater/.test(r.person);
       // they come out a few at a time
       for (let wait = 0; wait < 10; wait++, window.__step(30)) for (const r of g.townsfolk.filter(plain)) for (let k = 0; k < 8; k++) {
         const a = k * Math.PI / 4;
@@ -435,6 +435,16 @@ class Sitting {
         return window.__doors.map(v => `${v.name} (${v.kind})`);
       });
       for (const [i, door] of doors.entries()) { await go(`${door}, inside`, i => window.__g.enterVenue(window.__doors[i]), i); await out(); }
+      if (name === 'TREBON') {
+        await go('the Mauthen farm after dark', async () => {
+          const g = window.__g, F = (await import('./world.js')).TREBON.farm;
+          Object.assign(g.farmFile, { asked: 1, rust: 1, rot: 1, piece: 1 });
+          g.setDownAt(F.x, F.z + 9); g.refreshProps(true); g.waitForDark(); g.ui.bigT = 0;
+          for (let i = 0; i < 20 && !g.barrow; i++) window.__step(20);
+          if (!g.barrow) throw new Error('nobody comes');
+        });
+        await this.ask(() => { const g = window.__g; g.forgetFarm(); g.f.farm = {}; g.sky.setTime(0.4); });
+      }
       if (name === 'THE UNIVERSITY') {
         const node = `[...window.__g.propNodes.values()].find(n => n.obj.userData.grate)`;
         await go('the Archives', new Function(`window.__g.enterDelve(${node})`)); await out();

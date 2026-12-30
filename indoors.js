@@ -710,7 +710,7 @@ export const Indoors = {
     if (p.y < 0.5 && Math.hypot(p.x - u.out[0], p.z - u.out[1]) < (this.indoors.kind === 'eolian' || this.indoors.kind === 'playhouse' ? 2.3 : 1.5)) { use('STEP OUTSIDE', () => this.exitDelve()); return; }
     if (u.house) { if (!u.house.touch(this, u, use)) this.folkInteraction(); return; }
     const T = u.tale, old = T && this.guests.find(g => g.named === 'skarpi'), to = old ? Math.hypot(p.x - old.x, p.z - old.z) : 9;
-    if (old && to < 2.3 && to < Math.hypot(p.x - u.bar[0], p.z - u.bar[1])) { use(this.f.storyDay === this.sky.day + 1 ? 'SPEAK TO SKARPI' : 'ASK FOR A STORY', () => this.askSkarpi(old)); return; }
+    if (old && to < 2.3 && to < Math.hypot(p.x - u.bar[0], p.z - u.bar[1])) { use(this.f.storyDay === this.sky.day + 1 || this.pieceForSkarpi() ? 'SPEAK TO SKARPI' : 'ASK FOR A STORY', () => this.askSkarpi(old)); return; }
     // the bar is wider than a man's reach, and so is whoever stands behind it
     const [bx, bz] = u.bar, at = this.guests.find(g => g.tends), d = Math.hypot(p.x - bx, p.z - bz);
     const who = this.nearestPerson(1.6);
@@ -886,6 +886,8 @@ export const Indoors = {
   /* ---------------- the Half-Mast ---------------- */
   askSkarpi(rec) {
     const f = this.f, day = this.sky.day + 1, coin = this.coinage;
+    const pot = this.pieceForSkarpi();
+    if (f.storyDay === day && pot) { this.ui.choice('SKARPI', 'One story a day, and you have had it. But you are holding something, and you did not come here to drink.', [pot, { label: 'ANOTHER TIME', run: () => {} }]); return; }
     if (f.storyDay === day) { this.ui.speech(rec, 'SKARPI', pick(INSIDE.skarpi.lines), INSIDE.skarpi.note); return; }
     const T = this.delveRoom.userData.tale, kids = this.guests.some(g => g.child && !g.away);
     const tell = ([title, text], coined) => {
@@ -901,7 +903,7 @@ export const Indoors = {
     this.ui.choice('SKARPI', kids
       ? 'Every child on the floor is shouting for a different one. He lets them, until they have worn themselves out, and then he looks over their heads at you.\n\nWell? What would you like to hear?'
       : 'He is as thin and brown as a strip of old leather, up on the tall stool with his back to the bar. By his elbow there is a wide clay cup, standing upside down.\n\nThe children come at sixth bell, more or less. But one of you is enough. What would you like to hear?',
-      [...STORIES.map(q => ({ label: q[0], run: () => asked(q) })), { label: 'ANOTHER TIME', run: () => {} }]);
+      [...(pot ? [pot] : []), ...STORIES.map(q => ({ label: q[0], run: () => asked(q) })), { label: 'ANOTHER TIME', run: () => {} }]);
   },
 };
 

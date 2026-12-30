@@ -11,6 +11,7 @@
 import {
   TOWNS, POI, BIOME, heightAt, slopeAt, biomeAt, hash2, townEdge, wildness,
 } from './world.js';
+import { fearAt, fearsMore } from './fears.js';
 import { poseEnemy, addOutline, ENEMY_BUILDERS, makeIronBar } from './actors.js';
 import {
   makeArrow, makeBomb, makeSlash, makeBurst, makeFlame, makeSmoke, makeSpoke, makeTalent, makeHeartPickup, makeChest, makeRuneSeed, makeDraught, makeBladeDrop, ROOM,
@@ -32,6 +33,7 @@ const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if
 const SAFE_TOWNS = TOWNS.filter(t => t.safe), QUIET_TOWNS = TOWNS.filter(t => t.quiet);
 
 const BOMB_DMG = 18;
+const DOWN = 2.2;                        // seconds from when a taken man drops to when he is on his feet
 
 const ENEMY_STATS = {
   bandit: { hp: 13, dmg: 3, speed: 3.6, sight: 34, reach: 2.0, windup: 0.5, talent: 0.5, height: 1.5 },
@@ -41,7 +43,15 @@ const ENEMY_STATS = {
   scrael: { hp: 18, dmg: 4, speed: 5.4, sight: 38, reach: 1.9, windup: 0.4, talent: 0.7, height: 1.0, hard: 0.5, burns: 1.5 },
   wolf: { hp: 9, dmg: 2, speed: 4.6, sight: 24, reach: 1.6, windup: 0.6, talent: 0, height: 0.9 },
   nightwing: { hp: 4, dmg: 1, speed: 6.2, sight: 26, reach: 1.2, windup: 0.3, talent: 0.2, height: 0.5, fly: true },
-  husk: { hp: 10, dmg: 3, speed: 3.9, sight: 30, reach: 1.9, windup: 0.45, talent: 0.4, height: 1.5 },
+  /* What each land is afraid of after dark; which is where, is in fears.js.
+     Straw burns, and an arrow goes through it. The dead burn too. Whatever is
+     in a taken man gets him up once more, unless it was fire that dropped him. */
+  shamble: { hp: 11, dmg: 3, speed: 3.0, sight: 30, reach: 1.9, windup: 0.6, talent: 0, height: 1.6, burns: 2.2, dry: 0.4 },
+  draug: { hp: 20, dmg: 5, speed: 2.7, sight: 28, reach: 2.2, windup: 0.7, talent: 0.9, height: 1.8, burns: 1.6 },
+  taken: { hp: 13, dmg: 4, speed: 4.5, sight: 32, reach: 1.8, windup: 0.42, talent: 0.6, height: 1.6, rises: 0.5 },
+  /* A man with the hunger on him, who feels nothing: a blow does not stop him.
+     How he comes to it, and how to be rid of him without one, is in eaters.js. */
+  eater: { hp: 14, dmg: 3, speed: 4.7, sight: 40, reach: 1.7, windup: 0.4, talent: 0, height: 1.6, numb: true },
   sympathist: { hp: 28, dmg: 6, speed: 0, sight: 42, reach: 26, windup: 1.1, talent: 1.0, height: 1.9, ranged: true, fly: true },
   /* Down in an old cellar, with a crossbow. */
   deserter: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
@@ -141,7 +151,7 @@ export const Fight = {
   },
 
   hurtEnemy(e, dmg, fx, fz, how = 'steel') {
-    if (!e || !e.alive || !soundBlow(dmg + fx + fz)) return;
+    if (!e || !e.alive || e.down > 0 || !soundBlow(dmg + fx + fz)) return;
     const s = e.stats, hard = !!s.hard && how !== 'fire';
     if (s.noArrow && how === 'arrow') {
       e.alert = true;
@@ -149,13 +159,13 @@ export const Fight = {
       this.ui.toast('IT GOES IN, AND HE DOES NOT LOOK DOWN');
       return;
     }
-    dmg = Math.max(1, Math.round(dmg * (hard ? s.hard : how === 'fire' && s.burns || 1)));
+    dmg = Math.max(1, Math.round(dmg * (hard ? s.hard : how === 'fire' && s.burns || how === 'arrow' && s.dry || 1)));
     if (hard && !this._toldHard) { this._toldHard = 1; this.ui.toast('STEEL BARELY MARKS IT  ·  FIRE WILL'); }
     e.hurt = 1;
     e.hp -= dmg;
     e.hurtT = 0.25;
     e.alert = true;
-    e.stagger = 0.3;
+    e.stagger = s.numb ? 0 : 0.3;
     e.vx += fx * 7; e.vz += fz * 7;
     this.audio.sfx(hard ? 'hit_metal' : 'hit_flesh');
     this.ui.damageNumber(e.x, e.y + e.stats.height, e.z, dmg, this);
@@ -163,7 +173,15 @@ export const Fight = {
     burst.position.set(e.x, e.y + e.stats.height * 0.6, e.z);
     this.scene.add(burst);
     this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.5 });
-    if (e.hp <= 0) { if (e.named && e.named.yields) this[e.named.yields](e); else this.killEnemy(e); }
+    if (s.dry && how === 'arrow' && !this._toldDry) { this._toldDry = 1; this.ui.toast('THE ARROW GOES THROUGH THE STRAW  ·  FIRE WILL NOT'); }
+    if (e.hp <= 0) { if (e.named && e.named.yields) this[e.named.yields](e); else if (s.rises && !e.risen && how !== 'fire') this.fallAndRise(e); else this.killEnemy(e); }
+  },
+  /** He goes down, and what is in him gets him up again. */
+  fallAndRise(e) {
+    e.risen = 1; e.down = DOWN; e.stagger = DOWN; e.attackT = 0; e.hitDone = false; e.cooldown = 0.5;
+    e.hp = Math.ceil(e.maxHp * e.stats.rises);
+    this.audio.sfx('enemy_die');
+    if (!this._toldRises) { this._toldRises = 1; this.ui.toast('HE IS GETTING UP AGAIN  ·  FIRE WOULD HAVE KEPT HIM DOWN'); }
   },
 
   /* What comes off a body. Men carry coin and steel and whatever the
@@ -369,7 +387,7 @@ export const Fight = {
         const roll = hash2(Math.round(node.poi.x) + i, Math.round(node.poi.z), 13);
         let type = 'bandit';
         if (roll > 0.88 && !(outlaw && outlaw.type === 'bandit')) type = 'mercenary';
-        else if (night && roll < 0.25) type = 'husk';
+        else if (night && roll < 0.25 && fearAt(node.poi.x, node.poi.z) === 'taken') type = 'taken';     // nobody there has noticed yet
         const tier = Math.min(3, Math.floor(hash2(i, Math.round(node.poi.x), 17) * 3));
         this.sendFor(type, node.poi.x + Math.cos(a) * r, node.poi.z + Math.sin(a) * r, { tier, campId: id, home: [node.poi.x, node.poi.z] });
       }
@@ -397,13 +415,14 @@ export const Fight = {
         if (Math.hypot(x - px, z - pz) > 150) continue;
         const h = heightAt(x, z);
         if (h < 1.5) continue;
+        if (this.hillKept(x, z)) continue;
         // nothing hunts in Newarre, which is the entire point of Newarre
         if (SAFE_TOWNS.some(t => townEdge(t, x, z) < 90)) continue;
         // and nobody robs a street full of sympathists
         if (QUIET_TOWNS.some(t => townEdge(t, x, z) < 14)) continue;
         const b = biomeAt(x, z, h, 0);
         let type;
-        if (night) type = roll < 0.22 ? 'husk' : roll < 0.4 ? 'nightwing' : roll < 0.5 ? 'sympathist' : 'bandit';
+        if (night) type = roll < (fearsMore(this.sky.year, x, z) ? 0.34 : 0.22) ? fearAt(x, z) : roll < 0.4 ? 'nightwing' : roll < 0.5 ? 'sympathist' : 'bandit';
         else if (b === BIOME.MARSH || b === BIOME.OCEAN) type = 'wolf';
         else if (h > 140) type = 'scrael';
         else type = roll < 0.18 ? 'wolf' : roll < 0.3 ? 'nightwing' : roll < 0.42 ? 'scrael' : 'bandit';
@@ -457,7 +476,7 @@ export const Fight = {
     const tierScale = 1 + tier * 0.12;
     const e = {
       type, obj, stats, tier, scene,
-      x, y, z, vx: 0, vz: 0, vy: 0, yaw: Math.random() * TAU,
+      x, y, z, vx: 0, vz: 0, vy: 0, yaw: opts.yaw ?? Math.random() * TAU,
       hp: Math.round(stats.hp * tierScale), maxHp: Math.round(stats.hp * tierScale),
       dmg: Math.round(stats.dmg * tierScale),
       alive: true, alert: false, alertT: 0, attackT: 0, cooldown: rnd(0.5, 2),
@@ -614,6 +633,7 @@ export const Fight = {
         if (e.y <= gy) { e.y = gy; e.vy = 0; e.grounded = true; } else e.grounded = false;
       }
 
+      if (e.down > 0) e.down -= dt;
       const sp = Math.hypot(e.vx, e.vz);
       e.phase += dt * (3 + sp * 1.6);
       e.sunk = damp(e.sunk || 0, e.grounded ? deep * SNOW_SINK * Math.min(1, s.height) : 0, 10, dt);
@@ -624,6 +644,7 @@ export const Fight = {
         // which way he is going against the way he faces: circling is not walking
         fwd: sp > 0.2 ? (e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw)) / sp : 1,
         side: sp > 0.2 ? (e.vx * Math.cos(e.yaw) - e.vz * Math.sin(e.yaw)) / sp : 0,
+        down: e.down > 0 ? Math.min(1, (DOWN - e.down) / 0.35, e.down / 0.9) : 0,
         attack: e.attackT, breathing: e.breathing, yaw: 0, hurt: e.hurtT,
       });
 
