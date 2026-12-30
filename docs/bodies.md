@@ -180,3 +180,10 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
 - **A foot is measured down from the ankle.** `sole` in `buildHumanoid` had its
   sign the wrong way, and every boot in the game was a flat blade with a spike
   for a heel. Look at feet from the side.
+- **Bandits are dressed by `ROUGH`, five outfits of layers over a dirty shirt**, because J
+  wants them told from villagers and shepherds at a glance: a villager has a coat of one
+  cloth and nothing on it. Edges are `torn`, `tatters` hang from the belt, and `grime` puts
+  mud and smoke on the finished colours, below the neck only. Keep the shirt under them
+  short and narrow (`skirt`, `flare`), or it shows through the tears.
+- **The Adem are lean by `build` and `spare` in `KIN`**: only the lean kinds of face, with
+  little allowed past a limit. Limits alone make them all one man, and `checks/faces.test.mjs` says so.

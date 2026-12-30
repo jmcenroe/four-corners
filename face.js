@@ -304,7 +304,7 @@ export function humanHead(cfg, C, at) {
   /* What the years do: from the nose to the corners of the mouth, beside the
      eyes, and across the forehead. The carving has the folds, these the lines in them. */
   if (aged) {
-    const deep = mix(C.skin, 0x4a2a20, 0.16 + 0.22 * aged);
+    const deep = mix(C.skin, 0x4a2a20, 0.10 + 0.17 * aged);
     for (const s of [-1, 1]) {
       line([[s * 0.205, nb + 0.03, 0.000, 0.4], [s * 0.275, -0.53, 0.002, 1], [s * 0.305, M + 0.01, 0.002, 0.9], [s * 0.300, M - 0.10, 0.000, 0.3]], 0.013, deep, { across: [0, 0, 1] });
       if (aged > 0.55) for (const k of [0.025, -0.06]) line([[s * 0.545, k * 0.5 - 0.01, 0.000, 0.4], [s * 0.60, k, 0.002, 1], [s * 0.66, k * 2.1, 0.000, 0.3]], 0.010, deep, { across: [0, 0, 1] });
@@ -510,20 +510,24 @@ const KIN = {
   labour: { skin: [0xc68d66, 0xd3a07a, 0x9a6a48, 0xd9a47c, 0xb47a52], hair: [0x4a3422, 0x2a1f18, 0x7d5a34, 0x5e3a22, 0x1e1814], iris: [0x3a2d22, 0x4c6676, 0x4a3a28], cuts: ['crop', 'short', 'shaggy', 'curls', 'tied', 'bald', 'receding'], beards: ['stubble', 'full', 'moustache', 'stubble', 'chops', 0, 'curtain'], age: 0.7, rough: 1 },
   noble: { skin: [0xe6b896, 0xeac4a6, 0xd8a684, 0xe8bc9c], hair: [0x2a1f18, 0x5e3a22, 0x7d5a34, 0x3a2418, 0xa07a44], iris: [0x4a5f74, 0x3a2d22, 0x54705a, 0x5a6a78], cuts: ['parted', 'swept', 'long', 'curls', 'tied', 'slick'], beards: ['short', 0, 'goatee', 0, 'moustache', 'short', 0], age: 0.7, rough: 0.05 },
   scholar: { skin: [0xe2b48e, 0xc68d66, 0xe8bd9a, 0x9a6a48, 0xd3a07a, 0xe6b896], hair: [0x4a3422, 0x2a1f18, 0x7d5a34, 0x1c1614, 0x9a7a48, 0x8a4a26], iris: [0x3a2d22, 0x4c6676, 0x5a5a34, 0x5a6a70], cuts: ['short', 'curls', 'shaggy', 'parted', 'tied', 'bowl', 'swept', 'crop'], beards: [0, 0, 'stubble', 0, 'short', 0, 0, 'moustache', 0], age: 0.1, rough: 0.05 },
-  adem: { skin: [0xe2b48e, 0xdaa880, 0xe6bc98, 0xd0a078], hair: [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58], iris: [0x98a6b0, 0xa9b4bb, 0x8a9aa4], cuts: ['tied', 'crop', 'short', 'swept', 'crop'], her: ['tied', 'plait', 'short', 'knot'], beards: [0], age: 0.5, rough: 0.2, lean: { hollow: 0.25, cheek: 0.35, frown: 0, smirk: 0, jowl: -0.4 } },
+  adem: { skin: [0xe2b48e, 0xdaa880, 0xe6bc98, 0xd0a078], hair: [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58], iris: [0x98a6b0, 0xa9b4bb, 0x8a9aa4], cuts: ['tied', 'crop', 'short', 'swept', 'crop'], her: ['tied', 'plait', 'short', 'knot'], beards: [0], age: 0.5, rough: 0.2, lean: { hollow: 0.25, cheek: 0.35, frown: 0, smirk: 0, jowl: -0.4 }, build: ['hawk', 'weasel', 'lantern', 'fair', 'stone', 'gaunt', 'fine', 'long', 'eagle', 'worn'], spare: { jowl: -0.5, jaw: 0.1, chinWide: -0.2, noseWide: -0.2, noseBig: 0.4, browThick: -0.2, lips: -0.35, snub: 0, bags: 0.3, eyeBig: -0.3, mouthWide: 0.1 } },
   outlaw: { skin: [0xd2a07a, 0xc08a62, 0xb47a52, 0xdca884], hair: [0x2e221a, 0x4a3524, 0x191512, 0x5c3a20], iris: [0x3a2d22, 0x6a7a80, 0x4a4a34], cuts: ['shaggy', 'crop', 'tied', 'receding', 'short', 'bald'], beards: ['full', 'stubble', 'chops', 'forked', 'stubble', 'curtain', 'moustache'], age: 0.6, rough: 1.4 },
 };
 const HERS = ['long', 'plait', 'knot', 'crown', 'curls', 'tied', 'parted'];
 /** What somebody looks like from the neck up, for `buildHumanoid`: the same for
     the same `seed`, and nothing like the ones on either side of it. */
 export function looks(seed, kin = 'folk', { woman = false, old = 0 } = {}) {
-  const K = KIN[kin], roll = i => dice(seed * 17.3 + i * 5.7 + kin.length * 31), pick = (list, i) => list[Math.floor(roll(i) * list.length) % list.length], all = woman ? WOMEN : MEN, next = (list, step) => list[(seed * step + Math.floor(seed / list.length) + kin.length) % list.length];
-  const { name, wide, long, ...like } = next(all, woman ? 3 : 4), face = { ...like };
-  ['jaw', 'chin', 'cheek', 'ridge', 'noseLong', 'noseWide', 'noseBig', 'eyeBig', 'eyeTilt', 'browThick', 'browHigh', 'browIn', 'mouthWide', 'lips', 'frown', 'ears'].forEach((k, i) => { face[k] = (face[k] || 0) + (roll(i + 20) + roll(i + 50) - 1) * 0.6; });
+  const K = KIN[kin], roll = i => dice(seed * 17.3 + i * 5.7 + kin.length * 31), pick = (list, i) => list[Math.floor(roll(i) * list.length) % list.length], all = (woman ? WOMEN : MEN).filter(m => !K.build || K.build.includes(m.name)), next = (list, step) => list[(seed * step + Math.floor(seed / list.length) + kin.length) % list.length];
+  const { name, wide, long, ...like } = next(all, K.build ? 1 : woman ? 3 : 4), face = { ...like };
+  ['jaw', 'chin', 'cheek', 'ridge', 'noseLong', 'noseWide', 'noseBig', 'eyeBig', 'eyeTilt', 'browThick', 'browHigh', 'browIn', 'mouthWide', 'lips', 'frown', 'ears'].forEach((k, i) => { face[k] = (face[k] || 0) + (roll(i + 20) + roll(i + 50) - 1) * (K.spare ? 0.9 : 0.6); });
   for (const k in K.lean || 0) face[k] = (k === 'frown' || k === 'smirk') ? 0 : (face[k] || 0) + K.lean[k];
+  /* A people all of one build: only the lean kinds (`build`), drawn in further, with
+     nothing past `spare` but a little. */
+  const wideOf = K.spare ? lerp(wide, 0.87, 0.55) : wide, longOf = K.spare ? lerp(long, 1.05, 0.35) : long;
+  if (K.spare) { face.soft = woman ? -0.5 : 0; for (const [k, most] of Object.entries(K.spare)) { const v = face[k] || 0; if (v > most) face[k] = most + (v - most) * (woman ? 0.85 : 0.4); } face.hollow = (woman ? 0.4 : 0.65) + (woman ? 0.6 : 0.35) * Math.min(1, Math.max(0, face.hollow)); face.cheek = Math.max(face.cheek, 0.5); }
   const years = roll(1), aged = old || (years > 0.5 ? (years - 0.5) / 0.5 * K.age * (woman ? 0.8 : 1) : 0), grey = aged > 0.66;
-  const hair = grey ? pick(GREY, 2) : next(K.hair, 2), out = { seed, woman, skinTone: pick(K.skin, 3), eyeIris: pick(K.iris, 4), hair, browColor: shade(hair, 0.72), faceWide: wide + (roll(5) - 0.5) * 0.05, faceLong: long + (roll(6) - 0.5) * 0.04, aged: aged < 0.15 ? 0 : aged, face };
-  face.weather = (face.weather ?? 0.3) + K.rough * 0.4 * (woman ? 0.5 : 1); face.flush = Math.min(0.85, (face.flush ?? 0.25) * 0.8 + roll(7) * 0.3);
+  const hair = grey ? pick(GREY, 2) : next(K.hair, 2), out = { seed, woman, skinTone: pick(K.skin, 3), eyeIris: pick(K.iris, 4), hair, browColor: shade(hair, 0.72), faceWide: wideOf + (roll(5) - 0.5) * 0.05, faceLong: longOf + (roll(6) - 0.5) * 0.04, aged: aged < 0.15 ? 0 : aged, face };
+  face.weather = (face.weather ?? 0.3) + K.rough * 0.4 * (woman ? 0.5 : 1); face.flush = Math.min(K.spare ? 0.22 : 0.85, (face.flush ?? 0.25) * 0.8 + roll(7) * 0.3);
   out.hairStyle = woman ? next(K.her || HERS, 3) : next(K.cuts, 5);
   if (!woman) {
     const beard = next(K.beards, 3);

@@ -354,11 +354,11 @@ function bendBow(g, back, nocked) {
 function buildClub() {
   const rings = [
     ring0(-0.72, 0.03, 0.03, WOOD_DK),
-    ring0(-0.66, 0.105, 0.105, 0x6b4a2e),
-    ring0(-0.60, 0.135, 0.135, 0x6b4a2e),   // knot
-    ring0(-0.52, 0.112, 0.112, 0x6b4a2e),
-    ring0(-0.46, 0.07, 0.07, WOOD),
-    ring0(-0.28, 0.046, 0.046, WOOD),
+    ring0(-0.66, 0.066, 0.062, 0x5e4229),
+    ring0(-0.60, 0.080, 0.074, 0x664930),   // knot
+    ring0(-0.52, 0.066, 0.070, 0x5e4229),
+    ring0(-0.46, 0.054, 0.052, WOOD),
+    ring0(-0.28, 0.040, 0.040, WOOD),
     ring0(-0.04, 0.038, 0.038, WOOD),
     ring0(0.03, 0.044, 0.044, WOOD_DK),     // bound grip end
   ];
@@ -387,10 +387,10 @@ function buildEnemyBlade() {
     ring0(-0.56, 0.026, 0.026, WOOD),
     ring0(-0.52, 0.085, 0.026, 0x6b5a3a),   // guard
     ring0(-0.49, 0.036, 0.014, STEEL_DK),
-    ring0(-0.40, 0.044, 0.013, 0xcfd8e4),
-    ring0(-0.12, 0.05, 0.012, 0xcfd8e4),    // widens toward the tip
-    ring0(0.0, 0.04, 0.01, 0xcfd8e4),
-    ring0(0.06, 0.005, 0.004, 0xcfd8e4),
+    ring0(-0.40, 0.044, 0.013, 0x8f918f),
+    ring0(-0.12, 0.05, 0.012, 0xa3a7a8),    // widens toward the tip
+    ring0(0.0, 0.04, 0.01, 0x9a9388),
+    ring0(0.06, 0.005, 0.004, 0xa3a7a8),
   ];
   return inked([{ rings, radial: 8 }], gearMat(), 0.005, 0x14161f);
 }
@@ -430,20 +430,18 @@ const nextFace = () => turn++;
 /* A woman's frame, in inches off everybody's. */
 const HER = { waist: 0.138, chest: 0.168, shoulderX: 0.164, armR: 0.050, legR: 0.076, neckR: 0.049 };
 export function makeBandit(tier = 0, who = nextFace()) {
-  // road bandits: leather, dyed wool and whatever blade they came by. A strip
-  // of cloth over the nose, now and then: a man who does not want to be recognised
-  const COATS = [0x6b4a33, 0x4a5366, 0x46443e, 0x6a5330];
-  const CLOTHS = [0x8e4a37, 0x6d7585, 0x7a6a4a, 0x8a7246];
-  const coat = COATS[tier % 4], masked = who % 3 === 0, look = looks(who, 'outlaw');
+  // Men who live in the wood and take what they wear: see `ROUGH`. A strip of
+  // cloth over the nose, now and then, and round the neck the rest of the time
+  const CLOTHS = [0x6e3328, 0x4c5560, 0x5c5136, 0x55402c], kit = ROUGH[who % ROUGH.length], masked = who % 3 === 0, look = looks(who, 'outlaw'), cloth = CLOTHS[(tier + who) % 4];
   if (masked) { look.beard = look.goatee = 0; }
-  return enemyBody(coat, {
-    ...FOLK_FRAME, ...look, chest: 0.20, armR: 0.064, skirt: 0.40, height: 1.62,
-    weapon: tier % 2 ? 'sword' : 'club',       // `bladeOn` in arms.js goes by this
-    pants: 0x4a4238, belt: 0x33261a, boot: 0x33281e,
-    mask: masked ? CLOTHS[tier % 4] : 0,
-    hood: tier % 2 ? new THREE.Color(coat).multiplyScalar(0.8).getHex() : 0,
-    sleeve: CLOTHS[(tier + 1) % 4],
-  });
+  const o = {
+    ...FOLK_FRAME, ...look, chest: 0.20, armR: 0.064, skirt: 0.24, flare: 1.02, height: 1.62,
+    pants: [0x463c30, 0x3a3833, 0x4e4230][who % 3], belt: 0x2a1e15, boot: 0x2a2019, trim: 0x4a4034,
+    ...kit.cut, weapon: tier % 2 ? 'sword' : 'club',       // `bladeOn` in arms.js goes by this
+    mask: masked ? cloth : 0, grime: 1,
+  };
+  o.extra = y => [...kit.wear(o, y, who), ...(masked || o.hood ? [] : neckcloth(o, y, cloth)), ...legWraps(o, y, who)];
+  return enemyBody(kit.cut.shirt, o);
 }
 
 /* A crossbow lies along +y with the bolt on its +z side: butt, grip at the
@@ -1851,6 +1849,136 @@ function leathers(HIDE) {
     return parts;
   };
 }
+/* ------------------------------------------------------------
+   What the men who camp in the woods and rob the road have on. None of it was
+   made for them and all of it has been slept in: hides, an army's quilted coat,
+   a merchant's good one with the hem gone. A villager has a coat of one cloth
+   and nothing on it; each of these is in layers, torn at the edges, with what
+   he sleeps in and what he cuts purses with hung about him.
+   ------------------------------------------------------------ */
+/** How far up the edge of a cloth is torn at `a` round it, 0 to 1. */
+const torn = (a, seed) => Math.pow(stain(a * 3.1 + seed * 5.3 + 30, seed), 1.4) * 0.75 + (Math.sin(a * 23 + seed) > 0.4 ? 0.18 : 0);
+const mixHex = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
+/** A coat's skirts, or a hide's, with an edge that has caught on things: open in front. */
+const tatters = (o, y, drop, seed, colour, { gap = 0.20, out = 0.022, rip = 0.30 } = {}) => lined(26, 6, (u, v, more) => {
+  const phi = Math.PI + (1 - 2 * u) * (Math.PI - gap);
+  return onSkirt(o, y, phi, v * (1 - rip * torn(phi, seed)), out + more, drop);
+}, (u, v) => colour(u * 9, v, v > 0.88 || u < 0.03 || u > 0.97));
+/** Round his trunk from `up` to `down`, open `gap` wide at the front. */
+const vest = (o, y, up, down, colour, { gap = 0.22, out = 0.014, puff = () => 0 } = {}) => ({ w: (u, v) => onTrunk(o, y, -u * Math.PI * 2, lerp(up, down, v), out).w, grid: { cols: 44, rows: 13, closed: true, at: (u, v) => {
+  const phi = -(u > 0.5 ? u - 1 : u) * Math.PI * 2, k = lerp(up, down, v), g = lerp(gap, gap * 0.35, Math.min(1, v * 1.4)), open = Math.abs(phi) < g;
+  return [...onTrunk(o, y, phi, k, open ? 0.004 : out + puff(phi, k)).p, open ? o.shirtFront || o.shirt : colour(phi * 1.4, k, Math.abs(phi) < g + 0.12 || v < 0.05)];
+} } });
+/** Hide or cloth of one colour that has been rained on, sat on and bled on. */
+const worked = (C, lift = 0.4) => { const PALE = mixHex(C, 0xa89470, lift), DARK = mixHex(C, 0x120d09, 0.6), c = new THREE.Color(); return (a, h, edge) => {
+  const b = (stain(a * 1.7 + 9, h * 6) * 0.6 + stain(a * 4.3 + 40, h * 14) * 0.4) * 2 - 1;
+  return c.set(C).lerp(new THREE.Color(b > 0 ? PALE : DARK), Math.min(0.8, Math.abs(b) * 1.3)).lerp(new THREE.Color(DARK), edge ? 0.45 : 0).getHex();
+}; };
+const strapOver = (o, y, C, s = 1, wide = 0.019) => along([[-0.66, 0.86], [-0.56, 0.78], [-0.44, 0.70], [-0.31, 0.62], [-0.16, 0.54], [0.01, 0.46], [0.20, 0.38], [0.42, 0.30], [0.66, 0.22], [0.92, 0.14]].map(([phi, k]) => { const q = onTrunk(o, y, s * phi, k, 0.032); return [...q.p, 0.006, wide, C, q.w]; }), 6, { across: [0, 1, 0.001] });
+/** The cloth he pulls up over his nose, down round his neck and knotted behind. */
+function neckcloth(o, y, C) {
+  const n = o.neckR, W = [['chest', 0.7], ['neck', 0.3]], DK = mixHex(C, 0x000000, 0.35), at = (a, up, r, q, c) => [Math.sin(a) * n * r, y.yNeck + up, Math.cos(a) * n * r, q, q * 1.25, c, W];
+  const loop = Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2; return at(a, 0.004 - 0.012 * Math.cos(a), 1.34, 0.017 + 0.004 * Math.sin(i * 2.4), i % 3 ? C : DK); });
+  return [along(loop, 7, { across: [0, 1, 0] }), worn(8, 5, (u, v) => { const q = onTrunk(o, y, (1 - 2 * u) * lerp(0.85, 0.05, v), lerp(0.985, 0.74, v), 0.030 - 0.006 * v); return { p: q.p, w: q.w }; }, (u, v) => v > 0.85 || (Math.floor(u * 8) + Math.floor(v * 5)) % 3 === 0 ? DK : C)];
+}
+/** Strips of sacking wound round the shins and the tops of the boots, against thorns and wet. */
+function legWraps(o, y, who) {
+  const parts = [], C = [0x7a6c52, 0x5a4a36, 0x6a6454][who % 3], DK = mixHex(C, 0x17100a, 0.34), full = o.thigh + o.shin, tk = o.thigh / full, yKnee = y.yHips - o.thigh, yFoot = yKnee - o.shin;
+  for (const s of [-1, 1]) {
+    if (who % 4 === 1 && s > 0) continue;              // the other one came off somewhere
+    const rings = [], N = 13;
+    for (let i = 0; i <= N; i++) { const t = lerp(tk + 0.10, 0.93, i / N), low = Math.max(0, (t - tk - 0.10) / (0.83 - tk)), r = o.legR * (lerp(1.05, 0.76, Math.pow(low, 1.2)) + (i % 2 ? 0.045 : 0)); rings.push({ y: lerp(y.yHips, yFoot, t), sx: s * o.stance, sz: -0.007 * (1 - low), rx: r * 0.97, rz: r, c: i === 0 || i === N ? DK : i % 2 ? C : DK, w: [['knee' + (s < 0 ? 'L' : 'R'), 1]] }); }
+    parts.push({ radial: 10, capTop: false, capBottom: false, rings });
+  }
+  return parts;
+}
+/** Hung from his belt: a long knife one side, and two purses that were not his. */
+function beltKit(o, y, { knife = 1.05, purses = -0.75, skin = 0 } = {}) {
+  const W = [['hips', 1]], HIDE = 0x3a281a, at = (phi, up, out, rx, rz, c) => { const q = onTrunk(o, y, phi, 0.10, out).p; return [q[0], y.yHips + up, q[2], rx, rz, c, W]; }, parts = [];
+  if (knife) parts.push(along([at(knife, 0.135, 0.036, 0.013, 0.010, 0x8a8478), at(knife, 0.12, 0.036, 0.014, 0.014, 0x5a4028), at(knife, 0.045, 0.036, 0.011, 0.013, 0x5a4028), at(knife, 0.035, 0.036, 0.012, 0.030, 0x77736a), at(knife, 0.02, 0.036, 0.011, 0.022, HIDE), at(knife, -0.12, 0.048, 0.010, 0.019, HIDE), at(knife, -0.17, 0.052, 0.005, 0.007, 0x77736a)], 7));
+  if (purses) for (const [d, k, c] of [[0, 1, 0x6e5434], [0.34, 0.78, 0x4e3140]]) parts.push(along([[0.062, 0.010, 1], [0.040, 0.012, 1], [0.028, 0.020, 1.1], [0.000, 0.034, 1.3], [-0.030, 0.038, 1.4], [-0.052, 0.022, 1.2]].map(([up, r, out], i) => at(purses - d, up * k, 0.028 * out, r * k * 0.8, r * k, i === 1 ? 0xa89464 : c)), 8));
+  if (skin) parts.push(along([[0.05, 0.011], [0.02, 0.013], [-0.02, 0.036], [-0.08, 0.052], [-0.14, 0.046], [-0.175, 0.016]].map(([up, r], i) => at(skin, up, 0.042, r * 0.7, r, i < 2 ? 0xa08c64 : 0x5a3f28)), 9));
+  return parts;
+}
+/** His blanket, rolled and tied in a ring over one shoulder: how a man carries
+    his bed when he may have to run with it. */
+function blanketRoll(o, y, C) {
+  const DK = mixHex(C, 0x120c08, 0.3), TIE = 0x8a7850, rows = [], put = (a, fat, c) => {
+    const x = Math.sin(a), side = 0.5 + 0.5 * x;       // x: 1 at the right hip, -1 on the left shoulder
+    const q = onTrunk(o, y, a, lerp(0.985, 0.20, Math.pow(side, 0.95)), 0.044 + 0.012 * Math.abs(Math.cos(a)));
+    if (x < -0.80) q.p[0] = Math.max(q.p[0], -o.chest * 0.74);
+    rows.push([...q.p, fat, fat, c, q.w]);
+  };
+  // fat between the cords and pinched under them
+  for (let i = 0; i < 6; i++) for (const [t, fat, c] of [[0, 0.041, TIE], [0.07, 0.041, TIE], [0.10, 0.045, DK], [0.25, 0.049, C], [0.75, 0.049, C], [0.97, 0.045, DK]]) put((i + t) / 6 * Math.PI * 2 + 0.3, fat, c);
+  put(Math.PI * 2 + 0.3, 0.041, TIE);
+  return [along(rows, 9, { across: [0, 0, 1] })];
+}
+/** Pelts round his shoulders, one row of rough hair hanging over the next. */
+function furs(o, y, seed) {
+  const HAIR = [0x5c5040, 0x463a2c, 0x74664e, 0x342a20], cols = 44, wide = o.shoulderX + o.armR * 1.50, deep = o.chest * 0.92 + 0.035;
+  return [[0.10, 0.62, 1.04, 0], [0.28, 0.86, 1.0, 1], [0.0, 0.36, 1.10, 2]].map(([from, to, fat, row]) => {
+    const on = (u, v) => {
+      const a = -u * Math.PI * 2, i = Math.round(u * cols) % cols, lock = (i % 2 ? 1 : 0.35) * (0.6 + 0.8 * hash(i * 3.7 + row * 19 + seed)), t = lerp(from, to, v) + v * lock * 0.16, r = Math.pow(Math.min(1, t), 0.62), sx = Math.sin(a), cz = Math.cos(a);
+      const x = sx * lerp(o.neckR * 1.25, wide * fat, r), z = cz * lerp(o.neckR * 1.30, deep * fat, r) - 0.006, k = Math.abs(sx);
+      const fall = lerp(0.30, 0.165, k * k) * Math.pow(t, 1.5) + 0.02 * (1 - t);
+      return { p: [x, y.yNeck + 0.012 - fall - (1 - k) * 0.0, z], w: k > 0.55 ? [['chest', 1 - (k - 0.55) * 0.9 * t], [sx > 0 ? 'shoulderR' : 'shoulderL', (k - 0.55) * 0.9 * t]] : [['chest', 1]] };
+    };
+    return { w: (u, v) => on(u, v).w, grid: { cols, rows: 5, closed: true, at: (u, v) => { const i = Math.round(u * cols) % cols; return [...on(u, v).p, mixHex(HAIR[(i * 7 + row) % 4], v < 0.35 ? 0x1c150e : 0x8c7c62, v < 0.35 ? 0.45 : v > 0.8 ? 0.35 : 0.1)]; } } };
+  });
+}
+/** A cloak that has had fires spit on it, from the shoulders to the back of the knee. */
+function rag(o, y, C, seed) {
+  const hide = worked(C, 0.25), long = o.torso * 0.80 + o.thigh * 0.62;
+  const on = (u, v, out) => {
+    const a = Math.PI + (1 - 2 * u) * 1.42, t = v * (1 - 0.24 * torn(u * 7, seed)), yy = y.yNeck - 0.055 - long * t, k = Math.min(1, t * 5), wide = lerp(o.neckR * 1.8, o.chest * 1.12 + 0.05 * t, k), deep = lerp(o.neckR * 1.9, o.chest * 0.92 + 0.10 * t, k), fold = 1 + 0.07 * t * Math.sin(a * 9 + seed);
+    const b = Math.max(0, Math.min(1, (t - 0.25) / 0.35)), l = Math.max(0, (t - 0.62) / 0.38) * 0.35, right = Math.sin(a) > 0 ? 'hipR' : 'hipL';
+    return { p: [Math.sin(a) * (wide + out) * fold, yy, Math.cos(a) * (deep + out) * fold], w: [['chest', 1 - b], ['hips', b * (1 - l)], [right, b * l]].filter(e => e[1] > 0) };
+  };
+  return lined(24, 9, on, (u, v) => hide(u * 9, v, v > 0.92));
+}
+/** Leather on his forearms, laced; `only` for one arm. */
+function bracers(o, y, C, only = 0) {
+  const te = o.upper / (o.upper + o.fore), hide = worked(C), parts = [];
+  for (const s of [-1, 1]) {
+    if (only && s !== only) continue;
+    const ring = (t, r, c) => ({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: o.armR * r, rz: o.armR * r, c, w: [['elbow' + (s < 0 ? 'L' : 'R'), 1]] });
+    parts.push({ radial: 12, capTop: false, capBottom: false, rings: [ring(te + 0.10, 0.96, 0x1e1610), ring(te + 0.11, 1.14, hide(1, 0.2)), ring(te + 0.17, 1.12, hide(2, 0.5)), ring(te + 0.175, 1.17, 0x2a1d14), ring(te + 0.20, 1.17, 0x2a1d14), ring(te + 0.205, 1.09, hide(3, 0.1)), ring(te + 0.30, 0.99, hide(4, 0.6)), ring(te + 0.305, 1.03, 0x2a1d14), ring(te + 0.33, 1.02, 0x2a1d14), ring(te + 0.38, 0.92, hide(5, 0.3)), ring(te + 0.385, 0.70, 0x1e1610)] });
+  }
+  return parts;
+}
+/** One shoulder's worth of somebody else's armour. */
+const oneShoulder = (o, y, s) => [0, 1, 2].map(i => ({ w: [[s < 0 ? 'shoulderL' : 'shoulderR', 0.8], ['chest', 0.2]], c: i % 2 ? 0x57534c : 0x6b665d, shape: new THREE.SphereGeometry(o.armR * (1.44 - i * 0.06), 14, 7, 0, Math.PI * 2, 0, 1.30),
+  at: new THREE.Matrix4().makeTranslation(s * (o.shoulderX + 0.006 + i * 0.012), y.yShoulder - 0.016 - i * 0.032, 0).multiply(new THREE.Matrix4().makeRotationZ(-s * (0.42 + i * 0.13))) }));
+
+const ROUGH = [
+  // a jerkin cut out of a hide, patched with two others, and the blanket he sleeps in
+  { cut: { shirt: 0x7a6e58, sleeve: 0x7a6e58, cuff: 0x5a4e3c }, wear: (o, y, n) => {
+    const A = worked(0x523a26), B = worked(0x6e5638), D = worked(0x36302a), hide = (a, h, e) => (stain(a * 1.1 + n, h * 3.1 + 5) > 0.62 ? B : stain(a * 1.3 + 60 + n, h * 2.7) > 0.64 ? D : A)(a, h, e);
+    return [vest(o, y, 0.972, 0.10, hide, { gap: 0.50 }), ...tatters(o, y, o.torso * 0.52, n, hide), ...blanketRoll(o, y, [0x5a3a30, 0x46503e, 0x48505a][n % 3]), ...bracers(o, y, 0x46321f), ...beltKit(o, y, { purses: 0, knife: 0.75, skin: -1.35 })];
+  } },
+  // the quilted coat from under an army's mail, one plate shoulder, and no mail
+  { cut: { shirt: 0x6a6048, sleeve: 0x6a6048, cuff: 0x4c4434, armR: 0.068 }, wear: (o, y, n) => {
+    const hide = worked([0x6e6248, 0x5a4038, 0x4e5248][n % 3], 0.3), quilt = a => Math.abs(Math.sin(a * 11)), C = (a, h, e) => mixHex(hide(a, h, e), 0x120d08, quilt(a / 1.4) < 0.35 ? 0.45 : 0);
+    return [vest(o, y, 0.975, 0.06, C, { gap: 0.06, out: 0.012, puff: a => 0.014 * quilt(a) }), ...tatters(o, y, o.torso * 0.74, n + 3, (a, h, e) => mixHex(hide(a, h, e), 0x120d08, Math.floor(a * 1.8) % 2 ? 0.28 : 0), { gap: 0.10, rip: 0.24 }), ...oneShoulder(o, y, n % 2 ? 1 : -1), strapOver(o, y, 0x2a1d14, 1, 0.024), ...bracers(o, y, 0x3a2a1c, n % 2 ? 1 : -1), ...beltKit(o, y, { knife: 1.2 })];
+  } },
+  // pelts, over a shirt with no sleeves left below the elbow
+  { cut: { shirt: 0x5e5442, chest: 0.206, trim: 0x3a3026 }, wear: (o, y, n) => {
+    const hide = worked(0x46341f, 0.5);
+    return [vest(o, y, 0.95, 0.08, hide, { gap: 0.30 }), ...tatters(o, y, o.torso * 0.60, n + 8, hide, { rip: 0.42 }), ...furs(o, y, n), ...bracers(o, y, 0x5a4026), ...beltKit(o, y, { knife: 0.8, purses: -1.0 })];
+  } },
+  // a hood and a cloak burnt full of holes, for sitting by the road in the rain
+  { cut: { shirt: 0x4a4638, sleeve: 0x3e3a30, cuff: 0x2e2a22, hood: 0x3c3a2c }, wear: (o, y, n) => {
+    const hide = worked(0x3a2c20);
+    return [vest(o, y, 0.965, 0.08, hide, { gap: 0.40 }), ...tatters(o, y, o.torso * 0.56, n + 5, hide), ...rag(o, y, 0x3c3a2c, n), strapOver(o, y, 0x5a4026, -1), ...bracers(o, y, 0x3a2a1c), ...beltKit(o, y, { knife: 0.9, purses: -0.7 })];
+  } },
+  // a merchant's good coat, which the merchant is no longer wearing
+  { cut: { shirt: 0x54242a, shirtFront: 0x9a8e74, sleeve: 0x8a7e66, cuff: 0x6a604c }, wear: (o, y, n) => {
+    const hide = worked([0x5c222a, 0x2c3a50, 0x2e4636][n % 3], 0.2), GOLD = 0x94783c, C = (a, h, e) => e ? (stain(a * 5, h * 9) > 0.35 ? GOLD : hide(a, h)) : hide(a, h);
+    return [vest(o, y, 0.975, 0.08, C, { gap: 0.60 }), ...tatters(o, y, o.torso * 0.86, n + 1, C, { gap: 0.34, rip: 0.34 }), strapOver(o, y, 0x33241a, 1, 0.026), strapOver(o, y, 0x33241a, -1, 0.018), ...bracers(o, y, 0x33241a), ...beltKit(o, y, { knife: 1.1, purses: -0.6, skin: -1.7 })];
+  } },
+];
+
 /* Somebody who walked away from an army with its crossbow and has been living
    in a cellar since. Bareheaded, and nobody has cut his hair. */
 export function makeDeserter(tier = 0, who = nextFace()) {

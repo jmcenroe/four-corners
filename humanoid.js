@@ -82,6 +82,7 @@ const step01 = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a
      stern: 0 to 1, brows drawn down to the nose, narrowed eyes and hollow cheeks
      angry: 0 to 1, a snarl, brows on the eyelids and teeth showing
      aged: 0 to 1, lines in the face, and hair combed back off it
+     grime: 0 to 1, mud up to the knee and smoke and grease above it
      stains: colours a hand has picked up, wrist to fingertips
      fine: the hero, who is always close to the camera
      palette: { body, bodyDark, limb, skin, belt, boot, accent, trim }
@@ -100,6 +101,19 @@ export function inHand(u, side, thing, off = [0, 0, 0], armR = u.wrist) {
   thing.position.copy(palmOf(armR, side === 'L' ? -1 : 1));
   thing.position.x += off[0]; thing.position.y += off[1]; thing.position.z += off[2];
   u['hand' + side].add(thing);
+}
+
+/* Weeks of the same clothes: mud from the ground up to the knee, and blots of
+   smoke and grease over the rest. Not on his face, which has its own. */
+function soil(geo, k, top, foot) {
+  const p = geo.attributes.position, c = geo.attributes.color, a = new THREE.Color(), MUD = new THREE.Color(0x3a2e20), SOOT = new THREE.Color(0x17120d);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y > top) continue;
+    const blot = Math.sin(x * 21 + y * 9) * Math.sin(y * 17 - z * 13) * Math.sin(z * 23 + x * 7 + 2), wet = step01(top * 0.45, foot, y + blot * 0.12);
+    a.fromBufferAttribute(c, i).lerp(MUD, wet * 0.62 * k).lerp(SOOT, Math.max(0, blot) * 0.45 * k);
+    c.setXYZ(i, a.r, a.g, a.b);
+  }
 }
 
 export function buildHumanoid(cfg) {
@@ -272,6 +286,7 @@ export function buildHumanoid(cfg) {
 
   const material = bodyMaterial();
   const { mesh, bones, skeleton } = buildBody(defs, parts, material);
+  if (cfg.grime) soil(mesh.geometry, cfg.grime, yNeck, yFoot);
 
   const root = new THREE.Group();
   const body = new THREE.Group();
