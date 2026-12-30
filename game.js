@@ -43,7 +43,7 @@ import {
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
   makeCamp, makeUniversity, makeBridge, makeFaeRing, makeLightningTree, makeDelveRoom, makeArrow, makeBomb, makeSlash,
-  makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeTorch,
+  makeBurst, makeFlame, makeSmoke, makeSpoke, makeTalent, makeHeartPickup, makeTorch,
   makeDraught, makeBladeDrop, stoneGeometry, RUNE_RING, KERB_STONES, ROOM,
 } from './props.js';
 import { makeTown } from './town.js';
@@ -925,7 +925,7 @@ export class Game {
       makeTraveller(0), makeAdem(0), makeNoble(0), makeHorse(0), makeCart(0), makeCoach(0),
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
       makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r), makeLightningTree(),
-      makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
+      makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpoke(),
       makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0), makeSign('rust'), makeSign('rot'), makePiece(),
     ];
     for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 6)) {
@@ -3070,7 +3070,11 @@ export class Game {
         if (on && !this.delvePuzzleDone) this.completeDelvePuzzle();
       }
     }
-    if (room.userData.monkGlow) room.userData.monkGlow.scale.setScalar(1 + Math.sin(this.time * 2) * 0.08);
+    const prize = room.userData.prize;
+    if (prize) {
+      prize.visible = !this.f.delves[this.delveId];
+      prize.rotation.y = this.time * 0.9; prize.position.y = 4.3 + Math.sin(this.time * 2) * 0.08;
+    }
   }
 
   completeDelvePuzzle() {
@@ -3100,7 +3104,7 @@ export class Game {
           this.f.delves[this.delveId] = 1;
           this.f.orbs++;
           this.audio.sfx('orb');
-          this.ui.bigTitle('ALAR', 'YOUR WILL HOLDS ' + this.f.orbs);
+          this.ui.bigTitle('AN IRON SPOKE', 'YOU HAVE ' + this.f.orbs + '  ·  SPEND THEM AT AN IRON WHEEL');
           this.ui.flash('#ffe9a8', 0.7);
           this.save();
         }
