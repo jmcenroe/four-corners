@@ -204,9 +204,12 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   because on a phone someone standing to your right puts the bubble
   half off-screen. The footer is `game.folkNote(rec)`: what that role
   is actually good for, with a bearing and a distance.
-- **When the Iron Wheel refuses, it says what he is short of** (`wheelRefusal`): Alar
-  or coin, and the nearest delve with a measure left. J had plenty of coin, read
+- **When the Iron Wheel refuses, it says what he is short of** (`wheelRefusal`): spokes
+  or coin, and the nearest delve with a spoke left. J had plenty of coin, read
   "You have 0 and 9 TALENTS", and took it for a fault.
+- **Alar is only ever the green wheel.** What delves give and the Iron Wheel takes
+  are iron spokes (`f.orbs`, which files already hold). They were "measures of
+  Alar", and J could not tell a payment from a stamina bar. Pig iron is not spokes.
 - **The panel survives only for real choices** (Bast, the Iron Wheel,
   the Four-Plate Door without the box). It sits at z-index 30, *over* the touch
   controls, so on a phone none of the buttons that dismiss it are

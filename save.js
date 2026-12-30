@@ -99,7 +99,7 @@ export const BLANK = () => ({
   hearts: 3,
   maxAlar: 1,
   alar: 1,
-  orbs: 0,
+  orbs: 0,              // iron spokes; the name is older than they are, and files hold it
   deaths: 0,
   // pockets
   /* Two coinages, each a whole number of its smallest coin. See
