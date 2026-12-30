@@ -31,9 +31,21 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   2-5 draw calls, horse and draccus 1. New parts go in as `parts`, not as
   child meshes. Culling uses `mesh.boundingSphere`, set by hand: three
   measures it from the first pose and never again.
-- **The face is sculpted, not drawn on.** `SKULL` and `onSkull` give the
-  surface; everything on a head sits on it. His hood lies on his shoulders
-  so hair and face show.
+- **The face is sculpted, not drawn on.** All of it is in `face.js`. `SKULL` and
+  `onSkull` give the head, `carver` cuts the face out of it, and `onFace` says
+  where his skin is for anything laid on it. A hat goes by `onSkull`, so nothing
+  about a face may move the skull above the brow by much.
+- **An eye is small and a mouth is low.** The eyes were half as big again as real
+  ones, over a button nose and a high mouth, and everybody was a doll. J: "They all look the same and none
+  fit the theme." The proportions are at the top of `face.js`.
+- **A crowd starts from faces that are nothing alike** (`MEN`, `WOMEN`) and is moved
+  about from there. A little of everything off one face is one family.
+  `looks(seed, kin)` gives a face, hair, beard, skin and age, the same every time;
+  `KIN` says who comes from where. People with names have `face: {...}` of their
+  own, which is added to an ordinary man, `woman` or `child`.
+- **A crowd is asked for by a number up to 60, not 5.** Coats repeat every five; faces should not.
+- **An edge runs along the net, not across it**: hairline, beard, hood. Cut across
+  the squares it is a flight of steps.
 - **`BODY_SKY` sets how much sky fills the shadow side of a figure**, warmed
   a little so skin does not go green. Turn it down if the world fill goes
   up. Bodies take no `grain`: it is fixed in the world and crawls over
@@ -168,3 +180,20 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
 - **A foot is measured down from the ankle.** `sole` in `buildHumanoid` had its
   sign the wrong way, and every boot in the game was a flat blade with a spike
   for a heel. Look at feet from the side.
+- **Bandits are dressed by `ROUGH`, five outfits of layers over a dirty shirt**, because J
+  wants them told from villagers and shepherds at a glance: a villager has a coat of one
+  cloth and nothing on it. Edges are `torn`, `tatters` hang from the belt, and `grime` puts
+  mud and smoke on the finished colours, below the neck only. Keep the shirt under them
+  short and narrow (`skirt`, `flare`), or it shows through the tears.
+- **The Adem are lean by `build` and `spare` in `KIN`**: only the lean kinds of face, with
+  little allowed past a limit. Limits alone make them all one man, and `checks/faces.test.mjs` says so.
+- **Hair is drawn by the shader, not modelled.** `strands` in humanoid.js cuts every net and
+  lock into hairs from three numbers at each corner (`fibre`): which hair, how far along, how
+  thick. A new cut has to say which way it is combed in `fibreAt`, with no jump in the first
+  number, or the hair looks like the grain of a plank. Thin hair shows scalp, so a hairline
+  or the edge of a beard needs no cut-out and no see-through material.
+  Past 1, thick is how curly it is (`curlOf`: by complexion, then by person; `curl` in a cfg
+  says otherwise). J: a beard as straight as a stick looks wrong, so none has less than 0.35
+  unless it is combed to a point.
+- **A bandit's club is split timber**, square, ironed and nailed. A smooth one with a round
+  head looked like something else, J says.

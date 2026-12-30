@@ -89,6 +89,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `actors.js` | player, enemies, travellers, horses, carts, coaches, gear |
 | `motion.js` | gaits, sword strokes, bow, swimming, horses, blending between poses |
 | `humanoid.js` | the parametric body every biped is built from |
+| `face.js` | everybody's head: the skull, what makes one face not another, hair, beards, caps and hoods |
 | `cloth.js` | the hero's cloak, simulated |
 | `skin.js` | sweep-to-skinned-mesh engine underneath all of it |
 | `solids.js` | triangles filed by the metre, boxes and circles: the arithmetic of not going through things |

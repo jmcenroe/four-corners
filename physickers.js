@@ -229,7 +229,7 @@ export const MEDICA = {
     /* The beds: the same faces all day, and others tomorrow. */
     const n = [3, 4, 6, 7, 8][tier];
     u.beds.map((b, i) => ({ b, i, k: (i * 5 + day * 3) % 8 })).sort((p, q) => p.k - q.k).slice(0, n).forEach(({ b, i }) => out.push({ x: b.x, z: b.z, yaw: b.yaw, build: () => makePatient(day + i * 3, undefined, true), person: 'patient', more: { ...still, lies: true, top: MATTRESS, blanket: BLANKETS[i % 4], title: 'SOMEBODY IN BED', bulk: 0.6 } }));
-    if (awake) for (let i = 0, k = 1 + tier; i < k; i++) { const s = u.seats[(i * 3 + day) % u.seats.length]; out.push({ ...s, build: () => i % 3 === 1 ? makePatient(day + i + 1, [2, 1][i % 2]) : makeTraveller((day + i * 2) % 5, false, true), person: 'waiting', more: { ...still, title: 'SOMEBODY WAITING' } }); }
+    if (awake) for (let i = 0, k = 1 + tier; i < k; i++) { const s = u.seats[(i * 3 + day) % u.seats.length]; out.push({ ...s, build: () => i % 3 === 1 ? makePatient(day + i + 1, [2, 1][i % 2]) : makeTraveller(day + i * 2, false, true), person: 'waiting', more: { ...still, title: 'SOMEBODY WAITING' } }); }
     return out;
   },
 

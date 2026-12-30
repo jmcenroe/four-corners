@@ -4,7 +4,7 @@
    rather than rendered.
    ============================================================ */
 
-import { buildHumanoid, palmOf, inHand, onSkull, setHumanoidGradient, bodyMaterial } from './humanoid.js';
+import { buildHumanoid, palmOf, inHand, onSkull, onFace, looks, setHumanoidGradient, bodyMaterial } from './humanoid.js';
 import { buildBody, skinnedOutline, inked, fuse, buildSolid } from './skin.js';
 import { makeCloak, moveCloak } from './cloth.js';
 import { makeLute } from './instruments.js';
@@ -171,12 +171,13 @@ export function makePlayer(dye = 0) {
   const cloth = CLOAKS[dye] || CLOAKS[0];
   const h = buildHumanoid({
     fine: true,
-    hipY: 0.86, torso: 0.60, neckLen: 0.205, headR: 0.142,
+    hipY: 0.86, torso: 0.60, neckLen: 0.205, headR: 0.142, faceWide: 0.96, faceLong: 1.0,
+    face: { jaw: -0.1, chin: 0.2, chinWide: -0.3, cheek: 0.6, soft: 0.25, noseWide: -0.6, noseBig: -0.2, eyeBig: 0.75, eyeTilt: 0.4, browIn: 0.35, browHigh: 0.1, browThick: -0.15, lips: 0.2, smirk: 0.35, ridge: -0.3, flush: 0.35, weather: 0.05 },
     waist: 0.158, chest: 0.198, neckR: 0.062,
     shoulderX: 0.196, upper: 0.30, fore: 0.28, armR: 0.062,
     stance: 0.098, thigh: 0.44, shin: 0.40, legR: 0.098,
     skirt: 0.42, head: 'human', ink: 0.021,
-    hair: HAIR, hairStyle: 'long', browColor: 0x7c2c14,
+    hair: HAIR, hairStyle: 'shaggy', browColor: 0x7c2c14,
     sleeve: LINEN, cuff: BOOT_CUFF,
     eyeIris: 0x35a04c,
     palette: {
@@ -350,18 +351,20 @@ function bendBow(g, back, nocked) {
   arrow.position.z = at;
 }
 
+/* A length split off a log, square and going to splinters, bound with a strip of
+   iron so that it holds together, and with nails put through the end. Flat
+   at the end and no thicker than it is anywhere above the hand. */
 function buildClub() {
-  const rings = [
-    ring0(-0.72, 0.03, 0.03, WOOD_DK),
-    ring0(-0.66, 0.105, 0.105, 0x6b4a2e),
-    ring0(-0.60, 0.135, 0.135, 0x6b4a2e),   // knot
-    ring0(-0.52, 0.112, 0.112, 0x6b4a2e),
-    ring0(-0.46, 0.07, 0.07, WOOD),
-    ring0(-0.28, 0.046, 0.046, WOOD),
-    ring0(-0.04, 0.038, 0.038, WOOD),
-    ring0(0.03, 0.044, 0.044, WOOD_DK),     // bound grip end
+  const SPLIT = 0x6e5236, BARK = 0x3a2a1c, W = [['base', 1]], at = (y, w, d, c, x = 0) => ({ p: [x, y, 0], rx: w, rz: d, c }), parts = [
+    { path: true, radial: 4, across: [0.8, 0, 0.6], rings: [at(-0.745, 0.050, 0.036, 0x8a6c48, 0.006), at(-0.735, 0.060, 0.045, SPLIT, 0.006), at(-0.60, 0.062, 0.048, SPLIT, 0.004), at(-0.46, 0.056, 0.047, BARK, -0.002), at(-0.30, 0.050, 0.043, SPLIT), at(-0.17, 0.038, 0.034, SPLIT), at(-0.12, 0.030, 0.029, BARK)] },
+    { path: true, radial: 7, rings: [at(-0.13, 0.031, 0.030, 0x4a3524), at(-0.05, 0.029, 0.028, 0x5a4230), at(0.03, 0.029, 0.028, 0x4a3524), at(0.06, 0.034, 0.033, WOOD_DK), at(0.075, 0.030, 0.029, WOOD_DK)] },
   ];
-  return inked([{ rings, radial: 8 }], gearMat(), 0.006, 0x14100a);
+  for (const y of [-0.665, -0.50]) parts.push({ path: true, radial: 4, across: [0.8, 0, 0.6], rings: [at(y - 0.017, 0.055, 0.042, IRON, 0.004), at(y - 0.016, 0.067, 0.054, IRON, 0.004), at(y + 0.016, 0.067, 0.054, 0x6a645c, 0.004), at(y + 0.017, 0.055, 0.042, IRON, 0.004)] });
+  [[-0.705, 0.4], [-0.62, 2.1], [-0.585, 3.9], [-0.55, 5.4], [-0.71, 3.2]].forEach(([y, a]) => {
+    const x = Math.cos(a), z = Math.sin(a);
+    parts.push({ path: true, radial: 5, across: [0, 1, 0], rings: [[0.02, 0.006], [0.072, 0.006], [0.098, 0.0015]].map(([r, k]) => ({ p: [x * r, y + (r - 0.02) * 0.15, z * r], rx: k, rz: k, c: 0x7a7268 })) });
+  });
+  return inked(parts.map(p => ({ ...p, rings: p.rings.map(q => ({ ...q, w: W })) })), gearMat(), 0.004, 0x14100a);
 }
 
 function buildSpear() {
@@ -386,10 +389,10 @@ function buildEnemyBlade() {
     ring0(-0.56, 0.026, 0.026, WOOD),
     ring0(-0.52, 0.085, 0.026, 0x6b5a3a),   // guard
     ring0(-0.49, 0.036, 0.014, STEEL_DK),
-    ring0(-0.40, 0.044, 0.013, 0xcfd8e4),
-    ring0(-0.12, 0.05, 0.012, 0xcfd8e4),    // widens toward the tip
-    ring0(0.0, 0.04, 0.01, 0xcfd8e4),
-    ring0(0.06, 0.005, 0.004, 0xcfd8e4),
+    ring0(-0.40, 0.044, 0.013, 0x8f918f),
+    ring0(-0.12, 0.05, 0.012, 0xa3a7a8),    // widens toward the tip
+    ring0(0.0, 0.04, 0.01, 0x9a9388),
+    ring0(0.06, 0.005, 0.004, 0xa3a7a8),
   ];
   return inked([{ rings, radial: 8 }], gearMat(), 0.005, 0x14161f);
 }
@@ -423,20 +426,24 @@ function buildGlider(g) {
 /* ============================================================
    Enemies
    ============================================================ */
-export function makeBandit(tier = 0) {
-  // road bandits: leather, dyed wool and whatever blade they came by. A strip
-  // of cloth over the nose: a man who does not want to be recognised
-  const COATS = [0x6b4a33, 0x4a5366, 0x46443e, 0x6a5330];
-  const CLOTHS = [0x8e4a37, 0x6d7585, 0x7a6a4a, 0x8a7246];
-  const coat = COATS[tier % 4];
-  return enemyBody(coat, {
-    ...FOLK_FRAME, chest: 0.20, armR: 0.064, skirt: 0.40, height: 1.62,
-    weapon: tier % 2 ? 'sword' : 'club',       // `bladeOn` in arms.js goes by this
-    skinTone: 0xdca67c, eyeIris: 0x3a2d22, pants: 0x4a4238, belt: 0x33261a, boot: 0x33281e,
-    mask: CLOTHS[tier % 4], hair: [0x2e221a, 0x4a3524, 0x191512, 0x5c3a20][tier % 4],
-    hood: tier % 2 ? new THREE.Color(coat).multiplyScalar(0.8).getHex() : 0,
-    sleeve: CLOTHS[(tier + 1) % 4],
-  });
+/* Whoever turns up next has a face that has not been seen for a while. */
+let turn = 0;
+const nextFace = () => turn++;
+/* A woman's frame, in inches off everybody's. */
+const HER = { waist: 0.138, chest: 0.168, shoulderX: 0.164, armR: 0.050, legR: 0.076, neckR: 0.049 };
+export function makeBandit(tier = 0, who = nextFace()) {
+  // Men who live in the wood and take what they wear: see `ROUGH`. A strip of
+  // cloth over the nose, now and then, and round the neck the rest of the time
+  const CLOTHS = [0x6e3328, 0x4c5560, 0x5c5136, 0x55402c], kit = ROUGH[who % ROUGH.length], masked = who % 3 === 0, look = looks(who, 'outlaw'), cloth = CLOTHS[(tier + who) % 4];
+  if (masked) { look.beard = look.goatee = 0; }
+  const o = {
+    ...FOLK_FRAME, ...look, chest: 0.20, armR: 0.064, skirt: 0.24, flare: 1.02, height: 1.62,
+    pants: [0x463c30, 0x3a3833, 0x4e4230][who % 3], belt: 0x2a1e15, boot: 0x2a2019, trim: 0x4a4034,
+    ...kit.cut, weapon: tier % 2 ? 'sword' : 'club',       // `bladeOn` in arms.js goes by this
+    mask: masked ? cloth : 0, grime: 1,
+  };
+  o.extra = y => [...kit.wear(o, y, who), ...(masked || o.hood ? [] : neckcloth(o, y, cloth)), ...legWraps(o, y, who)];
+  return enemyBody(kit.cut.shirt, o);
 }
 
 /* A crossbow lies along +y with the bolt on its +z side: butt, grip at the
@@ -488,18 +495,25 @@ const HAIRS = [0x4a3422, 0x2a1f18, 0x7d5a34, 0x8f8a80, 0x5e3a22];
 const TRAVEL_COAT = [0x6d5f48, 0x4f5a62, 0x5e4b3c, 0x6a6453, 0x474f45];
 const TRAVEL_CLOTH = [0x9a8f72, 0x7c8691, 0x8d7560, 0x97917c, 0x72806d];
 
+/* People with names who dress as nobles do. */
+const NAMED = {
+  // handsome, and knows it; the sneer is what you remember
+  ambrose: { seed: 2, skinTone: 0xe8bd9c, eyeIris: 0x3a2d22, hair: 0x2a1c16, hairStyle: 'swept', browColor: 0x1e1410, faceWide: 1.0, faceLong: 1.0, beard: 0, face: { jaw: 0.7, cheek: 0.7, chin: 0.6, browIn: 0.6, browHigh: 0.4, hooded: 0.5, smirk: 1, lips: 0.6, noseWide: -0.3, flush: 0.35, weather: 0 } },
+  // old money, and older than it looks
+  bredon: { seed: 5, skinTone: 0xe2b496, eyeIris: 0x4a4238, hair: 0xb8b4ac, hairStyle: 'swept', beard: 0xc4c0b6, beardStyle: 'short', browColor: 0x9a968c, aged: 0.8, faceWide: 1.02, faceLong: 1.01, face: { cheek: 0.6, hook: 0.6, noseBig: 0.5, smirk: 0.5, hooded: 0.2, browHigh: 0.6, weather: 0.1 } },
+};
 const NOBLE_COAT = [0x6d2338, 0x23385e, 0x2d5240, 0x4a2a5e, 0x7a4a1c];
 const NOBLE_TRIM = [0xd4b05a, 0xc9c2a8, 0xd8c070, 0xbfa6d0, 0xe0c080];
 
 /** Someone with money on the road: deep dyes, trimmed collar, no pack. */
-export function makeNoble(kind = 0, indoors = false) {
+export function makeNoble(kind = 0, indoors = false, who = 0) {
   const coat = NOBLE_COAT[kind % NOBLE_COAT.length];
   const trim = NOBLE_TRIM[kind % NOBLE_TRIM.length];
+  const her = !who && kind % 5 === 3;
   const rig = enemyBody(coat, {
     ...FOLK_FRAME, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, height: 1.66,
-    chest: 0.19, skirt: 0.62, skinTone: 0xe6b48c, eyeIris: 0x2f3b4a, trim,
+    chest: 0.19, ...(who ? NAMED[who] : looks(kind, 'noble', { woman: her })), ...(her ? HER : 0), skirt: her ? 1.0 : 0.62, bound: !indoors, trim,
     pants: 0x3a3430, boot: 0x2a201a, belt: trim, cuff: trim,
-    hair: HAIRS[(kind + 2) % 5], hairStyle: 'long', beard: kind % 2 ? 0 : HAIRS[(kind + 2) % 5],
   });
   const u = rig.userData;
   if (indoors) return rig;
@@ -537,11 +551,12 @@ const cloth = (w, cols, rows, at) => ({
 export function makeBast() {
   return enemyBody(0x26303f, {
     ...TALL, waist: 0.138, chest: 0.176, shoulderX: 0.182, armR: 0.055, legR: 0.080, height: 1.76,
-    skinTone: 0xe8b792, eyeIris: 0x2f74c8, hair: 0x17120f, hairStyle: 'short', hairBody: 1.25, browColor: 0x17120f,
+    skinTone: 0xe8b792, eyeIris: 0x2f74c8, faceWide: 0.95, face: { cheek: 1.1, jaw: 0, chin: 0.3, chinWide: -0.6, noseWide: -0.8, eyeBig: 0.9, eyeTilt: 1.3, browHigh: 0.4, browIn: 0.6, lips: 0.6, smirk: 1.1, weather: 0 }, hair: 0x17120f, hairStyle: 'short', hairBody: 1.25, browColor: 0x17120f,
     sleeve: 0xe6e0d2, cuff: 0xe6e0d2, pants: 0x201d1f, belt: 0x141214, boot: 0x0f0e10, trim: 0xe6e0d2, skirt: 0.12,
   });
 }
 
+const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
 const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const smooth01 = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 /** Trapis: grey before his time, barefoot, in the one robe he owns, which is
@@ -550,7 +565,7 @@ export function makeTrapis() {
   const SKIN_T = 0xd8a884, ROBE = 0x7d7263, w = 0.150, PATCH = [0x8f7a58, 0x5f6468, 0x94867a, 0x6a5546, 0x7e8570];
   const o = {
     ...FOLK_FRAME, waist: w, chest: 0.176, torso: 0.52, robe: 0.13, height: 1.64,
-    skinTone: SKIN_T, eyeIris: 0x5a6a70, hair: 0x9a968e, hairStyle: 'short', beard: 0x8d8880, browColor: 0x7a766e,
+    skinTone: SKIN_T, eyeIris: 0x5a6a70, aged: 0.75, faceWide: 0.95, faceLong: 1.03, face: { hollow: 0.6, bags: 0.8, eyeTilt: -1, browIn: -0.9, noseBig: 0.3, frown: -0.8, weather: 0.6 }, beardStyle: 'long', hair: 0x9a968e, hairStyle: 'short', beard: 0x8d8880, browColor: 0x7a766e,
     pants: ROBE, belt: 0x4a4034, boot: SKIN_T, trim: 0x675d50,
     // sewn to the skirt of it, and as long as they are they stop short of the hem
     extra: y => [[0.35, 0.55, 0], [-0.80, 0.30, 1], [0.95, 0.18, 2], [-1.1, 0.66, 3], [0.06, 0.16, 4], [2.4, 0.45, 1], [-2.6, 0.22, 0], [3.0, 0.68, 2]].map(([phi, up, k]) => {
@@ -567,7 +582,7 @@ export function makeDeoch() {
   const rig = enemyBody(0x6b3f2c, {
     ...TALL, hipY: 0.93, torso: 0.64, neckLen: 0.20, headR: 0.148, waist: 0.176, chest: 0.236, neckR: 0.076,
     shoulderX: 0.232, upper: 0.32, fore: 0.30, armR: 0.082, stance: 0.108, thigh: 0.48, shin: 0.41, legR: 0.108, height: 1.98,
-    skinTone: 0xb0764c, eyeIris: 0x3a2d22, hair: 0x2a1c14, hairStyle: 'short', hairBody: 0.5,
+    skinTone: 0xb0764c, eyeIris: 0x3a2d22, faceWide: 1.04, face: { jaw: 1, chin: 0.8, chinWide: 0.9, cheek: 0.7, ridge: 0.5, smirk: 0.5, noseBig: 0.2, lips: 0.4, stubble: 0.5, weather: 0.4 }, bound: true, hair: 0x2a1c14, hairStyle: 'short', hairBody: 0.5,
     sleeve: 0xb0764c, cuff: 0x4a3220, pants: 0x3b342e, belt: 0x2a1f16, boot: 0x2c211a, trim: 0xd8ccb0, skirt: 0.16,
   });
   const felt = toon(0x3a2c22, 'cloth'), { crown } = rig.userData;
@@ -582,7 +597,7 @@ export function makeDeoch() {
 /** Count Threpe: short, grey-bearded and rosy, in the red he is known by. */
 export function makeThrepe() {
   return enemyBody(0x9c2f30, {
-    ...FOLK_FRAME, height: 1.60, waist: 0.188, chest: 0.186, skirt: 0.46, skinTone: 0xe8b496, eyeIris: 0x4a6272,
+    ...FOLK_FRAME, height: 1.60, waist: 0.188, chest: 0.186, skirt: 0.46, skinTone: 0xe8b496, eyeIris: 0x4a6272, aged: 0.7, faceWide: 1.10, faceLong: 0.95, face: { jowl: 0.9, soft: 0.6, snub: 0.4, noseWide: 0.6, noseBig: 0.5, flush: 0.85, frown: -1, browHigh: 0.8, eyeBig: 0.3 }, beardStyle: 'short',
     hair: 0xb0aca4, hairStyle: 'short', beard: 0xb8b4ac, browColor: 0x9a968e,
     pants: 0x33292a, belt: 0x2a1f18, boot: 0x241a16, trim: 0xe0c070, cuff: 0xe0c070,
   });
@@ -593,8 +608,8 @@ export function makeNina() {
   const DRESS = 0x5d6b7c;
   return enemyBody(DRESS, {
     ...FOLK_FRAME, hipY: 0.76, thigh: 0.38, shin: 0.34, waist: 0.118, chest: 0.142, shoulderX: 0.146, armR: 0.045, legR: 0.064, neckR: 0.046, stance: 0.072, headR: 0.138, height: 1.47,
-    skirt: 0.92, skinTone: 0xe4b594, eyeIris: 0x6a5a40, pants: 0xcfc4ac, boot: 0x4a382a, sleeve: 0xd6cdb8, cuff: 0xd6cdb8, belt: 0x8a7a5c, trim: 0xc8bda4,
-    hair: 0x7d6549, hairStyle: 'long', hairBody: 1.3, browColor: 0x6a543c,
+    skirt: 0.92, skinTone: 0xe4b594, eyeIris: 0x6a5a40, child: true, face: { noseLong: 0.4, jaw: 0.3, freckles: 1, eyeBig: -0.3, chin: 0.5 }, pants: 0xcfc4ac, boot: 0x4a382a, sleeve: 0xd6cdb8, cuff: 0xd6cdb8, belt: 0x8a7a5c, trim: 0xc8bda4,
+    hair: 0x7d6549, hairStyle: 'curls', hairBody: 1.1, browColor: 0x6a543c,
   });
 }
 
@@ -604,7 +619,8 @@ export function makeElder(which) {
   const [coat, hair, trim] = which ? [0x4c4a3c, 0xc9c5bb, 0xa8925a] : [0x5a4632, 0x8c867c, 0x7a7e84];
   return enemyBody(coat, {
     ...FOLK_FRAME, hipY: 0.82, torso: 0.53, thigh: 0.41, shin: 0.37, height: which ? 1.62 : 1.70, waist: 0.212, chest: 0.198, shoulderX: 0.192, armR: 0.066,
-    skirt: which ? 0.42 : 0.24, skinTone: which ? 0xe6b092 : 0xd49c78, eyeIris: 0x54606a, hair, hairStyle: which ? 'bald' : 'short', beard: which ? 0 : hair, browColor: hair,
+    skirt: which ? 0.42 : 0.24, skinTone: which ? 0xe6b092 : 0xd49c78, eyeIris: 0x54606a, hair, hairStyle: which ? 'balding' : 'crop', beard: hair, beardStyle: which ? 'chops' : 'moustache', aged: which ? 0.9 : 0.65,
+    faceWide: which ? 1.13 : 1.06, faceLong: which ? 0.95 : 1.02, face: which ? { jowl: 1.3, noseWide: 0.8, noseBig: 0.6, snub: 0.4, flush: 0.8, eyeBig: -0.6, frown: 0.5 } : { jaw: 1, chinWide: 0.8, ridge: 0.9, bend: 0.8, noseBig: 0.6, hooded: 0.4, weather: 0.8, browThick: 0.7 }, browColor: hair,
     pants: 0x3a332c, belt: 0x2a2018, boot: 0x2a211a, trim, cuff: trim,
   });
 }
@@ -612,7 +628,7 @@ export function makeElder(which) {
 /** Schiem, who keeps pigs in the woods and smells of it. */
 export function makeSwineherd() {
   return enemyBody(0x6e5d44, {
-    ...FOLK_FRAME, height: 1.66, waist: 0.164, skirt: 0.30, skinTone: 0xc08860, eyeIris: 0x5a4a34, hair: 0x5a4a38, hairStyle: 'long', beard: 0x64523e, browColor: 0x4c3e2e,
+    ...FOLK_FRAME, height: 1.66, waist: 0.164, skirt: 0.30, skinTone: 0xc08860, eyeIris: 0x5a4a34, aged: 0.4, faceWide: 0.98, face: { noseBig: 0.9, noseWide: 0.9, bend: 1.2, eyeApart: -0.6, eyeBig: -0.5, ears: 1.2, weather: 1.2, browThick: 0.7, lips: 0.4 }, seed: 9, hair: 0x5a4a38, hairStyle: 'shaggy', beard: 0x64523e, beardStyle: 'long', browColor: 0x4c3e2e,
     pants: 0x54483a, belt: 0x8a7650, boot: 0x3c3026, trim: 0x54483a, sleeve: 0x8a7a60, cuff: 0x6e5d44,
   });
 }
@@ -622,7 +638,7 @@ export function makeSwineherd() {
 export function makeStanchion() {
   return enemyBody(0x1f4a38, {
     ...FOLK_FRAME, hipY: 0.83, torso: 0.53, thigh: 0.42, shin: 0.37, height: 1.70, waist: 0.206, chest: 0.202, shoulderX: 0.196, armR: 0.068,
-    skirt: 0.30, skinTone: 0xe0a884, eyeIris: 0x4a5a3a, hair: 0x5a2418, hairStyle: 'short', beard: 0x6a2c1c, browColor: 0x5a2418,
+    skirt: 0.30, skinTone: 0xe0a884, eyeIris: 0x4a5a3a, aged: 0.35, faceWide: 1.09, faceLong: 0.97, face: { jaw: 0.6, jowl: 0.6, noseWide: 0.6, noseBig: 0.5, cheek: 0.4, frown: -1, smirk: 0.3, flush: 0.7, browThick: 0.6, browHigh: 0.4 }, hair: 0x5a2418, hairStyle: 'short', beard: 0x6a2c1c, browColor: 0x5a2418,
     sleeve: 0x181a1c, cuff: 0xd0b060, pants: 0x1c1c20, belt: 0x141214, boot: 0x141214, trim: 0x181a1c,
   });
 }
@@ -630,7 +646,7 @@ export function makeStanchion() {
 /** Skarpi: old, thin, white-haired and bearded and brown as a boot. */
 export function makeSkarpi() {
   return enemyBody(0x5d5a52, {
-    ...FOLK_FRAME, height: 1.64, waist: 0.136, chest: 0.166, shoulderX: 0.174, armR: 0.052, legR: 0.076, neckR: 0.050, skirt: 0.40, skinTone: 0xa8714c, eyeIris: 0x5f8fc0,
+    ...FOLK_FRAME, height: 1.64, waist: 0.136, chest: 0.166, shoulderX: 0.174, armR: 0.052, legR: 0.076, neckR: 0.050, skirt: 0.40, skinTone: 0xa8714c, eyeIris: 0x5f8fc0, aged: 1, faceWide: 0.93, faceLong: 1.04, face: { hook: 1.2, noseBig: 0.8, noseLong: 0.5, hollow: 0.8, cheek: 0.9, weather: 1, browThick: 0.9, eyeBig: 0.4, smirk: 0.5 },
     hair: 0xe8e4da, hairStyle: 'short', beard: 0xf0ece2, beardLong: true, browColor: 0xe8e4da,
     sleeve: 0x8a8272, pants: 0x4a463e, belt: 0x3a2a1c, boot: 0x33281e, trim: 0x8a8272,
   });
@@ -639,7 +655,7 @@ export function makeSkarpi() {
 /** Whoever minds the Half-Mast: bald, broad and aproned. */
 export function makeBarkeep() {
   const o = {
-    ...FOLK_FRAME, height: 1.66, waist: 0.200, chest: 0.206, shoulderX: 0.200, armR: 0.070, skinTone: 0xd29a78, eyeIris: 0x3a2d22, hair: 0x4a3a2c, hairStyle: 'bald', browColor: 0x4a3a2c,
+    ...FOLK_FRAME, height: 1.66, waist: 0.200, chest: 0.206, shoulderX: 0.200, armR: 0.070, skinTone: 0xd29a78, eyeIris: 0x3a2d22, faceWide: 1.10, face: { jaw: 1.1, chinWide: 0.7, ridge: 0.9, noseWide: 1, bend: 1, jowl: 0.5, ears: 0.7, stubble: 0.8, frown: 0.5, browThick: 0.8, weather: 0.7 }, hair: 0x4a3a2c, hairStyle: 'bald', browColor: 0x4a3a2c,
     pants: 0x3c362e, belt: 0xb8b09c, boot: 0x2c221a, trim: 0x8a7a62, sleeve: 0xd29a78, cuff: 0xd29a78,
     // the apron: a bib, and a skirt that hangs to the knee and goes with it
     extra: y => {
@@ -668,7 +684,8 @@ const CHILDREN = [
 export function makeChild(which = 0) {
   const [coat, skin, hair, long, skirt, legs, shoes] = CHILDREN[which % CHILDREN.length], size = 0.86 + (which * 7 % 10) * 0.036;
   const rig = enemyBody(coat, {
-    ...CHILD_FRAME, height: 1.24 * size, skirt, skinTone: skin, eyeIris: [0x3a2d22, 0x4f6a7a, 0x4a5a34][which % 3], hair, hairStyle: long ? 'long' : 'short', browColor: hair,
+    ...CHILD_FRAME, height: 1.24 * size, skirt, child: true, seed: which, faceWide: [1, 1.07, 0.95, 1.03][which % 4], faceLong: [0.95, 0.93, 0.98][which % 3], skinTone: skin,
+    face: { ears: hash(which) * 2 - 0.4, snub: hash(which + 20) * 1.4 - 0.6, eyeApart: hash(which + 40) * 2 - 1, noseWide: hash(which + 60) * 1.4 - 0.5, freckles: which % 3 === 1 ? 1 : 0, jaw: hash(which + 80) * 0.8 - 0.2, browIn: hash(which + 100) * 1.4 - 0.8, smirk: hash(which + 120) - 0.4, lips: hash(which + 140) - 0.4 }, eyeIris: [0x3a2d22, 0x4f6a7a, 0x4a5a34][which % 3], hair, hairStyle: long ? ['plait', 'long'][which % 2] : ['short', 'shaggy', 'bowl', 'curls'][which % 4], browColor: shade(hair, 0.8),
     pants: legs, belt: shoes ? 0x2a1e16 : 0x7a6a4c, boot: shoes || skin, trim: shoes ? 0xe0d8c4 : coat, sleeve: shoes || which % 3 ? coat : skin, cuff: shoes ? 0xe0d8c4 : which % 3 ? coat : skin,
   });
   rig.scale.setScalar(size);
@@ -708,22 +725,20 @@ function luteOnBack(rig) {
 /** `lute` makes a musician of them, and leaves the pack and staff at home.
     `indoors` leaves those by the door, and the hat with them. */
 export function makeTraveller(kind = 0, lute = false, indoors = false) {
-  const coat = TRAVEL_COAT[kind % TRAVEL_COAT.length];
+  const coat = TRAVEL_COAT[kind % TRAVEL_COAT.length], her = kind % 5 === 3 || kind > 4 && kind % 5 === 1, hatted = !indoors && kind % 3 === 0 && !her, look = looks(kind, 'folk', { woman: her });
+  if (hatted) look.cap = 0;
   const rig = enemyBody(coat, {
-    ...FOLK_FRAME, height: 1.62, skirt: [0.46, 0.38, 0.62, 0.80, 0.44][kind % 5],
-    waist: [0.170, 0.150, 0.182, 0.150, 0.160][kind % 5],
-    skinTone: [0xd3a07a, 0xe2b188, 0xc68d66, 0xe6b890, 0xd9a47c][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x3a2d22, 0x4a5a34, 0x2a2622][kind % 5],
+    ...FOLK_FRAME, height: her ? 1.58 : 1.62, skirt: her ? 0.96 : [0.46, 0.38, 0.62, 0.80, 0.44][kind % 5],
+    waist: [0.170, 0.150, 0.182, 0.150, 0.160][kind % 5], ...look, ...(her ? HER : 0), bound: hatted,
     pants: [0x4c4436, 0x5a5348, 0x3a352e, 0x4a3f38, 0x55503f][kind % 5], belt: 0x3a2a1c, boot: 0x3c2b1e, trim: 0xcfc4a8,
-    hair: HAIRS[kind % 5], hairStyle: kind % 5 === 3 ? 'long' : 'short',
-    beard: kind % 5 === 0 || kind % 5 === 2 ? HAIRS[kind % 5] : 0, beardLong: kind % 5 === 2,
-    hood: kind % 5 === 4 && !indoors ? 0x5a5442 : 0, hairBody: kind % 5 === 0 && !indoors ? 0.5 : 1,
+    hood: kind % 5 === 4 && !indoors && !hatted ? 0x5a5442 : 0,
   });
   const u = rig.userData;
   const cloth = TRAVEL_CLOTH[kind % TRAVEL_CLOTH.length];
 
   if (indoors) return rig;
   // a hat or a hood, so they are not all bareheaded
-  if (kind % 3 === 0 && kind % 5 !== 3) {
+  if (hatted) {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.026, 28), toon(cloth, 'cloth'));
     brim.position.y = 0.12;
     u.crown.add(brim);
@@ -757,10 +772,10 @@ export function makeTraveller(kind = 0, lute = false, indoors = false) {
     body with soft red straps, a plain narrow sword at the hip, and the look of
     their people, which is sandy hair and pale eyes. */
 export function makeAdem(kind = 0) {
-  const RED = [0xc4080e, 0xb8060c, 0xcc0c10][kind % 3], sandy = [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58][kind % 5];
+  const RED = [0xc4080e, 0xb8060c, 0xcc0c10][kind % 3];
   const o = {
     ...TALL, height: 1.74, waist: [0.142, 0.134, 0.146, 0.136, 0.140][kind % 5], chest: [0.174, 0.164, 0.178, 0.166, 0.172][kind % 5], shoulderX: 0.182, armR: 0.052, stance: 0.080, legR: 0.070, skirt: 0.30, flare: 1.02,
-    skinTone: [0xe2b188, 0xdaa67c, 0xe6b890][kind % 3], eyeIris: 0xa9b4bb, hair: sandy, hairStyle: kind % 2 ? 'long' : 'short',
+    ...looks(kind, 'adem', { woman: kind % 2 === 1 }),
     pants: RED, belt: 0x6e0a0e, boot: 0x3c2b1e, trim: 0x8a0a0e,
   };
   o.extra = y => ademBindings(o, y);
@@ -795,17 +810,17 @@ function ademBindings(o, y) {
 
 /** The Adem at home: plain grey, undyed, and nothing at the belt. */
 export function makeAdemPlain(kind = 0) {
-  const cloth = [0x8a8a86, 0x7c7d7c, 0x979488, 0x73767a][kind % 4], sandy = [0xb8935a, 0xc4a06a, 0xa8834e, 0xbc9a66, 0xb08c58][kind % 5];
+  const cloth = [0x8a8a86, 0x7c7d7c, 0x979488, 0x73767a][kind % 4];
   return enemyBody(cloth, {
     ...TALL, height: [1.74, 1.66, 1.78, 1.69, 1.72][kind % 5], waist: [0.146, 0.136, 0.150, 0.138, 0.142][kind % 5], chest: [0.176, 0.164, 0.182, 0.166, 0.172][kind % 5], shoulderX: 0.180, armR: 0.052, stance: 0.080, legR: 0.070, skirt: 0.36, flare: 1.04,
-    skinTone: [0xe2b188, 0xdaa67c, 0xe6b890][kind % 3], eyeIris: 0xa9b4bb, hair: sandy, hairStyle: kind % 2 ? 'long' : 'short',
+    ...looks(kind + 5, 'adem', { woman: kind % 2 === 1 }),
     pants: [0x6c6d6c, 0x7a776e][kind % 2], belt: 0x4c4a46, boot: 0x4a3c30, trim: 0x64645f, cuff: 0x64645f,
   });
 }
 /** Shehyn, who has the school: small, old and upright, in a yellow knitted cap. */
 export function makeShehyn() {
   return enemyBody(0xb4b0a6, {
-    ...FOLK_FRAME, height: 1.58, waist: 0.136, chest: 0.160, shoulderX: 0.160, armR: 0.048, legR: 0.070, neckR: 0.048, skirt: 0.56, skinTone: 0xd8a884, eyeIris: 0xa9b4bb, hair: 0xd8d4ca, hairStyle: 'short', browColor: 0xc4beb0,
+    ...FOLK_FRAME, height: 1.58, waist: 0.136, chest: 0.160, shoulderX: 0.160, armR: 0.048, legR: 0.070, neckR: 0.048, skirt: 0.56, skinTone: 0xd8a884, eyeIris: 0xa9b4bb, woman: true, aged: 0.9, faceWide: 0.96, face: { cheek: 0.9, noseBig: 0.5, hook: 0.5, lips: -0.7, browHigh: -0.3, chin: 0.4, eyeBig: -0.3 }, bound: true, hair: 0xd8d4ca, hairStyle: 'short', browColor: 0xc4beb0,
     pants: 0x8c8a84, belt: 0x6a665e, boot: 0x4a3c30, trim: 0x96938a, cuff: 0x96938a, extra: y => [headgear(y, 0xd8a828)],
   });
 }
@@ -820,12 +835,12 @@ const headgear = (y, C) => ({ is: 'hat', w: [['head', 1]], grid: { cols: 28, row
 /** A docker: shirt sleeves, a cap, bare forearms, and one in two with a sack
     on the shoulder. */
 export function makeDocker(kind = 0, loaded = kind % 2 === 1) {
-  const skin = [0xc68d66, 0xd3a07a, 0x9a6a48, 0xd9a47c, 0xb47a52][kind % 5], hair = HAIRS[(kind + 1) % 5];
+  const look = looks(kind, 'labour'), skin = look.skinTone;
   const rig = enemyBody([0x8a7a62, 0x5a6670, 0x7a5a48, 0x9a9078, 0x4e5a50][kind % 5], {
     ...FOLK_FRAME, height: 1.66, waist: 0.176, chest: 0.204, shoulderX: 0.200, armR: 0.068, skirt: 0.26,
-    skinTone: skin, sleeve: kind % 3 ? 0xcabfa4 : skin, cuff: 0x6a5a48, eyeIris: 0x3a2d22,
+    ...look, sleeve: kind % 3 ? 0xcabfa4 : skin, cuff: 0x6a5a48,
     pants: [0x4a4a4c, 0x4c4436, 0x3a3f48][kind % 3], belt: 0x2f241a, boot: 0x2c211a, trim: 0x9a8a6c,
-    hair, hairStyle: 'short', beard: kind % 3 === 1 ? hair : 0, bound: kind % 5 !== 3,
+    bound: kind % 5 !== 3,
     extra: y => kind % 5 === 3 ? [] : [headgear(y, [0x5a3a34, 0x3a4650, 0x4a4a3a][kind % 3])],
   });
   const u = rig.userData;
@@ -843,9 +858,9 @@ export function makeDocker(kind = 0, loaded = kind % 2 === 1) {
 const GOWNS = [0x3f4a44, 0x4a3b30, 0x39425a, 0x5a4a3a, 0x54343a, 0x3a3a40, 0x5c5642];
 /** One of the Maer's: sapphire and ivory, an iron hat, and a spear to lean on. */
 export function makeGuard(kind = 0) {
-  const skin = [0xd3a07a, 0xe2b188, 0xb47a52, 0xd9a47c][kind % 4], rig = enemyBody(0x34508f, {
+  const rig = enemyBody(0x34508f, {
     ...TALL, hipY: 0.92, torso: 0.60, neckLen: 0.17, headR: 0.150, waist: 0.196, chest: 0.232, neckR: 0.074, shoulderX: 0.228, upper: 0.31, fore: 0.29, armR: 0.076, stance: 0.106,
-    thigh: 0.47, shin: 0.41, legR: 0.100, height: 1.88, skirt: 0.44, weapon: 'spear', holds: 0.56, bound: true, skinTone: skin, eyeIris: 0x3a3a42, hair: HAIRS[kind % 5], hairStyle: 'short', beard: kind % 2 ? HAIRS[kind % 5] : 0,
+    thigh: 0.47, shin: 0.41, legR: 0.100, height: 1.88, skirt: 0.44, weapon: 'spear', holds: 0.56, ...looks(kind + 3, 'labour'), bound: true,
     sleeve: 0xf0e6cc, cuff: 0x34508f, pants: 0x3f3c3a, belt: 0x4a3220, boot: 0x2a201a, trim: 0xf0e6cc,
   });
   const hat = new THREE.Mesh(new THREE.LatheGeometry([[0.16, -0.02], [0.272, -0.06], [0.27, -0.045], [0.17, 0.0], [0.15, 0.08], [0.09, 0.15], [0, 0.17]].map(q => new THREE.Vector2(...q)), 22), toon(0x7c828c, 'metal', { side: THREE.DoubleSide }));
@@ -853,12 +868,11 @@ export function makeGuard(kind = 0) {
   return rig;
 }
 export function makeStudent(kind = 0) {
-  const gown = GOWNS[kind % GOWNS.length], long = kind % 3 === 0;
+  const gown = GOWNS[kind % GOWNS.length], her = kind % 6 === 3;
   return enemyBody(gown, {
-    ...FOLK_FRAME, height: 1.60, waist: [0.150, 0.160, 0.146, 0.168][kind % 4], skirt: 0.44,
-    skinTone: [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
+    ...FOLK_FRAME, height: 1.60, waist: [0.150, 0.160, 0.146, 0.168][kind % 4], skirt: her ? 0.90 : 0.44,
+    ...looks(kind, 'scholar', { woman: her }), ...(her ? HER : 0),
     pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3], belt: 0x2f241a, boot: 0x2c211a, trim: 0xd8cfb8, cuff: 0xc9bfa4,
-    hair: HAIRS[(kind * 2 + 1) % 5], hairStyle: long ? 'long' : 'short', beard: kind % 7 === 5 ? HAIRS[(kind * 2 + 1) % 5] : 0,
   });
 }
 
@@ -943,13 +957,13 @@ function mastersRobe(o, y) {
 
 /** Two rounds of glass in wire, and the arms back to his ears. */
 function spectacles(o, y) {
-  const hr = y.hr, W = [['head', 1]], WIRE = 0x4a4238, wide = o.faceWide || 1, parts = [];
+  const hr = y.hr, W = [['head', 1]], WIRE = 0x4a4238, wide = o.faceWide || 1, parts = [], r = 0.20;
   const at = (x, h, z, r) => [x * hr * wide, y.yHead + h * hr, z * hr, r * hr, r * hr, WIRE, W];
   for (const s of [-1, 1]) {
-    parts.push(along(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2; return at(s * 0.36 + Math.sin(a) * 0.255, -0.07 + Math.cos(a) * 0.235, 0.99 - Math.abs(s * 0.36 + Math.sin(a) * 0.255) * 0.20, 0.022); }), 5, { across: [0, 0, 1] }));
-    parts.push(along([at(s * 0.61, -0.04, 0.86, 0.020), at(s * 0.84, -0.03, 0.40, 0.020), at(s * 0.86, -0.02, -0.08, 0.020)], 5));
+    parts.push(along(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2, x = s * 0.335 + Math.sin(a) * r; return at(x, -0.045 + Math.cos(a) * r * 0.90, 0.985 - Math.abs(x) * 0.18, 0.017); }), 5, { across: [0, 0, 1] }));
+    parts.push(along([at(s * 0.535, -0.02, 0.89, 0.016), at(s * 0.80, -0.02, 0.45, 0.016), at(s * 0.86, -0.02, -0.08, 0.016)], 5));
   }
-  parts.push(along([at(-0.11, -0.02, 0.98, 0.022), at(0, 0.02, 1.06, 0.022), at(0.11, -0.02, 0.98, 0.022)], 5, { across: [0, 1, 0] }));
+  parts.push(along([at(-0.135, -0.03, 0.965, 0.018), at(0, 0.00, 1.03, 0.018), at(0.135, -0.03, 0.965, 0.018)], 5, { across: [0, 1, 0] }));
   return parts;
 }
 
@@ -998,13 +1012,13 @@ function forgeApron(o, y) {
 /** A patch on the left eye and its strap, a web of scars down that side of the
     face, and the strips over the ear where nothing grows any more. */
 function burntSide(o, y) {
-  const hr = y.hr, W = [['head', 1]], HIDE = 0x241c18, SCAR = 0xe0a890, parts = [];
+  const hr = y.hr, W = [['head', 1]], HIDE = 0x241c18, SCAR = 0xe0a890, parts = [], skin = onFace(o, y);
   const at = (x, h, z, rx, rz, c) => [x * hr, y.yHead + h * hr, z * hr, rx * hr, rz * hr, c, W];
   parts.push(along([at(0.37, 0.27, 0.90, 0.03, 0.01, HIDE), at(0.37, 0.19, 0.96, 0.22, 0.05, HIDE), at(0.37, 0.02, 1.00, 0.29, 0.07, HIDE), at(0.37, -0.15, 0.985, 0.23, 0.05, HIDE), at(0.37, -0.25, 0.95, 0.04, 0.01, HIDE)], 12, { across: [1, 0, 0] }));
   for (const way of [[[0.52, 0.12, 0.90], [0.74, 0.18, 0.64], [0.88, 0.22, 0.30]], [[0.24, 0.17, 1.00], [-0.10, 0.36, 0.99], [-0.45, 0.50, 0.82], [-0.70, 0.58, 0.52]]]) parts.push(along(way.map(([x, h, z]) => at(x, h, z, 0.022, 0.045, HIDE)), 5, { across: [0, 1, 0] }));
   // each one a line of [round from the front, up], in radians and heads
   for (const line of [[[0.42, -0.36], [0.62, -0.50], [0.78, -0.72]], [[0.66, -0.26], [0.80, -0.44], [1.02, -0.52]], [[0.62, -0.50], [0.86, -0.44]], [[0.74, 0.06], [0.95, -0.10], [1.10, -0.32]], [[0.50, 0.36], [0.72, 0.22], [0.96, 0.24]], [[0.40, -0.60], [0.58, -0.76]]])
-    parts.push(along(line.map(([a, h]) => { const k = Math.sqrt(Math.max(0.1, 1 - h * h * 0.62)) * 0.955; return at(Math.sin(a) * k * 0.93, h, Math.cos(a) * k, 0.024, 0.024, SCAR); }), 5));
+    parts.push(along(line.map(([a, h]) => [...skin(a, h), 0.024 * hr, 0.024 * hr, SCAR, W]), 5));
   for (const a of [1.18, 1.62, 2.06]) parts.push(along([0.20, 0.42, 0.64, 0.84].map(h => { const k = Math.sqrt(1 - h * h * 0.80) * 1.055; return at(Math.sin(a) * k * 0.98, h, Math.cos(a) * k, 0.06, 0.035, 0xc88e72); }), 6));
   return parts;
 }
@@ -1017,50 +1031,49 @@ function tail(o, y) {
 /* The people the book puts at the University. J: every master is in his robes
    but Kilvin, who is dressed for the forge. One of them wears no shoes. */
 const SCHOLARS = {
-  simmon: { coat: 0x55708a, height: 1.63, waist: 0.150, skirt: 0.40, skinTone: 0xeabb96, eyeIris: 0x5a7fa0, hair: 0xb08a4e, browColor: 0x94713e, pants: 0x4a3f38, cuff: 0xc9bfa4 },
-  wilem: { coat: 0x40464e, height: 1.66, waist: 0.186, chest: 0.206, shoulderX: 0.200, armR: 0.068, skirt: 0.34, skinTone: 0xb47a52, eyeIris: 0x2e2620, hair: 0x1e1814, browColor: 0x1e1814, pants: 0x33363e, cuff: 0x8a8272 },
-  kilvin: { ...TALL, over: forgeApron, coat: 0x756b59, hipY: 0.95, torso: 0.68, neckLen: 0.20, headR: 0.154, waist: 0.206, chest: 0.258, neckR: 0.084, shoulderX: 0.250, upper: 0.33, fore: 0.31, armR: 0.090, stance: 0.114, thigh: 0.49, shin: 0.42, legR: 0.114,
+  simmon: { faceWide: 1.0, faceLong: 0.98, hairStyle: 'shaggy', face: { snub: 0.6, noseBig: -0.3, jaw: -0.3, soft: 0.6, eyeBig: 0.7, browHigh: 0.7, browIn: -0.4, frown: -1, smirk: 0.3, ears: 0.5, freckles: 0.8, flush: 0.5, weather: 0 }, coat: 0x55708a, height: 1.63, waist: 0.150, skirt: 0.40, skinTone: 0xeabb96, eyeIris: 0x5a7fa0, hair: 0xb08a4e, browColor: 0x94713e, pants: 0x4a3f38, cuff: 0xc9bfa4 },
+  wilem: { faceWide: 1.06, hairStyle: 'crop', face: { jaw: 0.9, chinWide: 0.7, ridge: 0.7, noseWide: 0.7, noseBig: 0.6, hook: 0.4, hooded: 0.5, browThick: 1, browHigh: -0.4, frown: 0.2, stubble: 0.7, lips: 0.3, weather: 0.1 }, coat: 0x40464e, height: 1.66, waist: 0.186, chest: 0.206, shoulderX: 0.200, armR: 0.068, skirt: 0.34, skinTone: 0xb47a52, eyeIris: 0x2e2620, hair: 0x1e1814, browColor: 0x1e1814, pants: 0x33363e, cuff: 0x8a8272 },
+  kilvin: { faceWide: 1.10, hairStyle: 'shaggy', face: { jaw: 1, ridge: 1, noseWide: 0.9, noseBig: 1, hook: 0.5, browThick: 1.3, cheek: 0.6, eyeBig: -0.3, weather: 0.8 }, ...TALL, over: forgeApron, coat: 0x756b59, hipY: 0.95, torso: 0.68, neckLen: 0.20, headR: 0.154, waist: 0.206, chest: 0.258, neckR: 0.084, shoulderX: 0.250, upper: 0.33, fore: 0.31, armR: 0.090, stance: 0.114, thigh: 0.49, shin: 0.42, legR: 0.114,
     height: 2.06, skinTone: 0xa87048, eyeIris: 0x2e2620, hair: 0x1c1815, beard: 0x1f1b18, beardLong: true, browColor: 0x1c1815, sleeve: 0xa87048, cuff: 0xa87048, pants: 0x35302c, belt: 0x3c281b, boot: 0x241a14, trim: 0x8d8370, aged: 0.5 },
   // younger than the rest by a dozen years, brown from being out of doors, and nothing else to remark on
-  elodin: { ...ROBES, height: 1.68, waist: 0.152, skinTone: 0xcf9a72, eyeIris: 0x4c7a4a, hair: 0x33241a, browColor: 0x33241a, sleeve: 0xe4dcc6, cuff: 0xe4dcc6, boot: 0xcf9a72 },
+  elodin: { faceWide: 0.97, hairStyle: 'shaggy', face: { cheek: 0.7, chin: 0.3, noseWide: -0.3, eyeBig: 0.9, browHigh: 0.8, smirk: 1.2, mouthWide: 0.5, hollow: 0.2, weather: 0.4 }, ...ROBES, height: 1.68, waist: 0.152, skinTone: 0xcf9a72, eyeIris: 0x4c7a4a, hair: 0x33241a, browColor: 0x33241a, sleeve: 0xe4dcc6, cuff: 0xe4dcc6, boot: 0xcf9a72 },
   // not much past forty, whatever his face is doing
-  herma: { ...ROBES, aged: 0.5, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.166, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x5a4a3c, browColor: 0x4c3e32 },
+  herma: { faceWide: 0.98, hairStyle: 'parted', face: { cheek: 0.4, noseBig: 0.4, noseLong: 0.4, browIn: 0.7, hollow: 0.35, frown: 0.2, chin: 0.4 }, ...ROBES, aged: 0.5, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.166, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x5a4a3c, browColor: 0x4c3e32 },
   // over six and a half feet, pale, and long in the face and the hands
-  lorren: { ...ROBES, aged: 0.6, hipY: 1.00, torso: 0.64, neckLen: 0.205, headR: 0.142, waist: 0.158, chest: 0.186, neckR: 0.056, shoulderX: 0.190, upper: 0.34, fore: 0.335, armR: 0.060, stance: 0.094, thigh: 0.52, shin: 0.43, legR: 0.090,
+  lorren: { face: { hollow: 0.5, cheek: 0.6, noseLong: 0.8, noseBig: 0.4, hooded: 0.45, lips: -0.7, frown: 0.1, chin: 0.6, flush: 0, weather: 0 }, ...ROBES, aged: 0.6, hipY: 1.00, torso: 0.64, neckLen: 0.205, headR: 0.142, waist: 0.158, chest: 0.186, neckR: 0.056, shoulderX: 0.190, upper: 0.34, fore: 0.335, armR: 0.060, stance: 0.094, thigh: 0.52, shin: 0.43, legR: 0.090,
     height: 2.04, faceWide: 0.90, faceLong: 1.10, skinTone: 0xeccfb8, eyeIris: 0x6a7278, hair: 0x2a2624, hairStyle: 'falling', browColor: 0x2a2624 },
-  hemme: { ...ROBES, aged: 0.6, height: 1.78, hipY: 0.86, torso: 0.56, thigh: 0.43, shin: 0.39, waist: 0.208, chest: 0.206, neckR: 0.072, shoulderX: 0.200, armR: 0.068, faceWide: 1.13, skinTone: 0xe6a68c, eyeIris: 0x5a6a78, hair: 0x7a5c3c, browColor: 0x64492e },
+  hemme: { faceLong: 0.95, hairStyle: 'parted', face: { jowl: 1.3, snub: 1.3, noseWide: 1.2, noseBig: 0.3, eyeBig: -0.8, eyeApart: -0.4, flush: 0.85, smirk: 0.7, lips: 0.4, hooded: 0.3, chinWide: -0.3 }, ...ROBES, aged: 0.6, height: 1.78, hipY: 0.86, torso: 0.56, thigh: 0.43, shin: 0.39, waist: 0.208, chest: 0.206, neckR: 0.072, shoulderX: 0.200, armR: 0.068, faceWide: 1.13, skinTone: 0xe6a68c, eyeIris: 0x5a6a78, hair: 0x7a5c3c, browColor: 0x64492e },
   // spectacles, white eyebrows, and a round kind face
-  arwyl: { ...ROBES, aged: 1, over: (o, y) => [...mastersRobe(o, y), ...spectacles(o, y)], height: 1.60, hipY: 0.78, torso: 0.49, thigh: 0.39, shin: 0.35, waist: 0.176, faceWide: 1.10, faceLong: 0.97, skinTone: 0xe4b496, eyeIris: 0x5a7a8c, hair: 0xe6e2d8, browColor: 0xf0ece2 },
+  arwyl: { hairStyle: 'short', face: { soft: 0.9, jowl: 0.6, noseBig: 0.4, noseWide: 0.5, browThick: 1.2, browHigh: 0.7, browIn: -0.5, frown: -0.9, flush: 0.6, eyeBig: 0.4 }, ...ROBES, aged: 1, over: (o, y) => [...mastersRobe(o, y), ...spectacles(o, y)], height: 1.60, hipY: 0.78, torso: 0.49, thigh: 0.39, shin: 0.35, waist: 0.176, faceWide: 1.10, faceLong: 0.97, skinTone: 0xe4b496, eyeIris: 0x5a7a8c, hair: 0xe6e2d8, browColor: 0xf0ece2 },
   // all knuckle and bone, and his hands every colour there is
-  mandrag: { ...ROBES, aged: 0.9, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.140, chest: 0.166, neckR: 0.050, shoulderX: 0.172, armR: 0.054, faceWide: 0.93, skinTone: 0xdfb292, eyeIris: 0x4a5a34, hair: 0x8f8a80, browColor: 0x7c776e,
+  mandrag: { faceLong: 1.05, hairStyle: 'receding', face: { hollow: 0.9, cheek: 0.9, noseLong: 0.8, noseWide: -0.5, noseBig: 0.5, chin: 0.9, chinWide: -0.4, bags: 0.6, lips: -0.6, ears: 0.8 }, ...ROBES, aged: 0.9, height: 1.70, hipY: 0.82, torso: 0.52, thigh: 0.41, shin: 0.37, waist: 0.140, chest: 0.166, neckR: 0.050, shoulderX: 0.172, armR: 0.054, faceWide: 0.93, skinTone: 0xdfb292, eyeIris: 0x4a5a34, hair: 0x8f8a80, browColor: 0x7c776e,
     stains: [0xc08a6a, 0x4a6a9a, 0x5a8a5a, 0xa8863a, 0x7a4a7a, 0x3a5a5a, 0xa04a3a, 0xc8a03a, 0x4a4a6a] },
-  brandeur: { ...ROBES, aged: 0.7, height: 1.66, waist: 0.220, chest: 0.204, neckR: 0.068, shoulderX: 0.196, armR: 0.066, faceWide: 1.07, skinTone: 0xe2b090, eyeIris: 0x3a2d22, hair: 0x6e5a46, hairStyle: 'balding', browColor: 0x5e4c3a },
+  brandeur: { faceLong: 0.95, face: { jowl: 1.2, soft: 0.6, noseWide: 0.7, eyeApart: 0.5, frown: 0.8, browThick: -0.2, lips: 0.4, flush: 0.5, bags: 0.7 }, ...ROBES, aged: 0.7, height: 1.66, waist: 0.220, chest: 0.204, neckR: 0.068, shoulderX: 0.196, armR: 0.066, faceWide: 1.07, skinTone: 0xe2b090, eyeIris: 0x3a2d22, hair: 0x6e5a46, hairStyle: 'balding', browColor: 0x5e4c3a },
   // the wicked magician out of a bad play, to look at
-  dal: { ...ROBES, stern: 1, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, hairStyle: 'falling', hairFall: -1.75, slick: true, goatee: 0x151213, browColor: 0x151213 },
+  dal: { curl: 0.12, face: { cheek: 0.9, hollow: 0.5, noseLong: 0.4, hook: 0.7, noseWide: -0.4, chin: 0.6, lips: -0.4, smirk: 0.3, weather: 0 }, ...ROBES, stern: 1, aged: 0.5, height: 1.74, hipY: 0.85, torso: 0.53, thigh: 0.43, shin: 0.38, waist: 0.148, chest: 0.180, faceWide: 0.92, faceLong: 1.03, skinTone: 0xc99a74, eyeIris: 0x1e1814, hair: 0x151213, hairStyle: 'falling', hairFall: -1.75, slick: true, goatee: 0x151213, browColor: 0x151213 },
   // close-cropped and very fair, with green eyes, in the dark that everybody at the Medica wears
-  mola: { coat: 0x2b3036, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xf0cdb2, eyeIris: 0x3f9a5a, hair: 0xe0c684, browColor: 0xb89a5c, pants: 0x24272c, cuff: 0xe4e0d4, belt: 0x1c1e22, trim: 0x3c434a },
-  manet: { coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
-  fela: { coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
+  mola: { woman: true, hairStyle: 'crop', hairBody: 1.5, face: { cheek: 0.7, chin: 0.3, browIn: 0.3, noseBig: 0.2, lips: -0.2, flush: 0.2 }, coat: 0x2b3036, height: 1.58, waist: 0.136, chest: 0.164, shoulderX: 0.160, armR: 0.050, legR: 0.074, neckR: 0.048, skirt: 0.92, skinTone: 0xf0cdb2, eyeIris: 0x3f9a5a, hair: 0xe0c684, browColor: 0xb89a5c, pants: 0x24272c, cuff: 0xe4e0d4, belt: 0x1c1e22, trim: 0x3c434a },
+  manet: { hairStyle: 'shaggy', hairBody: 1.2, aged: 0.75, faceWide: 1.05, face: { noseWide: 1, noseBig: 0.9, snub: 0.3, bags: 0.6, browThick: 1.2, smirk: 0.8, flush: 0.7, weather: 0.6 }, coat: 0x4a4238, height: 1.60, waist: 0.190, chest: 0.194, skirt: 0.46, skinTone: 0xd29a76, eyeIris: 0x54606a, hair: 0xa8a49a, beard: 0xb4b0a6, beardLong: true, browColor: 0x9a968c, pants: 0x3a332c, cuff: 0x8a8272 },
+  fela: { woman: true, face: { cheek: 0.9, lips: 0.5, eyeBig: 0.3, eyeTilt: 0.6, jaw: 0.2 }, coat: 0x6a2f3c, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 1.0, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, hairStyle: 'long', browColor: 0x241812, pants: 0x3a2a30, cuff: 0xd8ccb0 },
   // the same woman at her table in the Fishery: a thin linen shirt cuffed at the elbow, and light trousers
-  felaAtWork: { over: tail, coat: 0xe2d9c6, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 0.16, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, browColor: 0x241812, pants: 0xa8987c, sleeve: 0xd8a27c, cuff: 0xd8a27c, belt: 0x4a3626 },
+  felaAtWork: { woman: true, hairStyle: 'swept', face: { cheek: 0.9, lips: 0.5, eyeBig: 0.3, eyeTilt: 0.6, jaw: 0.2 }, over: tail, coat: 0xe2d9c6, height: 1.64, waist: 0.138, chest: 0.172, shoulderX: 0.164, armR: 0.050, legR: 0.078, neckR: 0.048, skirt: 0.16, skinTone: 0xd8a27c, eyeIris: 0x3a2d22, hair: 0x241812, browColor: 0x241812, pants: 0xa8987c, sleeve: 0xd8a27c, cuff: 0xd8a27c, belt: 0x4a3626 },
   // Kilvin's second, and a warning to everybody
-  cammar: { ...TALL, over: (o, y) => [...forgeApron(o, y), ...burntSide(o, y)], belted: false, coat: 0x5a5f58, height: 1.92, waist: 0.172, chest: 0.216, neckR: 0.070, shoulderX: 0.212, armR: 0.074, skinTone: 0xd29a76, eyeIris: 0x3a2d22, hair: 0x1a1614, beard: 0x1c1816, browColor: 0x1a1614, sleeve: 0xd29a76, cuff: 0xd29a76, pants: 0x35302c, belt: 0x3c281b, trim: 0x74796f, aged: 0.4 },
+  cammar: { hairStyle: 'crop', beardStyle: 'short', faceWide: 0.99, face: { jaw: 0.9, cheek: 0.8, hollow: 0.5, hook: 0.6, noseBig: 0.6, ridge: 0.9, frown: 0.4, weather: 1 }, ...TALL, over: (o, y) => [...forgeApron(o, y), ...burntSide(o, y)], belted: false, coat: 0x5a5f58, height: 1.92, waist: 0.172, chest: 0.216, neckR: 0.070, shoulderX: 0.212, armR: 0.074, skinTone: 0xd29a76, eyeIris: 0x3a2d22, hair: 0x1a1614, beard: 0x1c1816, browColor: 0x1a1614, sleeve: 0xd29a76, cuff: 0xd29a76, pants: 0x35302c, belt: 0x3c281b, trim: 0x74796f, aged: 0.4 },
   // the bursar: old, going bald, and pinched about the face as if something smelled
-  riem: { coat: 0x3a3430, height: 1.62, waist: 0.150, chest: 0.166, neckR: 0.048, shoulderX: 0.166, armR: 0.054, skirt: 0.80, faceWide: 0.86, faceLong: 1.07, stern: 1, aged: 1, skinTone: 0xdcae92, eyeIris: 0x54606a, hair: 0xa8a49a, hairStyle: 'balding', browColor: 0x8c8880, pants: 0x2e2a28, cuff: 0xd8d2c2, belt: 0x241e1a, trim: 0x5a5048 },
+  riem: { face: { noseLong: 0.9, noseWide: -0.8, hook: 0.6, hollow: 0.7, mouthWide: -0.8, lips: -0.9, frown: 0.9, chin: -0.5, eyeApart: -0.8 }, coat: 0x3a3430, height: 1.62, waist: 0.150, chest: 0.166, neckR: 0.048, shoulderX: 0.166, armR: 0.054, skirt: 0.80, faceWide: 0.86, faceLong: 1.07, stern: 1, aged: 1, skinTone: 0xdcae92, eyeIris: 0x54606a, hair: 0xa8a49a, hairStyle: 'balding', browColor: 0x8c8880, pants: 0x2e2a28, cuff: 0xd8d2c2, belt: 0x241e1a, trim: 0x5a5048 },
   // the steward: a small man like a bird, and nothing gets past him
-  jamison: { coat: 0x4a5048, height: 1.52, waist: 0.134, chest: 0.154, neckR: 0.044, shoulderX: 0.154, armR: 0.048, legR: 0.070, skirt: 0.50, faceWide: 0.88, aged: 0.7, skinTone: 0xe2b494, eyeIris: 0x9a7a2c, hair: 0x5c5048, browColor: 0x4a403a, pants: 0x38362f, cuff: 0xe0dac8, belt: 0x2a2018, trim: 0x788070 },
+  jamison: { hairStyle: 'swept', face: { noseLong: 0.8, noseBig: 0.9, hook: 0.9, noseWide: -0.6, chin: -1.1, jaw: -0.7, eyeBig: 1.1, eyeApart: -0.5, browHigh: 0.7, lips: -0.5 }, coat: 0x4a5048, height: 1.52, waist: 0.134, chest: 0.154, neckR: 0.044, shoulderX: 0.154, armR: 0.048, legR: 0.070, skirt: 0.50, faceWide: 0.88, aged: 0.7, skinTone: 0xe2b494, eyeIris: 0x9a7a2c, hair: 0x5c5048, browColor: 0x4a403a, pants: 0x38362f, cuff: 0xe0dac8, belt: 0x2a2018, trim: 0x788070 },
   // Mandrag's giller: neat, narrow and buttoned to the neck, with every hair where it was put
-  anisat: { over: spectacles, coat: 0x33383c, height: 1.67, waist: 0.142, chest: 0.166, neckR: 0.050, shoulderX: 0.170, armR: 0.052, skirt: 0.86, faceWide: 0.92, faceLong: 1.04, stern: 1, aged: 0.4, skinTone: 0xcf9c78, eyeIris: 0x3a2d22, hair: 0x2c2420, browColor: 0x241c18, pants: 0x26282c, cuff: 0xeae6da, belt: 0x1c1e22, trim: 0x4c5458 },
+  anisat: { hairStyle: 'slick', face: { jaw: -0.3, noseLong: 0.5, noseWide: -0.6, cheek: 0.5, lips: -0.7, mouthWide: -0.4, hollow: 0.3, weather: 0 }, over: spectacles, coat: 0x33383c, height: 1.67, waist: 0.142, chest: 0.166, neckR: 0.050, shoulderX: 0.170, armR: 0.052, skirt: 0.86, faceWide: 0.92, faceLong: 1.04, stern: 1, aged: 0.4, skinTone: 0xcf9c78, eyeIris: 0x3a2d22, hair: 0x2c2420, browColor: 0x241c18, pants: 0x26282c, cuff: 0xeae6da, belt: 0x1c1e22, trim: 0x4c5458 },
   // small, very fair and not much past twenty, in a plain dress that was cut by somebody good
-  devi: { over: earrings, coat: 0x3f5a52, height: 1.50, waist: 0.128, chest: 0.150, shoulderX: 0.148, armR: 0.044, legR: 0.070, neckR: 0.043, skirt: 1.0, faceWide: 0.95, faceLong: 0.94, skinTone: 0xf6d8c6, eyeIris: 0x9cc8e0, hair: 0xd68c58, browColor: 0xb0704a, pants: 0x2c3a36, cuff: 0xf0eadc, belt: 0x2a2420, trim: 0xc8b48a },
-  jaxim: { over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
+  devi: { woman: true, hairStyle: 'curls', hairBody: 0.9, face: { soft: 0.3, cheek: 0.7, chinWide: -0.4, chin: 0.4, snub: 0.5, smirk: 0.9, eyeBig: 0.4, eyeTilt: 0.6, browHigh: 0.3, weather: 0 }, over: earrings, coat: 0x3f5a52, height: 1.50, waist: 0.128, chest: 0.150, shoulderX: 0.148, armR: 0.044, legR: 0.070, neckR: 0.043, skirt: 1.0, faceWide: 0.95, faceLong: 0.94, skinTone: 0xf6d8c6, eyeIris: 0x9cc8e0, hair: 0xd68c58, browColor: 0xb0704a, pants: 0x2c3a36, cuff: 0xf0eadc, belt: 0x2a2420, trim: 0xc8b48a },
+  jaxim: { faceLong: 1.04, face: { bags: 1.4, hooded: 0.8, eyeTilt: -0.9, browIn: -0.7, noseBig: 0.6, noseLong: 0.4, frown: 0.7, jowl: 0.4, stubble: 0.6 }, over: forgeApron, belted: false, coat: 0x7a6a58, height: 1.68, waist: 0.146, chest: 0.176, skinTone: 0xdcb498, eyeIris: 0x54606a, hair: 0x6a5a48, hairStyle: 'balding', browColor: 0x5a4a3a, sleeve: 0xdcb498, cuff: 0xdcb498, pants: 0x3a352e, belt: 0x3c281b, trim: 0x968672, aged: 0.6 },
 };
 export const SCHOLAR_KEYS = Object.keys(SCHOLARS);
 /** Anybody else in the Fishery: shirt sleeves and a leather apron. */
 export function makeArtificer(kind = 0) {
   const o = { ...FOLK_FRAME, over: forgeApron, belted: false, height: 1.56 + (kind * 7 % 5) * 0.045, waist: [0.150, 0.162, 0.144, 0.170][kind % 4], belt: 0x3c281b, boot: 0x2c211a, trim: 0xb8ac94, pants: [0x3a352e, 0x4a3f38, 0x33363e][kind % 3],
-    hair: HAIRS[(kind * 3 + 1) % 5], hairStyle: kind % 4 === 2 ? 'long' : 'short', beard: kind % 5 === 3 ? HAIRS[(kind * 3 + 1) % 5] : 0, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
-    skinTone: [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5] };
+    ...looks(kind + 40, 'scholar', { woman: kind % 4 === 2 }), ...(kind % 4 === 2 ? { ...HER, waist: 0.144 } : 0) };
   o.sleeve = o.cuff = o.skinTone;
   o.extra = y => forgeApron(o, y);
   return enemyBody([0xb0a284, 0x7a8a8c, 0x9a7a5c, 0x6a7a62, 0xc0b498, 0x86708a, 0x8c6a58][kind % 7], o);
@@ -1073,19 +1086,20 @@ export function makeScholar(who) {
 
 /** Anybody else at the Medica: a long dark coat, and clean cuffs. */
 export function makeGiller(kind = 0) {
-  const hair = HAIRS[(kind * 2 + 1) % 5];
+  const her = kind % 4 === 1;
   return enemyBody([0x2b3036, 0x2e2c34, 0x283230][kind % 3], {
-    ...FOLK_FRAME, height: 1.58 + (kind * 3 % 5) * 0.04, waist: [0.146, 0.158, 0.140, 0.164][kind % 4], skirt: [0.92, 0.60, 0.80][kind % 3], skinTone: [0xe2b188, 0x9a6a48, 0xe6b890, 0xc68d66, 0xd3a07a][kind % 5], eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3],
-    pants: 0x24272c, belt: 0x1c1e22, boot: 0x1e1a18, trim: 0x3c434a, cuff: 0xe4e0d4, hair, hairStyle: ['short', 'long', 'short', 'balding'][kind % 4], beard: kind % 5 === 3 ? hair : 0,
+    ...FOLK_FRAME, height: 1.58 + (kind * 3 % 5) * 0.04, waist: [0.146, 0.158, 0.140, 0.164][kind % 4], skirt: her ? 0.96 : [0.92, 0.60, 0.80][kind % 3], ...looks(kind + 80, 'scholar', { woman: her, old: [0, 0, 0, 0.5, 0.7][kind * 3 % 5] }), ...(her ? HER : 0),
+    pants: 0x24272c, belt: 0x1c1e22, boot: 0x1e1a18, trim: 0x3c434a, cuff: 0xe4e0d4,
   });
 }
 
 /** Somebody in a bed there, in a linen shirt, with clean bandage on whatever
     is wrong: 1 the head, 2 a forearm, 4 a whole arm in splints, 8 both hands. */
 export function makePatient(kind = 0, hurt = [1, 2, 4, 0, 3, 8, 2, 5][kind % 8], abed = false) {
-  const CLEAN = 0xf4f0e2, FOLD = 0xd6d0bc, skin = [0xe2b188, 0xc68d66, 0xe6b890, 0x9a6a48, 0xd3a07a][kind * 2 % 5], hair = HAIRS[(kind * 3 + 2) % 5];
+  const CLEAN = 0xf4f0e2, FOLD = 0xd6d0bc, look = looks(kind + 20, 'folk', { woman: kind % 3 === 1 }), skin = look.skinTone;
+  look.cap = 0;
   const o = {
-    ...FOLK_FRAME, height: 1.60 + (kind % 4) * 0.03, waist: [0.150, 0.166, 0.140, 0.176][kind % 4], skirt: abed ? 0.04 : 0.5, skinTone: skin, eyeIris: [0x3a2d22, 0x3f5a6a, 0x4a5a34][kind % 3], hair, hairStyle: kind % 3 === 1 ? 'long' : 'short', beard: kind % 5 === 2 ? hair : 0,
+    ...FOLK_FRAME, height: 1.60 + (kind % 4) * 0.03, waist: [0.150, 0.166, 0.140, 0.176][kind % 4], skirt: abed ? 0.04 : 0.5, ...look,
     pants: 0xd8d0bc, belt: 0xe4dcc8, boot: skin, trim: 0xe4dcc8, sleeve: hurt & 14 ? skin : 0xe4dcc8, cuff: hurt & 14 ? skin : 0xe4dcc8, bound: hurt & 1,
   };
   o.extra = y => {
@@ -1112,8 +1126,9 @@ export function makePorter(which = 0) {
   const huge = which === 3;
   return enemyBody(0xb9bcb4, {
     ...TALL, hipY: huge ? 0.96 : 0.92, torso: huge ? 0.66 : 0.62, neckLen: 0.19, headR: huge ? 0.150 : 0.148, waist: [0.204, 0.178, 0.178, 0.226][which], chest: [0.246, 0.222, 0.222, 0.276][which], neckR: huge ? 0.088 : 0.076, shoulderX: [0.240, 0.218, 0.218, 0.272][which], upper: 0.32, fore: 0.30, armR: huge ? 0.092 : 0.080, stance: huge ? 0.118 : 0.108,
-    thigh: huge ? 0.49 : 0.47, shin: huge ? 0.43 : 0.41, legR: huge ? 0.114 : 0.104, height: [1.96, 1.86, 1.86, 2.06][which], skirt: 0.34, skinTone: [0xd8a27c, 0xb47a52, 0xe2b188, 0xdca684][which], eyeIris: [0x54606a, 0x2e2620, 0x4a5a34, 0x5a4630][which],
-    hair: [0x6a4e34, 0x1e1814, 0x9a8460, 0x4a3828][which], hairStyle: which === 1 ? 'bald' : 'short', beard: which === 2 ? 0x9a8460 : 0, browColor: [0x5a4028, 0x1e1814, 0x84704e, 0x3e2e20][which],
+    thigh: huge ? 0.49 : 0.47, shin: huge ? 0.43 : 0.41, legR: huge ? 0.114 : 0.104, height: [1.96, 1.86, 1.86, 2.06][which], skirt: 0.34, skinTone: [0xd8a27c, 0xb47a52, 0xe2b188, 0xdca684][which], seed: which, faceWide: [1.08, 1.04, 0.98, 1.12][which], aged: [0.5, 0, 0, 0.2][which],
+    face: [{ jaw: 1, jowl: 0.6, noseWide: 0.7, bags: 0.6, frown: 0.5, stubble: 0.5 }, { jaw: 1.1, ridge: 1, bend: 1.5, noseWide: 0.8, ears: 0.9, eyeBig: -0.5, scar: 2 }, { chin: 0.9, noseLong: 0.8, noseBig: 0.7, cheek: 0.8, hooded: 0.4 }, { jaw: 1.2, chinWide: 0.9, snub: 0.5, noseWide: 0.9, eyeApart: 0.7, browIn: -0.6, eyeTilt: -0.5, frown: -0.4, soft: 0.5, stubble: 0.4 }][which], eyeIris: [0x54606a, 0x2e2620, 0x4a5a34, 0x5a4630][which],
+    hair: [0x6a4e34, 0x1e1814, 0x9a8460, 0x4a3828][which], hairStyle: ['receding', 'bald', 'tied', 'crop'][which], beard: which === 2 ? 0x9a8460 : 0, beardStyle: 'moustache', browColor: [0x5a4028, 0x1e1814, 0x84704e, 0x3e2e20][which],
     sleeve: 0xd6d6cc, cuff: 0xd6d6cc, pants: 0x4c5054, belt: 0x2a2018, boot: 0x24201c, trim: 0x7c8480,
   });
 }
@@ -1121,8 +1136,8 @@ export function makePorter(which = 0) {
 /** Emmie, who has the desk at Haven. The book says only that she is young. */
 export function makeEmmie() {
   return enemyBody(0x5d7484, {
-    ...FOLK_FRAME, height: 1.60, waist: 0.128, chest: 0.156, shoulderX: 0.156, armR: 0.048, legR: 0.070, neckR: 0.047, stance: 0.078, skirt: 1.0, skinTone: 0xe6b896, eyeIris: 0x4a5a3a,
-    hair: 0x6a4630, hairStyle: 'long', browColor: 0x54382a, pants: 0x4a5c68, boot: 0x2c241e, sleeve: 0xe8e4d8, cuff: 0xe8e4d8, belt: 0xe8e4d8, trim: 0xe8e4d8,
+    ...FOLK_FRAME, height: 1.60, waist: 0.128, chest: 0.156, shoulderX: 0.156, armR: 0.048, legR: 0.070, neckR: 0.047, stance: 0.078, skirt: 1.0, skinTone: 0xe6b896, eyeIris: 0x4a5a3a, woman: true, face: { snub: 0.6, flush: 0.6, soft: 0.3, freckles: 0.7, browIn: -0.4, noseWide: 0.2 },
+    hair: 0x6a4630, hairStyle: 'knot', browColor: 0x54382a, pants: 0x4a5c68, boot: 0x2c241e, sleeve: 0xe8e4d8, cuff: 0xe8e4d8, belt: 0xe8e4d8, trim: 0xe8e4d8,
   });
 }
 
@@ -1132,7 +1147,7 @@ export function makeEmmie() {
 export function makeWhin() {
   const SKIN_W = 0xc4967a;
   const rig = enemyBody(SKIN_W, {
-    ...FOLK_FRAME, height: 1.66, waist: 0.116, chest: 0.148, shoulderX: 0.160, armR: 0.040, legR: 0.064, neckR: 0.044, headR: 0.138, skinTone: SKIN_W, eyeIris: 0x6a7a84,
+    ...FOLK_FRAME, height: 1.66, waist: 0.116, chest: 0.148, shoulderX: 0.160, armR: 0.040, legR: 0.064, neckR: 0.044, headR: 0.138, skinTone: SKIN_W, eyeIris: 0x6a7a84, faceWide: 0.91, faceLong: 1.03, face: { hollow: 1.2, cheek: 0.8, bags: 1.3, eyeBig: 1.2, browIn: -0.9, browHigh: 0.6, stubble: 0.8, noseWide: -0.3, lips: -0.3 },
     hair: 0x6e563e, hairStyle: 'short', browColor: 0x5a4632, sleeve: SKIN_W, cuff: SKIN_W, belt: 0xd8d2c2, trim: SKIN_W, pants: 0xd8d2c2, boot: SKIN_W,
   });
   const u = rig.userData, lead = toon(0x9a9ea4), cord = toon(0x6a5a48);
@@ -1166,10 +1181,10 @@ export function makeWhin() {
     in a long dark dress with a high collar, 1 the man on the other's step. */
 export function makeHouseholder(which = 0) {
   return which ? enemyBody(0x3a3040, {
-    ...FOLK_FRAME, height: 1.74, waist: 0.176, chest: 0.206, shoulderX: 0.200, skirt: 0.40, skinTone: 0x9a6a48, eyeIris: 0x3a2d22, hair: 0x2a221e, hairStyle: 'short', beard: 0x2a221e, browColor: 0x2a221e,
+    ...FOLK_FRAME, height: 1.74, waist: 0.176, chest: 0.206, shoulderX: 0.200, skirt: 0.40, skinTone: 0x9a6a48, eyeIris: 0x3a2d22, faceWide: 1.05, face: { jaw: 0.9, noseWide: 0.9, noseBig: 0.5, ridge: 0.6, bend: 0.8, lips: 0.6, hooded: 0.4 }, hair: 0x2a221e, hairStyle: 'crop', beard: 0x2a221e, beardStyle: 'short', browColor: 0x2a221e,
     pants: 0x2c2a30, belt: 0x141214, boot: 0x1c1816, trim: 0xb09a62, cuff: 0xb09a62,
   }) : enemyBody(0x2e4238, {
-    ...FOLK_FRAME, height: 1.62, waist: 0.150, chest: 0.172, shoulderX: 0.166, armR: 0.052, legR: 0.078, neckR: 0.050, skirt: 1.0, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x8c867c, hairStyle: 'long', browColor: 0x6e685e,
+    ...FOLK_FRAME, height: 1.62, waist: 0.150, chest: 0.172, shoulderX: 0.166, armR: 0.052, legR: 0.078, neckR: 0.050, skirt: 1.0, skinTone: 0xdcab88, eyeIris: 0x54606a, hair: 0x8c867c, woman: true, aged: 0.7, face: { cheek: 0.8, hooded: 0.4, browHigh: 0.6, chin: 0.6, smirk: 0.5, noseBig: 0.5 }, hairStyle: 'crown', browColor: 0x6e685e,
     pants: 0x26302a, belt: 0x1c1c1a, boot: 0x201a16, trim: 0xc8b88c, sleeve: 0x2e4238, cuff: 0xc8b88c,
   });
 }
@@ -1196,7 +1211,7 @@ export function makeAuri() {
   const SKIN_A = 0xe2b898, DRESS = 0x74827e, HAIR = 0xd8ba78;
   const rig = enemyBody(DRESS, {
     ...FOLK_FRAME, waist: 0.112, chest: 0.142, shoulderX: 0.142, armR: 0.042, legR: 0.060, neckR: 0.044, stance: 0.070, headR: 0.138, height: 1.46,
-    skirt: 1.02, skinTone: SKIN_A, eyeIris: 0x5f9aa8, pants: SKIN_A, boot: SKIN_A, sleeve: SKIN_A, cuff: SKIN_A, belt: 0x6e7c78, trim: 0xa8b6b0,
+    skirt: 1.02, skinTone: SKIN_A, eyeIris: 0x5f9aa8, woman: true, faceWide: 0.96, faceLong: 0.95, face: { eyeBig: 1.1, noseBig: -0.5, noseLong: -0.6, snub: 0.4, mouthWide: -0.4, jaw: -0.2, browHigh: 0.4, soft: 0.2, weather: 0, lips: -0.3 }, pants: SKIN_A, boot: SKIN_A, sleeve: SKIN_A, cuff: SKIN_A, belt: 0x6e7c78, trim: 0xa8b6b0,
     hair: HAIR, hairStyle: 'long', hairBody: 1.25, browColor: 0xc8ac74,
   });
   /* The rest of her hair: so fine that the air holds it up. Cards of single
@@ -1498,7 +1513,7 @@ function enemyBody(skin, o) {
   return root;
 }
 
-export function makeMercenary(tier = 0) {
+export function makeMercenary(tier = 0, who = nextFace()) {
   // hired swords: a head taller than a bandit, in mail, under an iron helm
   const MAIL = [0x6b6f78, 0x5a5f69, 0x74685a];
   const skin = MAIL[tier % 3];
@@ -1508,8 +1523,8 @@ export function makeMercenary(tier = 0) {
     hipY: 1.24, torso: 0.80, neckLen: 0.27, headR: 0.205, waist: 0.285, chest: 0.345, neckR: 0.105,
     shoulderX: 0.345, upper: 0.42, fore: 0.40, armR: 0.108, stance: 0.165, thigh: 0.62, shin: 0.56, legR: 0.142,
     head: 'human', ink: 0.024, height: 2.6, weapon: 'spear', holds: 0.30, skirt: 0.46,
-    skinTone: 0xd9a67c, eyeIris: 0x3a3a42, pants: 0x3f3a34, boot: 0x2e2620, belt: 0x4a3220, trim: dark,
-    sleeve: 0x6a4a3a, cuff: IRON_DK, hair: 0x33261c, hairStyle: 'bald', beard: 0x3d2c1e, beardLong: true,
+    ...looks(who, 'outlaw'), pants: 0x3f3a34, boot: 0x2e2620, belt: 0x4a3220, trim: dark,
+    sleeve: 0x6a4a3a, cuff: IRON_DK, hairStyle: 'bald', stern: 0.5,
     extra: y => {
       const W = [['head', 1]], hr = y.hr, at = y.yHead, parts = [];
       const put = p => [p[0] * hr, at + p[1] * hr, p[2] * hr];
@@ -1882,8 +1897,8 @@ export function makeSweetEater(tier = 0) {
   const rig = enemyBody(COAT, { ...o, extra: y => {
     const out = [], hr = y.hr, H = [['head', 1]], drop = o.torso * o.skirt;
     // the teeth
-    const grin = (h, up, r, c) => along([-0.30, -0.15, 0, 0.15, 0.30].map(a => { const q = onSkull(a, h + a * a * 0.9, up); return [q[0] * hr, y.yHead + q[1] * hr, q[2] * hr, r * hr * (1 - Math.abs(a) * 1.4), 0.030 * hr, c, H]; }), 7, { across: [0, 1, 0] });
-    out.push(grin(-0.575, 0.045, 0.095, 0x3a1a18), grin(-0.572, 0.072, 0.064, 0xffffff));
+    const skin = onFace(o, y), grin = (h, up, r, c) => along([-0.26, -0.13, 0, 0.13, 0.26].map(a => { const at = h + a * a * 0.45, q = skin(a, at, up); return [q[0], q[1] + (at - 0.2) * (o.faceLong - 1) * hr, q[2], r * hr * (1 - Math.abs(a) * 1.6), 0.030 * hr, c, H]; }), 7, { across: [0, 1, 0] });
+    out.push(grin(-0.668, 0.006, 0.082, 0x3a1a18), grin(-0.660, 0.026, 0.050, 0xffffff));
     // patches, and a hem that has given up
     for (const [phi, t, k] of [[0.7, 0.35, 0], [-0.5, 0.62, 1], [2.2, 0.45, 2], [-2.3, 0.7, 0]]) out.push(worn(4, 4, (u, v) => onSkirt(o, y, phi + (1 - 2 * u) * 0.26, Math.min(0.95, t + (v - 0.5) * 0.28), 0.012 + 0.050 * t, drop), () => PATCH[(k + tier) % 3]));
     // the coat has no buttons left: shirt down the front of it, and breeches
@@ -1901,15 +1916,15 @@ export function makeSweetEater(tier = 0) {
   return rig;
 }
 
-export function makeSympathist(tier = 0) {
+export function makeSympathist(tier = 0, who = nextFace()) {
   // a man in a scholar's robe working a binding: the heat comes off a wax
   // taper, and the hand he points with is the dangerous one
   const ROBES = [0x3a4152, 0x4a3c50, 0x3e4a42, 0x4e4434];
   const c = ROBES[tier % 4];
   const rig = enemyBody(c, {
     ...FOLK_FRAME, hipY: 0.86, torso: 0.52, thigh: 0.42, shin: 0.38, height: 1.8,
-    robe: true, hood: new THREE.Color(c).multiplyScalar(0.85).getHex(), skinTone: 0xd9ab86, eyeIris: 0x9a5a20,
-    beard: [0, 0x6a6258, 0x3a2a1e, 0][tier % 4], hair: 0x3a2a1e, belt: 0x8a6f45, trim: 0xb09a6a,
+    robe: true, hood: new THREE.Color(c).multiplyScalar(0.85).getHex(), ...looks(who, 'scholar', { old: 0.35 + (who % 3) * 0.3 }), eyeIris: 0x9a5a20, stern: 0.6,
+    belt: 0x8a6f45, trim: 0xb09a6a,
   });
   const u = rig.userData;
   const wand = new THREE.Group();
@@ -1931,7 +1946,7 @@ export function makeWatcher(which = 0) {
   const c = which ? 0x23262c : 0x2b2a30;
   return enemyBody(c, {
     ...FOLK_FRAME, hipY: 0.90, torso: 0.54, thigh: 0.44, shin: 0.40, height: 1.88, robe: true, hood: which ? 0 : 0x1d1c22,
-    skinTone: which ? 0xe6dcd2 : 0x8f867c, eyeIris: 0x050506, eyeWhite: which ? 0x050506 : undefined, hair: which ? 0xf2f2ee : 0x1a1816, hairStyle: which ? 'long' : 'short',
+    skinTone: which ? 0xe6dcd2 : 0x8f867c, faceWide: 0.93, faceLong: 1.04, stern: which ? 0.4 : 0, face: { cheek: 1.2, hollow: 0.9, chin: 0.5, chinWide: -0.4, noseWide: -0.6, noseLong: 0.4, lips: -0.6, browHigh: 0.2, flush: 0, weather: 0 }, eyeIris: 0x050506, eyeWhite: which ? 0x050506 : undefined, hair: which ? 0xf2f2ee : 0x1a1816, hairStyle: which ? 'long' : 'short',
     belt: 0x17161a, trim: 0x3a3840,
   });
 }
@@ -1943,7 +1958,7 @@ export function makeCaptain() {
   return enemyBody(MAIL, {
     ...FOLK_FRAME, hipY: 0.92, torso: 0.55, thigh: 0.45, shin: 0.41, chest: 0.21, shoulderX: 0.198, armR: 0.066, height: 1.92, skirt: 0.52,
     weapon: 'sword', hood: DARK, sleeve: MAIL, cuff: DARK, trim: DARK, belt: 0x2a2a30, pants: 0x3a3a42, boot: 0x1e1c1c,
-    skinTone: 0xe6dcd2, eyeIris: 0x050506, eyeWhite: 0x050506, hair: 0xf2f2ee, hairStyle: 'long',
+    skinTone: 0xe6dcd2, faceWide: 0.93, faceLong: 1.03, stern: 0.5, face: { cheek: 1.2, hollow: 0.8, jaw: 0.3, chin: 0.6, noseWide: -0.6, hook: 0.3, lips: -0.3, smirk: 0.8, flush: 0, weather: 0 }, eyeIris: 0x050506, eyeWhite: 0x050506, hair: 0xf2f2ee, hairStyle: 'long',
   });
 }
 
@@ -1982,14 +1997,144 @@ function leathers(HIDE) {
     return parts;
   };
 }
+/* ------------------------------------------------------------
+   What the men who camp in the woods and rob the road have on. None of it was
+   made for them and all of it has been slept in: hides, an army's quilted coat,
+   a merchant's good one with the hem gone. A villager has a coat of one cloth
+   and nothing on it; each of these is in layers, torn at the edges, with what
+   he sleeps in and what he cuts purses with hung about him.
+   ------------------------------------------------------------ */
+/** How far up the edge of a cloth is torn at `a` round it, 0 to 1. */
+const torn = (a, seed) => Math.pow(stain(a * 3.1 + seed * 5.3 + 30, seed), 1.4) * 0.75 + (Math.sin(a * 23 + seed) > 0.4 ? 0.18 : 0);
+const mixHex = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
+/** A coat's skirts, or a hide's, with an edge that has caught on things: open in front. */
+const tatters = (o, y, drop, seed, colour, { gap = 0.20, out = 0.022, rip = 0.30 } = {}) => lined(26, 6, (u, v, more) => {
+  const phi = Math.PI + (1 - 2 * u) * (Math.PI - gap);
+  return onSkirt(o, y, phi, v * (1 - rip * torn(phi, seed)), out + more, drop);
+}, (u, v) => colour(u * 9, v, v > 0.88 || u < 0.03 || u > 0.97));
+/** Round his trunk from `up` to `down`, open `gap` wide at the front. */
+const vest = (o, y, up, down, colour, { gap = 0.22, out = 0.014, puff = () => 0 } = {}) => ({ w: (u, v) => onTrunk(o, y, -u * Math.PI * 2, lerp(up, down, v), out).w, grid: { cols: 44, rows: 13, closed: true, at: (u, v) => {
+  const phi = -(u > 0.5 ? u - 1 : u) * Math.PI * 2, k = lerp(up, down, v), g = lerp(gap, gap * 0.35, Math.min(1, v * 1.4)), open = Math.abs(phi) < g;
+  return [...onTrunk(o, y, phi, k, open ? 0.004 : out + puff(phi, k)).p, open ? o.shirtFront || o.shirt : colour(phi * 1.4, k, Math.abs(phi) < g + 0.12 || v < 0.05)];
+} } });
+/** Hide or cloth of one colour that has been rained on, sat on and bled on. */
+const worked = (C, lift = 0.4) => { const PALE = mixHex(C, 0xa89470, lift), DARK = mixHex(C, 0x120d09, 0.6), c = new THREE.Color(); return (a, h, edge) => {
+  const b = (stain(a * 1.7 + 9, h * 6) * 0.6 + stain(a * 4.3 + 40, h * 14) * 0.4) * 2 - 1;
+  return c.set(C).lerp(new THREE.Color(b > 0 ? PALE : DARK), Math.min(0.8, Math.abs(b) * 1.3)).lerp(new THREE.Color(DARK), edge ? 0.45 : 0).getHex();
+}; };
+const strapOver = (o, y, C, s = 1, wide = 0.019) => along([[-0.66, 0.86], [-0.56, 0.78], [-0.44, 0.70], [-0.31, 0.62], [-0.16, 0.54], [0.01, 0.46], [0.20, 0.38], [0.42, 0.30], [0.66, 0.22], [0.92, 0.14]].map(([phi, k]) => { const q = onTrunk(o, y, s * phi, k, 0.032); return [...q.p, 0.006, wide, C, q.w]; }), 6, { across: [0, 1, 0.001] });
+/** The cloth he pulls up over his nose, down round his neck and knotted behind. */
+function neckcloth(o, y, C) {
+  const n = o.neckR, W = [['chest', 0.7], ['neck', 0.3]], DK = mixHex(C, 0x000000, 0.35), at = (a, up, r, q, c) => [Math.sin(a) * n * r, y.yNeck + up, Math.cos(a) * n * r, q, q * 1.25, c, W];
+  const loop = Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2; return at(a, 0.004 - 0.012 * Math.cos(a), 1.34, 0.017 + 0.004 * Math.sin(i * 2.4), i % 3 ? C : DK); });
+  return [along(loop, 7, { across: [0, 1, 0] }), worn(8, 5, (u, v) => { const q = onTrunk(o, y, (1 - 2 * u) * lerp(0.85, 0.05, v), lerp(0.985, 0.74, v), 0.030 - 0.006 * v); return { p: q.p, w: q.w }; }, (u, v) => v > 0.85 || (Math.floor(u * 8) + Math.floor(v * 5)) % 3 === 0 ? DK : C)];
+}
+/** Strips of sacking wound round the shins and the tops of the boots, against thorns and wet. */
+function legWraps(o, y, who) {
+  const parts = [], C = [0x7a6c52, 0x5a4a36, 0x6a6454][who % 3], DK = mixHex(C, 0x17100a, 0.34), full = o.thigh + o.shin, tk = o.thigh / full, yKnee = y.yHips - o.thigh, yFoot = yKnee - o.shin;
+  for (const s of [-1, 1]) {
+    if (who % 4 === 1 && s > 0) continue;              // the other one came off somewhere
+    const rings = [], N = 13;
+    for (let i = 0; i <= N; i++) { const t = lerp(tk + 0.10, 0.93, i / N), low = Math.max(0, (t - tk - 0.10) / (0.83 - tk)), r = o.legR * (lerp(1.05, 0.76, Math.pow(low, 1.2)) + (i % 2 ? 0.045 : 0)); rings.push({ y: lerp(y.yHips, yFoot, t), sx: s * o.stance, sz: -0.007 * (1 - low), rx: r * 0.97, rz: r, c: i === 0 || i === N ? DK : i % 2 ? C : DK, w: [['knee' + (s < 0 ? 'L' : 'R'), 1]] }); }
+    parts.push({ radial: 10, capTop: false, capBottom: false, rings });
+  }
+  return parts;
+}
+/** Hung from his belt: a long knife one side, and two purses that were not his. */
+function beltKit(o, y, { knife = 1.05, purses = -0.75, skin = 0 } = {}) {
+  const W = [['hips', 1]], HIDE = 0x3a281a, at = (phi, up, out, rx, rz, c) => { const q = onTrunk(o, y, phi, 0.10, out).p; return [q[0], y.yHips + up, q[2], rx, rz, c, W]; }, parts = [];
+  if (knife) parts.push(along([at(knife, 0.135, 0.036, 0.013, 0.010, 0x8a8478), at(knife, 0.12, 0.036, 0.014, 0.014, 0x5a4028), at(knife, 0.045, 0.036, 0.011, 0.013, 0x5a4028), at(knife, 0.035, 0.036, 0.012, 0.030, 0x77736a), at(knife, 0.02, 0.036, 0.011, 0.022, HIDE), at(knife, -0.12, 0.048, 0.010, 0.019, HIDE), at(knife, -0.17, 0.052, 0.005, 0.007, 0x77736a)], 7));
+  if (purses) for (const [d, k, c] of [[0, 1, 0x6e5434], [0.34, 0.78, 0x4e3140]]) parts.push(along([[0.062, 0.010, 1], [0.040, 0.012, 1], [0.028, 0.020, 1.1], [0.000, 0.034, 1.3], [-0.030, 0.038, 1.4], [-0.052, 0.022, 1.2]].map(([up, r, out], i) => at(purses - d, up * k, 0.028 * out, r * k * 0.8, r * k, i === 1 ? 0xa89464 : c)), 8));
+  if (skin) parts.push(along([[0.05, 0.011], [0.02, 0.013], [-0.02, 0.036], [-0.08, 0.052], [-0.14, 0.046], [-0.175, 0.016]].map(([up, r], i) => at(skin, up, 0.042, r * 0.7, r, i < 2 ? 0xa08c64 : 0x5a3f28)), 9));
+  return parts;
+}
+/** His blanket, rolled and tied in a ring over one shoulder: how a man carries
+    his bed when he may have to run with it. */
+function blanketRoll(o, y, C) {
+  const DK = mixHex(C, 0x120c08, 0.3), TIE = 0x8a7850, rows = [], put = (a, fat, c) => {
+    const x = Math.sin(a), side = 0.5 + 0.5 * x;       // x: 1 at the right hip, -1 on the left shoulder
+    const q = onTrunk(o, y, a, lerp(0.985, 0.20, Math.pow(side, 0.95)), 0.044 + 0.012 * Math.abs(Math.cos(a)));
+    if (x < -0.80) q.p[0] = Math.max(q.p[0], -o.chest * 0.74);
+    rows.push([...q.p, fat, fat, c, q.w]);
+  };
+  // fat between the cords and pinched under them
+  for (let i = 0; i < 6; i++) for (const [t, fat, c] of [[0, 0.041, TIE], [0.07, 0.041, TIE], [0.10, 0.045, DK], [0.25, 0.049, C], [0.75, 0.049, C], [0.97, 0.045, DK]]) put((i + t) / 6 * Math.PI * 2 + 0.3, fat, c);
+  put(Math.PI * 2 + 0.3, 0.041, TIE);
+  return [along(rows, 9, { across: [0, 0, 1] })];
+}
+/** Pelts round his shoulders, one row of rough hair hanging over the next. */
+function furs(o, y, seed) {
+  const HAIR = [0x5c5040, 0x463a2c, 0x74664e, 0x342a20], cols = 44, wide = o.shoulderX + o.armR * 1.50, deep = o.chest * 0.92 + 0.035;
+  return [[0.10, 0.62, 1.04, 0], [0.28, 0.86, 1.0, 1], [0.0, 0.36, 1.10, 2]].map(([from, to, fat, row]) => {
+    const on = (u, v) => {
+      const a = -u * Math.PI * 2, i = Math.round(u * cols) % cols, lock = (i % 2 ? 1 : 0.35) * (0.6 + 0.8 * hash(i * 3.7 + row * 19 + seed)), t = lerp(from, to, v) + v * lock * 0.16, r = Math.pow(Math.min(1, t), 0.62), sx = Math.sin(a), cz = Math.cos(a);
+      const x = sx * lerp(o.neckR * 1.25, wide * fat, r), z = cz * lerp(o.neckR * 1.30, deep * fat, r) - 0.006, k = Math.abs(sx);
+      const fall = lerp(0.30, 0.165, k * k) * Math.pow(t, 1.5) + 0.02 * (1 - t);
+      return { p: [x, y.yNeck + 0.012 - fall - (1 - k) * 0.0, z], w: k > 0.55 ? [['chest', 1 - (k - 0.55) * 0.9 * t], [sx > 0 ? 'shoulderR' : 'shoulderL', (k - 0.55) * 0.9 * t]] : [['chest', 1]] };
+    };
+    return { w: (u, v) => on(u, v).w, grid: { cols, rows: 5, closed: true, at: (u, v) => { const i = Math.round(u * cols) % cols; return [...on(u, v).p, mixHex(HAIR[(i * 7 + row) % 4], v < 0.35 ? 0x1c150e : 0x8c7c62, v < 0.35 ? 0.45 : v > 0.8 ? 0.35 : 0.1), u * 9 + row * 3, v, 1]; } } };
+  });
+}
+/** A cloak that has had fires spit on it, from the shoulders to the back of the knee. */
+function rag(o, y, C, seed) {
+  const hide = worked(C, 0.25), long = o.torso * 0.80 + o.thigh * 0.62;
+  const on = (u, v, out) => {
+    const a = Math.PI + (1 - 2 * u) * 1.42, t = v * (1 - 0.24 * torn(u * 7, seed)), yy = y.yNeck - 0.055 - long * t, k = Math.min(1, t * 5), wide = lerp(o.neckR * 1.8, o.chest * 1.12 + 0.05 * t, k), deep = lerp(o.neckR * 1.9, o.chest * 0.92 + 0.10 * t, k), fold = 1 + 0.07 * t * Math.sin(a * 9 + seed);
+    const b = Math.max(0, Math.min(1, (t - 0.25) / 0.35)), l = Math.max(0, (t - 0.62) / 0.38) * 0.35, right = Math.sin(a) > 0 ? 'hipR' : 'hipL';
+    return { p: [Math.sin(a) * (wide + out) * fold, yy, Math.cos(a) * (deep + out) * fold], w: [['chest', 1 - b], ['hips', b * (1 - l)], [right, b * l]].filter(e => e[1] > 0) };
+  };
+  return lined(24, 9, on, (u, v) => hide(u * 9, v, v > 0.92));
+}
+/** Leather on his forearms, laced; `only` for one arm. */
+function bracers(o, y, C, only = 0) {
+  const te = o.upper / (o.upper + o.fore), hide = worked(C), parts = [];
+  for (const s of [-1, 1]) {
+    if (only && s !== only) continue;
+    const ring = (t, r, c) => ({ y: lerp(y.yShoulder, y.yHand, t), sx: s * (o.shoulderX - o.armR * 0.05), rx: o.armR * r, rz: o.armR * r, c, w: [['elbow' + (s < 0 ? 'L' : 'R'), 1]] });
+    parts.push({ radial: 12, capTop: false, capBottom: false, rings: [ring(te + 0.10, 0.96, 0x1e1610), ring(te + 0.11, 1.14, hide(1, 0.2)), ring(te + 0.17, 1.12, hide(2, 0.5)), ring(te + 0.175, 1.17, 0x2a1d14), ring(te + 0.20, 1.17, 0x2a1d14), ring(te + 0.205, 1.09, hide(3, 0.1)), ring(te + 0.30, 0.99, hide(4, 0.6)), ring(te + 0.305, 1.03, 0x2a1d14), ring(te + 0.33, 1.02, 0x2a1d14), ring(te + 0.38, 0.92, hide(5, 0.3)), ring(te + 0.385, 0.70, 0x1e1610)] });
+  }
+  return parts;
+}
+/** One shoulder's worth of somebody else's armour. */
+const oneShoulder = (o, y, s) => [0, 1, 2].map(i => ({ w: [[s < 0 ? 'shoulderL' : 'shoulderR', 0.8], ['chest', 0.2]], c: i % 2 ? 0x57534c : 0x6b665d, shape: new THREE.SphereGeometry(o.armR * (1.44 - i * 0.06), 14, 7, 0, Math.PI * 2, 0, 1.30),
+  at: new THREE.Matrix4().makeTranslation(s * (o.shoulderX + 0.006 + i * 0.012), y.yShoulder - 0.016 - i * 0.032, 0).multiply(new THREE.Matrix4().makeRotationZ(-s * (0.42 + i * 0.13))) }));
+
+const ROUGH = [
+  // a jerkin cut out of a hide, patched with two others, and the blanket he sleeps in
+  { cut: { shirt: 0x7a6e58, sleeve: 0x7a6e58, cuff: 0x5a4e3c }, wear: (o, y, n) => {
+    const A = worked(0x523a26), B = worked(0x6e5638), D = worked(0x36302a), hide = (a, h, e) => (stain(a * 1.1 + n, h * 3.1 + 5) > 0.62 ? B : stain(a * 1.3 + 60 + n, h * 2.7) > 0.64 ? D : A)(a, h, e);
+    return [vest(o, y, 0.972, 0.10, hide, { gap: 0.50 }), ...tatters(o, y, o.torso * 0.52, n, hide), ...blanketRoll(o, y, [0x5a3a30, 0x46503e, 0x48505a][n % 3]), ...bracers(o, y, 0x46321f), ...beltKit(o, y, { purses: 0, knife: 0.75, skin: -1.35 })];
+  } },
+  // the quilted coat from under an army's mail, one plate shoulder, and no mail
+  { cut: { shirt: 0x6a6048, sleeve: 0x6a6048, cuff: 0x4c4434, armR: 0.068 }, wear: (o, y, n) => {
+    const hide = worked([0x6e6248, 0x5a4038, 0x4e5248][n % 3], 0.3), quilt = a => Math.abs(Math.sin(a * 11)), C = (a, h, e) => mixHex(hide(a, h, e), 0x120d08, quilt(a / 1.4) < 0.35 ? 0.45 : 0);
+    return [vest(o, y, 0.975, 0.06, C, { gap: 0.06, out: 0.012, puff: a => 0.014 * quilt(a) }), ...tatters(o, y, o.torso * 0.74, n + 3, (a, h, e) => mixHex(hide(a, h, e), 0x120d08, Math.floor(a * 1.8) % 2 ? 0.28 : 0), { gap: 0.10, rip: 0.24 }), ...oneShoulder(o, y, n % 2 ? 1 : -1), strapOver(o, y, 0x2a1d14, 1, 0.024), ...bracers(o, y, 0x3a2a1c, n % 2 ? 1 : -1), ...beltKit(o, y, { knife: 1.2 })];
+  } },
+  // pelts, over a shirt with no sleeves left below the elbow
+  { cut: { shirt: 0x5e5442, chest: 0.206, trim: 0x3a3026 }, wear: (o, y, n) => {
+    const hide = worked(0x46341f, 0.5);
+    return [vest(o, y, 0.95, 0.08, hide, { gap: 0.30 }), ...tatters(o, y, o.torso * 0.60, n + 8, hide, { rip: 0.42 }), ...furs(o, y, n), ...bracers(o, y, 0x5a4026), ...beltKit(o, y, { knife: 0.8, purses: -1.0 })];
+  } },
+  // a hood and a cloak burnt full of holes, for sitting by the road in the rain
+  { cut: { shirt: 0x4a4638, sleeve: 0x3e3a30, cuff: 0x2e2a22, hood: 0x3c3a2c }, wear: (o, y, n) => {
+    const hide = worked(0x3a2c20);
+    return [vest(o, y, 0.965, 0.08, hide, { gap: 0.40 }), ...tatters(o, y, o.torso * 0.56, n + 5, hide), ...rag(o, y, 0x3c3a2c, n), strapOver(o, y, 0x5a4026, -1), ...bracers(o, y, 0x3a2a1c), ...beltKit(o, y, { knife: 0.9, purses: -0.7 })];
+  } },
+  // a merchant's good coat, which the merchant is no longer wearing
+  { cut: { shirt: 0x54242a, shirtFront: 0x9a8e74, sleeve: 0x8a7e66, cuff: 0x6a604c }, wear: (o, y, n) => {
+    const hide = worked([0x5c222a, 0x2c3a50, 0x2e4636][n % 3], 0.2), GOLD = 0x94783c, C = (a, h, e) => e ? (stain(a * 5, h * 9) > 0.35 ? GOLD : hide(a, h)) : hide(a, h);
+    return [vest(o, y, 0.975, 0.08, C, { gap: 0.60 }), ...tatters(o, y, o.torso * 0.86, n + 1, C, { gap: 0.34, rip: 0.34 }), strapOver(o, y, 0x33241a, 1, 0.026), strapOver(o, y, 0x33241a, -1, 0.018), ...bracers(o, y, 0x33241a), ...beltKit(o, y, { knife: 1.1, purses: -0.6, skin: -1.7 })];
+  } },
+];
+
 /* Somebody who walked away from an army with its crossbow and has been living
    in a cellar since. Bareheaded, and nobody has cut his hair. */
-export function makeDeserter(tier = 0) {
+export function makeDeserter(tier = 0, who = nextFace()) {
   const HIDE = [0x5e3f28, 0x4a382b, 0x6b4a2c][tier % 3];
   const cut = {
     ...FOLK_FRAME, hipY: 0.84, torso: 0.53, thigh: 0.42, shin: 0.38, chest: 0.205, waist: 0.178, shoulderX: 0.194, armR: 0.066, height: 1.8, skirt: 0.34,
-    weapon: 'crossbow', skinTone: 0xc7946e, eyeIris: 0x4a5560, pants: 0x3f352b, belt: 0x2c1f16, boot: 0x2a1d15, sleeve: 0x9b8f76, cuff: 0x4a3322,
-    trim: 0x2c1f16, hair: 0x3d3226, hairStyle: 'long', beard: 0x43362a, beardLong: true, stern: 1, angry: 1, browColor: 0x241a12,
+    weapon: 'crossbow', ...looks(who, 'outlaw'), pants: 0x3f352b, belt: 0x2c1f16, boot: 0x2a1d15, sleeve: 0x9b8f76, cuff: 0x4a3322,
+    trim: 0x2c1f16, hair: 0x3d3226, hairStyle: who % 2 ? 'shaggy' : 'long', beard: 0x43362a, beardStyle: ['long', 'full', 'forked'][who % 3], stern: 1, angry: 1, browColor: 0x241a12,
   };
   return enemyBody(HIDE, { ...cut, extra: y => leathers(HIDE)(cut, y) });
 }

@@ -40,7 +40,7 @@ export const NAMED = [
     ],
   },
   {
-    key: 'bredon', town: 'SEVEREN', plan: [-30.4, -22.2], turn: 0.5, build: () => makeNoble(1),
+    key: 'bredon', town: 'SEVEREN', plan: [-30.4, -22.2], turn: 0.5, build: () => makeNoble(1, false, 'bredon'),
     name: 'BREDON',
     note: '<b>PLAYS A BEAUTIFUL GAME</b>',
     lines: [
@@ -216,7 +216,7 @@ export const NAMED = [
     ],
   },
   {
-    key: 'ambrose', town: 'THE UNIVERSITY', by: 'THE GOLDEN PONY', build: () => makeNoble(2),
+    key: 'ambrose', town: 'THE UNIVERSITY', by: 'THE GOLDEN PONY', build: () => makeNoble(2, false, 'ambrose'),
     name: 'AMBROSE JAKIS',
     note: '<b>LODGES AT THE GOLDEN PONY</b> · <b>NO FRIEND OF YOURS</b>',
     lines: [
