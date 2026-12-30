@@ -10,7 +10,7 @@
 
 import { POI } from './world.js';
 import { CLOAKS } from './actors.js';
-import { WEAPONS } from './fight.js';
+import { WEAPONS, FORGED } from './arms.js';
 import { COATS } from './trade.js';
 import { SHOPS, BOOKS } from './words.js';
 import { less, more } from './haggle.js';
@@ -70,8 +70,8 @@ export const Shops = {
   /* ---------------- shops ----------------
      Each trade sells a short list, priced in the coin of the ground it
      stands on. A village marks everything up because it can; a city
-     has competition. The smith is the only place a weapon can be
-     bought, which is the thing the purse was missing a sink for. */
+     has competition. A smith makes
+     swords out of the iron he is brought, and wants paying as well. */
   shopStock(trade) {
     const town = this.nearestTown();
     const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
@@ -87,18 +87,11 @@ export const Shops = {
     switch (trade) {
       case 'smith': {
         const out = [];
-        // one rung at a time, and only upward
-        const next = f.weapon + 1;
-        if (WEAPONS[next]) {
-          out.push({
-            id: 'blade' + next, label: WEAPONS[next].name,
-            cost: p('blade' + next, [0, 90, 240, 520, 900][next] || 900),
-            run: () => {
-              f.weapon = next;
-              this.ui.bigTitle(WEAPONS[next].name, 'BOUGHT AND PAID FOR');
-            },
-          });
-        }
+        // any that is better than his own, out of the iron he brings
+        for (let i = f.weapon + 1; i < FORGED.length; i++) out.push({
+          id: 'blade' + i, label: `${WEAPONS[i].name}  ·  ${FORGED[i].iron} PIG IRON`, iron: FORGED[i].iron, cost: p('blade' + i, FORGED[i].cost),
+          run: () => { f.iron -= FORGED[i].iron; this.takeSword(i, 'MADE FROM YOUR OWN PIG IRON'); },
+        });
         out.push({ id: 'arrow', label: 'ARROWS  ×20', cost: p('arrow', 24),
           run: () => { f.arrows += 20; } });
         const coat = COATS[(f.coat || 0) + 1];
@@ -200,6 +193,11 @@ export const Shops = {
     const opts = stock.map(it => ({
       label: it.label + '  ·  ' + (it.pays ? 'FOR ' : '') + Money.short(it.cost, coinage),
       run: () => {
+        if (it.iron > (this.f.iron || 0)) {
+          this.audio.sfx('error');
+          this.ui.speech(rec, this.folkName(rec), `That takes ${it.iron} ${it.iron > 1 ? 'bars' : 'bar'} of pig iron, and you have ${this.f.iron || 'none'}. Bandits steal it, so look in their camps. There is some in the old cellars as well.`, this.folkNote(rec));
+          return;
+        }
         if (it.pays) Money.add(this.f.purse, coinage, it.cost);
         else if (!this.paysFor(it.cost, coinage)) {
           this.audio.sfx('error');
