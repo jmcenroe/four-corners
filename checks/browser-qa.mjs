@@ -39,7 +39,7 @@ const SITTING = 12 * 60e3, ALL_OF_IT = 21 * 60e3;          // nothing honest tak
 /* ---------------- what a changed file is worth going to look at ---------------- */
 const ALL = 'everywhere';
 const PLACES = {
-  'trebon.js': 'TREBON', 'farm.js': 'TREBON', 'barrow.js': 'TREBON', 'haert.js': 'HAERT', 'levinshir.js': 'LEVINSHIR', 'docks.js': 'TARBEAN',
+  'trebon.js': 'TREBON', 'farm.js': 'TREBON', 'barrow.js': 'TREBON', 'haert.js': 'HAERT', 'levinshir.js': 'LEVINSHIR', 'docks.js': 'TARBEAN', 'eaters.js': 'TARBEAN',
   'severen.js': 'SEVEREN', 'lifts.js': 'SEVEREN', 'gates.js': 'SEVEREN', 'haven.js': 'HAVEN', 'asylum.js': 'HAVEN',
   'college.js': 'THE UNIVERSITY', 'fishery.js': 'THE UNIVERSITY', 'artificers.js': 'THE UNIVERSITY', 'medica.js': 'THE UNIVERSITY',
   'physickers.js': 'THE UNIVERSITY', 'masters.js': 'THE UNIVERSITY', 'student.js': 'THE UNIVERSITY', 'rival.js': 'THE UNIVERSITY', 'inns.js': 'THE UNIVERSITY',
@@ -306,7 +306,7 @@ class Sitting {
     this.doing = `standing in front of somebody in the street and ${how}`;
     // somebody plain, who answers with a line over his head and not a counter's worth of choices
     const who = await this.ask(() => {
-      const g = window.__g, plain = r => r.person && r.obj && !r.named && !r.trade && !r.master && !r.gone && !r.room && !/bast|tinker|changer|farmer|driver/.test(r.person);
+      const g = window.__g, plain = r => r.person && r.obj && !r.named && !r.trade && !r.master && !r.gone && !r.room && !/bast|tinker|changer|farmer|driver|sweeteater/.test(r.person);
       // they come out a few at a time
       for (let wait = 0; wait < 10; wait++, window.__step(30)) for (const r of g.townsfolk.filter(plain)) for (let k = 0; k < 8; k++) {
         const a = k * Math.PI / 4;

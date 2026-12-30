@@ -491,6 +491,12 @@ export const FOLK_LINES = {
     'In Haert we would not have this conversation. We would both be working.',
     'A sword with a name has a history. Yours does not have either.',
   ],
+  sweeteater: [
+    'Spare a drab. It is for bread. It is not for bread, but spare one.',
+    'I had a boat. I had half a boat. Have you got a drab?',
+    'It is only the shaking. It stops, after. Have you got anything? Anything small.',
+    'I was going to stop when the weather turned. Then it turned.',
+  ],
   docker: [
     'Grain up from the valley, wine down from Junpui. I have carried both and been given neither.',
     'You feel it in the knees first. Then one day you feel it in the purse, and that is the end of you.',
@@ -690,6 +696,11 @@ export const KEEP_OFF = [
 /* What people are afraid of where he meets them, and what is to be done about
    it; which land has which is in fears.js. */
 export const FEAR_LINES = {
+  eater: [
+    'If a man down there smiles at you and his teeth are very white, run.',
+    'Denner does that to the teeth. They chew it like toffee, and then they sell their shoes.',
+    'He had a cooper\'s shop, that one. Now he would cut you for a jot. So give him the jot.',
+  ],
   shamble: [
     'They laugh about shamble-men in the city. Out here we carry a torch.',
     'If a straw man is not where it was yesterday, go home. An arrow is no use. Burn it.',
@@ -755,6 +766,7 @@ export const BUMP_LINES = {
     'I have a performance tonight and only the two elbows.',
     'If that is out of tune now, I will find you.',
   ],
+  sweeteater: ['Do not. Please. I bruise.', 'Was that a drab I heard?'],
   docker: [
     'Load coming through!',
     'Mind your back. Mind mine, too.',

@@ -83,6 +83,7 @@ import { Outlaws } from './outlaws.js';
 import { Rival } from './rival.js';
 import { Farm } from './farm.js';
 import { Barrow, makePiece } from './barrow.js';
+import { Eaters } from './eaters.js';
 import { Fae, makeFae } from './fae.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
@@ -1516,6 +1517,7 @@ export class Game {
     this.updatePickups(sdt);
     this.updateInteractions(dt);
     this.tickFarm(sdt);
+    this.tickEaters(sdt);
 
     if (this.mode !== 'delve') {
       this.streamWorld(dt);
@@ -2780,7 +2782,7 @@ export class Game {
     }
 
     this.farmInteraction();
-    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.messInteraction()) this.folkInteraction();
+    if (!this.eaterInteraction() && !this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.messInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -3187,6 +3189,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Barrow, Door);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Barrow, Eaters, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
 for (const part of [Trade, Haggle, Shops, Goals, Student, Rival, Outlaws, Fae, Farm, Arms]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

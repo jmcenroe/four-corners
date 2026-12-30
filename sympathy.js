@@ -31,6 +31,7 @@ export const LIKENESS = {
   wolf: ['hair', 'blood'],
   deserter: ['iron', 'hair', 'blood'],
   taken: ['hair', 'blood'],                // the body is still a man's
+  eater: ['hair', 'blood'],
   draug: ['iron', 'hair'],                // what was in him dried up long ago
 };
 

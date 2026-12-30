@@ -234,6 +234,7 @@ Shehyn hands it to him in the yard, pig iron, and every line spoken.
 | **Shamble-man** | The Commonwealth's. A straw harvest figure, hungry and cold, that people are careful of in autumn (first book, chapter 12, and Trebon's doors). On the road there after dark, more of them in autumn, and at the Mauthen farm. That they walk is ours; the books only have people say so. |
 | **Draug** | Vintas's. One of the unquiet dead out of a barrow. People there argue over whether fire, salt or iron stops one; here it is fire. Its looks are ours. |
 | **Skin dancer** | Atur's. The Church there has everybody frightened of demons, and a skin dancer in a man is what the game gives them. The pairing is ours: the books' one was at an inn in Newarre. It gets up once from where you dropped it, unless that was with fire. |
+| **Sweet-eater** | Tarbean's, near the docks. Someone who lives on denner resin, which is chewed like toffee and whitens the teeth (first book, chapters 24, 50 and 77 to 79). Without it they will hurt somebody for the price of more, and they hardly feel a blow (chapters 24 and 88). That a coin sends one away is ours. |
 | **Sympathist** | A ranged caster. Binds heat out of you from across a field. |
 | **Adem mercenary** | In bright blood red, bound close with soft red straps, with sandy hair, pale grey eyes and a face that gives nothing away. Fast, patient, and better than you. Not hostile unless you make them so. |
 | **Wolf** | Only a wolf, common by day and in the marshes. In the books it is what sensible people blame before they will say scrael. |

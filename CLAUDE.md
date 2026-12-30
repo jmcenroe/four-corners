@@ -134,6 +134,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `door.js` | the Four-Plate Door: what it does when the Lackless box is held up to it, and the box opening |
 | `fears.js` | what is out after dark, by whose country it is |
+| `eaters.js` | the sweet-eaters of Tarbean: asking by day, the hunger after dark, and being paid off |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |

@@ -49,6 +49,9 @@ const ENEMY_STATS = {
   shamble: { hp: 11, dmg: 3, speed: 3.0, sight: 30, reach: 1.9, windup: 0.6, talent: 0, height: 1.6, burns: 2.2, dry: 0.4 },
   draug: { hp: 20, dmg: 5, speed: 2.7, sight: 28, reach: 2.2, windup: 0.7, talent: 0.9, height: 1.8, burns: 1.6 },
   taken: { hp: 13, dmg: 4, speed: 4.5, sight: 32, reach: 1.8, windup: 0.42, talent: 0.6, height: 1.6, rises: 0.5 },
+  /* A man with the hunger on him, who feels nothing: a blow does not stop him.
+     How he comes to it, and how to be rid of him without one, is in eaters.js. */
+  eater: { hp: 14, dmg: 3, speed: 4.7, sight: 40, reach: 1.7, windup: 0.4, talent: 0, height: 1.6, numb: true },
   sympathist: { hp: 28, dmg: 6, speed: 0, sight: 42, reach: 26, windup: 1.1, talent: 1.0, height: 1.9, ranged: true, fly: true },
   /* Down in an old cellar, with a crossbow. */
   deserter: { hp: 50, dmg: 9, speed: 3.0, sight: 30, reach: 22, windup: 1.4, talent: 0.9, height: 1.8, ranged: true },
@@ -162,7 +165,7 @@ export const Fight = {
     e.hp -= dmg;
     e.hurtT = 0.25;
     e.alert = true;
-    e.stagger = 0.3;
+    e.stagger = s.numb ? 0 : 0.3;
     e.vx += fx * 7; e.vz += fz * 7;
     this.audio.sfx(hard ? 'hit_metal' : 'hit_flesh');
     this.ui.damageNumber(e.x, e.y + e.stats.height, e.z, dmg, this);

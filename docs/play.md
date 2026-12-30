@@ -95,6 +95,14 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   scrael near the Eld. Each is fought differently: straw burns and lets an arrow through, a draug
   is slow and hits hard, a taken man gets up once (`fallAndRise`) unless fire dropped him.
   `oddly` in actors.js is how they move; none of them may stand like a man with a sword.
+- **They must not look like one another either.** J on the first set: "The clothes look almost
+  identical." So sacking and a checked waistcoat, green mail with a torn lord's cloak and gold, and
+  whatever a taken man had on: a nightshirt, his wedding waistcoat, a priest's robe.
+- **Sweet-eaters are Tarbean's** (`eaters.js`; J: "at least Tarbean should have sweet eaters").
+  Near the docks, one or two by day and three by night. Each is one of the crowd who asks for a
+  drab. After dark, one who gets within nine metres becomes an enemy who feels no blow (`numb`),
+  and a jot turns him back into one of the crowd. Paying is meant to be the easy way: he is ill,
+  not wicked. A drab by day keeps that one off until morning.
 - **The farm's shamble-men are on their stakes by day** (`standStraw`) and are the same four that
   get down at night, so nothing appears from nowhere.
 - **An enemy counts your height.** `off` in `updateEnemies` is distance with

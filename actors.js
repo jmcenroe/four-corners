@@ -1741,16 +1741,18 @@ export function makeNightwing(tier = 0) {
    smock and trousers, and straw wherever there ought to be skin. The stick is
    still through its sleeves. */
 export function makeShamble(tier = 0) {
-  const SMOCK = [0x75684e, 0x5e6a63, 0x7a5a44, 0x6a6658][tier % 4], STRAW = [0xa88c52, 0x8a7040, 0xb8a06a, 0x6e5a34], SACK = 0xa3906c, DARK = 0x2a2118, STITCH = 0x3a2c1e;
-  const rig = enemyBody(SMOCK, {
-    ...FOLK_FRAME, head: 'none', waist: 0.165, chest: 0.19, legR: 0.076, skirt: 0.42, flare: 1.34, height: 1.66,
-    skinTone: STRAW[1], pants: 0x4e4a40, belt: 0x8d7444, boot: STRAW[3], sleeve: SMOCK, cuff: STRAW[1], trim: SACK,
-    extra: y => {
+  const SMOCK = [0xa8946a, 0x9a8a68, 0xb09c74, 0x948460][tier % 4], STRAW = [0xa88c52, 0x8a7040, 0xb8a06a, 0x6e5a34], SACK = 0xa3906c, DARK = 0x2a2118, STITCH = 0x3a2c1e;
+  const PLAID = [[0x8a3a2c, 0x5a2620], [0x4a5f72, 0x33424f], [0x6a6a38, 0x484a28], [0x7a4a2a, 0x543420]][tier % 4], PATCH = [0x5f6a74, 0x8a4a34, 0x6e7048];
+  const o = {
+    ...FOLK_FRAME, head: 'none', waist: 0.196, chest: 0.198, legR: 0.082, height: 1.66,
+    skinTone: STRAW[1], pants: [0x3e4a5a, 0x5a4634, 0x4a4a4a, 0x46523e][tier % 4], belt: 0xcdb27a, boot: STRAW[3], sleeve: SMOCK, cuff: STRAW[1], trim: SACK,
+  };
+  const rig = enemyBody(SMOCK, { ...o, extra: y => {
       const H = [['head', 1]], at = y.yHead, hr = y.hr, out = []; let n = tier * 50;
       const tuft = (x, h, z, w, many, wide, len, down) => {
         for (let i = 0; i < many; i++) {
           const a = i / many * Math.PI * 2 + hash(++n) * 0.6, l = len * (0.65 + hash(++n) * 0.7), tip = 0.35 + hash(++n) * 0.5, up = down ? -1 : 1;
-          out.push(along([[x + Math.sin(a) * wide, h, z + Math.cos(a) * wide, 0.011, 0.011, STRAW[i % 4], w], [x + Math.sin(a) * (wide + l * tip), h + up * l, z + Math.cos(a) * (wide + l * tip), 0.004, 0.004, STRAW[(i + 1) % 4], w]], 4, { smooth: 1, capLift: 0 }));
+          out.push(along([[x + Math.sin(a) * wide, h, z + Math.cos(a) * wide, 0.011, 0.011, STRAW[i % 4], w], [x + Math.sin(a) * (wide + l * tip), h + up * l, z + Math.cos(a) * (wide + l * tip), 0.004, 0.004, STRAW[(i + 1) % 4], w]], 4, { is: 'straw', smooth: 1, capLift: 0 }));
         }
       };
       // the sack, tied at the neck, fuller on one side
@@ -1772,9 +1774,16 @@ export function makeShamble(tier = 0) {
         tuft(x, y.yHand + 0.03, 0, [['hand' + k, 1]], 13, 0.024, 0.20, true);
         tuft(s * FOLK_FRAME.stance, 0.20, 0, [['knee' + k, 1]], 10, 0.055, 0.10, true);
       }
-      // where it is coming out of him, and where somebody once sewed it back
-      tuft(0.07, y.yChest + 0.02, 0.135, [['chest', 0.6], ['spine', 0.4]], 7, 0.012, 0.08, true);
-      out.push(ball(0.05, 0x8d5a3a, [['spine', 0.7], ['chest', 0.3]], -0.075, y.ySpine + 0.06, 0.112, 1, 1.1, 0.35, 8));
+      // a dead man's waistcoat, checked, too small to meet over the stuffing and in rags along the bottom
+      for (const s of [-1, 1]) out.push(...lined(13, 10, (u, v, up) => onTrunk(o, y, s > 0 ? lerp(0.42, Math.PI, u) : lerp(-Math.PI, -0.42, u), lerp(0.90, 0.10 - 0.05 * Math.sin(u * 17 + s) - 0.03 * Math.sin(u * 31), v), 0.014 + up),
+        (u, v) => (Math.floor(u * 6.5) + Math.floor(v * 5)) % 2 ? PLAID[0] : PLAID[1]));
+      // sacking sewn up the front, and straw coming out between the stitches
+      for (let i = 0; i < 5; i++) { const at = (phi, k) => { const q = onTrunk(o, y, phi, k, 0.007); return [...q.p, 0.006, 0.006, STITCH, q.w]; }; out.push(along([at(-0.11, 0.80 - i * 0.12), at(0.11, 0.76 - i * 0.12)], 4, { smooth: 1 })); }
+      tuft(0.02, y.yHips + o.torso * 0.42, 0.150, [['spine', 0.85], ['chest', 0.15]], 9, 0.014, 0.10, true);
+      tuft(-0.03, y.yHips + o.torso * 0.68, 0.150, [['chest', 0.7], ['spine', 0.3]], 6, 0.010, 0.07, true);
+      // a red rag round the neck, knotted at one side
+      out.push(along(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [Math.sin(a) * 0.098, y.yNeck + 0.006 - Math.cos(a) * 0.016, Math.cos(a) * 0.098 + 0.004, 0.017, 0.022, PLAID[0], [['chest', 0.7], ['neck', 0.3]]]; }), 7, { across: [0, 1, 0] }));
+      for (const [s, k, c, h] of [[-1, 'hipL', PATCH[tier % 3], 0.13], [1, 'kneeR', PATCH[(tier + 1) % 3], -0.10]]) out.push({ is: 'patch', ...ball(0.055, c, [[k, 1]], s * o.stance, y.yHips - o.thigh + h, 0.058, 1, 1.15, 0.5, 8) });
       return out;
     },
   });
@@ -1786,26 +1795,37 @@ export function makeShamble(tier = 0) {
    barrow. Whole, the colour of a drowned man, with the hair and beard still
    growing, in what he was buried in, with the sword he was buried with. */
 export function makeDraug(tier = 0) {
-  const SKIN = [0x7f93a0, 0x74898c, 0x8a8f9c][tier % 3], CLOTH = [0x57564c, 0x4a5350, 0x5a4c44][tier % 3], GOLD = 0xb08d3c, GREEN = 0x5f8a74, SHROUD = 0x8f8b78;
+  const SKIN = [0x7f93a0, 0x74898c, 0x8a8f9c][tier % 3], GOLD = 0xb08d3c, CLOAK = [0x4a2026, 0x2a3048, 0x3a2a40][tier % 3], TEAR = [0x34171b, 0x1c2032, 0x281c2c][tier % 3];
+  // mail gone green in the ground, and rust where it was iron
+  const MAIL = 0x4c5a52, MAIL_LT = 0x74867a, RUST = 0x7a4a30, WRAP = 0x9a927a, WRAP_DK = 0x6e6856;
   const o = {
-    ...FOLK_FRAME, hipY: 0.86, torso: 0.55, thigh: 0.43, shin: 0.385, waist: 0.176, chest: 0.215, shoulderX: 0.205, armR: 0.070, legR: 0.092, height: 1.84, skirt: 0.62,
-    weapon: 'sword', skinTone: SKIN, eyeWhite: 0xdff2ff, eyeIris: 0xc4e6ff, pants: 0x3c3c36, boot: 0x33302a, belt: 0x4a3a26, sleeve: SKIN, cuff: SKIN, trim: SHROUD,
+    ...FOLK_FRAME, hipY: 0.86, torso: 0.55, thigh: 0.43, shin: 0.385, waist: 0.176, chest: 0.215, shoulderX: 0.205, armR: 0.070, legR: 0.092, height: 1.84, skirt: 0.66,
+    weapon: 'sword', skinTone: SKIN, eyeWhite: 0xdff2ff, eyeIris: 0xc4e6ff, pants: WRAP_DK, boot: 0x3a342c, belt: 0x3c2c1c, sleeve: SKIN, cuff: SKIN, trim: MAIL,
     hair: 0xb9bcae, hairStyle: 'long', beard: 0xa9ac9e, beardLong: true, stern: 1, aged: 1, browColor: 0x9a9d90, stains: [0x4c5a60, 0x5d6e76, 0x3c474c],
   };
-  const rig = enemyBody(CLOTH, { ...o, extra: y => {
-    const out = [], C = [['chest', 1]];
+  const ring = (u, v, wide, high) => { const q = Math.floor(u * wide), r = Math.floor(v * high), h = hash(q * 3.1 + r * 17 + tier); return h > 0.94 ? RUST : h > 0.62 ? MAIL_LT : h > 0.3 ? MAIL : 0x38443e; };
+  const rig = enemyBody(MAIL, { ...o, extra: y => {
+    const out = [];
+    // the mail, coat and skirt, ring by ring
+    out.push(worn(40, 20, (u, v) => onTrunk(o, y, (1 - 2 * u) * Math.PI, lerp(0.92, 0.16, v), 0.010), (u, v) => ring(u, v, 40, 20)));
+    out.push(...lined(40, 12, (u, v, up) => onSkirt(o, y, (1 - 2 * u) * Math.PI, v, 0.012 + up, o.torso * (o.skirt + 0.05 * Math.sin(u * 40) * v)), (u, v) => ring(u, v, 40, 12)));
     // the neck ring and the arm rings of somebody who mattered
     out.push(along(Array.from({ length: 13 }, (_, i) => { const a = -2.5 + i / 12 * 5; return [Math.sin(a) * 0.098, y.yNeck - 0.018 - Math.cos(a) * 0.030, Math.cos(a) * 0.102 + 0.004, 0.012, 0.012, GOLD, [['chest', 0.7], ['neck', 0.3]]]; }), 7, { across: [0, 1, 0] }));
     for (const s of [-1, 1]) {
-      const k = s < 0 ? 'L' : 'R', low = [['elbow' + k, 1]], r = o.armR * 0.84;
-      out.push(along(Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return [s * o.shoulderX * 0.985 + Math.sin(a) * r, y.yHand + 0.085, Math.cos(a) * r, 0.010, 0.014, s < 0 ? GREEN : GOLD, low]; }), 6, { across: [0, 1, 0] }));
+      const k = s < 0 ? 'L' : 'R', low = [['elbow' + k, 1]], r = o.armR * 0.84, shin = [['knee' + k, 1]];
+      out.push(along(Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return [s * o.shoulderX * 0.985 + Math.sin(a) * r, y.yHand + 0.085, Math.cos(a) * r, 0.010, 0.014, GOLD, low]; }), 6, { across: [0, 1, 0] }));
+      // grave wrappings from the knee down, wound and slipping
+      const rings = []; for (let i = 0; i <= 12; i++) rings.push({ y: lerp(y.yHips - o.thigh - 0.06, 0.13, i / 12), sx: s * o.stance, sz: -0.006, rx: 0.087 - i * 0.0016 + (i % 2) * 0.006, rz: 0.090 - i * 0.0016 + (i % 2) * 0.006, c: i % 2 ? WRAP : WRAP_DK, w: shin });
+      out.push({ radial: 10, smooth: 1, capTop: false, capBottom: false, rings });
+      out.push(ball(0.034, GOLD, [['chest', 1]], s * 0.125, y.yShoulder + 0.010, 0.135, 1, 1, 0.45, 10));       // what pins the cloak
     }
-    // the shroud he came up in, over both shoulders and torn off below the ribs
-    out.push(...lined(28, 9, (u, v, up) => {
-      const a = -(u * 2 - 1) * Math.PI, rag = 0.42 + 0.11 * Math.sin(a * 7 + tier) + 0.07 * Math.sin(a * 13 + 1), h = lerp(1.0, 0.92 - rag, v), over = Math.sin(Math.min(1, v * 2.6) * Math.PI / 2);
-      const x = Math.sin(a) * (lerp(0.088, o.shoulderX + o.armR * 1.42, over) + up), z = Math.cos(a) * (lerp(0.092, o.chest * 1.02, over) + up);
-      return { p: [x, y.yHips + o.torso * h - 0.012, z], w: v < 0.12 ? [['chest', 0.8], ['neck', 0.2]] : C };
-    }, (u, v) => v > 0.86 ? 0x5e5c4e : (Math.floor(u * 28) + Math.floor(v * 5)) % 5 ? SHROUD : 0x7a7766).map(p => ({ is: 'worn', ...p })));
+    // what is left of a lord's cloak: down his back to the calf, and in ribbons there
+    out.push(...lined(22, 16, (u, v, up) => {
+      up *= Math.min(1, 6 * Math.min(u, 1 - u, 1 - v));      // the two sides meet at the edge
+      const a = lerp(-2.05, 2.05, u), rag = 0.10 * Math.sin(u * 23 + tier) + 0.07 * Math.sin(u * 41 + 2), h = lerp(y.yShoulder + 0.055, 0.34 + rag, v), over = Math.sin(Math.min(1, v * 4.5) * Math.PI / 2), wave = 0.018 * Math.sin(u * 19) * v;
+      const x = Math.sin(a) * (lerp(0.115, o.shoulderX + o.armR * 1.30, over) - 0.02 * v + up), z = -Math.cos(a) * (lerp(0.105, 0.225 + 0.10 * v, over) + wave + up) - 0.012, k = smooth01((v - 0.25) / 0.6) * 0.55;
+      return { p: [x, h, z], w: [['chest', 1 - smooth01((v - 0.12) / 0.4)], ['hips', smooth01((v - 0.12) / 0.4) * (1 - k)], [a > 0 ? 'hipR' : 'hipL', smooth01((v - 0.12) / 0.4) * k]].filter(e => e[1] > 0) };
+    }, (u, v) => v > 0.93 || hash(Math.floor(u * 22) * 7 + Math.floor(v * 9)) > 0.86 ? TEAR : CLOAK).map(p => ({ is: 'worn', ...p })));
     return out;
   } });
   Object.assign(rig.userData, { odd: 'draug', loose: 0.7, hunch: 0.20 });
@@ -1816,12 +1836,68 @@ export function makeDraug(tier = 0) {
    is dressed as he was the morning it found him. His eyes are black from edge
    to edge, his fingers too, and he is smiling about it. */
 export function makeTaken(tier = 0) {
-  const COAT = [0x6d5f48, 0x4f5a62, 0x6a4a3c, 0x55604c][tier % 4];
-  const rig = enemyBody(COAT, {
-    ...FOLK_FRAME, height: 1.64, skirt: 0.30, skinTone: 0xcdbfb2, eyeWhite: 0x060507, eyeIris: 0x060507, pants: 0x4a4238, belt: 0x33261a, boot: 0x33281e,
-    sleeve: COAT, cuff: 0xc9bfa8, trim: 0xc9bfa8, hair: HAIRS[tier % HAIRS.length], hairStyle: tier % 2 ? 'long' : 'short', angry: 0.75, stains: [0x5a4c4e, 0x2c2428, 0x141014, 0x100c10, 0x100c10, 0x100c10],
-  });
+  const SKIN = 0xcdbfb2, LINEN = 0xddd8ca, MUD = 0x6a5a44, WET = 0x3a2624, way = tier % 3;
+  const o = {
+    ...FOLK_FRAME, height: 1.64, skinTone: SKIN, eyeWhite: 0x060507, eyeIris: 0x060507, hair: HAIRS[tier % HAIRS.length], hairStyle: tier % 2 ? 'long' : 'short', angry: 0.75, stains: [0x5a4c4e, 0x2c2428, 0x141014, 0x100c10, 0x100c10, 0x100c10],
+    ...[ // out of his bed, off to be married, or halfway through a sermon
+      { skirt: 1.06, pants: SKIN, boot: SKIN, belt: LINEN, sleeve: LINEN, cuff: LINEN, trim: LINEN },
+      { waist: 0.150, pants: 0x2c2a30, boot: 0x1e1a18, belt: 0x1e1a18, sleeve: LINEN, cuff: 0xf0ece0, trim: 0xf0ece0 },
+      { robe: 0.12, pants: 0x5c5a58, boot: 0x3a2e24, belt: 0x8a7a50, sleeve: 0x6e6c6a, cuff: 0x5c5a58, trim: 0x45444a },
+    ][way],
+  };
+  const rig = enemyBody([LINEN, LINEN, 0x6e6c6a][way], { ...o, extra: y => {
+    const out = [], drop = o.torso * (o.skirt || 0);
+    if (way === 0) {
+      // the hem has been through a field, and the front has been worse
+      out.push(worn(30, 4, (u, v) => onSkirt(o, y, (1 - 2 * u) * Math.PI, lerp(0.74 + 0.10 * Math.sin(u * 29), 0.985, v), 0.008, drop), (u, v) => v > 0.4 ? MUD : 0x9c8f78));
+      for (const [phi, top, low, wide] of [[0.04, 0.93, 0.44, 0.20], [-0.16, 0.92, 0.62, 0.11], [0.24, 0.91, 0.55, 0.10], [0.11, 0.50, 0.24, 0.05]]) out.push(worn(5, 9, (u, v) => onTrunk(o, y, phi + (1 - 2 * u) * wide * Math.sqrt(Math.max(0.02, 1 - v * v)) * (1 + 0.25 * Math.sin(v * 9 + phi * 20)), lerp(top, low, v), 0.007 + wide * 0.004), (u, v) => v > 0.7 || u < 0.1 || u > 0.9 ? 0x6e4a44 : WET));
+    } else if (way === 1) {
+      // a good waistcoat, done up on the wrong buttons, and a flower in it
+      for (const s of [-1, 1]) out.push(...lined(12, 9, (u, v, up) => onTrunk(o, y, s > 0 ? lerp(0.04, Math.PI, u) : lerp(-Math.PI, -0.04, u), lerp(0.60 + 0.30 * Math.min(1, (s > 0 ? u : 1 - u) * 3.2), 0.02 + (s > 0 ? 0.05 : 0), v), 0.012 + up), (u, v) => v > 0.92 ? 0x3a1420 : 0x5e2032));
+      for (let i = 0; i < 4; i++) { const q = onTrunk(o, y, 0.10 - i * 0.05, 0.52 - i * 0.13, 0.020); out.push(ball(0.011, 0xd8c070, q.w, ...q.p, 1, 1, 0.6, 7)); }
+      const f = onTrunk(o, y, 0.62, 0.74, 0.026); out.push(ball(0.026, 0xe8e2d0, f.w, ...f.p, 1, 1, 0.5, 8), ball(0.011, 0xc89a30, f.w, f.p[0] + 0.004, f.p[1], f.p[2] + 0.014, 1, 1, 0.6, 6));
+    } else {
+      // the wheel is still round his neck. It is upside down, if a wheel can be
+      const at = (phi, k) => { const q = onTrunk(o, y, phi, k, 0.012); return [...q.p, 0.006, 0.006, 0x3a3a40, q.w]; };
+      for (const s of [-1, 1]) out.push(along([at(s * 0.9, 0.93), at(s * 0.45, 0.80), at(s * 0.16, 0.66)], 5));
+      const c = onTrunk(o, y, 0, 0.58, 0.026), turn = i => { const a = i / 16 * Math.PI * 2; return [c.p[0] + Math.sin(a) * 0.050, c.p[1] + Math.cos(a) * 0.050, c.p[2], 0.009, 0.009, 0x55555c, c.w]; };
+      out.push(along(Array.from({ length: 17 }, (_, i) => turn(i)), 6, { across: [0, 0, 1] }));
+      for (let i = 0; i < 3; i++) out.push(along([turn(i * 8 / 3), turn(i * 8 / 3 + 8)], 5));
+    }
+    return out;
+  } });
   Object.assign(rig.userData, { odd: 'taken', loose: 1.4, hunch: 0.05 });
+  return rig;
+}
+
+/* A sweet-eater, Dockside in Tarbean: denner resin, and nothing left to sell.
+   Thin as a rake in a coat that was cut for somebody else, barefoot, a blanket
+   for a shawl, and teeth as white as a plate, which is how you know. */
+export function makeSweetEater(tier = 0) {
+  const COAT = [0x57502f, 0x54483a, 0x3f4a44, 0x5e4630][tier % 4], SKIN = [0xd6c2a8, 0xb89878, 0xdccab4, 0x98765a][tier % 4], RUG = [[0x7a6a58, 0x5a3a30], [0x6a7068, 0x3a4a5a], [0x8a7a5a, 0x5a5a38]][tier % 3], PATCH = [0x7a6a4c, 0x4e5458, 0x6a4a3c];
+  const o = {
+    ...FOLK_FRAME, waist: 0.122, chest: 0.150, shoulderX: 0.158, armR: 0.043, legR: 0.060, neckR: 0.044, height: 1.62, skirt: 0.58, faceWide: 0.88, faceLong: 1.05, aged: 0.8,
+    skinTone: SKIN, eyeIris: 0x1a1614, eyeWhite: 0xeadfd0, pants: 0x4a4438, boot: SKIN, belt: 0x8a7a58, trim: 0x3a342a, sleeve: SKIN, cuff: SKIN, hair: HAIRS[(tier + 1) % HAIRS.length], hairStyle: tier % 3 === 1 ? 'balding' : 'long',
+  };
+  const rig = enemyBody(COAT, { ...o, extra: y => {
+    const out = [], hr = y.hr, H = [['head', 1]], drop = o.torso * o.skirt;
+    // the teeth
+    const grin = (h, up, r, c) => along([-0.30, -0.15, 0, 0.15, 0.30].map(a => { const q = onSkull(a, h + a * a * 0.9, up); return [q[0] * hr, y.yHead + q[1] * hr, q[2] * hr, r * hr * (1 - Math.abs(a) * 1.4), 0.030 * hr, c, H]; }), 7, { across: [0, 1, 0] });
+    out.push(grin(-0.575, 0.045, 0.095, 0x3a1a18), grin(-0.572, 0.072, 0.064, 0xffffff));
+    // patches, and a hem that has given up
+    for (const [phi, t, k] of [[0.7, 0.35, 0], [-0.5, 0.62, 1], [2.2, 0.45, 2], [-2.3, 0.7, 0]]) out.push(worn(4, 4, (u, v) => onSkirt(o, y, phi + (1 - 2 * u) * 0.26, Math.min(0.95, t + (v - 0.5) * 0.28), 0.012 + 0.050 * t, drop), () => PATCH[(k + tier) % 3]));
+    // the coat has no buttons left: shirt down the front of it, and breeches
+    out.push(worn(2, 8, (u, v) => onSkirt(o, y, (1 - 2 * u) * lerp(0.10, 0.34, v), lerp(0.12, 1, v), 0.010, drop), () => 0x2e2a22), worn(2, 8, (u, v) => onTrunk(o, y, (1 - 2 * u) * lerp(0.42, 0.14, v), lerp(0.92, 0.14, v), 0.008), () => 0x9a8f78));
+    // the blanket: round his shoulders and held shut at the front, striped once
+    out.push(...lined(26, 10, (u, v, up) => {
+      const a = (1 - 2 * u) * (Math.PI - 0.10), a1 = a + Math.PI, low = 0.52 + 0.24 * (0.5 - 0.5 * Math.cos(a)) + 0.03 * Math.sin(u * 37), h = lerp(1.03, 1 - low, v), over = Math.sin(Math.min(1, v * 2.4) * Math.PI / 2);
+      const side = smooth01((Math.abs(Math.sin(a1)) - 0.35) / 0.5) * smooth01((v - 0.08) / 0.35) * 0.92;      // what lies on an arm goes with it
+      const x = Math.sin(a1) * (lerp(0.070, o.shoulderX + o.armR * 2.05, over) + 0.012 * Math.sin(u * 44) * v + up), z = Math.cos(a1) * (lerp(0.072, o.chest * 1.02 + 0.01, over) + 0.012 * Math.sin(u * 31) * v + up);
+      return { p: [x, y.yHips + o.torso * h - 0.012, z], w: v < 0.12 ? [['chest', 0.8], ['neck', 0.2]] : [['chest', 1 - side], [x < 0 ? 'shoulderL' : 'shoulderR', side]].filter(e => e[1] > 0) };
+    }, (u, v) => Math.abs(v - 0.62) < 0.07 || v > 0.94 ? RUG[1] : RUG[0]).map(p => ({ is: 'worn', ...p })));
+    return out;
+  } });
+  Object.assign(rig.userData, { odd: 'eater', loose: 0.9, hunch: 0.26 });
   return rig;
 }
 
@@ -2262,6 +2338,13 @@ function oddly(u, s, dt) {
     u.armR.rotation.set(0.22 - up * 0.45, 0, 0.20); u.elbowR.rotation.set(-0.25 - up * 0.35, 0, 0); u.handR.rotation.set(0.75 - up * 0.35, 0, 0);
     u.armL.rotation.set(-0.12 - up * 0.75 + step * 0.10 * go, 0, -0.16); u.elbowL.rotation.set(-0.35 - up * 0.25, 0, 0); u.handL.rotation.set(-0.2 + up * 0.3, 0, 0);
     u.neck.rotation.set(0.18 - up * 0.42, Math.sin(t * 0.5 + my) * 0.12 * (1 - up), 0.05 - drag);
+  } else if (u.odd === 'eater') {
+    // holding himself together, and shaking all the same
+    const shake = Math.sin(t * 31 + my) * 0.035 + Math.sin(t * 23) * 0.025;
+    for (const [arm, elbow, hand, o] of [[u.armL, u.elbowL, u.handL, -1], [u.armR, u.elbowR, u.handR, 1]]) {
+      arm.rotation.set(-0.42 - up * 0.65 + shake, -o * 0.10, o * 0.04); elbow.rotation.set(-1.75 + up * 0.95 + shake, 0, o * -0.75 * (1 - up)); hand.rotation.set(shake * 3, 0, 0);
+    }
+    u.neck.rotation.set(0.16 - up * 0.34 + shake * 0.5, Math.sin(t * 0.8 + my) * 0.30 * (1 - up), shake * 0.8);
   } else {
     // it has not had a body long. The head sits wrong, and goes over all at once
     const beat = Math.floor(t * 1.6 + my), k = Math.min(1, (t * 1.6 + my - beat) * 9), was = hash(beat - 1) - 0.5, now = hash(beat) - 0.5, jerk = lerp(was, now, k);
@@ -2282,6 +2365,7 @@ export const ENEMY_BUILDERS = {
   shamble: makeShamble,
   draug: makeDraug,
   taken: makeTaken,
+  eater: makeSweetEater,
   sympathist: makeSympathist,
   deserter: makeDeserter,
   draccus: makeDraccus,
