@@ -187,3 +187,10 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   short and narrow (`skirt`, `flare`), or it shows through the tears.
 - **The Adem are lean by `build` and `spare` in `KIN`**: only the lean kinds of face, with
   little allowed past a limit. Limits alone make them all one man, and `checks/faces.test.mjs` says so.
+- **Hair is drawn by the shader, not modelled.** `strands` in humanoid.js cuts every net and
+  lock into hairs from three numbers at each corner (`fibre`): which hair, how far along, how
+  thick. A new cut has to say which way it is combed in `fibreAt`, with no jump in the first
+  number, or the hair looks like the grain of a plank. Thin hair shows scalp, so a hairline
+  or the edge of a beard needs no cut-out and no see-through material.
+- **A bandit's club is split timber**, square, ironed and nailed. A smooth one with a round
+  head looked like something else, J says.

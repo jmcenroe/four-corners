@@ -351,18 +351,20 @@ function bendBow(g, back, nocked) {
   arrow.position.z = at;
 }
 
+/* A length split off a log, square and going to splinters, bound with a strip of
+   iron so that it holds together, and with nails put through the end. Flat
+   at the end and no thicker than it is anywhere above the hand. */
 function buildClub() {
-  const rings = [
-    ring0(-0.72, 0.03, 0.03, WOOD_DK),
-    ring0(-0.66, 0.066, 0.062, 0x5e4229),
-    ring0(-0.60, 0.080, 0.074, 0x664930),   // knot
-    ring0(-0.52, 0.066, 0.070, 0x5e4229),
-    ring0(-0.46, 0.054, 0.052, WOOD),
-    ring0(-0.28, 0.040, 0.040, WOOD),
-    ring0(-0.04, 0.038, 0.038, WOOD),
-    ring0(0.03, 0.044, 0.044, WOOD_DK),     // bound grip end
+  const SPLIT = 0x6e5236, BARK = 0x3a2a1c, W = [['base', 1]], at = (y, w, d, c, x = 0) => ({ p: [x, y, 0], rx: w, rz: d, c }), parts = [
+    { path: true, radial: 4, across: [0.8, 0, 0.6], rings: [at(-0.745, 0.050, 0.036, 0x8a6c48, 0.006), at(-0.735, 0.060, 0.045, SPLIT, 0.006), at(-0.60, 0.062, 0.048, SPLIT, 0.004), at(-0.46, 0.056, 0.047, BARK, -0.002), at(-0.30, 0.050, 0.043, SPLIT), at(-0.17, 0.038, 0.034, SPLIT), at(-0.12, 0.030, 0.029, BARK)] },
+    { path: true, radial: 7, rings: [at(-0.13, 0.031, 0.030, 0x4a3524), at(-0.05, 0.029, 0.028, 0x5a4230), at(0.03, 0.029, 0.028, 0x4a3524), at(0.06, 0.034, 0.033, WOOD_DK), at(0.075, 0.030, 0.029, WOOD_DK)] },
   ];
-  return inked([{ rings, radial: 8 }], gearMat(), 0.006, 0x14100a);
+  for (const y of [-0.665, -0.50]) parts.push({ path: true, radial: 4, across: [0.8, 0, 0.6], rings: [at(y - 0.017, 0.055, 0.042, IRON, 0.004), at(y - 0.016, 0.067, 0.054, IRON, 0.004), at(y + 0.016, 0.067, 0.054, 0x6a645c, 0.004), at(y + 0.017, 0.055, 0.042, IRON, 0.004)] });
+  [[-0.705, 0.4], [-0.62, 2.1], [-0.585, 3.9], [-0.55, 5.4], [-0.71, 3.2]].forEach(([y, a]) => {
+    const x = Math.cos(a), z = Math.sin(a);
+    parts.push({ path: true, radial: 5, across: [0, 1, 0], rings: [[0.02, 0.006], [0.072, 0.006], [0.098, 0.0015]].map(([r, k]) => ({ p: [x * r, y + (r - 0.02) * 0.15, z * r], rx: k, rz: k, c: 0x7a7268 })) });
+  });
+  return inked(parts.map(p => ({ ...p, rings: p.rings.map(q => ({ ...q, w: W })) })), gearMat(), 0.004, 0x14100a);
 }
 
 function buildSpear() {
@@ -1924,7 +1926,7 @@ function furs(o, y, seed) {
       const fall = lerp(0.30, 0.165, k * k) * Math.pow(t, 1.5) + 0.02 * (1 - t);
       return { p: [x, y.yNeck + 0.012 - fall - (1 - k) * 0.0, z], w: k > 0.55 ? [['chest', 1 - (k - 0.55) * 0.9 * t], [sx > 0 ? 'shoulderR' : 'shoulderL', (k - 0.55) * 0.9 * t]] : [['chest', 1]] };
     };
-    return { w: (u, v) => on(u, v).w, grid: { cols, rows: 5, closed: true, at: (u, v) => { const i = Math.round(u * cols) % cols; return [...on(u, v).p, mixHex(HAIR[(i * 7 + row) % 4], v < 0.35 ? 0x1c150e : 0x8c7c62, v < 0.35 ? 0.45 : v > 0.8 ? 0.35 : 0.1)]; } } };
+    return { w: (u, v) => on(u, v).w, grid: { cols, rows: 5, closed: true, at: (u, v) => { const i = Math.round(u * cols) % cols; return [...on(u, v).p, mixHex(HAIR[(i * 7 + row) % 4], v < 0.35 ? 0x1c150e : 0x8c7c62, v < 0.35 ? 0.45 : v > 0.8 ? 0.35 : 0.1), u * 9 + row * 3, v, 1]; } } };
   });
 }
 /** A cloak that has had fires spit on it, from the shoulders to the back of the knee. */

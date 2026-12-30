@@ -22,7 +22,42 @@ const RIM_VERT_HOOK = `#include <common>
 /* How much of the sky's light a figure takes, against 0.40 for the world. */
 const BODY_SKY = 0.85;
 
-export function bodyMaterial(extra = {}) {
+/* Hair, drawn. The net under it is thirty squares round, and one colour to a corner
+   makes a cap of it. So each corner says which hair it is on (`fibre`), and between
+   them the picture is cut into locks, clumps and hairs that catch the light
+   one by one (`thick` past 1 is how it curls), each size fading out before it is finer than a dot. Where the
+   hair is thin there is `scalp` between them, which makes a hairline of an edge. */
+const STRANDS = `
+  varying vec3 vFibre;
+  uniform vec3 uScalp;
+  float hairHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+  float hairLine(float x) { float i = floor(x), f = fract(x); return mix(hairHash(i), hairHash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+  float hairAt(float s, vec3 k) { return 0.5 + (hairLine(s * 8.0) - 0.5) * 0.26 * k.x + (hairLine(s * 24.0 + 7.0) - 0.5) * 0.44 * k.y + (hairLine(s * 70.0 + 3.0) - 0.5) * 0.55 * k.z; }`;
+function strands(shader, scalp) {
+  shader.uniforms.uScalp = { value: new THREE.Color(scalp) };
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n  attribute vec3 fibre;\n  varying vec3 vFibre;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFibre = fibre;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + STRANDS)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float hairCurl = max(0.0, vFibre.z - 1.0), hairS = vFibre.x + (0.018 + 0.085 * hairCurl) * sin(vFibre.y * (7.0 + 9.0 * hairCurl) + vFibre.x * 5.0 + hairCurl * 14.0 * hairLine(vFibre.x * 5.0)), hairDx = dFdx(hairS), hairDy = dFdy(hairS), hairUp = 0.0;
+      if (vFibre.z > 0.004) {
+        float w = abs(hairDx) + abs(hairDy);
+        vec3 k = 1.0 - smoothstep(vec3(0.35), vec3(1.0), w * vec3(8.0, 24.0, 70.0));
+        float n = hairAt(hairS, k), e = 0.006 + w * 0.5;
+        hairUp = (hairAt(hairS + e, k) - hairAt(hairS - e, k)) / (2.0 * e);
+        diffuseColor.rgb *= 0.55 + 0.90 * n;
+        diffuseColor.rgb = mix(uScalp, diffuseColor.rgb, smoothstep(n - 0.16, n + 0.16, vFibre.z * 1.5 - 0.20));
+      }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      if (vFibre.z > 0.5) roughnessFactor = 0.52;')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px);
+        float d = dot(px, r1), h = clamp(hairUp, -9.0, 9.0) * 0.0035;
+        if (hairUp != 0.0) normal = normalize(abs(d) * normal - sign(d) * h * (hairDx * r1 + hairDy * r2));
+      }`);
+}
+
+export function bodyMaterial(extra = {}, scalp = null) {
   /* No grain: it is hashed from where a thing is in the world, so on a man
      walking it crawls over him. And more sky than a rock gets, because the
      side of someone you look at all day is the side the sun is not on. */
@@ -36,8 +71,9 @@ export function bodyMaterial(extra = {}) {
         #ifdef USE_ENVMAP
           iblIrradiance *= vec3(1.18, 1.02, 0.86);
         #endif`);
+      if (scalp !== null) strands(shader, scalp);
     };
-    m.customProgramCacheKey = () => 'bodyWarm';
+    m.customProgramCacheKey = () => scalp !== null ? 'bodyHair' : 'bodyWarm';
     // the rim is a flat-shading device: under a real environment probe the
     // sky already lights the edges, and adding this on top only washes them
     if (!isInk()) return;
@@ -284,7 +320,7 @@ export function buildHumanoid(cfg) {
   }
   if (cfg.extra) parts.push(...cfg.extra({ yHips, ySpine, yChest, yShoulder, yNeck, yHead, yElbow, yHand, hr }).map(p => ({ is: 'worn', ...p })));
 
-  const material = bodyMaterial();
+  const material = bodyMaterial({}, C.skin);
   const { mesh, bones, skeleton } = buildBody(defs, parts, material);
   if (cfg.grime) soil(mesh.geometry, cfg.grime, yNeck, yFoot);
 

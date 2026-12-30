@@ -122,6 +122,8 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
       else if (opts.axis === 'z') out.pos.push(cx + ca * rx, cy + sa * rz, cz);
       else out.pos.push(cx + ca * rx, cy, cz + sa * rz);
       const wts = even || normWeights(r.w(a), boneIndex);
+      // there and back round the tube, so that no two hairs meet at a seam
+      if (opts.strand) out.fib.push([out.pos.length / 3 - 1, opts.strand[0] + Math.abs(j / radial * 2 - 1) * opts.strand[1], i * 0.2, opts.strand[2] ?? 1]);
       out.nor.push(ca, 0, sa);                       // replaced by computeVertexNormals
       out.col.push(col.r, col.g, col.b);
       out.si.push(wts.i[0], wts.i[1], wts.i[2], wts.i[3]);
@@ -179,7 +181,8 @@ function sweepRings(rings, radial, boneIndex, out, opts = {}) {
 }
 
 /* ---------------- a surface over a grid ----------------
-   grid: { cols, rows, closed, at(u, v) -> [x, y, z, hex] }, all on the bones
+   grid: { cols, rows, closed, at(u, v) -> [x, y, z, hex] or, where it is hair,
+   [x, y, z, hex, which hair, how far along, how thick 0-1] }, all on the bones
    in `w`. For what a tube cannot be: a skull, a head of hair, an eyelid.
    `w` may be a function of (u, v), for cloth that lies over several bones.
    Seen from outside, u runs to the left and v runs down.              */
@@ -188,8 +191,9 @@ function sweepGrid(part, boneIndex, out) {
   const base = out.pos.length / 3, col = new THREE.Color();
   const even = typeof part.w !== 'function' && normWeights(part.w, boneIndex), n = closed ? cols : cols + 1;
   for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) {
-    const [x, y, z, hex] = at(j / cols, i / rows), wts = even || normWeights(part.w(j / cols, i / rows), boneIndex);
+    const [x, y, z, hex, s, along, thick] = at(j / cols, i / rows), wts = even || normWeights(part.w(j / cols, i / rows), boneIndex);
     col.setHex(hex);
+    if (thick) out.fib.push([out.pos.length / 3, s, along, thick]);
     out.pos.push(x, y, z); out.nor.push(0, 1, 0); out.col.push(col.r, col.g, col.b);
     out.si.push(...wts.i); out.sw.push(...wts.w);
   }
@@ -208,6 +212,7 @@ function sweepShape(part, boneIndex, out) {
   const pos = g.attributes.position, nor = g.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i); out.pos.push(v.x, v.y, v.z);
+    if (part.strand) out.fib.push([base + i, part.strand[0] + v.y * part.strand[1], v.x * part.strand[1], 1]);
     v.fromBufferAttribute(nor, i); out.nor.push(v.x, v.y, v.z);
     out.col.push(col.r, col.g, col.b);
     out.si.push(...wts.i); out.sw.push(...wts.w);
@@ -223,7 +228,7 @@ function sweepShape(part, boneIndex, out) {
    what it is ('leg', 'skirt', 'hair', 'beard', 'hat', 'worn', 'foot', 'hand'), so that
    the checks can tell when one of them comes through another. */
 function gather(parts, boneIndex) {
-  const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [], keep: [], made: [] };
+  const out = { pos: [], nor: [], col: [], fib: [], si: [], sw: [], idx: [], keep: [], made: [] };
   for (const part of parts) {
     const from = out.pos.length / 3;
     out.made.push([part.is, out.idx.length]);
@@ -239,6 +244,12 @@ function finish(out, skinned) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
+  // which hair it is, how far along it, and how thick they stand: see `strands` in humanoid.js
+  if (out.fib.length) {
+    const f = new Float32Array(out.pos.length);
+    for (const [i, a, b, c] of out.fib) { f[i * 3] = a; f[i * 3 + 1] = b; f[i * 3 + 2] = c; }
+    geo.setAttribute('fibre', new THREE.BufferAttribute(f, 3));
+  }
   if (skinned) {
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.si, 4));
     geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.sw, 4));

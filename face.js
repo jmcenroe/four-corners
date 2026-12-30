@@ -184,9 +184,9 @@ const CUTS = {
   crop: { front: 0.68, temple: 0.70, side: 0.10, nape: -0.50, body: 0.040, top: 0.012, comb: 'down', rough: 0.35, thin: 0.35 },
   swept: { front: 0.72, temple: 0.80, side: 0.02, nape: -0.80, body: 0.075, top: 0.055, comb: 'back', rough: 0.8 },
   parted: { front: 0.66, temple: 0.56, side: -0.18, nape: -0.74, body: 0.085, top: 0.045, comb: 'part', rough: 0.7 },
-  bowl: { front: 0.36, temple: 0.33, side: -0.16, nape: -0.42, body: 0.150, top: 0.020, comb: 'down', rough: 0.55 },
-  curls: { front: 0.64, temple: 0.56, side: -0.10, nape: -0.74, body: 0.150, top: 0.060, comb: 'curl', rough: 1 },
-  shaggy: { front: 0.60, temple: 0.50, side: -0.22, nape: -0.84, body: 0.110, top: 0.050, comb: 'down', rough: 1.2, fringe: 7, ends: 9 },
+  bowl: { blunt: 1, front: 0.36, temple: 0.33, side: -0.16, nape: -0.42, body: 0.150, top: 0.020, comb: 'down', rough: 0.55 },
+  curls: { blunt: 0.6, front: 0.64, temple: 0.56, side: -0.10, nape: -0.74, body: 0.150, top: 0.060, comb: 'curl', rough: 1 },
+  shaggy: { blunt: 0.45, front: 0.60, temple: 0.50, side: -0.22, nape: -0.84, body: 0.110, top: 0.050, comb: 'down', rough: 1.2, fringe: 7, ends: 9 },
   long: { front: 0.68, temple: 0.50, side: -0.30, nape: -0.92, body: 0.085, top: 0.035, comb: 'part', middle: true, rough: 0.7, sheet: -1.55 },
   falling: { front: 0.66, temple: 0.56, side: -0.30, nape: -0.92, body: 0.090, top: 0.035, comb: 'part', middle: true, rough: 0.7, sheet: -2.55 },
   tied: { front: 0.70, temple: 0.66, side: 0.02, nape: -0.74, body: 0.050, top: 0.030, comb: 'back', rough: 0.55, tail: 'tail' },
@@ -212,7 +212,7 @@ export function humanHead(cfg, C, at) {
   const wide = (cfg.faceWide || 1) - 1, long = (cfg.faceLong || 1) - 1;
   const put = p => [p[0] * hr * (1 + wide * lerp(1, 0.35, step01(0.05, 0.55, p[1]))), at + (p[1] + (p[1] < 0.2 ? p[1] - 0.2 : 0) * long) * hr, p[2] * hr];
   const grid = (cols, rows, closed, fn, more) => parts.push({
-    w: W, grid: { cols, rows, closed, at: (u, v) => { const q = fn(u, v); return [...put(q), q[3]]; } }, ...more,
+    w: W, grid: { cols, rows, closed, at: (u, v) => { const q = fn(u, v); return [...put(q), ...q.slice(3)]; } }, ...more,
   });
   const carve = carver(own, F, S);
   // where the finished face is, so that brows and lips can lie on it
@@ -267,7 +267,7 @@ export function humanHead(cfg, C, at) {
     // stern: down hard to the nose, and up to a point over the far corner of the eye
     const lift = 0.045 * F.browHigh, crook = F.smirk > 0.4 && s > 0 ? 0.04 : 0, brow = (x, y, k, x1, y1, k1) => [s * lerp(x, x1, stern), lerp(y + lift + crook, y1, stern) - angry * 0.055, 0.004 + angry * 0.015, lerp(k, k1, stern), 0.42];
     line([brow(0.135, 0.165 - 0.050 * F.browIn, 0.85, 0.115, 0.105, 1.1), brow(0.27, 0.205 - 0.012 * F.browIn, 1.0, 0.28, 0.190, 1.1), brow(0.42, 0.215 + 0.008 * F.browIn, 0.85, 0.45, 0.290, 0.85), brow(0.535, 0.165 - 0.03 * aged, 0.22, 0.58, 0.225, 0.22)],
-      0.044 * (1 + 0.45 * F.browThick), cfg.browColor || shade(cfg.hair || 0x4a3524, 0.75), { across: [0, 0, 1] });
+      0.044 * (1 + 0.45 * F.browThick), cfg.browColor || shade(cfg.hair || 0x4a3524, 0.75), { across: [0, 0, 1], strand: [s * 3, 0.30, 0.62] });
     // ears: a flattened cup lying back against the skull, with a hollow in it
     if (!cfg.hood && !cfg.cap) {
       const big = 1 + 0.22 * F.ears, ear = (x, sx, sy, sz, c) => parts.push({ w: W, c, shape: new THREE.SphereGeometry(0.2 * hr, fine ? 10 : 7, fine ? 8 : 6),
@@ -341,18 +341,29 @@ export function humanHead(cfg, C, at) {
       if (K.comb === 'curl') return Math.sin(phi * 9 + Math.sin(y * 13 + off) * 1.4) * Math.sin(y * 12 + Math.sin(phi * 7) * 1.2 + off);
       return Math.sin(phi * 13 + off + y * 0.9) * 0.55 + Math.sin(phi * 23 - y * 2) * 0.35;
     };
+    /** The same as a place across the hairs, in heads, for the shader to cut up finer. */
+    const fibreAt = (phi, y) => {
+      const x = Math.sin(phi) * skullAt(y, 1), z = Math.cos(phi) * skullAt(y, 2), a = Math.abs(phi);
+      // back over the head from the brow to the nape, so round the line between them
+      if (K.comb === 'back') return [Math.atan2(x, y + 0.45) * 0.85, z];
+      if (K.comb === 'part' || K.comb === 'over') return [lerp(z + (K.comb === 'over' ? 0.45 : 0.1) * Math.abs(partAt - x) - y * 0.25 * step01(0.5, 0, y), 1.1 - a * 0.75, step01(1.0, 1.9, a)), y];
+      return [a * 0.95, y];
+    };
     grid(hairCols, hairRows, true, (u, v) => {
       const phi = colPhi(u), a = Math.abs(phi), edge = edgeAt(phi);
       /* The last two rows are the hairline, one either side of it, so that it runs
          along the net. Cut across the squares it was a flight of steps. */
       const f = Math.min(1, v * hairRows / (hairRows - 1)), y = v > 1 - 0.5 / hairRows ? Math.max(edge - 0.06, -1.0) : lerp(TOP, edge + 0.05, f * f * 0.35 + f * 0.65);
-      const on = step01(edge - 0.06, edge + 0.05, y) * (K.bare ? (1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi))) * step01(0.80, 1.20, a) : 1);
+      const over = y - edge, blunt = K.blunt ?? 0, on = step01(edge - 0.06, edge + 0.05, y) * (K.bare ? (1 - step01(0.36, 0.52, y + 0.10 * Math.cos(phi))) * step01(0.80, 1.20, a) : 1);
       const strand = strandAt(phi, y), x = Math.sin(phi) * skullAt(y, 1), split = K.comb === 'part' && Math.cos(phi) > -0.3 ? bell(x - partAt, 0.07) * step01(0.2, 0.6, y) : 0;
       const deep = body + top * step01(0.2, 1.0, y) - split * 0.045 * flat + (K.comb === 'curl' ? strand * 0.045 : strand * 0.020 * K.rough) * flat;
       const hue = new THREE.Color(H).lerp(new THREE.Color(strand > 0 ? pale : dark), Math.min(1, Math.abs(strand) * 0.9 + split * 0.6));
       if (K.thin) hue.lerp(new THREE.Color(C.skin), K.thin * (1 - step01(edge, edge + 0.45, y)));
       else hue.multiplyScalar(lerp(0.78, 1, step01(edge, edge + 0.35, y)));
-      return [...onSkull(phi, Math.max(y, CHIN + 0.02), lerp(-0.10, Math.max(0.02, deep), on)), hue.getHex()];
+      // it comes up out of the skin a little at a time, unless it hangs over it
+      const rise = lerp(lerp(0.22, 1, step01(0.02, a < 1 ? 0.32 : 0.22, over)), 1, blunt), last = v > 1 - 0.5 / hairRows;
+      const thick = last ? 0.02 : K.bare && on < 0.95 ? Math.max(0.02, on) : K.thin ? lerp(0.45, 0.85, step01(0, 0.6, over)) : lerp(0.42, 1, Math.max(blunt, step01(0.03, 0.17, over)));
+      return [...onSkull(phi, Math.max(y, CHIN + 0.02), lerp(lerp(-0.035, -0.10, blunt), Math.max(0.018, deep * rise), on)), hue.getHex(), ...fibreAt(phi, y), K.comb === 'curl' ? thick * 2 : thick];
     }, { is: 'hair' });
     /* Down past the shoulders: a sheet from behind the ears that goes with the
        head at the top and lies on the back at the bottom, over whatever is on
@@ -365,7 +376,7 @@ export function humanHead(cfg, C, at) {
           const e = Math.abs(u - 0.5) * 2, y = down(v), low = step01(-0.6, -1.7, y), strand = Math.sin((u - 0.5) * side * 41 + v * 1.5 + off) * 0.6 + Math.sin((u - 0.5) * side * 23 - v) * 0.4;
           const wide = K.wet ? 1.36 : 1.62, a = Math.PI - side * (u - 0.5) * 2 * lerp(wide, wide - 0.46, low), tuck = 1 - 0.16 * step01(0.80, 1, e), r = tuck * (1 + 0.022 * strand + wave * Math.sin(y * 7 + e * 3 + off)) * (side > 0 ? 1 : 0.98);
           return [...put([Math.sin(a) * lerp(0.93, K.wet ? 0.92 : 0.99, low) * r, y - v * v * (0.12 * strand - 0.12 * (1 - e)), Math.cos(a) * lerp(1.07, falls < -2 ? 1.62 : 1.45, low) * r - 0.05]),
-            side < 0 ? dark : mix(H, strand > 0 ? pale : dark, Math.min(1, Math.abs(strand)))];
+            side < 0 ? dark : mix(H, strand > 0 ? pale : dark, Math.min(1, Math.abs(strand)) * 0.6), (u - 0.5) * side * 3.2, y, 1];
         } },
       });
     }
@@ -384,7 +395,7 @@ export function humanHead(cfg, C, at) {
       locks.push([p, 0.66 + j * 0.4, p + j * 0.4, -0.40 + j * 0.4, 0.17, body + 0.02]);
     }
     locks.forEach(([p0, y0, p1, y1, wide, lift], n) => parts.push({
-      is: 'hair', path: true, radial: 6, smooth: 2, capLift: 0.002,
+      is: 'hair', strand: [n * 1.7, wide * 1.8], path: true, radial: 6, smooth: 2, capLift: 0.002,
       rings: [0, 1, 2, 3].map(i => {
         const t = i / 3, q = onSkull(lerp(p0, p1, t * t), Math.max(-1.08, lerp(y0 + 0.14, y1, t)), lift + 0.035 * Math.sin(Math.PI * t) - 0.03 * t + (y1 < -0.9 ? t * 0.08 : 0));
         if (y1 < -1.08) q[1] += (y1 + 1.08) * t;
@@ -392,11 +403,11 @@ export function humanHead(cfg, C, at) {
       }),
     }));
     // what is tied up: a tail, a knot, a plait down the back, or a plait round the head
-    const rope = (pts, knots, more) => parts.push({ is: 'hair', path: true, radial: 7, smooth: 2, capLift: 0.004, ...more, rings: pts.map(([x, y, z, r, on = 0], i) => ({
+    const rope = (pts, knots, more) => parts.push({ is: 'hair', strand: [9, 0.5], path: true, radial: 7, smooth: 2, capLift: 0.004, ...more, rings: pts.map(([x, y, z, r, on = 0], i) => ({
       p: put([x, y, z]), rx: hr * r * (knots && i % 2 ? 0.74 : 1), rz: hr * r * (knots && i % 2 ? 0.66 : 0.86), c: r < 0.05 && i ? dark : knots && i % 2 ? dark : i % 3 ? H : mix(H, pale, 0.5), w: on ? [['head', 1 - on], ['chest', on]] : W })) });
     if (K.tail && !cfg.hood && !cfg.cap) {
       if (K.tail === 'tail') rope([[0, 0.02, -0.98, 0.17], [0, -0.06, -1.14, 0.12], [0, -0.30, -1.24, 0.17], [0, -0.75, -1.24, 0.17, 0.2], [0, -1.15, -1.22, 0.12, 0.6], [0, -1.45, -1.22, 0.03, 0.8]], false, { across: [1, 0, 0] });
-      else if (K.tail === 'knot') { parts.push({ is: 'hair', w: W, c: mix(H, dark, 0.35), shape: new THREE.SphereGeometry(0.30 * hr, 10, 7), at: new THREE.Matrix4().makeTranslation(...put([0, 0.05, -1.16])).multiply(new THREE.Matrix4().makeScale(1.05, 0.92, 0.78)) });
+      else if (K.tail === 'knot') { parts.push({ is: 'hair', strand: [5, 1 / hr], w: W, c: mix(H, dark, 0.35), shape: new THREE.SphereGeometry(0.30 * hr, 10, 7), at: new THREE.Matrix4().makeTranslation(...put([0, 0.05, -1.16])).multiply(new THREE.Matrix4().makeScale(1.05, 0.92, 0.78)) });
         rope([0, 1, 2, 3, 4, 5, 6].map(i => { const a = i / 6 * TAU * 0.94; return [Math.sin(a) * 0.25, 0.05 + Math.cos(a) * 0.23, -1.25, 0.085]; }), false, { across: [0, 0, 1] }); }
       else if (K.tail === 'plait') rope(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [0.02 * Math.sin(i * 2), lerp(-0.40, -2.35, t), -(t < 0.35 ? lerp(0.82, 0.90, t / 0.35) : lerp(0.90, 1.36, step01(0.35, 0.75, t))), lerp(0.165, 0.075, t) * (i === 12 ? 0.4 : 1), clamp01((t - 0.2) * 1.6) * 0.9]; }), true, { across: [1, 0, 0] });
       else if (K.tail === 'crown') rope(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * TAU, q = onSkull(a, 0.72 + 0.10 * Math.cos(a), 0.07); return [...q, 0.105]; }), true, { across: [0, 1, 0] });
@@ -442,7 +453,7 @@ export function humanHead(cfg, C, at) {
   /* Beards. A sheet from ear to ear whose top row is the edge of it, tucked under
      the skin, and a moustache by itself, so that the mouth is never cut out of one. */
   const kind = cfg.beardStyle || (cfg.beardLong ? 'long' : 'full'), hairLip = (B, thick, droop, wide = 1) => {
-    for (const s of [-1, 1]) line([[s * 0.008, nb - 0.085, 0.020, 0.75], [s * 0.10, nb - 0.095, 0.034, 1.1], [s * 0.21 * wide, M + 0.075, 0.030, 1], [s * 0.300 * wide, M - 0.015 - droop * 0.3, 0.016, 0.7], [s * 0.325 * wide, M - 0.05 - droop, 0.010, 0.25]], thick, s > 0 ? B : shade(B, 0.92), { is: 'beard', radial: 6, across: [0, 0, 1] });
+    for (const s of [-1, 1]) line([[s * 0.008, nb - 0.085, 0.020, 0.75], [s * 0.10, nb - 0.095, 0.034, 1.1], [s * 0.21 * wide, M + 0.075, 0.030, 1], [s * 0.300 * wide, M - 0.015 - droop * 0.3, 0.016, 0.7], [s * 0.325 * wide, M - 0.05 - droop, 0.010, 0.25]], thick, s > 0 ? B : shade(B, 0.92), { is: 'beard', strand: [s * 4, 0.35, 0.9], radial: 6, across: [0, 0, 1] });
   };
   if (cfg.goatee) {
     /* Trimmed close: a moustache that turns down past the corners of the mouth
@@ -453,7 +464,7 @@ export function humanHead(cfg, C, at) {
       const on = v === 0 ? 0 : step01(0.52, 0.42, a), low = step01(-0.84, CHIN + 0.03, y), mid = Math.max(0, 1 - a / 0.42);
       const q = onSkull(phi, y, lerp(-0.08, 0.085 + 0.05 * low, on), S);
       q[1] += on * low * low * mid * (tip - CHIN); q[2] += on * (low * mid * 0.10 + 0.06); q[0] *= 1 - on * low * 0.45;
-      return [...q, shade(B, 0.95 + 0.14 * Math.sin(phi * 22))];
+      return [...q, shade(B, 0.95 + 0.14 * Math.sin(phi * 22)), phi * 0.95, y, v === 0 ? 0.02 : lerp(0.3, 1, Math.min(step01(0.52, 0.36, a), step01(from, from - 0.06, y)))];
     }, { is: 'beard' });
     hairLip(B, 0.040, 0.10);
   }
@@ -467,7 +478,7 @@ export function humanHead(cfg, C, at) {
       const strand = Math.sin(phi * 17 + y * 3 + seed) * 0.6 + Math.sin(phi * 29 - y * 5) * 0.4, low = step01(-0.62, -1.12, y), mid = Math.max(0, Math.cos(phi * (long ? 1.15 : 0.95)));
       const q = onSkull(phi, y, lerp(-0.08, deep * (0.45 + 0.55 * step01(edge, edge - 0.35, y)) * lerp(1, 0.40, step01(0.85, 1.35, a)) + strand * 0.014, on), S), split = kind === 'forked' ? bell(phi, 0.16) : 0;
       if (on) { q[1] -= on * low * low * mid * hang * (1 - split * 0.55 + strand * 0.07); q[0] *= 1 - on * (long ? 0.30 : 0) * low * low; q[2] += on * (low * mid * (long ? 0.06 : 0.03) + (0.085 + 0.05 * Math.max(0, F.chin)) * bell(y + 0.95, 0.16) * bell(phi, 0.62)); }
-      return [...q, shade(B, 0.92 + strand * 0.17 - 0.12 * low * (long ? 0 : 1))];
+      return [...q, shade(B, 0.92 + strand * 0.10 - 0.12 * low * (long ? 0 : 1)), phi * 0.95, y, Math.max(0.02, on * lerp(kind === 'short' ? 0.25 : 0.42, kind === 'short' ? 0.78 : 1, step01(edge, edge - (kind === 'short' ? 0.3 : 0.16), y)))];
     }, { is: 'beard' });
     if (kind !== 'curtain') hairLip(kind === 'moustache' ? B : shade(B, 1.06), kind === 'short' ? 0.038 : kind === 'moustache' ? 0.062 : 0.056, kind === 'chops' ? 0.02 : kind === 'moustache' ? 0.10 + 0.12 * dice(seed) : 0.03);
     if (kind === 'chops') for (const s of [-1, 1]) line([[s * 0.24, M + 0.055, 0.020, 0.6], [s * 0.36, M + 0.03, 0.026, 1], [s * 0.47, M - 0.02, 0.020, 1.1]], 0.062, B, { is: 'beard', radial: 6, across: [0, 1, 0] });
