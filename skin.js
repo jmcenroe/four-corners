@@ -220,7 +220,7 @@ function sweepShape(part, boneIndex, out) {
 }
 
 /* Everything a body is made of, gathered into one surface. `is` on a part says
-   what it is ('leg', 'skirt', 'hair', 'hat', 'worn', 'foot', 'hand'), so that
+   what it is ('leg', 'skirt', 'hair', 'beard', 'hat', 'worn', 'foot', 'hand'), so that
    the checks can tell when one of them comes through another. */
 function gather(parts, boneIndex) {
   const out = { pos: [], nor: [], col: [], si: [], sw: [], idx: [], keep: [], made: [] };

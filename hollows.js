@@ -288,7 +288,7 @@ export const HOLLOWS = {
     if (where === 'none') return [];
     if (where === 'herma') return [named('herma', chairsAt(TABLE)[4])];
     const out = chairsAt(where === 'horns' ? HORNS : TABLE).map(s => named(s.who, s));
-    if (where === 'horns') out.push({ x: HORNS.x + 3.3, z: -0.5, yaw: PI + 0.5, build: () => makeNoble(2), person: 'physicker', more: { fixed: true, bench: true, named: 'ambrose' } });
+    if (where === 'horns') out.push({ x: HORNS.x + 3.3, z: -0.5, yaw: PI + 0.5, build: () => makeNoble(2, false, 'ambrose'), person: 'physicker', more: { fixed: true, bench: true, named: 'ambrose' } });
     return out;
   },
 

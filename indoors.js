@@ -417,7 +417,7 @@ export const Indoors = {
     }
     const s = this.spots.shift();
     if (!s) return;
-    const own = Math.random(), look = (Math.random() * 5) | 0;
+    const own = Math.random(), look = (Math.random() * 60) | 0;
     const obj = s.build ? s.build() : own < (kind === 'eolian' ? 0.35 : kind === 'playhouse' ? 0.2 : u.rich ? 0.35 : 0.05) ? makeNoble(look, true) : makeTraveller(look, false, true);
     addOutline(obj, 0.024);
     this.delveScene.add(obj);

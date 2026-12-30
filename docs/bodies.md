@@ -31,9 +31,21 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   2-5 draw calls, horse and draccus 1. New parts go in as `parts`, not as
   child meshes. Culling uses `mesh.boundingSphere`, set by hand: three
   measures it from the first pose and never again.
-- **The face is sculpted, not drawn on.** `SKULL` and `onSkull` give the
-  surface; everything on a head sits on it. His hood lies on his shoulders
-  so hair and face show.
+- **The face is sculpted, not drawn on.** All of it is in `face.js`. `SKULL` and
+  `onSkull` give the head, `carver` cuts the face out of it, and `onFace` says
+  where his skin is for anything laid on it. A hat goes by `onSkull`, so nothing
+  about a face may move the skull above the brow by much.
+- **An eye is small and a mouth is low.** The eyes were half as big again as real
+  ones, over a button nose and a high mouth, and everybody was a doll. J: "They all look the same and none
+  fit the theme." The proportions are at the top of `face.js`.
+- **A crowd starts from faces that are nothing alike** (`MEN`, `WOMEN`) and is moved
+  about from there. A little of everything off one face is one family.
+  `looks(seed, kin)` gives a face, hair, beard, skin and age, the same every time;
+  `KIN` says who comes from where. People with names have `face: {...}` of their
+  own, which is added to an ordinary man, `woman` or `child`.
+- **A crowd is asked for by a number up to 60, not 5.** Coats repeat every five; faces should not.
+- **An edge runs along the net, not across it**: hairline, beard, hood. Cut across
+  the squares it is a flight of steps.
 - **`BODY_SKY` sets how much sky fills the shadow side of a figure**, warmed
   a little so skin does not go green. Turn it down if the world fill goes
   up. Bodies take no `grain`: it is fixed in the world and crawls over

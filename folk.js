@@ -548,7 +548,7 @@ export const Folk = {
     const crowd = wide ? live.reduce((n, f) => n + (f.fixed || f.master ? 0 : 1), 0) : live.reduce((n, f) => n + (f.plays || f.person === 'bast' ? 0 : 1), 0);
     const at = !arrived && !town.still && crowd < Math.max(2, (wide ? 12 : town.name === 'TREBON' ? 13 : 9) - (this.f.folkSlain || 0)) && pick();
     if (at) {
-      const kind = (Math.random() * 5) | 0;
+      const kind = (Math.random() * 60) | 0;            // five coats, but sixty faces
       const quay = port && docksDist(at.x, at.z) < 0;
       const above = tiers && this.standAt(at.x, at.z) - node.poi.y > 40;
       const noble = !PLAIN.has(town.name) && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
@@ -745,7 +745,7 @@ export const Folk = {
       lane: 0,
       phase: Math.random() * 6.28, parts: [],
     };
-    const kind = (Math.random() * 5) | 0;
+    const kind = (Math.random() * 60) | 0;
 
     if (roll < 0.40) {
       // on foot
@@ -758,7 +758,7 @@ export const Folk = {
       };
       walker(kind, 0, 0);
       if (Math.random() < 0.35) {
-        walker((kind + 2) % 5, -1.3, 0.7, { phase: 1.7 });
+        walker(kind + 2, -1.3, 0.7, { phase: 1.7 });
       }
     } else if (roll < 0.60) {
       // a nobleman riding
@@ -779,8 +779,8 @@ export const Folk = {
       base.load = 1.0;                       // never above it: see gradeMul
       const cart = makeCart(kind);
       base.parts.push(add(cart, 0, 0, { reach: 3.3, wheels: cart.userData.wheels, bulk: 1.5, box: [0.9, -1.1, 2.4] }));
-      base.parts.push(add(makeHorse((kind + 1) % 5), 3.3, 0, { pose: true, ...BEAST() }));
-      const farmer = makeTraveller((kind + 3) % 5);
+      base.parts.push(add(makeHorse(kind + 1), 3.3, 0, { pose: true, ...BEAST() }));
+      const farmer = makeTraveller(kind + 3);
       farmer.position.set(0, 0.38, 0.70);       // hips on the plank
       cart.add(farmer);
       base.parts.push({ obj: farmer, rides: true, mounted: true, ...FOLK('farmer') });
@@ -791,8 +791,8 @@ export const Folk = {
       const coach = makeCoach(kind);
       base.parts.push(add(coach, 0, 0, { reach: 4.4, wheels: coach.userData.wheels, bulk: 1.9, box: [0.98, -1.6, 3.4] }));
       base.parts.push(add(makeHorse(kind), 4.4, -0.55, { pose: true, ...BEAST() }));
-      base.parts.push(add(makeHorse((kind + 2) % 5), 4.4, 0.55, { pose: true, phase: 2.1, ...BEAST() }));
-      const driver = makeTraveller((kind + 1) % 5);
+      base.parts.push(add(makeHorse(kind + 2), 4.4, 0.55, { pose: true, phase: 2.1, ...BEAST() }));
+      const driver = makeTraveller(kind + 1);
       driver.position.set(0, 0.78, 1.40);       // hips on the bench
       coach.add(driver);
       base.parts.push({ obj: driver, rides: true, mounted: true, ...FOLK('driver') });
