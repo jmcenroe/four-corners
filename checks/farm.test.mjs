@@ -23,6 +23,7 @@ function world(farm = {}, time = 0.5) {
     sky: { time, day: 0, get isNight() { return this.time < 0.27 || this.time > 0.8; }, wakeAt(t) { this.time = t; } },
     save() { g.saves++; }, audio: { sfx() {} }, contends: () => false, clearAway() {}, folkNote: () => '', pickLine: () => 'x', layPiece() {},
     watcherGoes(m) { m.who = null; }, dropPickup: k => dropped.push(k), setDownAt(x, z) { g.p.x = x; g.p.z = z; },
+    standStraw() {},
     barrowBegins() { g.barrow = { fires: {}, lamp: {}, who: null, t: 0, wait: 1 }; g.theyRise(); },
     sendFor(type, x, z, o) { g.enemies.push({ type, x, z, alive: true, obj: {}, named: o.named }); },
     input: { hit: () => g.press },

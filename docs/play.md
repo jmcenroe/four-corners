@@ -77,8 +77,8 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **A sign is at a place, and he chooses.** They were messages at random,
   anywhere, and J saw no point in them. `beginSign` picks a place 130 to 460 m
   off, out of any town, for five minutes, and it is on the map. Going within 12 m
-  counts for Bast and takes his breath and half a heart (never the last), with husks
-  and a find. Keeping
+  counts for Bast and takes his breath and half a heart (never the last), with whatever
+  that country is afraid of (`fears.js`) and a find. Keeping
   away costs nothing, but the place is empty for a day, and the second time
   running something comes to him, so that waiting is a choice and not a way out.
   `touched(id)` keeps the camp's own men away. Its clock stands still indoors.
@@ -88,6 +88,15 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   finished, so a night he ran from begins again. While one is still to come nothing else spawns on
   the hill (`hillKept`): bats used to keep him fighting, and the scene never began.
   Once Skarpi has told him what the signs are (`f.farm.told`), one takes half his Alar and no hearts.
+- **Each land's nights are its own** (`fears.js`). J on the skeletons: "What else could they
+  become but more varied bandits?", then "separated by the lands that predominantly believe in
+  them". The first book, chapter 12, ties three: shamble-men in the Commonwealth, demons in Atur,
+  draugar in Vintas. The other lands get wolves, because the books name nothing for them, and
+  scrael near the Eld. Each is fought differently: straw burns and lets an arrow through, a draug
+  is slow and hits hard, a taken man gets up once (`fallAndRise`) unless fire dropped him.
+  `oddly` in actors.js is how they move; none of them may stand like a man with a sword.
+- **The farm's shamble-men are on their stakes by day** (`standStraw`) and are the same four that
+  get down at night, so nothing appears from nowhere.
 - **An enemy counts your height.** `off` in `updateEnemies` is distance with
   height in it, for noticing, striking and giving up. `contends` is what the
   music and the camera ask: somebody you are gliding over is not a fight

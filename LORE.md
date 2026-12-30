@@ -226,8 +226,9 @@ no sword because you begin with hands and a discipline.
 |---|---|
 | **Scrael** | Spider-things as big as cart wheels, smooth and hard as slate, with no eyes and no mouth. Steel barely marks them; fire does. They come out of the Fae, and their showing up on the road is the first sign in the frame story that the world has gone wrong. |
 | **Draccus** | Not a dragon. A squat black lizard, six feet at the shoulder and fifteen long, that eats trees and breathes blue fire. Shy, until it is hurt or eats the wrong plant. |
-| **Skin dancer** | Wears people. The hardest thing in the open world, and it does not stay dead where you killed it. |
-| **Shamble-man** | Folklore made real at the edges of the map. |
+| **Shamble-man** | The Commonwealth's. A straw harvest figure, hungry and cold, that people are careful of in autumn (first book, chapter 12, and Trebon's doors). On the road there after dark, more of them in autumn, and at the Mauthen farm. That they walk is ours; the books only have people say so. |
+| **Draug** | Vintas's. One of the unquiet dead out of a barrow. People there argue over whether fire, salt or iron stops one; here it is fire. Its looks are ours. |
+| **Skin dancer** | Atur's. The Church there has everybody frightened of demons, and a skin dancer in a man is what the game gives them. The pairing is ours: the books' one was at an inn in Newarre. It gets up once from where you dropped it, unless that was with fire. |
 | **Sympathist** | A ranged caster. Binds heat out of you from across a field. |
 | **Adem mercenary** | In bright blood red, bound close with soft red straps, with sandy hair, pale grey eyes and a face that gives nothing away. Fast, patient, and better than you. Not hostile unless you make them so. |
 | **Wolf** | Only a wolf, common by day and in the marshes. In the books it is what sensible people blame before they will say scrael. |

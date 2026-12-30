@@ -4,7 +4,8 @@
    Once he has the piece of the pot, and it is night, and he is at the farm:
    the empty house burns blue, and somebody with white hair stands looking at
    it with his back to him. He is gone when he is come near, or after a few
-   seconds, and four of the dead get up out of the hill. When the last is down
+   seconds, and the four shamble-men put up round the yard for the harvest get
+   down off their stakes. When the last is down
    the fire goes out, and `f.farm.night` is written. Until then nothing of it
    is on file, so whoever runs or dies finds it waiting another night.
    The daylight half, and what people say, is in `farm.js`.
@@ -12,7 +13,7 @@
 
 import { TREBON, heightAt } from './world.js';
 import { solid } from './look.js';
-import { makeWatcher, poseEnemy, addOutline } from './actors.js';
+import { makeWatcher, makeShamble, poseEnemy, addOutline } from './actors.js';
 import { makeFire, burnBlue, flicker } from './fire.js';
 import { CLUES, STANDS } from './farm.js';
 
@@ -20,11 +21,13 @@ const THREE = window.THREE;
 const HERE = 34, GONE = 110, KEPT = 95;                  // metres from the middle: near enough for it to begin, so far that it is over, and kept clear for it
 const LOOKS = 9, CLOSE = 5;                              // how many seconds he stays, and how near he lets anybody get
 
-/* `falls` is the method for when one of them is brought down. The big one has
-   lain there longest, and has furthest to come. */
-const FROM_BARROW = { name: 'ONE OF THE DEAD', falls: 'barrowFalls', stats: {} };
-const OLDEST = { name: 'THE OLDEST OF THEM', falls: 'barrowFalls', stats: { hp: 46, dmg: 5, speed: 3.3, scale: 1.3, height: 1.95, reach: 2.4, windup: 0.65 } };
-export const RISEN = [[-16, 9, FROM_BARROW], [15, 15, FROM_BARROW], [18, 1, FROM_BARROW], [23, 21, OLDEST]];
+/* The farm's shamble-men. They stand on their stakes round the yard by day, put
+   up for the harvest, and get down that night. `falls` is the method for when
+   one of them is brought down. */
+const FROM_BARROW = { name: 'A SHAMBLE-MAN', falls: 'barrowFalls', stats: {} };
+const TALLEST = { name: 'THE TALLEST OF THEM', falls: 'barrowFalls', stats: { hp: 46, dmg: 5, speed: 2.9, scale: 1.3, height: 2.1, reach: 2.4, windup: 0.75 } };
+export const RISEN = [[-16, 9, FROM_BARROW], [15, 15, FROM_BARROW], [18, 1, FROM_BARROW], [23, 21, TALLEST]];
+const tierOf = named => named === TALLEST ? 0 : 1, WIDE = 0.55;
 
 /* The windows and the door the fire shows at: across, up, out from the middle
    of the house, and how big. */
@@ -51,6 +54,7 @@ export const Barrow = {
     if (this.mode === 'delve') return;
     const off = Math.hypot(p.x - TREBON.farm.x, p.z - TREBON.farm.z);
     this.layPiece(off);
+    this.standStraw(off);
     if (!B) {
       if (!F || !F.piece || F.night || off > HERE || !this.sky.isNight || this.ui.bigT > 0 || this.enemies.some(e => this.contends(e))) { this._barrowT = Math.max(this._barrowT || 0, 1.5); return; }
       this._barrowT = (this._barrowT ?? 1.5) - dt;
@@ -80,6 +84,31 @@ export const Barrow = {
     for (const e of this.enemies) if (this.hillKept(e.x, e.z)) { e.alive = false; this.clearAway(e.obj, e.scene); if (this.lockTarget === e) this.lockTarget = null; }
     this.enemies = this.enemies.filter(e => e.alive);
   },
+  /** The straw men on their stakes, until they are off them or it is over. */
+  standStraw(off) {
+    const F = this.f.farm, want = off < 170 && !(F && F.night) && !(this.barrow && !this.barrow.who);
+    if (want !== !!this.straw) {
+      if (this.straw) for (const o of this.straw) this.clearAway(o);
+      this.straw = want ? RISEN.map(([x, z, named], i) => {
+        const o = makeShamble(tierOf(named)), [wx, wz] = this.onFarm([x, z]);
+        addOutline(o, 0.026);
+        o.traverse(m => { if (m.isMesh) m.castShadow = true; });
+        o.scale.setScalar((1 + tierOf(named) * 0.12) * (named.stats.scale || 1));
+        o.position.set(wx, heightAt(wx, wz), wz);
+        o.rotation.y = this.strawFaces(x, z);
+        poseEnemy(o, { t: i, dt: 1, speed: 0, phase: 0, yaw: 0, attack: 0, alert: false, staked: true });
+        this.scene.add(o);
+        return o;
+      }) : null;
+    }
+    const p = this.p;
+    if (this.straw) for (const { position: q } of this.straw) {        // they are there to be bumped into
+      const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+      if (d < WIDE && d > 1e-4 && p.y - q.y < 1.8) { p.x = q.x + dx / d * WIDE; p.z = q.z + dz / d * WIDE; }
+    }
+  },
+  /** Every one of them looks at the house. */
+  strawFaces: (x, z) => Math.atan2(HOUSE[0] - x, HOUSE[1] - z),
   fromBarrow() { return this.enemies.filter(e => e.alive && e.named && e.named.falls === 'barrowFalls'); },
 
   barrowBegins() {
@@ -109,12 +138,12 @@ export const Barrow = {
     this.audio.sfx('low_health');
     this.ui.flash('#9fd0ff', 0.45);
     this.cam.shake = Math.max(this.cam.shake, 0.3);
-    this.ui.bigTitle('HE IS GONE', 'THE GRAVES ON THE HILL ARE OPENING');
+    this.ui.bigTitle('HE IS GONE', 'THE SHAMBLE-MEN ARE GETTING DOWN');
     this.sendDead();
   },
   sendDead() {
     const home = this.onFarm(STANDS);
-    for (const [x, z, named] of RISEN) this.sendFor('husk', ...this.onFarm([x, z]), { home, named, tier: named === OLDEST ? 0 : 1 });
+    for (const [x, z, named] of RISEN) this.sendFor('shamble', ...this.onFarm([x, z]), { home, named, tier: tierOf(named), yaw: this.strawFaces(x, z) });
   },
   barrowFalls(e) {
     const B = this.barrow, F = this.farmFile;
@@ -128,7 +157,7 @@ export const Barrow = {
     this.ui.bigTitle('THE FIRE GOES OUT', this.f.farm.told ? 'NOTHING ELSE COMES' : 'ASK SKARPI WHO THAT WAS  ·  THE HALF-MAST, IN TARBEAN');
     this.save(false, true);
   },
-  /** The fire, whoever is at it, and those who got up, all taken away. */
+  /** The fire, whoever is at it, and those who got down, all taken away. */
   barrowEnds() {
     const B = this.barrow;
     if (!B) return;
@@ -154,6 +183,7 @@ export const Barrow = {
   forgetFarm() {
     this.barrowEnds();
     if (this.shard) { this.clearAway(this.shard); this.shard = null; }
+    if (this.straw) { for (const o of this.straw) this.clearAway(o); this.straw = null; }
     this._barrowT = undefined;
   },
 };

@@ -687,6 +687,25 @@ export const KEEP_OFF = [
   'Something was at % last night. I did not look, and I am glad of it.',
   'If you are going by %, go by it quickly.',
 ];
+/* What people are afraid of where he meets them, and what is to be done about
+   it; which land has which is in fears.js. */
+export const FEAR_LINES = {
+  shamble: [
+    'They laugh about shamble-men in the city. Out here we carry a torch.',
+    'If a straw man is not where it was yesterday, go home. An arrow is no use. Burn it.',
+    'It is cold and it is hungry, and it is made of straw. That is all my mother would say.',
+  ],
+  taken: [
+    'A demon looks like anybody. Look at the eyes, and then run.',
+    'They put him down at the crossroads and he got up again. You have to use fire.',
+    'The priest says the wheel keeps demons off. I keep a lamp lit as well.',
+  ],
+  draug: [
+    'The dead do not all stay in the barrow. Some of them are buried with their swords.',
+    'Salt, iron or fire, depending on who you ask. I would start with fire.',
+    'A draug is slow. That is the only good thing anybody has ever said of one.',
+  ],
+};
 export const BUMP_LINES = {
   traveller: [
     'Oi — eyes up.',

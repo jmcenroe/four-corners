@@ -18,7 +18,8 @@ import { tickDocks, DERRICK } from './docks.js';
 import { gradeMul, TRAFFIC } from './bounds.js';
 import { FARES } from './lifts.js';
 import { SIGNS_FOR_BAST } from './goals.js';
-import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES, KEEP_OFF } from './words.js';
+import { fearAt } from './fears.js';
+import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES, KEEP_OFF, FEAR_LINES } from './words.js';
 import { MASTERS_DOORS, mastersOut } from './masters.js';
 import * as Money from './money.js';
 
@@ -872,6 +873,10 @@ export const Folk = {
     if (kind === 'talk' && TELLS.has(rec.person) && !rec.told) {
       const place = this.talkedOf();
       if (place) { rec.told = 1; return KEEP_OFF[Math.random() * KEEP_OFF.length | 0].replace('%', place); }
+    }
+    if (kind === 'talk' && !rec.warned && (TELLS.has(rec.person) || rec.person === 'severenfolk')) {
+      const lines = FEAR_LINES[fearAt(...this.here)]; rec.warned = 1;
+      if (lines && Math.random() < 0.35) return lines[Math.random() * lines.length | 0];
     }
     let deck = rec[key];
     if (!deck || !deck.length) {

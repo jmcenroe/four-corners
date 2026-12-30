@@ -132,6 +132,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `devi.js` | Devi's room over the butcher's in Imre, and what she does there: loans, stitches, and books that are read and not taken away |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `door.js` | the Four-Plate Door: what it does when the Lackless box is held up to it, and the box opening |
+| `fears.js` | what is out after dark, by whose country it is |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |

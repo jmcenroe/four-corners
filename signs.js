@@ -6,8 +6,8 @@
    He can go and see, or keep away.
 
    Go, and somebody is standing there with their back to him, who is gone by
-   the time he is close. It counts for Bast. It takes his breath and half a heart, a few
-   of the dead get up, and whatever was dropped there is his. Keep away, and it
+   the time he is close. It counts for Bast. It takes his breath and half a heart, whatever
+   that country is afraid of comes (fears.js), and whatever was dropped there is his. Keep away, and it
    passes after LIFE seconds: he has lost nothing, but nothing is left at that
    place for a day either, and the second time running it comes to him.
 
@@ -19,6 +19,7 @@
    ============================================================ */
 
 import { POI, TOWNS, townEdge, onCampus, heightAt } from './world.js';
+import { fearAt } from './fears.js';
 import { drawnAt } from './terrain.js';
 import { solid, surfaceRaw } from './look.js';
 import { makeWatcher, poseEnemy, addOutline } from './actors.js';
@@ -207,7 +208,7 @@ export const Signs = {
     for (let i = 0; i < 3; i++) this.dropPickup('talent', lx + i * 0.5 - 0.5, y + 1, lz + 0.6, { kind: i ? 1 : 2 });
     // and those who were here before him
     const n = Math.min(3, 1 + Math.floor(Object.keys(f.waystones).length / 3));
-    for (let i = 0; i < n; i++) this.sendFor('husk', ...at(10, Math.PI + (i - (n - 1) / 2) * 0.8), { tier: Math.min(2, i) });
+    for (let i = 0; i < n; i++) this.sendFor(fearAt(poi.x, poi.z), ...at(10, Math.PI + (i - (n - 1) / 2) * 0.8), { tier: Math.min(2, i) });
     this.signT = this.signGap();
     this.save();
   },
