@@ -80,7 +80,8 @@ test('it pulls up beside him, takes the fare, and puts him down off the paving a
       if (g.aboard && g.aboard.stage === 'go' && tr.pace > 0) off = Math.max(off, Math.hypot(g.p.x - w.obj.position.x, g.p.z - w.obj.position.z));
     }
     assert.ok(!g.aboard, 'he is still on it');
-    assert.ok(off > 0.3 && off < 2.1, `he sat ${off.toFixed(2)} m from the middle of it`);
+    assert.ok(off > 0.3 && off < 2.3,          // the bench of a coach is as far forward as 2.14
+      `he sat ${off.toFixed(2)} m from the middle of it`);
     assert.ok(g.said.includes(stop), `${stop} was not called`);
     const at = roadProject(g.p.x, g.p.z), { STOPS } = await import('../rides.js');
     assert.ok(Math.abs(at.s - STOPS.find(q => q.name === stop).s) < 3 && at.dist > 2, `${at.s} ${at.dist}`);

@@ -4,7 +4,7 @@
 
 import { PRACTICE } from './sympathy.js';
 import { WORLD, BIOME, POI, PLACES } from './world.js';
-import { WEAPONS } from './fight.js';
+import { FORGED } from './arms.js';
 import * as Money from './money.js';
 import { GOODS, COATS, loadsIn } from './trade.js';
 import { RANKS } from './student.js';
@@ -1287,7 +1287,7 @@ export class UI {
     $('pauseSub').textContent =
       `${game.regionName} · ${game.sky.season} · ${game.sky.clockText()} · ${hrs}h ${mins % 60}m on the road`;
 
-    const w = WEAPONS[f.weapon];
+    const w = game.arm;
     const aim = game.goalCard();
     renderCards($('pauseGoal'), [
       { icon: 'map', name: aim.title, val: `${aim.did}<small>/${aim.all}</small>`, dim: aim.over, desc: aim.line },
@@ -1296,7 +1296,10 @@ export class UI {
       { icon: 'sword', name: w.name, val: w.dmg, dim: !f.weapon,
         desc: f.weapon
           ? `${w.dmg} damage${game.keen ? ', and a quarter more while it is keen' : ''} · ${w.reach.toFixed(1)} m reach · tap to swing${game.owned ? ', hold to spin' : ''}`
-          : 'You walked out with nothing. There are blades in the chests out here' },
+          : f.iron && !f.ketan ? 'A bar of pig iron. Better than your hands, and a smith can make a sword of it'
+          : f.ketan ? 'What Vashet taught you. It wants nothing in your hands' : 'You walked out with nothing. Pick up pig iron if you see it' },
+      { icon: 'camp', name: 'PIG IRON', val: f.iron || 0, dim: !f.iron,
+        desc: `A smith makes a sword from ${FORGED[1].iron}, a better one from ${FORGED[2].iron}, and the best from ${FORGED[3].iron}, and wants coin too. Bandit camps have it, and old cellars` },
       { icon: 'bow', name: 'TRAVELLER\'S BOW', val: f.arrows,
         desc: (touch ? 'Hold BOW' : 'Hold R') + ' to aim · a shot to the head lands for 2.4×' },
       { icon: 'bomb', name: 'REMOTE BOMB', val: f.bombs,

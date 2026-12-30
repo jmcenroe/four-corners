@@ -214,8 +214,13 @@ in it means you harm. The delves out in the hills are only old cellars and
 have no name from the books. Mantle is from *The Slow Regard of Silent
 Things*; the rest are in *The Name of the Wind*.
 
-**The Lethani** and the **Ketan** are the unarmed start. You begin with
-no sword because you begin with hands and a discipline.
+**The Ketan** and **the Lethani** are Ademre's, and he has not heard of the Ketan
+until Vashet shows it to him at Haert. You begin with bare hands and nothing else.
+
+**From the books:** Vashet teaches him the Ketan at the school in Haert, Shehyn leads
+it, and he comes away with an old sword called Saicere, whose past owners are all
+remembered, and calls it Caesura. **Ours:** the three bouts he wins it by, that
+Shehyn hands it to him in the yard, pig iron, and every line spoken.
 
 ### The bestiary
 
@@ -410,8 +415,8 @@ The reading above is not decoration. It is the game's spine.
 - **The Lackless box** stays shut until the door has answered it with all ten
   greystones awake. Then it opens. What is in it is ours, not the books': a
   piece of dark glass that keeps your name.
-- **The Ketan** is why you start unarmed, and remains a real fighting
-  option rather than a penalty.
+- **The Ketan** is learned at Haert, and makes bare hands worth twice what
+  they were. The sword with a name is won there with it.
 - **Dying takes your name.** The death penalty is a cap on your Alar
   until you reclaim it at a waystone — a small, playable version of what
   Kvothe did to himself. The glass out of the box ends it.

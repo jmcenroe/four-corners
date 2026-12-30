@@ -38,7 +38,7 @@ import { Sky, Rain, Snow } from './sky.js';
 import { Cover } from './cover.js';
 import { makeGrass, makeTrees, makeRocks, makeBushes, makeKerbs, updateWind, setYear, growRound, View } from './flora.js';
 import {
-  makePlayer, posePlayer, strideRate, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeAdem, makeNoble, makeHorse, makeCart, makeCoach,
+  makePlayer, posePlayer, makeIronBar, strideRate, addOutline, setActorGradient, ENEMY_BUILDERS, makeTraveller, makeAdem, makeNoble, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import {
   setPropGradient, basePad, baseExtent, makeWaystone, makeDelve, makeChest, makeRune, makeRuneSeed, makeStatue,
@@ -62,7 +62,8 @@ import { Haggle } from './haggle.js';
 import { Gates } from './gates.js';
 import { nameOf } from './warren.js';
 import { Folk } from './folk.js';
-import { Fight, WEAPONS } from './fight.js';
+import { Fight } from './fight.js';
+import { Arms, barInHand } from './arms.js';
 import { GRAVITY, SNOW_SINK, snowPace, gradeSpeed, lensFor, openTo, OWNER, VISITOR, Bounds, measureProp } from './bounds.js';
 import { TOWNLIGHT } from './masonry.js';
 import { Wreck, Pieces } from './wreck.js';
@@ -924,7 +925,7 @@ export class Game {
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
       makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r), makeLightningTree(),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpiritOrb(),
-      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0), makeSign('rust'), makeSign('rot'),
+      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0), makeIronBar(), makeSign('rust'), makeSign('rot'),
     ];
     for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 6)) {
       addOutline(o, 0.024);
@@ -1504,6 +1505,7 @@ export class Game {
     this.updateFolkReactions(sdt);
     this.updateSigns(sdt);
     this.tickFeud(sdt);
+    this.tickArms();
     this.listenForWind(sdt);
     this.updateProjectiles(sdt);
     this.updateEffects(sdt);
@@ -2013,7 +2015,7 @@ export class Game {
     const ATTACK = ['Mouse0', 'KeyJ', 'KeyZ', 'Pad_y'];
     const attackPressed = inp.buffered(...ATTACK);
     const attackHeld = inp.down('Mouse0', 'KeyJ', 'KeyZ') || (inp.pad && inp.pad.y);
-    const bowHeld = (inp.down('KeyR') || (inp.pad && inp.pad.rt)) && this.f.hasBow && this.f.arrows > 0;
+    const bowHeld = (inp.down('KeyR') || (inp.pad && inp.pad.rt)) && this.f.hasBow && this.f.arrows > 0 && !this.bout;
     const jumpPressed = !this.recital && !this.atDoor && inp.hit('Space', 'Pad_a');
     const jumpDown = inp.down('Space') || !!(inp.pad && inp.pad.a);
     if (jumpPressed) { p.jumpBuf = JUMP_EARLY; p.jumpHeld = jumpDown; }
@@ -2034,7 +2036,7 @@ export class Game {
       if (p.dodgeT <= 0) p.state = 'idle';
     } else if (p.attackT > 0 && (p.state === 'attack' || p.state === 'spin')) {
       p.attackT += dt / (p.state === 'spin' ? 0.75 : 0.42);
-      const own = WEAPONS[this.f.weapon], w = this.keen && this.f.weapon ? { ...own, dmg: own.dmg * 1.25 } : own;
+      const own = this.arm, w = this.keen && this.f.weapon && !this.bout ? { ...own, dmg: own.dmg * 1.25 } : own;
       if (p.state === 'attack' && !p.hitDone && p.attackT > 0.34) { p.hitDone = true; this.swingHit(w, 1); }
       if (p.state === 'spin') {
         p.yaw += dt * 16;
@@ -2332,8 +2334,11 @@ export class Game {
         }
       }
 
-      if (inp.hit('KeyG', 'Pad_b') && this.f.bombs > 0) this.throwBomb();
-      if (inp.hit('KeyV', 'Pad_x')) this.bindHeat();
+      if (this.bout) { if (inp.hit('KeyG', 'Pad_b', 'KeyV', 'Pad_x', 'KeyR')) this.ui.toast('BARE HANDS ONLY'); }
+      else {
+        if (inp.hit('KeyG', 'Pad_b') && this.f.bombs > 0) this.throwBomb();
+        if (inp.hit('KeyV', 'Pad_x')) this.bindHeat();
+      }
       if (inp.hit('KeyF')) this.drink();
     }
     if (!p.drawn && (p.state === 'attack' || p.state === 'charge')) p.drawn = true;
@@ -2523,7 +2528,7 @@ export class Game {
       attackT: p.state === 'dodge' ? (p.dodgeK || 0) : p.attackT,
       drawn: p.state !== 'swim' && (p.drawn || p.state === 'attack' || p.state === 'charge' || p.state === 'spin'),
       weapon: p.aim > 0.5 || p.weapon === 'bow' ? 'bow' : 'sword',
-      hasSword: this.f.weapon > 0 && !this.onGrounds, ground: p.grounded, near: this.roundHisCloak(),
+      hasSword: (this.f.weapon > 0 || barInHand(this.f)) && !this.onGrounds && !this.bout, iron: barInHand(this.f), ground: p.grounded, near: this.roundHisCloak(),
     });
     if (this.recital) this.holdLute();
     if (this.atDoor) this.holdBox();
@@ -2787,7 +2792,7 @@ export class Game {
   unarmed() {
     const [x, z] = this.here, was = this.onGrounds, p = this.p;
     const on = this.onGrounds = onCampus(x, z) && !this.enemies.some(e => this.contends(e) && Math.hypot(e.x - p.x, e.z - p.z) < 40);
-    if (on && !was && (this.f.weapon > 0 || this.f.hasBow) && !(this.time - this._toldArms < 60)) { this._toldArms = this.time; this.ui.toast('UNIVERSITY GROUND  ·  WEAPONS PUT AWAY'); }
+    if (on && !was && (this.f.weapon > 0 || this.f.iron > 0 || this.f.hasBow) && !(this.time - this._toldArms < 60)) { this._toldArms = this.time; this.ui.toast('UNIVERSITY GROUND  ·  WEAPONS PUT AWAY'); }
     return on;
   }
   /** Eight points, in the same handedness the minimap arrow uses. */
@@ -2942,7 +2947,7 @@ export class Game {
       Money.add(this.f.purse, this.coinage, Money.FOUND.chest.cache); this.f.arrows += 5;
       this.ui.bigTitle('A TRAVELLER\'S CACHE');
     }
-    else if (loot === 4 && this.f.weapon < 3) { this.f.weapon++; this.ui.bigTitle(WEAPONS[this.f.weapon].name); }
+    else if (loot === 4) { if (!this.takeSword(1, 'SOMEBODY HID IT AND NEVER CAME BACK')) this.takeIron(2); }
     else {
       Money.add(this.f.purse, this.coinage, Money.FOUND.chest.full);
       this.ui.bigTitle(Money.long(Money.FOUND.chest.full, this.coinage));
@@ -3099,6 +3104,7 @@ export class Game {
         if (inp.hit('KeyE', 'Pad_a')) {
           this.f.delves[this.delveId] = 1;
           this.f.orbs++;
+          this.dropPickup('iron', p.x, 1.4, p.z - 0.5);
           this.audio.sfx('orb');
           this.ui.bigTitle('ALAR', 'YOUR WILL HOLDS ' + this.f.orbs);
           this.ui.flash('#ffe9a8', 0.7);
@@ -3166,7 +3172,7 @@ export class Game {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
     return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
   }
-  get weaponName() { return WEAPONS[this.f.weapon].name; }
+  get weaponName() { return this.arm.name; }
   get regionName() {
     if (this.indoors) return this.indoors.name;
     if (this.mode === 'delve' && this.inUnder) return nameOf(this.p.x, this.p.z);
@@ -3179,4 +3185,4 @@ export class Game {
 
 Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Haggle, Shops, Goals, Student, Rival, Outlaws, Fae]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Haggle, Shops, Goals, Student, Rival, Outlaws, Fae, Arms]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

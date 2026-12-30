@@ -60,7 +60,7 @@ export const Sympathy = {
 
   closestLink(e) {
     const f = this.f;
-    return linkTo(e.type, e.taken, f.weapon > 0 || f.arrows > 0 || Money.amount(f.purse, Money.CEALD) > 0);
+    return linkTo(e.type, e.taken, f.weapon > 0 || f.iron > 0 || f.arrows > 0 || Money.amount(f.purse, Money.CEALD) > 0);
   },
 
   bindHeat() {

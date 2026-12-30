@@ -23,8 +23,8 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 
 /* What each thing is made of, how much steel it takes, how much of it flies
-   and what the odds are of finding anything in it. The Ketan does 2 a blow
-   and a traveller's sword 5. */
+   and what the odds are of finding anything in it. Bare hands do 2 a blow
+   and a notched sword 5. */
 const WOOD = [0x8a6a48, 0x7a5c40, 0xa08058, 0x6a5038];
 export const KINDS = {
   jar: { bits: 'shard', n: 16, tints: [0xb87450, 0xa8653f, 0xc48a60], sound: 'smash_clay', brittle: true, coin: 0.32, heart: 0.12 },
@@ -357,8 +357,8 @@ export const Wreck = {
     const y = it.y + 1.1, out = it.radius * it.scale * 0.5;
     this.throwBits('chip', 7, [0xcfae7c, 0x5e4c3a], it.x - fx * out, y, it.z - fz * out, it.y, { spread: 0.1, fx: -fx, fz: -fz });
     this.audio.sfx('chop');
-    if (dmg < 5 && this.f.weapon === 0) {
-      if (!this._toldTree) { this._toldTree = 1; this.ui.toast('HANDS WILL NOT FELL A TREE  ·  STEEL WILL'); }
+    if (dmg < 9 && (this.f.weapon === 0 || this.bout)) {
+      if (!this._toldTree) { this._toldTree = 1; this.ui.toast('THAT WILL NOT FELL A TREE  ·  A SWORD WILL'); }
       return;
     }
     if (this.wear(it, dmg) >= (10 + it.radius * it.scale * 22) * (SPECIES[k].big && !SPECIES[k].lies ? 3 : 1)) this.fellTree(it, k, fx, fz);
