@@ -399,6 +399,7 @@ export const Fight = {
         if (Math.hypot(x - px, z - pz) > 150) continue;
         const h = heightAt(x, z);
         if (h < 1.5) continue;
+        if (this.hillKept(x, z)) continue;
         // nothing hunts in Newarre, which is the entire point of Newarre
         if (SAFE_TOWNS.some(t => townEdge(t, x, z) < 90)) continue;
         // and nobody robs a street full of sympathists

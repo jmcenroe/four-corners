@@ -12,7 +12,7 @@
    place for a day either, and the second time running it comes to him.
 
    Which of the seven each belongs to is the second book's (the comments
-   below). Nobody in the game ever says, because nobody there would.
+   below). Nobody in the game ever says a name, because nobody there would.
 
    `f.sign` is the one going on: {k, id, left, where}. `f.struck` is every
    place touched since yesterday: id -> [playtime, k, whether he saw].
@@ -189,8 +189,12 @@ export const Signs = {
     f.sign = null; f.passed = 0;
     f.signsSeen = (f.signsSeen || 0) + 1; f.signs[k] = 1;
     f.struck[poi.id] = [Math.round(f.playtime), k, 1];
-    f.alar = 0; p.winded = p.ranOut = true;
-    if (f.hearts > 0.5) f.hearts = Math.max(0.5, f.hearts - 0.5);
+    // once Skarpi has told him what they are, he does not stand and stare
+    if (f.farm && f.farm.told) f.alar = Math.min(f.alar, this.alarCap / 2);
+    else {
+      f.alar = 0; p.winded = p.ranOut = true;
+      if (f.hearts > 0.5) f.hearts = Math.max(0.5, f.hearts - 0.5);
+    }
     this.audio.hush(false);
     this.audio.sfx('low_health');
     this.ui.bigTitle(title, sub);

@@ -83,6 +83,9 @@ Read before changing a town, its houses, walls, shops, docks, lifts or crowds.
 - **The farm is a prop laid by `makeTown`** and kept in `game.towns`, so it is
   built at load. The walls are `burnt` sheets that can be bent, with soot
   worked out from the holes.
+- **The hole behind the farm rolls no dice** and comes last in `farmPlan`. `DUG` in `world.js`
+  is where it is, for the plan, the search and the grass. The wood round Haven reaches
+  as far as the farm, so `treeDensity` keeps the yard clear by itself.
 - **The University is a town as well as a building.** The Archives (a windowless
   grey block, seen from far off) and the courtyard are the `university` prop in
   `props.js`; the halls, streets, shops and inns are a town with the plan

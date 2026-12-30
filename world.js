@@ -1362,6 +1362,7 @@ export function placeNameAt(x, z, pois) {
   const u = x / SHEET.scale + SHEET.w / 2, v = z / SHEET.scale + SHEET.h / 2;
   const island = islandAt(u, v);
   if (island) return island;
+  if (Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 45) return 'THE MAUTHEN FARM';       // Haven is nearer it than Trebon is
   let best = null, bd = Infinity;
   const offer = q => {
     const d = Math.hypot(q.x - x, q.z - z);
@@ -1959,7 +1960,9 @@ export function wheatAt(x, z) {
 const inHaert = (x, z) => Math.abs(x - HAERT.x) < 84 && Math.abs(z - HAERT.z) < 84;
 /** Ground nothing at all grows on round there, and ground kept clear of
     boulders and shrubs. */
-export const trodden = (x, z) => Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 15 || offTrack(x, z) < 0.55 || fromTree(x, z) < 2.6 || inBrook(x, z);
+/** Where they dug behind the house, across and along from the middle of the farm. */
+export const DUG = [6.4, -14.6];
+export const trodden = (x, z) => Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 15 || Math.hypot(x - TREBON.farm.x - DUG[0], z - TREBON.farm.z - DUG[1]) < 2.4 || offTrack(x, z) < 0.55 || fromTree(x, z) < 2.6 || inBrook(x, z);
 export const tended = (x, z) => trackDist(x, z) < 4 || wheatAt(x, z) > 0 || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 25 || fromTree(x, z) < LIGHTNING.open - 4
   || (inHaert(x, z) && (townDist(x, z) < 12 || Math.hypot(x - HAERT.x - HAERT.tree.u, z - HAERT.z - HAERT.tree.v) < HAERT.tree.r));
 
@@ -2020,7 +2023,8 @@ export function treeDensity(x, z, h, b) {
   const out = fromTree(x, z);
   if (out < LIGHTNING.open + 24) return out < LIGHTNING.open ? 0 : Math.max(d, 0.7);
   if (wood > 0) d = d * (1 - wood) + trebonTrees(x, z) * wood;
-  if (trackDist(x, z) < 4 || inHaert(x, z)) return 0;
+  // the wood round Haven comes this far, and would stand in the Mauthens' yard
+  if (trackDist(x, z) < 4 || inHaert(x, z) || Math.hypot(x - TREBON.farm.x, z - TREBON.farm.z) < 30) return 0;
   return Math.max(d, universityWood(x, z)) * outsideDoors(x, z);
 }
 

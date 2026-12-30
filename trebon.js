@@ -17,6 +17,7 @@
    ============================================================ */
 
 import { L } from './masonry.js';
+import { DUG } from './world.js';
 
 const PI = Math.PI;
 const SHINGLES = [0x8a6a50, 0x7c6350, 0x94765a, 0x74604f, 0x86705c];
@@ -440,6 +441,22 @@ export function farmPlan(K) {
     const n = 5, yaw = Math.atan2(-(bz - az), bx - ax), len = Math.hypot(bx - ax, bz - az) / n;
     for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; stand(ax + (bx - ax) * f, az + (bz - az) * f, yaw, () => { m.box(-len / 2, 0.35, 0, 0.12, span(0.7, 1.3), 0.12, L.BEAM, 0x5a5046, { lean: span(-0.3, 0.3) }); if (some(0.6)) m.box(0, span(0.15, 0.7), 0.06, len, 0.1, 0.06, L.BEAM, 0x5a5046, { lean: span(-0.25, 0.25) }); }); }
   }
+  /* The wall they never finished, behind the house, and at the end of it the
+     side of a barrow they broke into. What came out of the hole is what all of
+     this was about. Nothing here rolls the dice, so nothing else has moved. */
+  const TX = 1.6, [PX, TZ] = DUG;
+  stand(TX, TZ, 0, () => {
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 6 - k * 3; i++) m.box(-2.5 + i * 0.92 + k * 0.4, 0.16 + k * 0.36, Math.sin(i * 2.3) * 0.05, 0.86, 0.36, 0.62, L.RUBBLE, i & 1 ? 0x7c7a76 : 0x8a8884, { foot: k ? 0.9 : 0.6 });
+    for (const [x, z, y] of [[-3.6, 1.0, 0.5], [-2.4, 1.3, 1.2], [0.2, 1.2, 0.2]]) m.box(x, 0.12, z, 0.8, 0.34, 0.5, L.RUBBLE, 0x84827e, { yaw: y, foot: 0.6 });
+  });
+  block(TX - 0.2, TZ, 2.8, 0.34, 0, at(TX, TZ) - 0.3, at(TX, TZ) + 0.6);
+  stand(PX, TZ, 0, () => {
+    m.turned(0, 0, 0, [[2.35, -0.35], [1.85, 0.24], [1.45, 0.44], [1.15, 0.36], [0.85, 0.22], [0.05, 0.18]], 14, L.EARTH, 0x5a4a3a, { sh: [0.8, 1, 0.95, 0.5, 0.3, 0.25] });
+    m.turned(1.9, 0, -1.5, [[1.3, -0.3], [0.9, 0.42], [0.35, 0.8], [0.04, 0.86]], 10, L.EARTH, 0x64523f, { sh: [0.6, 0.9, 1, 1] });
+    for (const [x, z, y] of [[-1.3, -1.2, 0.4], [0.1, -1.75, 1.5], [1.5, 0.9, 0.9]]) m.box(x, 0.24, z, 0.7, 0.5, 0.42, L.RUBBLE, 0x6e6a64, { yaw: y, lean: 0.2 });       // what the grave was lined with
+  });
+  block(PX + 1.9, TZ - 1.5, 0.75, 0.75, 0, at(PX, TZ) - 0.3, at(PX, TZ) + 0.8);
+
   // ash
   floorOf(26, (x, z) => {
     const house = Math.hypot(Math.max(0, Math.abs(x - HX) - W / 2), Math.max(0, Math.abs(z - HZ) - D / 2)), barn = Math.max(0, Math.hypot(x - BX, z - BZ) - 4), yard = Math.max(0, Math.hypot(x + 1, z - 5) - 5);

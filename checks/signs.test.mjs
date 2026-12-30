@@ -63,6 +63,11 @@ test('going to see counts, takes his breath, and leaves something', { skip }, ()
   g.f.playtime += 1081; assert.ok(!g.touched('camp:1'), 'a day later it is still wrong');
 });
 
+test('once he has been told what they are, one takes half his breath and no blood', { skip }, () => {
+  const g = world({ farm: { told: 1 } }); g.run(60); g.p.z = 8; g.run(1);
+  assert.deepEqual([g.f.signsSeen, g.f.alar, g.p.winded, g.f.hearts], [1, 0.5, undefined, 3]);
+});
+
 test('keeping away costs nothing but the place, until the second time', { skip }, () => {
   const g = world(); g.run(60); g.run(LIFE + 1);
   assert.deepEqual([g.f.sign, g.f.signsSeen, g.f.alar, g.sent.length], [null, 0, 1, 0]);

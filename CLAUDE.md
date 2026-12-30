@@ -94,6 +94,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
 | `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
 | `town.js` | the kit every town is laid with, six of the towns, and the wayside inn: houses, walls, shops, doors that open, plans |
+| `farm.js` | what happened to the Mauthens: Nina, the three things to find at the farm, waiting for dark, and what Skarpi knows |
+| `barrow.js` | Barrow Hill after dark: the blue fire, who stands at it, the dead who get up, and the piece of the pot |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `haert.js` | the plan of Haert: stone houses dug into a hillside, the school and its yard, the baths, the parks, the sword tree |
 | `levinshir.js` | the plan of Levinshir: one dirt road, a porch on every house, the tavern, the mayor's at the far end |
