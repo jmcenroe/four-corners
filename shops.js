@@ -10,7 +10,7 @@
 
 import { POI } from './world.js';
 import { CLOAKS } from './actors.js';
-import { WEAPONS } from './fight.js';
+import { WEAPONS, FORGED } from './arms.js';
 import { COATS } from './trade.js';
 import { SHOPS, BOOKS } from './words.js';
 import { less, more } from './haggle.js';
@@ -70,8 +70,8 @@ export const Shops = {
   /* ---------------- shops ----------------
      Each trade sells a short list, priced in the coin of the ground it
      stands on. A village marks everything up because it can; a city
-     has competition. The smith is the only place a weapon can be
-     bought, which is the thing the purse was missing a sink for. */
+     has competition. A smith makes
+     swords out of the iron he is brought, and wants paying as well. */
   shopStock(trade) {
     const town = this.nearestTown();
     const mul = town && town.r >= 72 ? 1 : town && town.r >= 60 ? 1.15 : 1.35;
@@ -87,18 +87,11 @@ export const Shops = {
     switch (trade) {
       case 'smith': {
         const out = [];
-        // one rung at a time, and only upward
-        const next = f.weapon + 1;
-        if (WEAPONS[next]) {
-          out.push({
-            id: 'blade' + next, label: WEAPONS[next].name,
-            cost: p('blade' + next, [0, 90, 240, 520, 900][next] || 900),
-            run: () => {
-              f.weapon = next;
-              this.ui.bigTitle(WEAPONS[next].name, 'BOUGHT AND PAID FOR');
-            },
-          });
-        }
+        // any that is better than his own, out of the iron he brings
+        for (let i = f.weapon + 1; i < FORGED.length; i++) out.push({
+          id: 'blade' + i, label: `${WEAPONS[i].name}  ·  ${FORGED[i].iron} PIG IRON`, iron: FORGED[i].iron, cost: p('blade' + i, FORGED[i].cost),
+          run: () => { f.iron -= FORGED[i].iron; this.takeSword(i, 'MADE FROM YOUR OWN PIG IRON'); },
+        });
         out.push({ id: 'arrow', label: 'ARROWS  ×20', cost: p('arrow', 24),
           run: () => { f.arrows += 20; } });
         const coat = COATS[(f.coat || 0) + 1];
@@ -200,6 +193,11 @@ export const Shops = {
     const opts = stock.map(it => ({
       label: it.label + '  ·  ' + (it.pays ? 'FOR ' : '') + Money.short(it.cost, coinage),
       run: () => {
+        if (it.iron > (this.f.iron || 0)) {
+          this.audio.sfx('error');
+          this.ui.speech(rec, this.folkName(rec), `That takes ${it.iron} ${it.iron > 1 ? 'bars' : 'bar'} of pig iron, and you have ${this.f.iron || 'none'}. Bandits steal it, so look in their camps. There is some in the old cellars as well.`, this.folkNote(rec));
+          return;
+        }
         if (it.pays) Money.add(this.f.purse, coinage, it.cost);
         else if (!this.paysFor(it.cost, coinage)) {
           this.audio.sfx('error');
@@ -326,7 +324,7 @@ export const Shops = {
       + ' coin and keep ' + pct + ' in the hundred for the trouble.', opts);
   },
 
-  /* What the Wheel asks for the short road: one measure of Alar and a
+  /* What the Wheel asks for the short road: one iron spoke and a
      great deal of money. The price climbs each time, so coin can get
      you out of a hole but never replaces the work — and it climbs from
      a base that already costs a profitable run.
@@ -334,7 +332,7 @@ export const Shops = {
      This exists because the long road has a lock in it. Damage lands as
      `hearts -= amount / 4` and a draccus hits for 14, which is three
      and a half hearts; a traveller who has not bought a heart container
-     yet is killed outright by the one thing that drops the Alar to buy
+     yet is killed outright by the one thing that drops the spokes to buy
      one. Coin is the way out of that loop, and it is the only sink in
      the game big enough to be worth saving for. */
   wheelPrice(kind) {
@@ -349,13 +347,13 @@ export const Shops = {
   wheelRefusal(hp, vp) {
     const f = this.f, coinage = this.coinage, n = f.orbs, [hx, hz] = this.here;
     const rich = this.localPurse >= (vp || hp);
-    let s = 'A heart container costs 4 measures of Alar, or 1 measure and ' + Money.long(hp, coinage) + '.';
-    if (vp) s += ' An Alar vessel costs 4 measures, or 1 measure and ' + Money.long(vp, coinage) + '.';
-    s += '\n\nYou have ' + n + (n === 1 ? ' measure' : ' measures') + ' of Alar and '
+    let s = 'A heart container costs 4 iron spokes, or 1 spoke and ' + Money.long(hp, coinage) + '.';
+    if (vp) s += ' An Alar vessel costs 4 spokes, or 1 spoke and ' + Money.long(vp, coinage) + '.';
+    s += '\n\nYou have ' + n + (n === 1 ? ' iron spoke' : ' iron spokes') + ' and '
       + Money.carrying(f.purse, coinage) + '. '
-      + (n >= 1 ? 'You need more coin, or more Alar.'
-        : rich ? 'You have enough coin, but you need at least 1 measure of Alar.'
-          : 'You need at least 1 measure of Alar, and more coin.');
+      + (n >= 1 ? 'You need more coin, or more spokes.'
+        : rich ? 'You have enough coin, but you need at least 1 iron spoke.'
+          : 'You need at least 1 iron spoke, and more coin.');
     let best = null, near = Infinity;
     for (const q of this.pois) {
       if (q.kind !== POI.DELVE || f.delves[q.id]) continue;
@@ -363,7 +361,7 @@ export const Shops = {
       if (d < near) { near = d; best = q; }
     }
     if (best) {
-      s += '\n\nThere is a measure at the bottom of every delve. The nearest you have not finished is '
+      s += '\n\nThere is a spoke at the bottom of every delve. The nearest you have not finished is '
         + (best.title || best.name).toUpperCase() + ', ' + Math.round(near) + 'M ' + this.compass(best.x - hx, best.z - hz) + '.';
     }
     return s;
@@ -385,15 +383,15 @@ export const Shops = {
 
     const opts = [];
     if (f.orbs >= 4) {
-      opts.push({ label: 'HEART CONTAINER  ·  4 ALAR', run: () => { f.orbs -= 4; grantHeart(); } });
+      opts.push({ label: 'HEART CONTAINER  ·  4 SPOKES', run: () => { f.orbs -= 4; grantHeart(); } });
       if (!vesselFull) {
-        opts.push({ label: 'ALAR VESSEL  ·  4 ALAR', run: () => { f.orbs -= 4; grantVessel(); } });
+        opts.push({ label: 'ALAR VESSEL  ·  4 SPOKES', run: () => { f.orbs -= 4; grantVessel(); } });
       }
     }
     const hp = this.wheelPrice('heart'), vp = this.wheelPrice('vessel');
     if (f.orbs >= 1 && have >= hp) {
       opts.push({
-        label: 'HEART CONTAINER  ·  1 ALAR + ' + Money.short(hp, coinage),
+        label: 'HEART CONTAINER  ·  1 SPOKE + ' + Money.short(hp, coinage),
         run: () => {
           f.orbs -= 1; this.paysFor(hp, coinage); f.wheelCoin = (f.wheelCoin || 0) + 1;
           grantHeart();
@@ -402,7 +400,7 @@ export const Shops = {
     }
     if (f.orbs >= 1 && have >= vp && !vesselFull) {
       opts.push({
-        label: 'ALAR VESSEL  ·  1 ALAR + ' + Money.short(vp, coinage),
+        label: 'ALAR VESSEL  ·  1 SPOKE + ' + Money.short(vp, coinage),
         run: () => {
           f.orbs -= 1; this.paysFor(vp, coinage); f.wheelCoin = (f.wheelCoin || 0) + 1;
           grantVessel();
@@ -416,7 +414,7 @@ export const Shops = {
     }
     opts.push({ label: 'NOT YET', run: () => {} });
     this.ui.choice('THE IRON WHEEL',
-      'Something lasting, for something you have. ' + f.orbs + ' ALAR, '
+      'Something lasting, for something you have. ' + f.orbs + (f.orbs === 1 ? ' IRON SPOKE, ' : ' IRON SPOKES, ')
       + Money.carrying(f.purse, coinage) + '.', opts);
   },
 

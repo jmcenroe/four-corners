@@ -25,7 +25,7 @@ export const OUTLAWS = [
   { id: 'voss', name: 'MASTER VOSS', near: 'SEVEREN', type: 'sympathist', tier: 2, men: 3, pays: 200, orbs: 1,
     stats: { hp: 75, dmg: 7, boss: true }, warn: 'HE THROWS FIRE  ·  GET CLOSE',
     line: 'The University turned him out, and he was never a master. He is camped outside Severen' },
-  { id: 'mail', name: 'THE MAN IN BRIGHT MAIL', type: 'captain', tier: 0, men: 4, pays: 350, orbs: 2, blade: 3, coins: 3,
+  { id: 'mail', name: 'THE MAN IN BRIGHT MAIL', type: 'captain', tier: 0, men: 4, pays: 350, orbs: 2, coins: 4,
     stats: {}, warn: 'ARROWS DO NOTHING TO HIM  ·  HE IS QUICK',
     line: 'The tax road has been robbed all year. They camp under a great oak in the Eld, and whoever leads them is no common thief' },
 ];

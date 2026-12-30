@@ -209,6 +209,12 @@ export function makePlayer(dye = 0) {
   sword.visible = false;
   inHand(b, 'R', sword, undefined, 0.062);
   buildSword(sword);
+  buildBar(sword);
+
+  // or the bar, pushed through his belt
+  const tucked = barShape();
+  tucked.position.y = -0.16; tucked.visible = false;
+  sheath.add(tucked);
 
   const bow = new THREE.Group();
   bow.visible = false;
@@ -268,6 +274,25 @@ function buildSword(g) {
     along: new THREE.Vector3(0, 1, 0).applyEuler(g.rotation),
     edge: new THREE.Vector3(1, 0, 0).applyEuler(g.rotation),
   };
+}
+
+/* A bar of pig iron: cast in a trench of sand, so it is rough, thick and square,
+   and no use for anything but its weight. */
+const PIG = 0x4d4a48, PIG_LT = 0x66615c;
+const barShape = () => inked([{ radial: 6, rings: [
+  ring0(-0.13, 0.020, 0.016, PIG), ring0(-0.12, 0.034, 0.026, PIG), ring0(0.06, 0.033, 0.027, PIG_LT), ring0(0.22, 0.038, 0.029, PIG), ring0(0.36, 0.036, 0.031, PIG_LT), ring0(0.47, 0.039, 0.030, PIG), ring0(0.485, 0.022, 0.018, PIG_LT),
+] }], gearMat(), 0.005, 0x131722);
+function buildBar(g) {
+  const b = barShape();
+  b.visible = false;
+  g.add(b);
+}
+/** One lying about to be picked up. */
+export function makeIronBar() {
+  const g = new THREE.Group(), b = barShape();
+  b.scale.setScalar(1.25); b.rotation.z = 1.2; b.position.x = 0.2;
+  g.add(b);
+  return g;
 }
 
 /* A bow is two limbs that give, a string that goes where the hand takes it,
@@ -413,7 +438,8 @@ export function makeBandit(tier = 0, who = nextFace()) {
   if (masked) { look.beard = look.goatee = 0; }
   return enemyBody(coat, {
     ...FOLK_FRAME, ...look, chest: 0.20, armR: 0.064, skirt: 0.40, height: 1.62,
-    weapon: 'club', pants: 0x4a4238, belt: 0x33261a, boot: 0x33281e,
+    weapon: tier % 2 ? 'sword' : 'club',       // `bladeOn` in arms.js goes by this
+    pants: 0x4a4238, belt: 0x33261a, boot: 0x33281e,
     mask: masked ? CLOTHS[tier % 4] : 0,
     hood: tier % 2 ? new THREE.Color(coat).multiplyScalar(0.8).getHex() : 0,
     sleeve: CLOTHS[(tier + 1) % 4],
@@ -2051,6 +2077,7 @@ export function posePlayer(rig, s) {
   u.sword.visible = s.hasSword && s.drawn && s.weapon === 'sword';
   u.bow.visible = s.weapon === 'bow' && (s.drawn || s.state === 'bow');
   u.sheath.visible = s.hasSword && !u.sword.visible;
+  for (const g of [u.sword, u.sheath]) { g.children[0].visible = !s.iron; g.children[1].visible = !!s.iron; }
   // sitting, it lies forward along his thigh and not down through the seat
   if (s.state === 'seat') { u.sheath.position.set(0.235, 0.05, 0.02); u.sheath.rotation.set(-1.42, 0, 0.04); } else { u.sheath.position.set(0.155, -0.02, -0.03); u.sheath.rotation.set(0.42, 0, 0.10); }
 }
@@ -2161,4 +2188,5 @@ export const ENEMY_BUILDERS = {
   deserter: makeDeserter,
   draccus: makeDraccus,
   captain: makeCaptain,
+  adem: makeAdemPlain,
 };
