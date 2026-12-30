@@ -1897,8 +1897,8 @@ export function makeSweetEater(tier = 0) {
   const rig = enemyBody(COAT, { ...o, extra: y => {
     const out = [], hr = y.hr, H = [['head', 1]], drop = o.torso * o.skirt;
     // the teeth
-    const grin = (h, up, r, c) => along([-0.30, -0.15, 0, 0.15, 0.30].map(a => { const q = onSkull(a, h + a * a * 0.9, up); return [q[0] * hr, y.yHead + q[1] * hr, q[2] * hr, r * hr * (1 - Math.abs(a) * 1.4), 0.030 * hr, c, H]; }), 7, { across: [0, 1, 0] });
-    out.push(grin(-0.575, 0.045, 0.095, 0x3a1a18), grin(-0.572, 0.072, 0.064, 0xffffff));
+    const skin = onFace(o, y), grin = (h, up, r, c) => along([-0.26, -0.13, 0, 0.13, 0.26].map(a => { const at = h + a * a * 0.45, q = skin(a, at, up); return [q[0], q[1] + (at - 0.2) * (o.faceLong - 1) * hr, q[2], r * hr * (1 - Math.abs(a) * 1.6), 0.030 * hr, c, H]; }), 7, { across: [0, 1, 0] });
+    out.push(grin(-0.668, 0.006, 0.082, 0x3a1a18), grin(-0.660, 0.026, 0.050, 0xffffff));
     // patches, and a hem that has given up
     for (const [phi, t, k] of [[0.7, 0.35, 0], [-0.5, 0.62, 1], [2.2, 0.45, 2], [-2.3, 0.7, 0]]) out.push(worn(4, 4, (u, v) => onSkirt(o, y, phi + (1 - 2 * u) * 0.26, Math.min(0.95, t + (v - 0.5) * 0.28), 0.012 + 0.050 * t, drop), () => PATCH[(k + tier) % 3]));
     // the coat has no buttons left: shirt down the front of it, and breeches
