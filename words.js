@@ -290,7 +290,7 @@ export const NAMED_BY_KEY = { ...Object.fromEntries([...NAMED, ...MASTERS].map(n
 export const SHOPS = {
   smith: {
     who: 'A SMITH',
-    greet: 'Steel, and the grinding of steel. I do not haggle and I do not take promises.',
+    greet: 'Bring me pig iron and I will make you a sword of it. I do not haggle and I do not take promises.',
     broke: 'Come back with the coin and the steel will still be here.',
     again: 'You have had the best of my morning already. What is left is dearer.',
   },

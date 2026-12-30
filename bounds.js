@@ -180,7 +180,7 @@ function carried(T, m) {
    How much room each body takes: [ahead, radius] along the way it faces
    ------------------------------------------------------------ */
 const GIRTH = {
-  bandit: 0.42, mercenary: 0.62, scrael: 0.62, nightwing: 0.36, shamble: 0.42, draug: 0.46, taken: 0.42, sympathist: 0.46, deserter: 0.44,
+  bandit: 0.42, mercenary: 0.62, scrael: 0.62, nightwing: 0.36, shamble: 0.42, draug: 0.46, taken: 0.42, sympathist: 0.46, deserter: 0.44, adem: 0.40,
 };
 /* A draccus is nearly five metres of animal, so it is a row of circles:
    the tail, the hips, the shoulders and the head. A wolf is two. */

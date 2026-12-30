@@ -70,6 +70,7 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `main.js` | boot; puts `three` on `window` before anything imports |
 | `game.js` | the game: input, camera, player, props, waystones, delves, moods |
 | `fight.js` | swings, arrows, bombs, the enemies from where they turn up to what they drop, and what he picks up and drinks |
+| `arms.js` | what he fights with: bare hands, pig iron, the swords, what a smith wants for each, who drops what, and the bouts at Haert |
 | `pace.js` | watching the frame time and picking the quality tier |
 | `folk.js` | the people on the road and in the towns: who is about, where they walk, speaking to them, bumping them, hurting them, what happens in a town |
 | `words.js` | what they say, the people with names, and what the counters say |

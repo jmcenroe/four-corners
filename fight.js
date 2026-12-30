@@ -12,7 +12,7 @@ import {
   TOWNS, POI, BIOME, heightAt, slopeAt, biomeAt, hash2, townEdge, wildness,
 } from './world.js';
 import { fearAt, fearsMore } from './fears.js';
-import { poseEnemy, addOutline, ENEMY_BUILDERS } from './actors.js';
+import { poseEnemy, addOutline, ENEMY_BUILDERS, makeIronBar } from './actors.js';
 import {
   makeArrow, makeBomb, makeSlash, makeBurst, makeFlame, makeSmoke, makeSpoke, makeTalent, makeHeartPickup, makeChest, makeRuneSeed, makeDraught, makeBladeDrop, ROOM,
 } from './props.js';
@@ -20,6 +20,7 @@ import { GRAVITY, SNOW_SINK, snowPace, gradeMul, girthOf, gapTo } from './bounds
 import { nearestOn } from './solids.js';
 import { soundBlow } from './folk.js';
 import { takenFrom } from './sympathy.js';
+import { bladeOn, ironOn } from './arms.js';
 import * as Money from './money.js';
 
 const THREE = window.THREE;
@@ -30,14 +31,6 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const SAFE_TOWNS = TOWNS.filter(t => t.safe), QUIET_TOWNS = TOWNS.filter(t => t.quiet);
-
-export const WEAPONS = [
-  { name: 'THE KETAN', dmg: 2, reach: 1.1 },
-  { name: "A TRAVELLER'S SWORD", dmg: 5, reach: 1.5 },
-  { name: 'VINTISH ARMING SWORD', dmg: 9, reach: 1.7 },
-  { name: 'ADEMIC STEEL', dmg: 14, reach: 1.9 },
-  { name: 'A NAMED BLADE', dmg: 22, reach: 2.0 },
-];
 
 const BOMB_DMG = 18;
 const DOWN = 2.2;                        // seconds from when a taken man drops to when he is on his feet
@@ -65,6 +58,8 @@ const ENEMY_STATS = {
      is close and breathes fire as far as `breath`. */
   /* The one under the oak. An arrow does nothing to him. */
   captain: { hp: 190, dmg: 7, speed: 4.3, sight: 44, reach: 2.3, windup: 0.42, talent: 1, height: 1.9, boss: true, noArrow: true },
+  /* Somebody from the school at Haert, in the yard. `BOUTS` has the rest. */
+  adem: { hp: 26, dmg: 2, speed: 3.4, sight: 40, reach: 1.7, windup: 0.5, talent: 0, height: 1.7 },
   draccus: { hp: 140, dmg: 14, speed: 6.6, sight: 72, shy: 11, reach: 3.4, breath: 10, windup: 0.55, talent: 3, height: 1.9, scale: 0.95, boss: true },
 };
 
@@ -101,7 +96,7 @@ export const Fight = {
         if (dot < 0.25 && !(long && gapTo(e, p.x + fx * 1.4, p.z + fz * 1.4) < 0.6)) continue;
       }
       this.hurtEnemy(e, Math.round(weapon.dmg * mult * (p.combo === 2 ? 1.4 : 1)), fx, fz);
-      e.taken = takenFrom(e.type, this.f.weapon > 0, e.taken);
+      e.taken = takenFrom(e.type, this.f.weapon > 0 && !this.bout, e.taken);
       any = true;
     }
 
@@ -124,6 +119,7 @@ export const Fight = {
       else if (d < nd) { nd = d; near = rec; }
     });
     if (near) struck.push(near);
+    if (this.bout) struck.length = 0;        // whoever is watching stands back
     for (const rec of struck) { this.hurtPerson(rec, rec.host, dmg, fx, fz); any = true; }
 
     // the swing also uncovers runes, and `strikeWorld` breaks what will break
@@ -175,7 +171,7 @@ export const Fight = {
     this.scene.add(burst);
     this.effects.push({ kind: 'burst', obj: burst, t: 0, life: 0.5 });
     if (s.dry && how === 'arrow' && !this._toldDry) { this._toldDry = 1; this.ui.toast('THE ARROW GOES THROUGH THE STRAW  ·  FIRE WILL NOT'); }
-    if (e.hp <= 0) { if (s.rises && !e.risen && how !== 'fire') this.fallAndRise(e); else this.killEnemy(e); }
+    if (e.hp <= 0) { if (e.named && e.named.yields) this[e.named.yields](e); else if (s.rises && !e.risen && how !== 'fire') this.fallAndRise(e); else this.killEnemy(e); }
   },
   /** He goes down, and what is in him gets him up again. */
   fallAndRise(e) {
@@ -205,10 +201,9 @@ export const Fight = {
     }
 
     if (human) {
-      // the blade he was swinging at you
-      const bladeTier = e.type === 'mercenary' ? 2 + (tier > 1 ? 1 : 0)
-        : e.type === 'sympathist' ? 1 : 1 + (tier > 1 ? 1 : 0);
-      if (roll < 0.14 + tier * 0.07) at('blade', { tier: Math.min(3, bladeTier) });
+      // the blade he was swinging at you, or had on him
+      const blade = bladeOn(e.type, tier, roll, Math.random());
+      if (blade) at('blade', { tier: blade });
       // and what he was carrying for his own wounds
       if (Math.random() < 0.2) at('draught', { strong: false });
       if (Math.random() < 0.07 + tier * 0.03) at('draught', { strong: true });
@@ -217,12 +212,12 @@ export const Fight = {
       // things out of the Fae leave stranger salvage
       if (Math.random() < 0.12) at('draught', { strong: Math.random() < 0.4 });
     }
+    for (let n = ironOn(e.type, Math.random()); n > 0; n--) at('iron');
     if (e.type === 'sympathist' && Math.random() < 0.45) at('seed');
     if (e.named) { if (!e.named.falls) this.outlawLoot(e, at); }
     else if (s.boss) {
       at('orb');
       for (let i = 0; i < 3; i++) at('talent', { kind: 3 });
-      at('blade', { tier: 3 });
       at('draught', { strong: true });
     }
     if (Math.random() < 0.3) at('heart');
@@ -256,7 +251,10 @@ export const Fight = {
         this.ui.toast((where && where.title ? where.title.toUpperCase() : 'THE CAMP') + ' IS QUIET');
         this.audio.sfx('discover');
         const node = this.propNodes.get(e.campId);
-        if (node) this.dropPickup('chestLoot', node.poi.x, node.poi.y + 1.2, node.poi.z + 2.5);
+        if (node) {
+          this.dropPickup('chestLoot', node.poi.x, node.poi.y + 1.2, node.poi.z + 2.5);
+          this.dropPickup('iron', node.poi.x + 1.6, node.poi.y + 1.2, node.poi.z + 2.2);      // they had robbed a cart
+        }
       }
     }
     if (this.delveGuard === e) {
@@ -279,7 +277,7 @@ export const Fight = {
     this.audio.sfx('hurt');
     this.cam.shake = 0.7;
     this.ui.flash('#c8182e', 0.5);
-    if (this.f.hearts <= 0) this.die();
+    if (this.f.hearts <= 0) { if (this.bout) this.boutLost(); else this.die(); }
   },
 
   shootArrow(power) {
@@ -893,6 +891,7 @@ export const Fight = {
     if (kind === 'talent') obj = makeTalent(opts.kind || 0);
     else if (kind === 'draught') obj = makeDraught(!!opts.strong);
     else if (kind === 'blade') obj = makeBladeDrop();
+    else if (kind === 'iron') obj = makeIronBar();
     else if (kind === 'heart') obj = makeHeartPickup();
     else if (kind === 'orb') obj = makeSpoke();
     else if (kind === 'seed') obj = makeRuneSeed();
@@ -986,12 +985,8 @@ export const Fight = {
       }
       case 'blade': {
         const tier = it.opts.tier || 1;
-        if (tier > this.f.weapon) {
-          this.f.weapon = tier;
-          this.audio.sfx('upgrade');
-          this.ui.bigTitle(WEAPONS[tier].name, 'YOU TAKE IT OFF THE BODY');
-          this.save();
-        } else {
+        if (this.takeSword(tier, 'YOU TAKE IT OFF THE BODY')) this.save();
+        else {
           // no use to you, but the steel is worth something
           const v = Money.FOUND.scrap(tier);
           Money.add(this.f.purse, this.coinage, v);
@@ -1000,12 +995,17 @@ export const Fight = {
         }
         break;
       }
+      case 'iron':
+        this.takeIron();
+        if (it.opts.first) this.f.firstBar = 1;
+        this.save();
+        break;
       case 'chestLoot': {
         const roll = Math.random();
         if (roll < 0.3) { this.f.arrows += 10; this.ui.toast('ARROW ×10'); }
         else if (roll < 0.55) { this.f.bombs += 5; this.ui.toast('BOMB ×5'); }
         else if (roll < 0.8) this.takeCoin(Money.FOUND.leavings[0]);
-        else if (this.f.weapon < 3) { this.f.weapon++; this.ui.toast(WEAPONS[this.f.weapon].name); }
+        else if (Math.random() < 0.7) { if (!this.takeSword(1, 'SOMEBODY WAS ROBBED OF IT')) this.takeIron(); }
         else this.takeCoin(Money.FOUND.leavings[1]);
         this.audio.sfx('chest');
         break;

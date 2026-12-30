@@ -108,7 +108,11 @@ export const BLANK = () => ({
   arrows: 20,
   bombs: 8,
   rune: 0,
-  weapon: 0,            // 0 bare hands, 1 traveller's, 2 mercenary's, 3 officer's, 4 named
+  weapon: 0,            // which of WEAPONS in arms.js, 0 no sword
+  iron: 0,              // bars of pig iron
+  firstBar: 0,          // whether he has the one near where he set out
+  ketan: 0,             // whether Vashet has taught him
+  bouts: 0,             // won in the yard at Haert, of three
   hasBow: true,
   hasGlider: false,
   // the world as you left it

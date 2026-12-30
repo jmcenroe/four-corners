@@ -116,7 +116,7 @@ is how a medieval shop worked and also sidesteps the doorway problem
 entirely — there is no door to stand in, so the blocker boxes never
 have to leave a hole in a wall.
 
-Four trades: a smith (the only place a weapon can be bought, which is
+Four trades: a smith (who makes swords from pig iron and coin, which is
 the sink the purse was missing), an apothecary, a provisioner, and the
 money-changer, who now has premises instead of wandering. Tarbean and
 Severen get all four; Newarre gets a smith and a provisioner, and no

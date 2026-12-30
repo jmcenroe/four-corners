@@ -106,6 +106,17 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
   and whatever the Medica sold them; things out of the Fae leave
   stranger salvage; a sympathist leaves a rune. Tier scales it. A blade
   you already beat is scrapped for talents rather than wasted.
+- **What he fights with is `arms.js`, and no one place hands out the best.** J's order: bare
+  hands, then a bar of pig iron to hit with until a smith makes a sword of it. Bandits carry what
+  bandits would: a club, or a notched sword (`bladeOn` goes by the tier `makeBandit` gives a sword
+  to), and one sword in eight is a better one he stole. A smith wants pig iron as well as coin.
+  Camps, cellars, chests and a draccus have the pig iron. The last sword is only from Haert.
+  Ask `game.arm` or `armOf(f)`, never `WEAPONS[f.weapon]`: that is not the bar, or the Ketan, or a bout.
+  `f.weapon` is in people's files, so the order of `WEAPONS` stays.
+- **He has not heard of the Ketan until Vashet teaches it.** J's rule. Nothing before Haert names it.
+- **Nobody dies in a bout.** Three in the yard at Haert, with bare hands. `yields` in place of
+  `falls` is what happens when an enemy has had enough and is not killed. `this.bout` turns off the
+  bow, bombs, bindings and hitting whoever is watching, and he leaves with the hearts he came with.
 - **A breakable is not an object until it is struck.** In a town, wrap what
   stands it up in `frail(kind, fn)`: the vertices and boxes made inside go
   together, and `hideSpans` folds them to a point. In a prop, list it in
