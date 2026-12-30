@@ -194,6 +194,9 @@ smallest coin. The Vintish ratios are this project's own.
 once. In play it is the meter that sprinting, climbing, calling the wind
 and the spin attack all draw on, which is close enough to right.
 
+**Iron spokes** are ours: one lies in each delve, and an Iron Wheel takes them
+for a stronger body or more Alar.
+
 **Sympathy** in play is one binding, heat into an enemy. **From the books:** the
 more alike two things are, the better the link; what a poor link loses is
 slippage, and Elxa Dal lectures on it; blood is the closest link to a man, and

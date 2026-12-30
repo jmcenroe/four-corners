@@ -41,7 +41,7 @@ project's own. A drab is worth 1, a shim 1.4.
   spends anywhere, and keeps 8-18% for it depending on the town's size.
 
 Item 5's shops added two more: a smith sells weapons, and the Iron Wheel
-takes one measure of Alar and a large sum in place of four measures.
+takes one iron spoke and a large sum in place of four spokes.
 
 **Reasons to earn** (`trade.js`): goods bought where they are made and sold far
 off, work at every inn (a parcel, or a camp to clear), and three things to save
@@ -145,13 +145,13 @@ sound inhabited.
 
 **Still open:**
 
-- ~~The Iron Wheel still deals only in Alar.~~ Done: it takes one
-  measure plus a large sum as well as four measures, and the coin price
+- ~~The Iron Wheel still deals only in spokes.~~ Done: it takes one
+  spoke plus a large sum as well as four spokes, and the coin price
   climbs 60% each time it is used, so money gets you out of a hole
   without replacing the work. This also breaks a lock — damage is
   `hearts -= amount / 4` and a draccus hits for 14, three and a half
   hearts, so a traveller who has not bought a container yet is killed
-  outright by the one thing that drops the Alar to buy one.
+  outright by the one thing that drops the spokes to buy one.
 - ~~Events are town-wide; none of them are attached to a particular
   person or place.~~ The cutpurse has a body now: a specific townsfolk
   takes the coin, runs for the wall, shows red on the minimap, and

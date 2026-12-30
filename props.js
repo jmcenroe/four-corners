@@ -734,11 +734,10 @@ export function makeDelveRoom(variant) {
   altar.position.set(0, 0, -9.5);
   g.add(altar);
   mesh(altar, new THREE.CylinderGeometry(2.4, 2.8, 0.9, 8), toon(0x3a3d49), 0, 0.45);
-  const monk = mesh(altar, new THREE.ConeGeometry(1.1, 2.6, 8), toon(0x2a2d38), 0, 2.2);
-  const monkGlow = mesh(altar, new THREE.SphereGeometry(0.5, 12, 10), glow(0xffd98a), 0, 3.2);
-  monkGlow.castShadow = false;
+  mesh(altar, new THREE.ConeGeometry(1.1, 2.6, 8), toon(0x2a2d38), 0, 2.2);
+  const prize = spokeOf(altar, 4.3, 1.5);         // over the point of it, until he takes it
   const orbLight = new THREE.PointLight(0xffd98a, 2, 20, 1.5);
-  orbLight.position.set(0, 3.2, 0);
+  orbLight.position.set(0, 4.3, 0.9);
   altar.add(orbLight);
 
   const pieces = { walls: [], plates: [], balls: [], crackedWall: null };
@@ -776,7 +775,7 @@ export function makeDelveRoom(variant) {
   // whoever kept this place kept oil in it: jars in the corners, out of the way of everything
   const frails = stores(g, [['jar', -11.6, 10.2, 1.15], ['jar', -10.9, 11.3, 0.95], ['jar', 11.5, 11.1, 1.2], ['jar', 11.7, 10.2, 0.9], ['jar', -11.6, -3.4, 1.05], ['jar', 11.6, -2.6, 1.1], ['jar', 11.5, -3.6, 0.9]]);
   for (const f of frails) f.parts = [{ x: f.x, z: f.z, hw: f.r, hd: f.r, rot: 0, lo: 0, hi: f.high }];
-  g.userData = { pieces, altar, monkGlow, orbLight, lamps, W, D, H,
+  g.userData = { pieces, altar, prize, orbLight, lamps, W, D, H,
     frails, rounds: [[0, -9.5, 2.8], ...roundsOf(frails)], bars: bar ? [{ ...solidBox(0, -6, 3.5, bar.geometry.parameters.depth / 2, 0, 5), mesh: bar }] : [] };
   return g;
 }
@@ -869,16 +868,23 @@ export function makeFlame() {
   return m;
 }
 
-export function makeSpiritOrb() {
+/** A spoke out of an iron wheel, a metre long and standing about its middle.
+    A bare bar looks like a blade, so it keeps the bit of rim it was struck off with. */
+function spokeOf(parent, y = 0, size = 1) {
+  const g = new THREE.Group(), iron = toon(0x8d919b, { kind: 'metal' }), dark = toon(0x666a74, { kind: 'metal' });
+  mesh(g, new THREE.BoxGeometry(0.085, 0.86, 0.085), iron, 0, 0.02);
+  mesh(g, new THREE.TorusGeometry(1.05, 0.065, 4, 8, 0.44), dark, 0, 0.62).rotation.z = -Math.PI / 2 - 0.22;
+  mesh(g, new THREE.BoxGeometry(0.15, 0.09, 0.13), dark, 0, 0.47);
+  g.position.y = y; g.scale.setScalar(size);
+  parent.add(g);
+  return g;
+}
+
+/** What an Iron Wheel is paid in. `f.orbs` counts them. */
+export function makeSpoke() {
   const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 14), glow(0xffe9a8));
-  g.add(core);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 14),
-    new THREE.MeshBasicMaterial({ color: 0xffc85a, transparent: true, opacity: 0.3 }));
-  g.add(halo);
-  const l = new THREE.PointLight(0xffd98a, 2, 14, 1.5);
-  g.add(l);
-  g.userData = { core, halo };
+  spokeOf(g).rotation.z = 0.3;
+  g.add(new THREE.PointLight(0xffd98a, 1.4, 8, 1.6));
   return g;
 }
 
