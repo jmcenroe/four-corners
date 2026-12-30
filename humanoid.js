@@ -39,7 +39,7 @@ function strands(shader, scalp) {
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFibre = fibre;');
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + STRANDS)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      float hairCurl = max(0.0, vFibre.z - 1.0), hairS = vFibre.x + (0.018 + 0.085 * hairCurl) * sin(vFibre.y * (7.0 + 9.0 * hairCurl) + vFibre.x * 5.0 + hairCurl * 14.0 * hairLine(vFibre.x * 5.0)), hairDx = dFdx(hairS), hairDy = dFdy(hairS), hairUp = 0.0;
+      float hairCurl = max(0.0, vFibre.z - 1.0), hairS = vFibre.x + (0.018 + 0.050 * hairCurl) * sin(vFibre.y * (7.0 + 15.0 * hairCurl) + vFibre.x * 5.0 + hairCurl * 7.0 * hairLine(vFibre.x * 3.0)), hairDx = dFdx(hairS), hairDy = dFdy(hairS), hairUp = 0.0;
       if (vFibre.z > 0.004) {
         float w = abs(hairDx) + abs(hairDy);
         vec3 k = 1.0 - smoothstep(vec3(0.35), vec3(1.0), w * vec3(8.0, 24.0, 70.0));
