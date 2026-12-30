@@ -95,11 +95,11 @@ function mapNote(poi, f) {
   switch (poi.kind) {
     case POI.WAYSTONE: return f.waystones[poi.id] ? 'Waystone, woken'
       : 'Waystone, asleep. Wake it to fill in the map around it';
-    case POI.DELVE: return f.delves[poi.id] ? 'Delve, finished' : 'Delve. A measure of Alar waits below';
+    case POI.DELVE: return f.delves[poi.id] ? 'Delve, finished' : 'Delve. An iron spoke waits below';
     case POI.CAMP: return `Hostile camp, ${poi.size} fighters`
       + (poi.size >= 4 && poi.y > 110 ? ' and a draccus' : '');
     case POI.INN: return 'Inn. Sleep, heal and save';
-    case POI.STATUE: return 'Iron wheel. Trade Alar for a stronger body or will';
+    case POI.STATUE: return 'Iron wheel. Trade iron spokes for a stronger body or more Alar';
     case POI.FARM: return 'A burnt farm on Barrow Hill. Nobody in Trebon will take you there';
     case POI.TREE: return 'A dead tree on a hill. The children of Newarre come here by day to trade with Bast';
     case POI.TOWN: return poi.plan === 'haven' ? 'The University\'s asylum. The door is open to visitors. Ask at the desk, and keep your voice down' : poi.plan === 'haert' ? 'A town of the Adem, low against the hill. The school is in the middle and the sword tree is in a hollow to the south-west' : poi.plan === 'lane' ? 'Village. One dirt road, a tavern, a smith and a shop' : poi.safe ? 'Village. Nothing hunts here' : 'Town. People and shops';
@@ -131,8 +131,8 @@ const ICON = {
   alar: `<circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(239,231,212,.22)" stroke-width="4"/>
       <circle cx="16" cy="16" r="10.5" fill="none" stroke="#a8e05a" stroke-width="4" stroke-linecap="round"
         stroke-dasharray="50 66" transform="rotate(-90 16 16)"/>`,
-  orb: `<circle cx="16" cy="16" r="8" fill="#ffd98a"/><circle cx="16" cy="16" r="11" fill="none" stroke="#e8a83a" stroke-width="1.4" opacity=".7"/>
-      <circle cx="13" cy="13" r="2.4" fill="#fff6dc"/>`,
+  spoke: `<g fill="none" stroke="#5d616b" stroke-width="2"><circle cx="16" cy="16" r="11.5"/><path d="M16 16 4.5 16M16 16 10.2 6M16 16 21.8 26M16 16 10.2 26M16 16H27.5"/></g>
+      <path d="M16 16 21.8 6" stroke="#ffd98a" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="16" r="3" fill="#8b8f99"/>`,
   rune: `<path d="M10 28V11l6-7 6 7v17Z" fill="#7a756a" stroke="#3f3c36" stroke-width="1.4" stroke-linejoin="round"/>
       <path d="M13 14h6M13 19l6 2M13 25h6" stroke="#ffb44a" stroke-width="1.7" stroke-linecap="round"/>`,
   talent: `<circle cx="16" cy="16" r="11" fill="#d8bd72" stroke="#8e7330" stroke-width="1.6"/>
@@ -992,7 +992,7 @@ export class UI {
       if (k) k.textContent = Money.COINAGE[coinage].name;
     }
     $('g-weapon').textContent = game.weaponName.replace(/'S.*/, "'S").slice(0, 14);
-    $('g-orb').textContent = `${f.orbs} ALAR · ${f.rune} RUNES`;
+    $('g-orb').textContent = `${f.orbs} SPOKE${f.orbs === 1 ? '' : 'S'} · ${f.rune} RUNES`;
     $('region').textContent = game.regionName;
     $('clock').textContent = game.sky.clockText();
     $('weather').textContent = game.sky.falling || (game.sky.isNight ? 'NIGHT' : 'CLEAR');
@@ -1342,11 +1342,11 @@ export class UI {
       { icon: 'map', name: 'YOUR WORK', val: f.jobsDone || 0, dim: !f.job, desc: game.jobLine() },
       { icon: 'map', name: 'THE UNIVERSITY', val: f.student ? RANKS[f.student.rank] : '—', dim: !f.student, desc: game.studentLine() },
       { icon: 'delve', name: 'DELVES', val: `${Object.keys(f.delves).length}<small>/${delves}</small>`,
-        desc: 'Each one holds a trial and gives up a Spirit Orb' },
+        desc: 'Each one holds a trial, and an iron spoke at the end of it' },
       { icon: 'waystone', name: 'WAYSTONES', val: `${Object.keys(f.waystones).length}<small>/${waystones}</small>`,
         desc: 'Wake one and the country around it is drawn onto your map' },
-      { icon: 'orb', name: 'MEASURES OF ALAR', val: f.orbs,
-        desc: 'Four, at an iron wheel, buy a stronger body or a deeper will' },
+      { icon: 'spoke', name: 'IRON SPOKES', val: f.orbs,
+        desc: 'Four, at an iron wheel, buy a heart or more Alar. So does one, and some coin' },
       { icon: 'rune', name: 'RUNE RUBBINGS', val: `${f.rune}<small>/${runes}</small>`,
         desc: 'Under stones, in rings of stone, up in the branches' },
       { icon: 'camp', name: 'CAMPS CLEARED', val: `${Object.keys(f.camps).length}<small>/${camps}</small>`,

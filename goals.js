@@ -118,7 +118,7 @@ export const PATHS = {
         done: f => Object.keys(f.camps || {}).length > 0 },
       hunt('pell'), hunt('dorn'), hunt('voss'),
       { id: 'fit', title: 'GET READY FOR THE ELD', at: () => null,
-        line: f => `You want a Vintish sword${f.weapon >= FIT.weapon ? ' (you have one as good)' : f.iron >= FORGED[FIT.weapon].iron ? '. You have the pig iron for it, so take it to a smith' : `, which a smith makes from ${FORGED[FIT.weapon].iron} bars of pig iron. Camps and old cellars have it`}, and ${FIT.hearts} hearts${f.maxHearts >= FIT.hearts ? ' (you have them)' : '. An iron wheel by the road gives one for 4 measures of Alar, or for 1 and some coin'}`,
+        line: f => `You want a Vintish sword${f.weapon >= FIT.weapon ? ' (you have one as good)' : f.iron >= FORGED[FIT.weapon].iron ? '. You have the pig iron for it, so take it to a smith' : `, which a smith makes from ${FORGED[FIT.weapon].iron} bars of pig iron. Camps and old cellars have it`}, and ${FIT.hearts} hearts${f.maxHearts >= FIT.hearts ? ' (you have them)' : '. An iron wheel by the road gives one for 4 iron spokes, or for 1 and some coin'}`,
         done: f => (f.weapon >= FIT.weapon && f.maxHearts >= FIT.hearts) || down(f, 'mail') },
       hunt('mail'),
       { id: 'ring', title: 'GO THROUGH THE RING', at: () => [FAE_RING.x, FAE_RING.z],

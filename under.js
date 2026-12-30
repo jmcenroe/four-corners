@@ -584,7 +584,7 @@ const HINTS = {
 const GIVES = [
   { say: 'Oh, look at it. It is exactly itself. This is for you. It opens the last door in Billows, and on the other side everybody whispers.', what: 'A KEY', note: 'IT IS FOR A DOOR IN BILLOWS', gain: f => { f.under.key = 1; } },
   { say: 'It was lonely, and now it has a shelf. Here. I put the end of a morning in each of these. Drink it when you are at the end of something else.', what: 'TWO DRAUGHTS OF ALAR', note: 'IN VERY SMALL BOTTLES', gain: f => { f.draughts = (f.draughts || 0) + 2; } },
-  { say: 'That is all of them, and now the whole place is sitting up straight. You should have something that will not fit in a pocket. Hold still.', what: 'ALAR', note: '', gain: f => { f.orbs++; } },
+  { say: 'That is all of them, and now the whole place is sitting up straight. You should have something that will not fit in a pocket. Hold still.', what: 'AN IRON SPOKE', note: '', gain: f => { f.orbs++; } },
 ];
 const TALK = [
   'You are allowed to hum in here, but only in this corner.',
@@ -785,8 +785,8 @@ export const Under = {
       const gift = GIVES[Object.keys(had.given).length];
       had.given[has] = 1; gift.gain(f);
       say(gift.say);
-      this.audio.sfx(gift.what === 'ALAR' ? 'orb' : 'chest');
-      this.ui.bigTitle(gift.what, gift.note || 'YOUR WILL HOLDS ' + f.orbs);
+      this.audio.sfx(gift.what === 'AN IRON SPOKE' ? 'orb' : 'chest');
+      this.ui.bigTitle(gift.what, gift.note || 'YOU HAVE ' + f.orbs);
       this.save();
       return;
     }

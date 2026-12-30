@@ -13,7 +13,7 @@ import {
 } from './world.js';
 import { poseEnemy, addOutline, ENEMY_BUILDERS, makeIronBar } from './actors.js';
 import {
-  makeArrow, makeBomb, makeSlash, makeBurst, makeFlame, makeSmoke, makeSpiritOrb, makeTalent, makeHeartPickup, makeChest, makeRuneSeed, makeDraught, makeBladeDrop, ROOM,
+  makeArrow, makeBomb, makeSlash, makeBurst, makeFlame, makeSmoke, makeSpoke, makeTalent, makeHeartPickup, makeChest, makeRuneSeed, makeDraught, makeBladeDrop, ROOM,
 } from './props.js';
 import { GRAVITY, SNOW_SINK, snowPace, gradeMul, girthOf, gapTo } from './bounds.js';
 import { nearestOn } from './solids.js';
@@ -490,7 +490,7 @@ export const Fight = {
     if (e.named) { this.ui.toast(e.named.warn); return; }
     if (blows <= 2) {
       this.ui.toast(this.f.maxHearts < 6
-        ? 'THE IRON WHEEL SELLS HEARTS  ·  ALAR OR COIN'
+        ? 'THE IRON WHEEL SELLS HEARTS  ·  BRING IRON SPOKES'
         : 'IT EATS TREES  ·  LET IT BE');
     } else this.ui.toast('IT EATS TREES  ·  LET IT BE');
   },
@@ -875,7 +875,7 @@ export const Fight = {
     else if (kind === 'blade') obj = makeBladeDrop();
     else if (kind === 'iron') obj = makeIronBar();
     else if (kind === 'heart') obj = makeHeartPickup();
-    else if (kind === 'orb') obj = makeSpiritOrb();
+    else if (kind === 'orb') obj = makeSpoke();
     else if (kind === 'seed') obj = makeRuneSeed();
     else if (kind === 'chestLoot') obj = makeChest(false);
     else obj = makeTalent(0);
@@ -952,7 +952,7 @@ export const Fight = {
       case 'orb':
         this.f.orbs++;
         this.audio.sfx('orb');
-        this.ui.toast('ALAR  ×' + this.f.orbs);
+        this.ui.toast('IRON SPOKE  ×' + this.f.orbs);
         break;
       case 'draught': {
         if (it.opts.strong) {

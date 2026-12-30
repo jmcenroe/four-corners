@@ -97,9 +97,9 @@ test('the Iron Wheel says which thing he is short of, and where the nearest delv
     Object.defineProperty(g, 'coinage', { value: M.CEALD });
     return g.wheelRefusal(360, vp);
   };
-  assert.match(says(0, 974), /0 measures of Alar and 9 TALENTS, 7 JOTS, 4 DRABS\. You have enough coin, but you need at least 1 measure of Alar\./);
-  assert.match(says(0, 5), /at least 1 measure of Alar, and more coin/);
-  assert.match(says(1, 5), /1 measure of Alar and 5 DRABS\. You need more coin, or more Alar/);
+  assert.match(says(0, 974), /0 iron spokes and 9 TALENTS, 7 JOTS, 4 DRABS\. You have enough coin, but you need at least 1 iron spoke\./);
+  assert.match(says(0, 5), /at least 1 iron spoke, and more coin/);
+  assert.match(says(1, 5), /1 iron spoke and 5 DRABS\. You need more coin, or more spokes/);
   assert.match(says(0, 974), /NEAR SINK, 50M N\.$/);
   assert.match(says(0, 974, { a: 1 }), /FAR WELL, 90M N\.$/);
   assert.doesNotMatch(says(0, 974, { a: 1, b: 1 }), /delve/);
