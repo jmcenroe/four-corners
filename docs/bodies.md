@@ -192,5 +192,8 @@ Read before changing a figure, a gait, a stroke, the cloak, swimming, sprinting 
   thick. A new cut has to say which way it is combed in `fibreAt`, with no jump in the first
   number, or the hair looks like the grain of a plank. Thin hair shows scalp, so a hairline
   or the edge of a beard needs no cut-out and no see-through material.
+  Past 1, thick is how curly it is (`curlOf`: by complexion, then by person; `curl` in a cfg
+  says otherwise). J: a beard as straight as a stick looks wrong, so none has less than 0.35
+  unless it is combed to a point.
 - **A bandit's club is split timber**, square, ironed and nailed. A smooth one with a round
   head looked like something else, J says.

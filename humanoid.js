@@ -39,7 +39,8 @@ function strands(shader, scalp) {
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFibre = fibre;');
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + STRANDS)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      float hairCurl = max(0.0, vFibre.z - 1.0), hairS = vFibre.x + (0.018 + 0.050 * hairCurl) * sin(vFibre.y * (7.0 + 15.0 * hairCurl) + vFibre.x * 5.0 + hairCurl * 7.0 * hairLine(vFibre.x * 3.0)), hairDx = dFdx(hairS), hairDy = dFdy(hairS), hairUp = 0.0;
+      float hairCurl = max(0.0, vFibre.z - 1.0), hairS = vFibre.x + 0.018 * sin(vFibre.y * 7.0 + vFibre.x * 5.0)
+        + 0.055 * hairCurl * sin(vFibre.y * 22.0 + vFibre.x * 5.0 + 7.0 * hairLine(vFibre.x * 3.0)), hairDx = dFdx(hairS), hairDy = dFdy(hairS), hairUp = 0.0;
       if (vFibre.z > 0.004) {
         float w = abs(hairDx) + abs(hairDy);
         vec3 k = 1.0 - smoothstep(vec3(0.35), vec3(1.0), w * vec3(8.0, 24.0, 70.0));
@@ -113,6 +114,7 @@ const step01 = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a
      sleeve, cuff, hair, hairStyle ('short' | 'long' | 'falling' | 'balding' | 'bald'), beard, goatee
      faceWide, faceLong: a round face or a long one, 1 being neither
      slick: hair combed straight back off the forehead and behind the ears
+     curl: 0 to 1, how curly he is, beard most of all; left out, it goes by `curlOf`
      bound: something is tied round his head, and the hair lies flat under it
      hairFall: how far down the falling kind comes, in heads from the middle of his
      stern: 0 to 1, brows drawn down to the nose, narrowed eyes and hollow cheeks
