@@ -36,7 +36,7 @@ test('nobody has heard of the Ketan before Haert', () => { assert.ok(!/KETAN/.te
 test('no body, smith or chest has the named sword, and bandits have nothing good', () => {
   assert.ok(FORGED.length === NAMED && FIT.weapon < NAMED);
   let good = 0, all = 0;
-  for (const type of ['bandit', 'mercenary', 'deserter', 'sympathist', 'husk', 'wolf', 'draccus', 'captain']) for (let tier = 0; tier < 4; tier++) for (let a = 0; a < 50; a++) for (let b = 0; b < 50; b++) {
+  for (const type of ['bandit', 'mercenary', 'deserter', 'sympathist', 'shamble', 'draug', 'taken', 'wolf', 'draccus', 'captain']) for (let tier = 0; tier < 4; tier++) for (let a = 0; a < 50; a++) for (let b = 0; b < 50; b++) {
     const got = bladeOn(type, tier, a / 50, b / 50);
     assert.ok(got <= 2);
     if (type === 'bandit') { if (!(tier % 2)) assert.equal(got, 0, 'he had a club'); if (got) { all++; good += got === 2; } }

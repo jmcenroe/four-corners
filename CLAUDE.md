@@ -96,6 +96,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `bounds.js` | what is underfoot, what stops a body, where the lens may be |
 | `wreck.js` | cutting grass, shrubs and trees; breaking jars, crates and carts; the pieces, and mending |
 | `town.js` | the kit every town is laid with, six of the towns, and the wayside inn: houses, walls, shops, doors that open, plans |
+| `farm.js` | what happened to the Mauthens: Nina, the three things to find at the farm, waiting for dark, and what Skarpi knows |
+| `barrow.js` | Barrow Hill after dark: the blue fire, who stands at it, the dead who get up, and the piece of the pot |
 | `trebon.js` | the plans of Trebon and the Mauthen farm, laid with the kit in `town.js` |
 | `haert.js` | the plan of Haert: stone houses dug into a hillside, the school and its yard, the baths, the parks, the sword tree |
 | `levinshir.js` | the plan of Levinshir: one dirt road, a porch on every house, the tavern, the mayor's at the far end |
@@ -132,6 +134,8 @@ outside Claude. J: "It needs to perpetually include any updates we make here."
 | `devi.js` | Devi's room over the butcher's in Imre, and what she does there: loans, stitches, and books that are read and not taken away |
 | `archives.js` | the inside of the Archives: rooms, readers, and doors that swing |
 | `door.js` | the Four-Plate Door: what it does when the Lackless box is held up to it, and the box opening |
+| `fears.js` | what is out after dark, by whose country it is |
+| `eaters.js` | the sweet-eaters of Tarbean: asking by day, the hunger after dark, and being paid off |
 | `sky.js` | sky dome, day cycle, the lighting rig, rain |
 | `season.js` | the time of year, from the days a file has seen |
 | `weather.js` | the systems that cross the map, and the snow they leave lying |

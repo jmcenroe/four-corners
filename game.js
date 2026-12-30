@@ -81,6 +81,9 @@ import { Signs, makeSign } from './signs.js';
 import { Student } from './student.js';
 import { Outlaws } from './outlaws.js';
 import { Rival } from './rival.js';
+import { Farm } from './farm.js';
+import { Barrow, makePiece } from './barrow.js';
+import { Eaters } from './eaters.js';
 import { Fae, makeFae } from './fae.js';
 import { Pace } from './pace.js';
 import { Shops } from './shops.js';
@@ -925,7 +928,7 @@ export class Game {
       makeWaystone(), makeDelve(), makeChest(true), makeRune(), makeRuneSeed(), statue,
       makeCamp(), makeUniversity(UNIVERSITY.tall), makeBridge(BRIDGE, bridgeRise), makeFaeRing(FAE_RING.r), makeLightningTree(),
       makeArrow(), makeBomb(true), makeSlash(), makeBurst(), makeSmoke(), makeSpoke(),
-      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0), makeIronBar(), makeSign('rust'), makeSign('rot'),
+      makeTalent(), makeHeartPickup(), makeTorch(), makeFlame(), makeDraught(), makeBladeDrop(0), makeIronBar(), makeSign('rust'), makeSign('rot'), makePiece(),
     ];
     for (const o of all.slice(0, Object.keys(ENEMY_BUILDERS).length + 6)) {
       addOutline(o, 0.024);
@@ -1053,6 +1056,7 @@ export class Game {
     this.travellers = [];
     this.townsfolk = []; this.projectiles = []; this.effects = []; this.pickups = [];
     this.forgetSigns();
+    this.forgetFarm();
     for (const [, node] of this.propNodes) this.clearProp(node);
     this.propNodes.clear();
   }
@@ -1512,6 +1516,8 @@ export class Game {
     this.updateWreck(sdt);
     this.updatePickups(sdt);
     this.updateInteractions(dt);
+    this.tickFarm(sdt);
+    this.tickEaters(sdt);
 
     if (this.mode !== 'delve') {
       this.streamWorld(dt);
@@ -2719,11 +2725,6 @@ export class Game {
         }
       }
 
-      if (poi.kind === POI.FARM && Math.hypot(p.x - poi.x + 5.2, p.z - poi.z - 5.6) < 2) {
-        this.ui.setPrompt('TRY THE PUMP', 'KeyE');
-        if (inp.hit('KeyE', 'Pad_a')) { this.audio.sfx('step'); this.ui.toast('IT COMES APART IN YOUR HAND  ·  RUST, ALL THE WAY THROUGH'); }
-      }
-
       // campfire flicker
       if (poi.kind === POI.CAMP) {
         const u = node.obj.userData;
@@ -2780,7 +2781,8 @@ export class Game {
       }
     }
 
-    if (!this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.messInteraction()) this.folkInteraction();
+    this.farmInteraction();
+    if (!this.eaterInteraction() && !this.rideInteraction() && !this.venueInteraction() && !this.liftInteraction() && !this.gateInteraction() && !this.messInteraction()) this.folkInteraction();
   }
 
   /** Where he is on the map, which underground or indoors is not where he
@@ -3187,6 +3189,6 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Door);
+Object.assign(Game.prototype, Pace, Folk, Fight, Bounds, Wreck, Indoors, Archive, Asylum, Under, Lifts, Rides, Gates, Sympathy, Signs, Barrow, Eaters, Door);
 // these have getters, and `assign` would ask them for a number instead of keeping them
-for (const part of [Trade, Haggle, Shops, Goals, Student, Rival, Outlaws, Fae, Arms]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [Trade, Haggle, Shops, Goals, Student, Rival, Outlaws, Fae, Farm, Arms]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

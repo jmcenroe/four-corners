@@ -27,7 +27,7 @@ test('a blade brings blood away, a hand a hair, and nothing from what has none',
   assert.equal(takenFrom('bandit', false), 'hair');
   assert.equal(takenFrom('bandit', false, 'blood'), 'blood');
   assert.equal(takenFrom('scrael', true), undefined);
-  assert.equal(takenFrom('husk', false), undefined);
+  assert.equal(takenFrom('shamble', false), undefined);
 });
 
 test('Elxa Dal asks for ten, teaches it once, and it stays on file', () => {

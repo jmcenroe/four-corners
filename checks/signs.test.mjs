@@ -8,6 +8,7 @@ const three = new URL('../standalone/node_modules/three/build/three.cjs', import
 const skip = existsSync(three) ? false : 'needs npm --prefix standalone ci';
 globalThis.window = { THREE: skip ? null : createRequire(import.meta.url)(three.pathname) };
 const { SIGNS, KINDS, Signs, chooseSign, LIFE, NEAR, FAR, TURN } = skip ? {} : await import('../signs.js');
+const { fearAt } = skip ? {} : await import('../fears.js');
 const W = skip ? {} : await import('../world.js');
 const { bake } = skip ? {} : await import('./land.mjs');
 const { BLANK } = await import('../save.js');
@@ -58,9 +59,14 @@ test('going to see counts, takes his breath, and leaves something', { skip }, ()
   assert.equal(g.enemies.length, 0, 'the men are still at the camp'); assert.ok(g.touched('camp:1'));
   const k = g.f.sign.k; g.p.z = 8; g.run(1);
   assert.deepEqual([g.f.sign, g.f.signsSeen, g.f.signs[k], g.f.passed], [null, 1, 1, 0]);
-  assert.ok(g.f.alar === 0 && g.p.winded && g.f.hearts === 2.5 && g.dropped.length > 1 && g.sent.every(q => q[0] === 'husk') && g.sent.length === 1);
+  assert.ok(g.f.alar === 0 && g.p.winded && g.f.hearts === 2.5 && g.dropped.length > 1 && g.sent.every(q => q[0] === fearAt(0, 0)) && g.sent.length === 1);
   assert.ok(g.touched('camp:1') && !g.emptied('camp:1'));
   g.f.playtime += 1081; assert.ok(!g.touched('camp:1'), 'a day later it is still wrong');
+});
+
+test('once he has been told what they are, one takes half his breath and no blood', { skip }, () => {
+  const g = world({ farm: { told: 1 } }); g.run(60); g.p.z = 8; g.run(1);
+  assert.deepEqual([g.f.signsSeen, g.f.alar, g.p.winded, g.f.hearts], [1, 0.5, undefined, 3]);
 });
 
 test('keeping away costs nothing but the place, until the second time', { skip }, () => {

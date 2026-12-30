@@ -16,6 +16,7 @@ import { POI, FAE_RING } from './world.js';
 import { OUTLAWS } from './outlaws.js';
 import { ENOUGH, RELAR, SPONSORS, heardOf, readyForRank } from './student.js';
 import { STEP } from './rival.js';
+import { CLUES, searched, foundThere } from './farm.js';
 import { FORGED } from './arms.js';
 
 /** How often he has to have seen the world go wrong before Bast will trade. */
@@ -51,6 +52,15 @@ export const PATHS = {
       { id: 'box', title: 'TELL BAST WHAT YOU SAW', at: game => game.bastAt(),
         line: () => 'By day he is at the lightning tree, south of Newarre. After dark he is in the yard of the inn. He has kept something of yours',
         done: f => !!f.box },
+      { id: 'wedding', title: 'ASK ABOUT THE WEDDING', at: game => game.ninaAt(),
+        line: () => 'Everybody at a wedding near Trebon was killed. Nobody in the town will talk about it, but a girl called Nina, by the church, saw something',
+        done: f => !!f.farm && !!(f.farm.asked || foundThere(f)) },
+      { id: 'farm', title: 'SEARCH THE MAUTHEN FARM', at: game => game.clueAt(),
+        line: f => `It is on Barrow Hill, west of Trebon. Look round the yard, at the barn and behind the house. ${foundThere(f)} of ${CLUES.length} things found`,
+        done: searched },
+      { id: 'pot', title: 'ASK SKARPI ABOUT THE POT', at: game => game.skarpiAt(),
+        line: f => 'He tells stories at the Half-Mast, by the docks in Tarbean. Show him the piece' + (f.farm && f.farm.night ? '' : '. Or go back to the farm after dark first, and see who comes'),
+        done: f => !!f.farm && !!f.farm.told },
       { id: 'stones', title: 'WAKE EVERY GREYSTONE', at: nextStone,
         line: (f, stones) => `${woken(f)} of ${stones} are awake`,
         done: (f, stones) => woken(f) >= stones },

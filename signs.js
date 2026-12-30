@@ -6,19 +6,20 @@
    He can go and see, or keep away.
 
    Go, and somebody is standing there with their back to him, who is gone by
-   the time he is close. It counts for Bast. It takes his breath and half a heart, a few
-   of the dead get up, and whatever was dropped there is his. Keep away, and it
+   the time he is close. It counts for Bast. It takes his breath and half a heart, whatever
+   that country is afraid of comes (fears.js), and whatever was dropped there is his. Keep away, and it
    passes after LIFE seconds: he has lost nothing, but nothing is left at that
    place for a day either, and the second time running it comes to him.
 
    Which of the seven each belongs to is the second book's (the comments
-   below). Nobody in the game ever says, because nobody there would.
+   below). Nobody in the game ever says a name, because nobody there would.
 
    `f.sign` is the one going on: {k, id, left, where}. `f.struck` is every
    place touched since yesterday: id -> [playtime, k, whether he saw].
    ============================================================ */
 
 import { POI, TOWNS, townEdge, onCampus, heightAt } from './world.js';
+import { fearAt } from './fears.js';
 import { drawnAt } from './terrain.js';
 import { solid, surfaceRaw } from './look.js';
 import { makeWatcher, poseEnemy, addOutline } from './actors.js';
@@ -189,8 +190,12 @@ export const Signs = {
     f.sign = null; f.passed = 0;
     f.signsSeen = (f.signsSeen || 0) + 1; f.signs[k] = 1;
     f.struck[poi.id] = [Math.round(f.playtime), k, 1];
-    f.alar = 0; p.winded = p.ranOut = true;
-    if (f.hearts > 0.5) f.hearts = Math.max(0.5, f.hearts - 0.5);
+    // once Skarpi has told him what they are, he does not stand and stare
+    if (f.farm && f.farm.told) f.alar = Math.min(f.alar, this.alarCap / 2);
+    else {
+      f.alar = 0; p.winded = p.ranOut = true;
+      if (f.hearts > 0.5) f.hearts = Math.max(0.5, f.hearts - 0.5);
+    }
     this.audio.hush(false);
     this.audio.sfx('low_health');
     this.ui.bigTitle(title, sub);
@@ -203,7 +208,7 @@ export const Signs = {
     for (let i = 0; i < 3; i++) this.dropPickup('talent', lx + i * 0.5 - 0.5, y + 1, lz + 0.6, { kind: i ? 1 : 2 });
     // and those who were here before him
     const n = Math.min(3, 1 + Math.floor(Object.keys(f.waystones).length / 3));
-    for (let i = 0; i < n; i++) this.sendFor('husk', ...at(10, Math.PI + (i - (n - 1) / 2) * 0.8), { tier: Math.min(2, i) });
+    for (let i = 0; i < n; i++) this.sendFor(fearAt(poi.x, poi.z), ...at(10, Math.PI + (i - (n - 1) / 2) * 0.8), { tier: Math.min(2, i) });
     this.signT = this.signGap();
     this.save();
   },

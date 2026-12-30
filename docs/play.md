@@ -72,15 +72,39 @@ Read before changing fights, loot, breaking things, money, talk, death, saving o
 - **Waystones are doors.** Waking one is the central act, not a save
   point: it advances a counter that the four-plate door at the
   University reports against, and that drives how often the Chandrian
-  signs land (`signs.js`). No sign is ever attributed in play.
+  signs land (`signs.js`). No name is ever said in play. Skarpi says there are seven, and which
+  one brings the cold, and stops there.
 - **A sign is at a place, and he chooses.** They were messages at random,
   anywhere, and J saw no point in them. `beginSign` picks a place 130 to 460 m
   off, out of any town, for five minutes, and it is on the map. Going within 12 m
-  counts for Bast and takes his breath and half a heart (never the last), with husks
-  and a find. Keeping
+  counts for Bast and takes his breath and half a heart (never the last), with whatever
+  that country is afraid of (`fears.js`) and a find. Keeping
   away costs nothing, but the place is empty for a day, and the second time
   running something comes to him, so that waiting is a choice and not a way out.
   `touched(id)` keeps the camp's own men away. Its clock stands still indoors.
+- **The farm is part of the story path** (`farm.js`, `barrow.js`). J: a place with a name and
+  music of its own has to have something to do in it. Ask Nina, find three things by day, and
+  then wait for dark or go straight to Skarpi. Neither closes the other. `f.farm` holds only what is
+  finished, so a night he ran from begins again. While one is still to come nothing else spawns on
+  the hill (`hillKept`): bats used to keep him fighting, and the scene never began.
+  Once Skarpi has told him what the signs are (`f.farm.told`), one takes half his Alar and no hearts.
+- **Each land's nights are its own** (`fears.js`). J on the skeletons: "What else could they
+  become but more varied bandits?", then "separated by the lands that predominantly believe in
+  them". The first book, chapter 12, ties three: shamble-men in the Commonwealth, demons in Atur,
+  draugar in Vintas. The other lands get wolves, because the books name nothing for them, and
+  scrael near the Eld. Each is fought differently: straw burns and lets an arrow through, a draug
+  is slow and hits hard, a taken man gets up once (`fallAndRise`) unless fire dropped him.
+  `oddly` in actors.js is how they move; none of them may stand like a man with a sword.
+- **They must not look like one another either.** J on the first set: "The clothes look almost
+  identical." So sacking and a checked waistcoat, green mail with a torn lord's cloak and gold, and
+  whatever a taken man had on: a nightshirt, his wedding waistcoat, a priest's robe.
+- **Sweet-eaters are Tarbean's** (`eaters.js`; J: "at least Tarbean should have sweet eaters").
+  Near the docks, one or two by day and three by night. Each is one of the crowd who asks for a
+  drab. After dark, one who gets within nine metres becomes an enemy who feels no blow (`numb`),
+  and a jot turns him back into one of the crowd. Paying is meant to be the easy way: he is ill,
+  not wicked. A drab by day keeps that one off until morning.
+- **The farm's shamble-men are on their stakes by day** (`standStraw`) and are the same four that
+  get down at night, so nothing appears from nowhere.
 - **An enemy counts your height.** `off` in `updateEnemies` is distance with
   height in it, for noticing, striking and giving up. `contends` is what the
   music and the camera ask: somebody you are gliding over is not a fight

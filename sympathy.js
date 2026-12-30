@@ -20,7 +20,7 @@ export const LINKS = {
   blood: { keeps: 0.95, by: 'BLOOD' },
 };
 /* What each of them has that he could be linked to. Whatever is not here has
-   nothing: a husk is dry bone, and there is nothing inside a scrael. */
+   nothing: a shamble-man is straw, and there is nothing inside a scrael. */
 export const LIKENESS = {
   bandit: ['iron', 'hair', 'blood'],
   mercenary: ['iron', 'hair', 'blood'],
@@ -30,6 +30,9 @@ export const LIKENESS = {
   draccus: ['iron', 'blood'],             // there is iron in its scales
   wolf: ['hair', 'blood'],
   deserter: ['iron', 'hair', 'blood'],
+  taken: ['hair', 'blood'],                // the body is still a man's
+  eater: ['hair', 'blood'],
+  draug: ['iron', 'hair'],                // what was in him dried up long ago
 };
 
 export const HEAT = 7;                    // what a binding does when it lands

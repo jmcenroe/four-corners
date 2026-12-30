@@ -7,16 +7,20 @@ const { BLANK, migrate } = await import('../save.js');
 const { WORLD } = await import('../world.js');
 
 const STONES = 10, woken = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['waystone:' + i, 1]));
+const FOUND = { rust: 1, rot: 1, piece: 1 }, TOLD = { ...FOUND, told: 1 };
 const at = more => goalOf({ ...BLANK(), ...more }, STONES)?.id;
 
 test('the story goes from the first stone to the door', () => {
   assert.equal(at({}), 'wake');
   assert.equal(at({ waystones: woken(1) }), 'signs');
   assert.equal(at({ waystones: woken(1), signsSeen: SIGNS_FOR_BAST }), 'box');
-  assert.equal(at({ waystones: woken(1), signsSeen: SIGNS_FOR_BAST, box: 1 }), 'stones');
-  assert.equal(at({ waystones: woken(9), box: 1 }), 'stones');
-  assert.equal(at({ waystones: woken(10), box: 1 }), 'door');
-  assert.equal(at({ waystones: woken(10), box: 1, boxOpened: 1 }), undefined);
+  assert.equal(at({ waystones: woken(1), signsSeen: SIGNS_FOR_BAST, box: 1 }), 'wedding');
+  assert.equal(at({ waystones: woken(1), box: 1, farm: { asked: 1 } }), 'farm');
+  assert.equal(at({ waystones: woken(1), box: 1, farm: { rust: 1 } }), 'farm', 'he found the way there without Nina');
+  assert.equal(at({ waystones: woken(1), box: 1, farm: FOUND }), 'pot');
+  assert.equal(at({ waystones: woken(9), box: 1, farm: TOLD }), 'stones');
+  assert.equal(at({ waystones: woken(10), box: 1, farm: TOLD }), 'door');
+  assert.equal(at({ waystones: woken(10), box: 1, boxOpened: 1, farm: TOLD }), undefined);
 });
 
 test('what was done out of turn is not asked for again', () => {
@@ -25,13 +29,15 @@ test('what was done out of turn is not asked for again', () => {
 
 test('a file from before there were goals, or on a path nobody knows, has one', () => {
   const old = migrate({ ...BLANK(), used: true, waystones: woken(4), box: 1 });
-  delete old.path;
+  delete old.path; delete old.farm;
+  assert.equal(goalOf(old, STONES).id, 'wedding');
+  old.farm = TOLD;
   assert.equal(goalOf(old, STONES).id, 'stones');
   assert.equal(pathOf({ path: 'nonsense' }), PATHS.story);
 });
 
 test('every goal has words, and somewhere to go is on the map', () => {
-  const game = { nearestWaystone: () => ({ x: 1, z: 2 }), archivesAt: () => [3, 4], bastAt: () => [7, 8], signSpot: () => [9, 9], doorAt: () => [5, 6], nearestCamp: () => [1, 1], outlawSpot: () => [2, 2], ambroseAt: () => [3, 3], fisheryAt: () => [3, 5], f: { ...BLANK(), student: { rank: 1, lamps: 3, heard: {} } }, enrolled: true };
+  const game = { nearestWaystone: () => ({ x: 1, z: 2 }), archivesAt: () => [3, 4], bastAt: () => [7, 8], signSpot: () => [9, 9], doorAt: () => [5, 6], nearestCamp: () => [1, 1], outlawSpot: () => [2, 2], ambroseAt: () => [3, 3], fisheryAt: () => [3, 5], ninaAt: () => [1, 3], clueAt: () => [1, 4], skarpiAt: () => [1, 5], f: { ...BLANK(), student: { rank: 1, lamps: 3, heard: {} } }, enrolled: true };
   for (const path of Object.values(PATHS)) {
     assert.ok(path.name && path.ending);
     assert.equal(new Set(path.goals.map(g => g.id)).size, path.goals.length, 'two goals with one id');
@@ -59,5 +65,5 @@ test('a new goal waits its turn to be said, and is said once', () => {
   game.f.waystones = woken(1);
   game.tickGoals(1);
   assert.deepEqual([said[1], game.goalSpot], ['SEE WHAT GOES WRONG', null]);
-  assert.deepEqual([game.goalCard().did, game.goalCard().all], [1, 5]);
+  assert.deepEqual([game.goalCard().did, game.goalCard().all], [1, 8]);
 });

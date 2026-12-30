@@ -11,14 +11,16 @@ import {
   WORLD, TREBON, HAERT, LEVINSHIR, LIGHTNING, TOWNS, POI, ROAD_LENGTH, heightAt, slopeAt, roadProject, roadPointAt, bridgeGrade, bridgeSlope, BRIDGE, onCampus, docksDist,
 } from './world.js';
 import {
-  poseEnemy, addOutline, makeTraveller, makeAdem, makeAdemPlain, makeNoble, makeBast, makeGuard, makeDocker, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
+  poseEnemy, addOutline, makeTraveller, makeAdem, makeAdemPlain, makeNoble, makeBast, makeGuard, makeDocker, makeSweetEater, makeHouseholder, makeStudent, makeScholar, makeChild, makeHorse, makeCart, makeCoach,
 } from './actors.js';
 import { makeBurst, makeSmoke } from './props.js';
 import { tickDocks, DERRICK } from './docks.js';
 import { gradeMul, TRAFFIC } from './bounds.js';
 import { FARES } from './lifts.js';
 import { SIGNS_FOR_BAST } from './goals.js';
-import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES, KEEP_OFF } from './words.js';
+import { fearAt } from './fears.js';
+import { isEater } from './eaters.js';
+import { NAMED, NAMED_BY_KEY, SHOPS, FOLK_LINES, BUMP_LINES, KEEP_OFF, FEAR_LINES } from './words.js';
 import { MASTERS_DOORS, mastersOut } from './masters.js';
 import * as Money from './money.js';
 
@@ -552,8 +554,9 @@ export const Folk = {
       const quay = port && docksDist(at.x, at.z) < 0;
       const above = tiers && this.standAt(at.x, at.z) - node.poi.y > 40;
       const noble = !PLAIN.has(town.name) && !quay && Math.random() < (city || tiers ? 0.08 : 0.25);       // nobody dresses up to dig iron
-      const role = roleFrom(CROWDS[quay ? 'DOCKS' : above ? 'SEVEREN-HIGH' : town.name] || TOWN_ROLES);
-      const obj = role === 'haertfolk' ? makeAdemPlain((Math.random() * 60) | 0) : role === 'ademhome' ? makeAdem(kind) : role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
+      const eats = port && this.wantsEater(town, at.x, at.z);
+      const role = eats ? 'sweeteater' : roleFrom(CROWDS[quay ? 'DOCKS' : above ? 'SEVEREN-HIGH' : town.name] || TOWN_ROLES);
+      const obj = eats ? makeSweetEater(kind % 4) : role === 'haertfolk' ? makeAdemPlain((Math.random() * 60) | 0) : role === 'ademhome' ? makeAdem(kind) : role === 'courtier' ? makeNoble(kind) : role === 'docker' ? makeDocker(kind) : role === 'musician' ? makeTraveller(kind, true) : wide && role === 'student' ? makeStudent((Math.random() * 35) | 0) : noble && role !== 'servant' ? makeNoble(kind) : makeTraveller(kind);
       addOutline(obj, 0.024);
       obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(obj);
@@ -563,7 +566,7 @@ export const Folk = {
         speed: 1.1 + Math.random() * 0.8,
         phase: Math.random() * 6.28, wait: Math.random() * 3,
         yaw: Math.random() * 6.28,
-        spook: 0, ...FOLK(role),
+        spook: 0, kind: kind % 4, ...FOLK(role),
       });
     }
 
@@ -873,6 +876,10 @@ export const Folk = {
       const place = this.talkedOf();
       if (place) { rec.told = 1; return KEEP_OFF[Math.random() * KEEP_OFF.length | 0].replace('%', place); }
     }
+    if (kind === 'talk' && !rec.warned && (TELLS.has(rec.person) || rec.person === 'severenfolk' || rec.person === 'docker')) {
+      const town = this.nearestTown(), lines = FEAR_LINES[town && town.name === 'TARBEAN' && Math.hypot(this.here[0] - town.x, this.here[1] - town.z) < town.r + 60 ? 'eater' : fearAt(...this.here)]; rec.warned = 1;
+      if (lines && Math.random() < 0.35) return lines[Math.random() * lines.length | 0];
+    }
     let deck = rec[key];
     if (!deck || !deck.length) {
       deck = pool.map((_, i) => i);
@@ -908,6 +915,7 @@ export const Folk = {
       gateman: 'A GUARD ON THE GATE',
       maersman: 'ONE OF THE MAER\'S MEN',
       miner: 'A MINER',
+      sweeteater: 'A SWEET-EATER',
       docker: 'A DOCKER',
       tally: 'A TALLY CLERK',
       foreman: 'A FOREMAN',
@@ -1004,6 +1012,8 @@ export const Folk = {
     if (rec.named === 'dal') { this.askDal(rec); return; }
     if (rec.named === 'vashet') { this.askVashet(rec); return; }
     if (rec.named === 'ambrose') { this.askAmbrose(rec); return; }
+    if (isEater(rec)) { this.askEater(rec); return; }
+    if (rec.named === 'nina') { this.askNina(rec); return; }
     if (rec.person === 'tinker') { this.tradeWith(rec); return; }
     if (rec.person === 'changer') { this.changeMoney(rec); return; }
     if ((rec.person === 'farmer' || rec.person === 'driver') && this.askRide(rec)) return;

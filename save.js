@@ -163,6 +163,7 @@ export const BLANK = () => ({
   faeOpen: 0,
   faeBack: 0,           // times he has come back through it
   shaed: 0,             // the cloak of shadow from the other side
+  farm: {},             // what he has found out about the Mauthens: see farm.js
   outlaws: {},          // the ones with names: id -> 1 brought down, 2 and paid for
   student: null,        // being at the University: see student.js
   path: '',             // which path he is on, in goals.js; '' was never asked
